@@ -44,15 +44,15 @@ static int vbe_call(__dpmi_regs *r)
     return (r->x.ax & 0xFFFF) == 0x004F;
 }
 
-int vid_init(void)
+static int cur_mode = MODE_SVGA;
+static unsigned char cur_pal[768];
+
+static int svga_init(void)
 {
     __dpmi_regs r;
     VbeInfo vi;
     ModeInfo mi;
     __dpmi_meminfo mem;
-
-    back = calloc(SCR_W * SCR_H, 1);
-    if (!back) fatal("out of memory (back buffer)");
 
     memset(&vi, 0, sizeof vi);
     memcpy(vi.sig, "VBE2", 4);
@@ -71,9 +71,6 @@ int vid_init(void)
     pitch = mi.pitch ? mi.pitch : SCR_W;
     win_gran = mi.gran ? mi.gran : 64;
     win_seg = mi.sega ? mi.sega : 0xA000;
-
-    if (!__djgpp_nearptr_enable()) fatal("cannot enable near pointers");
-    nearptr_on = 1;
 
     use_lfb = 0;
     if (vi.ver >= 0x200 && (mi.attr & 0x80) && mi.phys) {
@@ -98,7 +95,171 @@ int vid_init(void)
     return 1;
 }
 
+/* ---- other output modes: the 800x600 back buffer is converted on present ---- */
+static unsigned char map16[256][2], mix16[256];     /* two nearest colours + mix level (0..16) */
+static unsigned char map4[256][2], mix4[256];
+static const unsigned char ega_rgb[16][3] = {{0,0,0},{0,0,170},{0,170,0},{0,170,170},{170,0,0},{170,0,170},{170,85,0},{170,170,170},
+    {85,85,85},{85,85,255},{85,255,85},{85,255,255},{255,85,85},{255,85,255},{255,255,85},{255,255,255}};
+static const unsigned char cga_rgb[4][3] = {{0,0,0},{85,255,255},{255,85,255},{255,255,255}};
+static const unsigned char bayer4[4][4] = {{0,8,2,10},{12,4,14,6},{3,11,1,9},{15,7,13,5}};
+static int map_dirty = 1;
+
+static void build_maps(void)
+{
+    int i, k;
+    for (i = 0; i < 256; i++) {
+        int r = cur_pal[i * 3], g = cur_pal[i * 3 + 1], b = cur_pal[i * 3 + 2];
+        int best = 0, second = 0, bd = 1 << 30, sd = 1 << 30;
+        /* EGA: best pair along which the colour can be mixed */
+        for (k = 0; k < 16; k++) {
+            int dr = r - ega_rgb[k][0], dg = g - ega_rgb[k][1], db = b - ega_rgb[k][2];
+            int d = dr * dr * 3 + dg * dg * 4 + db * db * 2;
+            if (d < bd) { sd = bd; second = best; bd = d; best = k; }
+            else if (d < sd) { sd = d; second = k; }
+        }
+        map16[i][0] = (unsigned char)best; map16[i][1] = (unsigned char)second;
+        mix16[i] = (unsigned char)(bd + sd ? 16 * bd / (bd + sd) : 0);
+        bd = sd = 1 << 30; best = second = 0;
+        for (k = 0; k < 4; k++) {
+            int lum = (r * 3 + g * 6 + b) / 10, kl = (cga_rgb[k][0] * 3 + cga_rgb[k][1] * 6 + cga_rgb[k][2]) / 10;
+            int dr = r - cga_rgb[k][0], dg = g - cga_rgb[k][1], db = b - cga_rgb[k][2];
+            int d = (dr * dr + dg * dg + db * db) / 4 + (lum - kl) * (lum - kl) * 3;
+            if (d < bd) { sd = bd; second = best; bd = d; best = k; }
+            else if (d < sd) { sd = d; second = k; }
+        }
+        map4[i][0] = (unsigned char)best; map4[i][1] = (unsigned char)second;
+        mix4[i] = (unsigned char)(bd + sd ? 16 * bd / (bd + sd) : 0);
+    }
+    map_dirty = 0;
+}
+
+static int dith16(int c, int x, int y) { return bayer4[y & 3][x & 3] < mix16[c] ? map16[c][1] : map16[c][0]; }
+static int dith4(int c, int x, int y) { return bayer4[y & 3][x & 3] < mix4[c] ? map4[c][1] : map4[c][0]; }
+
+static void set_text_font8(void)
+{
+    __dpmi_regs r;
+    memset(&r, 0, sizeof r); r.x.ax = 0x1112; r.h.bl = 0; __dpmi_int(0x10, &r);     /* 80x50 */
+    memset(&r, 0, sizeof r); r.x.ax = 0x1003; r.h.bl = 0; __dpmi_int(0x10, &r);     /* no blink: 16 bg colours */
+    memset(&r, 0, sizeof r); r.h.ah = 0x01; r.x.cx = 0x2000; __dpmi_int(0x10, &r);  /* hide cursor */
+}
+
+int vid_init(int mode)
+{
+    __dpmi_regs r;
+    if (!back) { back = calloc(SCR_W * SCR_H, 1); if (!back) fatal("out of memory (back buffer)"); }
+    if (!nearptr_on) { if (!__djgpp_nearptr_enable()) fatal("cannot enable near pointers"); nearptr_on = 1; }
+    cur_mode = mode;
+    map_dirty = 1;
+    if (mode == MODE_SVGA) return svga_init();
+    memset(&r, 0, sizeof r);
+    r.x.ax = mode == MODE_VGA ? 0x13 : mode == MODE_EGA ? 0x10 : mode == MODE_CGA ? 0x04 : 0x03;
+    __dpmi_int(0x10, &r);
+    if (mode == MODE_CGA) { memset(&r, 0, sizeof r); r.h.ah = 0x0B; r.h.bh = 1; r.h.bl = 1; __dpmi_int(0x10, &r); }
+    if (mode == MODE_ASCII) set_text_font8();
+    vmode_set = 1;
+    return 1;
+}
+
+int vid_mode(void) { return cur_mode; }
 int vid_using_lfb(void) { return use_lfb; }
+
+/* target size per mode */
+static void mode_size(int *w, int *h)
+{
+    switch (cur_mode) {
+    case MODE_VGA: case MODE_CGA: *w = 320; *h = 200; break;
+    case MODE_EGA: *w = 640; *h = 350; break;
+    case MODE_ASCII: *w = 80; *h = 50; break;
+    default: *w = SCR_W; *h = SCR_H;
+    }
+}
+
+static void present_converted(const Rect *rc)
+{
+    int W, H, x0, y0, x1, y1, x, y;
+    unsigned char *mem = (unsigned char *)__djgpp_conventional_base;
+    mode_size(&W, &H);
+    if (map_dirty) build_maps();
+    x0 = rc->x * W / SCR_W; y0 = rc->y * H / SCR_H;
+    x1 = ((rc->x + rc->w) * W + SCR_W - 1) / SCR_W; y1 = ((rc->y + rc->h) * H + SCR_H - 1) / SCR_H;
+    if (x1 > W) x1 = W;
+    if (y1 > H) y1 = H;
+    if (cur_mode == MODE_VGA) {
+        unsigned char *v = mem + 0xA0000;
+        for (y = y0; y < y1; y++) {
+            const unsigned char *src = back + (y * SCR_H / H) * SCR_W;
+            for (x = x0; x < x1; x++) v[y * 320 + x] = src[x * SCR_W / W];
+        }
+    } else if (cur_mode == MODE_EGA) {
+        unsigned char *v = mem + 0xA0000;
+        static unsigned char row[640];
+        int bx0 = x0 & ~7, bx1 = (x1 + 7) & ~7, p;
+        for (y = y0; y < y1; y++) {
+            const unsigned char *src = back + (y * SCR_H / H) * SCR_W;
+            for (x = bx0; x < bx1; x++) row[x] = (unsigned char)dith16(src[x * SCR_W / W], x, y);
+            for (p = 0; p < 4; p++) {
+                outportw(0x3C4, (unsigned short)(((1 << p) << 8) | 2));
+                for (x = bx0; x < bx1; x += 8) {
+                    int b = 0, k;
+                    for (k = 0; k < 8; k++) if (row[x + k] & (1 << p)) b |= 0x80 >> k;
+                    v[y * 80 + (x >> 3)] = (unsigned char)b;
+                }
+            }
+        }
+        outportw(0x3C4, 0x0F02);
+    } else if (cur_mode == MODE_CGA) {
+        unsigned char *v = mem + 0xB8000;
+        int bx0 = x0 & ~3, bx1 = (x1 + 3) & ~3;
+        for (y = y0; y < y1; y++) {
+            const unsigned char *src = back + (y * SCR_H / H) * SCR_W;
+            unsigned char *d = v + (y & 1) * 0x2000 + (y >> 1) * 80;
+            for (x = bx0; x < bx1; x += 4) {
+                int b = 0, k;
+                for (k = 0; k < 4; k++) b |= dith4(src[(x + k) * SCR_W / W], x + k, y) << (6 - 2 * k);
+                d[x >> 2] = (unsigned char)b;
+            }
+        }
+    } else if (cur_mode == MODE_ASCII) {
+        unsigned short *v = (unsigned short *)(mem + 0xB8000);
+        static const char shade[11] = " .:-=+*#%@@";
+        for (y = y0; y < y1; y++)
+            for (x = x0; x < x1; x++) {
+                int sx = x * 10, sy = y * 12, k, rr = 0, gg = 0, bb = 0, best = 0, bd = 1 << 30, lum, mx;
+                for (k = 0; k < 4; k++) {
+                    int c = back[(sy + 2 + (k >> 1) * 7) * SCR_W + sx + 2 + (k & 1) * 5];
+                    rr += cur_pal[c * 3]; gg += cur_pal[c * 3 + 1]; bb += cur_pal[c * 3 + 2];
+                }
+                rr /= 4; gg /= 4; bb /= 4;
+                lum = (rr * 3 + gg * 6 + bb) / 10;
+                mx = rr > gg ? (rr > bb ? rr : bb) : (gg > bb ? gg : bb);
+                if (mx < 8) mx = 8;
+                for (k = 1; k < 16; k++) {    /* hue: nearest text colour to the normalised colour */
+                    int dr = rr * 255 / mx - ega_rgb[k][0], dg = gg * 255 / mx - ega_rgb[k][1], db = bb * 255 / mx - ega_rgb[k][2];
+                    int d = dr * dr + dg * dg + db * db;
+                    if (d < bd) { bd = d; best = k; }
+                }
+                k = lum * 10 / 170; if (k > 10) k = 10;
+                v[y * 80 + x] = (unsigned short)((unsigned char)shade[k] | ((lum > 60 ? best | 8 : best & 7) << 8));
+            }
+    }
+}
+
+void vid_leave(void)
+{
+    /* back to text mode, keep resources (for switching modes) */
+    __dpmi_regs r;
+    memset(&r, 0, sizeof r);
+    r.x.ax = 0x0003;
+    __dpmi_int(0x10, &r);
+    if (lfb_linear) {
+        __dpmi_meminfo mem; mem.address = lfb_linear;
+        __dpmi_free_physical_address_mapping(&mem);
+        lfb_linear = 0;
+    }
+    use_lfb = 0; cur_bank = 0xFFFF;
+    vmode_set = 0;
+}
 
 void vid_shutdown(void)
 {
@@ -145,6 +306,7 @@ static inline void copy_dwords(void *dst, const void *src, int n)
 void vid_present(const Rect *rc)
 {
     int x = rc->x, y = rc->y, w = rc->w, h = rc->h, row;
+    if (cur_mode != MODE_SVGA) { present_converted(rc); return; }
     if (x < 0) { w += x; x = 0; }
     if (y < 0) { h += y; y = 0; }
     if (x + w > SCR_W) w = SCR_W - x;
@@ -176,8 +338,35 @@ void vid_present(const Rect *rc)
 void vid_setpal(const unsigned char *rgb8)
 {
     int i;
+    static double last_map = 0;
+    memcpy(cur_pal, rgb8, 768);
+    if (cur_mode == MODE_EGA || cur_mode == MODE_CGA || cur_mode == MODE_ASCII) {
+        /* palette lighting can't be done by the DAC here: remap now and then and redraw */
+        double t = now_seconds();
+        if (t - last_map > 0.6) { last_map = t; build_maps(); dirty_all(); }
+        return;
+    }
     outportb(0x3C8, 0);
     for (i = 0; i < 768; i++) outportb(0x3C9, rgb8[i] >> 2);
+}
+
+/* save the current screen as an 8-bit BMP; returns 1 on success */
+int vid_screenshot(const char *path)
+{
+    FILE *f = fopen(path, "wb");
+    unsigned char hdr[54];
+    int y, i, size = SCR_W * SCR_H, off = 54 + 1024;
+    if (!f) return 0;
+    memset(hdr, 0, sizeof hdr);
+    hdr[0] = 'B'; hdr[1] = 'M';
+    *(int *)(hdr + 2) = off + size; *(int *)(hdr + 10) = off; *(int *)(hdr + 14) = 40;
+    *(int *)(hdr + 18) = SCR_W; *(int *)(hdr + 22) = SCR_H; *(short *)(hdr + 26) = 1; *(short *)(hdr + 28) = 8;
+    *(int *)(hdr + 34) = size; *(int *)(hdr + 46) = 256;
+    fwrite(hdr, 1, 54, f);
+    for (i = 0; i < 256; i++) { unsigned char q[4] = {cur_pal[i * 3 + 2], cur_pal[i * 3 + 1], cur_pal[i * 3], 0}; fwrite(q, 1, 4, f); }
+    for (y = SCR_H - 1; y >= 0; y--) fwrite(back + y * SCR_W, 1, SCR_W, f);
+    fclose(f);
+    return 1;
 }
 
 void vid_vsync(void)
@@ -253,6 +442,18 @@ int mouse_init(void)
     r.x.ax = 0x0F; r.x.cx = 8; r.x.dx = 8; __dpmi_int(0x33, &r);   /* mickey ratio */
     mouse.x = SCR_W / 2; mouse.y = SCR_H / 2;
     return 1;
+}
+
+int mouse_present(void) { return mouse_ok; }
+
+void mouse_ranges(void)
+{
+    __dpmi_regs r;
+    if (!mouse_ok) return;
+    memset(&r, 0, sizeof r);
+    r.x.ax = 7; r.x.cx = 0; r.x.dx = SCR_W - 1; __dpmi_int(0x33, &r);
+    r.x.ax = 8; r.x.cx = 0; r.x.dx = SCR_H - 1; __dpmi_int(0x33, &r);
+    r.x.ax = 4; r.x.cx = mouse.x; r.x.dx = mouse.y; __dpmi_int(0x33, &r);
 }
 
 void mouse_poll(void)

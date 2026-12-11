@@ -48,7 +48,11 @@ void fatal(const char *fmt, ...);
 
 /* ---- video ---- */
 extern unsigned char *back;                   /* SCR_W*SCR_H back buffer */
-int  vid_init(void);
+enum { MODE_ASCII, MODE_CGA, MODE_EGA, MODE_VGA, MODE_SVGA, MODE_COUNT };
+int  vid_init(int mode);
+int  vid_mode(void);
+void vid_leave(void);
+int  vid_screenshot(const char *path);
 void vid_shutdown(void);
 void vid_present(const Rect *r);              /* copy rect of back buffer to VRAM */
 void vid_setpal(const unsigned char *rgb8);   /* 256 entries, 8-bit components */
@@ -142,6 +146,33 @@ int  music_playing(void);
 
 /* speech */
 int  speech_say(const char *phonemes, short **out_samples, int rate);
+
+/* ---- settings ---- */
+typedef struct { int gfx, sound, port, irq, dma, hdma, mouse; } Config;
+extern Config cfg;
+enum { CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MOUSE, CFG_ITEMS };
+void cfg_set_path(const char *exe_path);
+int  cfg_load(void);
+void cfg_save(void);
+int  cfg_setup_screen(void);
+void cfg_cycle(int item, int dir);
+const char *cfg_value(int item);
+const char *cfg_label(int item);
+
+/* ---- Esc menu ---- */
+enum { MENU_NONE, MENU_GFX, MENU_SOUND, MENU_MOUSE, MENU_SHOT, MENU_RESET, MENU_QUIT };
+void menu_init(void);
+void menu_open(void);
+void menu_close(void);
+int  menu_is_open(void);
+int  menu_take_action(void);
+void menu_status(const char *s);
+void menu_key(int k);
+int  menu_hover(int x, int y);
+int  menu_mouse(void);
+void menu_draw(const Rect *clip);
+void mouse_ranges(void);
+int  mouse_present(void);
 
 /* ---- scene modules ---- */
 void room_init(void);

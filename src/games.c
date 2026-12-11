@@ -1143,7 +1143,7 @@ static void storm_draw(void)
 }
 
 /* ============================================================ MENU ==== */
-static void menu_draw(void)
+static void cart_menu_draw(void)
 {
     int i;
     const Asset *title = nes_art("title", -1);
@@ -1211,7 +1211,7 @@ static void step(void)
 static void render(void)
 {
     switch (game) {
-    case -1: menu_draw(); break;
+    case -1: cart_menu_draw(); break;
     case 0: plat_draw(); break;
     case 1: blocks_draw(); break;
     case 2: maze_draw(); break;

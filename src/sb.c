@@ -129,7 +129,9 @@ int sb_init(void)
     int seg, need, i, rate = RATE;
     parse_blaster();
     audio_init(RATE);
-    if (!getenv("BLASTER")) return 0;
+    if (!cfg.sound) return 0;
+    sb_base = cfg.port; sb_irq = cfg.irq; sb_dma8 = cfg.dma; sb_dma16 = cfg.hdma ? cfg.hdma : -1;
+    ok = 0; mixed = 0; irq_count = 0;
     if (!dsp_reset()) return 0;
     dsp_write(0xE1);
     dspver = dsp_read() << 8; dspver |= dsp_read();

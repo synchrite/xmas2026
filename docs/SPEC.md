@@ -11,18 +11,24 @@ Running record of what the program must do, collected from the project brief
   (`tools/dosbox-xmas.conf`, desktop shortcut "XMAS 2026"). **done**
 - `XMAS.EXE /demo` clicks through the hotspots automatically (attract/test mode). **done**
 
-## Setup, settings and the Esc menu – **todo**
-- First boot shows a setup screen; choices are saved (e.g. `XMAS.CFG` next to the
-  EXE) and reused on later runs, with a way back into setup.
-- Esc opens a menu (instead of quitting straight away) with:
-  - Print screen (save the current screen as an image file; optionally send to printer)
-  - Reset (restart the scene/state)
-  - Graphics mode: ASCII art (text mode), CGA, EGA, VGA, SVGA
-  - Sound card settings (type, port, IRQ, DMA, high DMA; none/PC speaker)
-  - Resume / Quit
-- Menus are driven by arrow keys + Enter; mouse works too.
-- Mouse: bundle an integrated CuteMouse driver (GPL; ship its source/notice) used
-  when no mouse driver is loaded; without a mouse, arrow keys move the pointer.
+## Setup, settings and the Esc menu
+- First boot (no `XMAS.CFG`) shows a blue text-mode setup screen; choices are saved
+  to `XMAS.CFG` next to the EXE and reused. `XMAS /SETUP` reopens it. **done**
+- Esc opens the in-game menu (Esc again resumes; Esc still closes the deck/rack/NES
+  first): Resume, Graphics mode, Sound on/off, SB port/IRQ/DMA/high DMA, Apply sound
+  settings, Mouse driver vs arrow-key cursor, Save screenshot, Reset, Quit. Changes
+  are saved immediately. **done**
+- Print screen saves `XMASnnnn.BMP` (800×600, 256 colours) next to the EXE.
+  Sending to a printer: **todo** (decide: LPT dot-matrix dump or file only).
+- Graphics modes: SVGA 800×600×256, VGA 320×200×256, EGA 640×350×16 (dithered),
+  CGA 320×200×4 (dithered, cyan/magenta palette), ASCII art 80×50 text. The scene is
+  always drawn at 800×600 and converted when shown. Switchable live. **done**
+- Menus work with arrow keys + Enter and with the mouse. **done**
+- Without a mouse (or when chosen), arrow keys move the pointer and Enter/Space
+  click. **done**
+- CuteMouse: if no mouse driver is loaded and `CTMOUSE.EXE` sits next to the EXE,
+  it is loaded on start and unloaded on exit. **partial – CTMOUSE.EXE (GPL) not yet
+  bundled; needs download + licence/source notice**
 
 ## The room
 - Fixed 1980s living room at night; only the fire, tree and TV light it (palette

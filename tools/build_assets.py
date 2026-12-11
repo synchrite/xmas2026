@@ -816,6 +816,66 @@ def main():
                 assets.append(Asset(nm[:15], idx[y:y + h, x:x + w].copy(), 0, 0))
             print('NES art:', fn, len(frames), 'frame(s)')
 
+    # ---- optional painted room/cat art (assets/source/room, assets/source/deck) from Codex
+    room_dir, deck_dir = os.path.join(SRC, 'room'), os.path.join(SRC, 'deck')
+    def load_rgba(path):
+        im = Image.open(path).convert('RGBA')
+        a = np.asarray(im).copy()
+        mag = (a[..., 0] > 235) & (a[..., 1] < 30) & (a[..., 2] > 235)
+        a[mag, 3] = 0
+        im = Image.fromarray(a, 'RGBA')
+        bb = im.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox()
+        return im.crop(bb) if bb else im
+    def add_rgba(name, im, x=0, y=0, px=0, py=0):
+        al = np.asarray(im.split()[-1])
+        assets.append(Asset(name, quantize(im.convert('RGB'), pal_img, al), x, y, px=px, py=py))
+    cbx, cby, cbw, cbh = [h_[1] for h_ in hot if h_[0] == 'cat_box'][0]
+    if os.path.isdir(room_dir):
+        walk = sorted(f for f in os.listdir(room_dir) if f.startswith('cat_walk_') and f.endswith('.png'))
+        carry = sorted(f for f in os.listdir(room_dir) if f.startswith('cat_carry_') and f.endswith('.png'))
+        for tag, files in (('cw', walk), ('cc', carry)):
+            ims = [load_rgba(os.path.join(room_dir, f)) for f in files]
+            if not ims: continue
+            hmax = max(i.size[1] for i in ims)
+            sc = (cbh * 1.45) / hmax                      # a standing cat is a bit taller than the curl
+            for k, im in enumerate(ims):
+                im = im.resize((max(1, int(im.size[0] * sc)), max(1, int(im.size[1] * sc))), Image.LANCZOS)
+                add_rgba('%s_%d' % (tag, k), im, px=im.size[0] // 2, py=im.size[1] - 1)
+            print('room art:', tag, len(ims), 'frames')
+        for fn, nm in (('cat_stand.png', 'cat_standp'), ('cat_eyesopen.png', 'cat_eyes'), ('cat_headturn.png', 'cat_head')):
+            fp = os.path.join(room_dir, fn)
+            if not os.path.exists(fp): continue
+            im = load_rgba(fp)
+            if nm == 'cat_standp':
+                sc = (cbh * 1.45) / im.size[1]
+                im = im.resize((int(im.size[0] * sc), int(im.size[1] * sc)), Image.LANCZOS)
+                add_rgba(nm, im, px=im.size[0] // 2, py=im.size[1] - 1)
+            else:   # curled poses: same footprint as the sleeping cat
+                im = im.resize((cbw, int(im.size[1] * cbw / im.size[0])), Image.LANCZOS)
+                add_rgba(nm, im, cbx, cby + cbh - im.size[1])
+            print('room art:', fn)
+        gx, gy, gw, gh = sbox(ROOM_HOT['gift0'])
+        for fn, nm in (('present_open.png', 'present_open'), ('snackbag.png', 'snackbag')):
+            fp = os.path.join(room_dir, fn)
+            if not os.path.exists(fp): continue
+            im = load_rgba(fp)
+            tw = gw + 10 if nm == 'present_open' else 24
+            im = im.resize((tw, int(im.size[1] * tw / im.size[0])), Image.LANCZOS)
+            if nm == 'present_open': add_rgba(nm, im, gx - 5, gy + gh - im.size[1])
+            else: add_rgba(nm, im, gx + gw // 2 - im.size[0] // 2, gy - im.size[1] + 8)
+            print('room art:', fn)
+    fp = os.path.join(deck_dir, 'door_window_closed.png')
+    if os.path.exists(fp):
+        im = Image.open(fp).convert('RGBA')
+        if im.size == (1448, 1086):
+            db = DECK_PARTS['door']
+            part = im.crop(db).resize(door_im.size, Image.LANCZOS)
+            al = np.asarray(part.split()[-1])
+            for a_ in assets:
+                if a_.name == 'd_doorwin':
+                    a_.img = quantize(part.convert('RGB'), pal_img, al)
+            print('deck art: door_window_closed.png')
+
     validate(assets, hot)
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)

@@ -7,6 +7,8 @@
 #include <pc.h>
 #include <crt0.h>
 #include <keys.h>
+#include <process.h>
+#include <unistd.h>
 #include "xmas.h"
 
 int _crt0_startup_flags = _CRT0_FLAG_LOCK_MEMORY;
@@ -59,7 +61,7 @@ static void demo_step(double t)
 
 static const Asset *cur_arrow, *cur_hand;
 static const Asset *cursor;
-static int cur_x = -100, cur_y = -100;
+static int cur_x = -100, cur_y = -100, kb_click = 0;
 
 static Rect cursor_rect(const Asset *c, int x, int y)
 {
@@ -74,6 +76,7 @@ static void compose(const Rect *r)
     deck_draw(r);
     rack_draw(r);
     games_draw(r);
+    menu_draw(r);
     if (rect_overlap(r, &cr)) {
         gfx_clip(r);
         gfx_blit(cursor, cr.x, cr.y);
@@ -92,12 +95,61 @@ static void frame(double t)
     ndirty = 0;
 }
 
+static char exe_dir[256];
+static int ctmouse_loaded = 0, kb_cursor = 0;
+
+static void exe_file(char *out, const char *name)
+{
+    strcpy(out, exe_dir); strcat(out, name);
+}
+
+/* use the mouse driver; if none is loaded, load the bundled CuteMouse (CTMOUSE.EXE) */
+static void setup_mouse(void)
+{
+    if (!mouse_init()) {
+        char p[300];
+        exe_file(p, "CTMOUSE.EXE");
+        if (access(p, R_OK) == 0) {
+            spawnl(P_WAIT, p, p, "/Q", NULL);
+            if (mouse_init()) ctmouse_loaded = 1;
+        }
+    }
+    kb_cursor = cfg.mouse || !mouse_present();
+}
+
+static void next_shot_name(char *out)
+{
+    int n;
+    for (n = 1; n < 10000; n++) {
+        char nm[16];
+        sprintf(nm, "XMAS%04d.BMP", n);
+        exe_file(out, nm);
+        if (access(out, F_OK) != 0) return;
+    }
+}
+
 int main(int argc, char **argv)
 {
     double t0, t, last, quit_at = -1;
-    int running = 1, i;
+    int running = 1, i, force_setup = 0, have_cfg;
     const char *dat = "XMAS.DAT";
-    for (i = 1; i < argc; i++) if (!strcmp(argv[i], "/demo") || !strcmp(argv[i], "-demo")) demo_on = 1;
+    for (i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "/demo") || !strcmp(argv[i], "-demo")) demo_on = 1;
+        if (!stricmp(argv[i], "/setup") || !stricmp(argv[i], "-setup")) force_setup = 1;
+    }
+    {
+        char *s;
+        strncpy(exe_dir, argv[0], sizeof exe_dir - 16);
+        exe_dir[sizeof exe_dir - 16] = 0;
+        s = strrchr(exe_dir, '\\');
+        if (!s) s = strrchr(exe_dir, '/');
+        if (s) s[1] = 0; else exe_dir[0] = 0;
+    }
+    cfg_set_path(argv[0]);
+    have_cfg = cfg_load();
+    if ((!have_cfg && !demo_on) || force_setup) {
+        if (!cfg_setup_screen()) { printf("\nSetup cancelled.\n"); return 0; }
+    }
 
     /* look for the data file next to the executable */
     {
@@ -116,15 +168,16 @@ int main(int argc, char **argv)
     srand((unsigned)time(NULL));
     printf("XMAS 2026 - loading...\n");
     dat_load(dat);
-    if (!sb_init()) printf("No Sound Blaster found (set BLASTER) - running silent.\n");
+    if (!sb_init() && cfg.sound) printf("Sound Blaster not found at %Xh - running silent.\n", cfg.port);
 
-    vid_init();
+    vid_init(cfg.gfx);
     gfx_load_font();
     {
         static unsigned char black[768];
         vid_setpal(black);
     }
-    if (!mouse_init()) { vid_shutdown(); sb_shutdown(); printf("A mouse driver is required.\n"); return 1; }
+    setup_mouse();
+    menu_init();
 
     cur_arrow = dat_get("c_arrow");
     cur_hand = dat_get("c_hand");
@@ -157,11 +210,14 @@ int main(int argc, char **argv)
 
         while (kbhit()) {
             int k = getkey();
+            if (menu_is_open()) { menu_key(k); continue; }
             if (games_is_open()) { games_key(k == K_Escape ? 27 : (k == K_Return || k == 13) ? 13 : k); continue; }
             if (k == K_Escape) {
                 if (rack_is_open()) rack_close();
                 else if (deck_is_open()) deck_close();
-                else if (quit_at < 0) quit_at = t;
+                else menu_open();
+            } else if (kb_cursor && (k == K_Return || k == ' ')) {
+                kb_click = 1;
             } else if ((k == 'd' || k == 'D') && !rack_is_open()) {
                 if (deck_is_open()) deck_close(); else deck_open();
             } else if ((k == 't' || k == 'T') && !deck_is_open()) {
@@ -170,9 +226,24 @@ int main(int argc, char **argv)
         }
 
         mouse_poll();
+        if (kb_cursor && !games_is_open()) {
+            /* arrow keys move the pointer, Enter/Space click */
+            static float kx = SCR_W / 2, ky = SCR_H / 2, sp = 0;
+            int dx = key_state[SC_RIGHT] - key_state[SC_LEFT], dy = key_state[SC_DOWN] - key_state[SC_UP];
+            if (menu_is_open()) dx = dy = 0;
+            if (dx || dy) { sp += (float)dt * 900; if (sp > 700) sp = 700; } else sp = 120;
+            kx += dx * sp * (float)dt; ky += dy * sp * (float)dt;
+            if (kx < 0) kx = 0;
+            if (ky < 0) ky = 0;
+            if (kx > SCR_W - 1) kx = SCR_W - 1;
+            if (ky > SCR_H - 1) ky = SCR_H - 1;
+            if (!mouse_present() || cfg.mouse) { mouse.x = (int)kx; mouse.y = (int)ky; mouse.buttons = 0; mouse.pressed = 0; }
+            if (kb_click) { mouse.pressed = 1; kb_click = 0; }
+        }
         demo_step(t);
         if (quit_at < 0) {
-            if (games_is_open()) games_mouse();
+            if (menu_is_open()) { menu_hover(mouse.x, mouse.y); menu_mouse(); }
+            else if (games_is_open()) games_mouse();
             else if (rack_is_open()) rack_mouse();
             else if (deck_is_open()) deck_mouse();
             else if (mouse.pressed & 1) room_click(mouse.x, mouse.y);
@@ -184,7 +255,33 @@ int main(int argc, char **argv)
         games_update(dt);
         sb_update();
 
-        hov = games_is_open() ? games_hover(mouse.x, mouse.y)
+        switch (menu_take_action()) {
+        case MENU_GFX:
+            vid_leave(); vid_init(cfg.gfx); mouse_ranges(); dirty_all();
+            menu_status(cfg.gfx == MODE_SVGA ? "SVGA 800x600" : "Graphics mode changed");
+            break;
+        case MENU_SOUND:
+            sb_shutdown();
+            menu_status(sb_init() ? "Sound Blaster ready" : (cfg.sound ? "No Sound Blaster at those settings" : "Sound off"));
+            break;
+        case MENU_MOUSE: kb_cursor = cfg.mouse || !mouse_present(); menu_status(kb_cursor ? "Arrow keys move the pointer" : "Mouse driver"); break;
+        case MENU_SHOT: {
+            char p[300];
+            int was = menu_is_open();
+            menu_close(); for (i = 0; i < ndirty; i++) compose(&dirty[i]); ndirty = 0;
+            next_shot_name(p);
+            if (vid_screenshot(p)) { if (was) menu_open(); menu_status(strrchr(p, '\\') ? strrchr(p, '\\') + 1 : p); }
+            else { if (was) menu_open(); menu_status("Could not save the screenshot"); }
+            break; }
+        case MENU_RESET:
+            kb_shutdown(); sb_shutdown(); vid_shutdown();
+            execv(argv[0], argv);
+            return 1;
+        case MENU_QUIT: menu_close(); quit_at = t; break;
+        }
+
+        hov = menu_is_open() ? menu_hover(mouse.x, mouse.y) || 1
+            : games_is_open() ? games_hover(mouse.x, mouse.y)
             : rack_is_open() ? rack_hover(mouse.x, mouse.y)
             : deck_is_open() ? deck_hover(mouse.x, mouse.y)
             : room_hover(mouse.x, mouse.y);
@@ -203,6 +300,7 @@ int main(int argc, char **argv)
     kb_shutdown();
     sb_shutdown();
     vid_shutdown();
+    if (ctmouse_loaded) { char p[300]; exe_file(p, "CTMOUSE.EXE"); spawnl(P_WAIT, p, p, "/U", NULL); }
     printf("\n   * * *  MERRY CHRISTMAS 2026  * * *\n\n"
            "   Greetings from the Dandy Radio Corp living room.\n"
            "   Keep the fire lit and the tapes rolling.\n\n");

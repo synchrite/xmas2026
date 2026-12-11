@@ -223,7 +223,27 @@ static void draw_paw(int x, int y)
 }
 
 /* original procedural tabby, standing/walking; x = body centre, y = feet line */
+static const Asset *cw_art[8], *cc_art[8], *stand_art, *eyes_art, *head_art, *present_art, *bag_art;
+static int ncw = 0, ncc = 0;
+
+static void draw_walk_cat_proc(int x, int y, int face, float ph, int carrying);
 static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
+{
+    const Asset **set = carrying >= 0 && ncc ? cc_art : cw_art;
+    int n = carrying >= 0 && ncc ? ncc : ncw;
+    if (n) {
+        const Asset *a = (ph == 0 && stand_art && carrying < 0) ? stand_art : set[((int)(ph / 1.2f) % n + n) % n];
+        gfx_blit_xform(a, x, y, 0, (float)face, 1);
+        if (carrying >= 0 && !ncc) {
+            const Asset *c = wall_spr[carrying];
+            gfx_blit_xform(c, x + face * (a->w / 2 - 6), y - a->h * 6 / 10, face * 0.5f, 0.45f, 0.45f);
+        }
+        return;
+    }
+    draw_walk_cat_proc(x, y, face, ph, carrying);
+}
+
+static void draw_walk_cat_proc(int x, int y, int face, float ph, int carrying)
 {
     int k, hx = x + face * 30, hy = y - 31;
     float s = sinf(ph), c = cosf(ph);
@@ -286,6 +306,12 @@ void props_init(void)
     for (i = 0; i < 4; i++) { sprintf(nm, "cat_fur%d", i); fur[i] = dat_hot(nm).x; }
     c_white = pal_nearest(235, 228, 215); c_eye = pal_nearest(190, 200, 60); c_pupil = PAL_BLACK; c_nose = pal_nearest(220, 140, 140);
     r_present = dat_hot("h_gift0");
+    for (i = 0; i < 8; i++) {
+        sprintf(nm, "cw_%d", i); if ((cw_art[ncw] = dat_find(nm)) != NULL) ncw++;
+        sprintf(nm, "cc_%d", i); if ((cc_art[ncc] = dat_find(nm)) != NULL) ncc++;
+    }
+    stand_art = dat_find("cat_standp"); eyes_art = dat_find("cat_eyes"); head_art = dat_find("cat_head");
+    present_art = dat_find("present_open"); bag_art = dat_find("snackbag");
     r_bag.w = 22; r_bag.h = 26; r_bag.x = r_present.x + r_present.w / 2 - 11; r_bag.y = r_present.y - 18;
 }
 
@@ -402,7 +428,10 @@ void props_draw(const Rect *clip, int layer)
             if (wall_state[i] != W_WALL) gfx_blit_opaque(wall_bg[i], wall_bg[i]->x, wall_bg[i]->y);
         for (i = 0; i < NORN; i++) orn_draw(i, now);
         /* snack present */
-        if (present_open && rect_overlap(clip, &r_bag)) {
+        if (present_open && present_art) {
+            gfx_blit(present_art, present_art->x, present_art->y);
+            if (bag_art) gfx_blit(bag_art, bag_art->x, bag_art->y);
+        } else if (present_open && rect_overlap(clip, &r_bag)) {
             int bx = r_bag.x, by = r_bag.y;
             gfx_fill(r_present.x + 6, r_present.y + 2, r_present.w - 12, 6, PAL_BLACK);
             gfx_fill(bx + 2, by + 4, 18, 20, pal_nearest(60, 120, 200));
@@ -424,8 +453,12 @@ void props_draw(const Rect *clip, int layer)
                 if (cat_state == CS_SLEEP || cat_state == CS_GUARD) {
                     const Asset *f = cat_frame[last_breath < 0 ? 0 : last_breath];
                     gfx_blit_opaque(cat_bg, cat_bg->x, cat_bg->y);
-                    gfx_blit(f, f->x, f->y);
-                    if (eyes_mode || cat_state == CS_GUARD) draw_eyes(eyes_mode == 2);
+                    if (eyes_mode == 2 && head_art) gfx_blit(head_art, head_art->x, head_art->y);
+                    else if ((eyes_mode || cat_state == CS_GUARD) && eyes_art) gfx_blit(eyes_art, eyes_art->x, eyes_art->y);
+                    else {
+                        gfx_blit(f, f->x, f->y);
+                        if (eyes_mode || cat_state == CS_GUARD) draw_eyes(eyes_mode == 2);
+                    }
                 } else gfx_blit_opaque(cat_bg, cat_bg->x, cat_bg->y);
             }
         }

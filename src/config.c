@@ -1,0 +1,167 @@
+/* Settings: XMAS.CFG next to the EXE, and the first-boot text-mode setup screen. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <pc.h>
+#include <keys.h>
+#include <go32.h>
+#include <dpmi.h>
+#include <sys/movedata.h>
+#include "xmas.h"
+
+Config cfg;
+static char cfg_path[256] = "XMAS.CFG";
+
+const char *gfx_names[MODE_COUNT] = {"ASCII art 80x50", "CGA 320x200 4c", "EGA 640x350 16c", "VGA 320x200 256c", "SVGA 800x600 256c"};
+const int sb_ports[4] = {0x220, 0x240, 0x260, 0x280};
+const int sb_irqs[5] = {2, 3, 5, 7, 10};
+const int sb_dmas[3] = {0, 1, 3};
+const int sb_hdmas[4] = {0, 5, 6, 7};
+
+static void defaults(void)
+{
+    const char *e = getenv("BLASTER");
+    cfg.gfx = MODE_SVGA; cfg.sound = e ? 1 : 0; cfg.port = 0x220; cfg.irq = 7; cfg.dma = 1; cfg.hdma = 5; cfg.mouse = 0;
+    while (e && *e) {
+        while (*e == ' ') e++;
+        switch (*e) {
+        case 'A': case 'a': cfg.port = (int)strtol(e + 1, NULL, 16); break;
+        case 'I': case 'i': cfg.irq = atoi(e + 1); break;
+        case 'D': case 'd': cfg.dma = atoi(e + 1); break;
+        case 'H': case 'h': cfg.hdma = atoi(e + 1); break;
+        }
+        while (*e && *e != ' ') e++;
+    }
+}
+
+void cfg_set_path(const char *exe_path)
+{
+    char *s;
+    strncpy(cfg_path, exe_path, sizeof cfg_path - 16);
+    cfg_path[sizeof cfg_path - 16] = 0;
+    s = strrchr(cfg_path, '\\');
+    if (!s) s = strrchr(cfg_path, '/');
+    if (s) strcpy(s + 1, "XMAS.CFG"); else strcpy(cfg_path, "XMAS.CFG");
+}
+
+int cfg_load(void)
+{
+    FILE *f = fopen(cfg_path, "r");
+    char line[96];
+    defaults();
+    if (!f) return 0;
+    while (fgets(line, sizeof line, f)) {
+        char key[32]; char val[48];
+        if (sscanf(line, " %31[^=]=%47s", key, val) != 2) continue;
+        if (!strcmp(key, "graphics")) cfg.gfx = atoi(val);
+        else if (!strcmp(key, "sound")) cfg.sound = atoi(val);
+        else if (!strcmp(key, "port")) cfg.port = (int)strtol(val, NULL, 16);
+        else if (!strcmp(key, "irq")) cfg.irq = atoi(val);
+        else if (!strcmp(key, "dma")) cfg.dma = atoi(val);
+        else if (!strcmp(key, "hdma")) cfg.hdma = atoi(val);
+        else if (!strcmp(key, "mouse")) cfg.mouse = atoi(val);
+    }
+    fclose(f);
+    if (cfg.gfx < 0 || cfg.gfx >= MODE_COUNT) cfg.gfx = MODE_SVGA;
+    return 1;
+}
+
+void cfg_save(void)
+{
+    FILE *f = fopen(cfg_path, "w");
+    if (!f) return;
+    fprintf(f, "; XMAS 2026 settings - edit here or run XMAS /SETUP\n");
+    fprintf(f, "graphics=%d\n; 0 ascii, 1 cga, 2 ega, 3 vga, 4 svga\n", cfg.gfx);
+    fprintf(f, "sound=%d\nport=%X\nirq=%d\ndma=%d\nhdma=%d\n", cfg.sound, cfg.port, cfg.irq, cfg.dma, cfg.hdma);
+    fprintf(f, "mouse=%d\n; 0 mouse driver (CuteMouse if none), 1 arrow-key cursor\n", cfg.mouse);
+    fclose(f);
+}
+
+static int idx_of(const int *list, int n, int v) { int i; for (i = 0; i < n; i++) if (list[i] == v) return i; return 0; }
+
+void cfg_cycle(int item, int dir)
+{
+    int i;
+    switch (item) {
+    case CFG_GFX: cfg.gfx = (cfg.gfx + dir + MODE_COUNT) % MODE_COUNT; break;
+    case CFG_SOUND: cfg.sound = !cfg.sound; break;
+    case CFG_PORT: i = idx_of(sb_ports, 4, cfg.port); cfg.port = sb_ports[(i + dir + 4) % 4]; break;
+    case CFG_IRQ: i = idx_of(sb_irqs, 5, cfg.irq); cfg.irq = sb_irqs[(i + dir + 5) % 5]; break;
+    case CFG_DMA: i = idx_of(sb_dmas, 3, cfg.dma); cfg.dma = sb_dmas[(i + dir + 3) % 3]; break;
+    case CFG_HDMA: i = idx_of(sb_hdmas, 4, cfg.hdma); cfg.hdma = sb_hdmas[(i + dir + 4) % 4]; break;
+    case CFG_MOUSE: cfg.mouse = !cfg.mouse; break;
+    }
+}
+
+const char *cfg_value(int item)
+{
+    static char b[40];
+    switch (item) {
+    case CFG_GFX: return gfx_names[cfg.gfx];
+    case CFG_SOUND: return cfg.sound ? "Sound Blaster" : "Off";
+    case CFG_PORT: sprintf(b, "%Xh", cfg.port); return b;
+    case CFG_IRQ: sprintf(b, "%d", cfg.irq); return b;
+    case CFG_DMA: sprintf(b, "%d", cfg.dma); return b;
+    case CFG_HDMA: if (!cfg.hdma) return "none (8-bit)"; sprintf(b, "%d", cfg.hdma); return b;
+    case CFG_MOUSE: return cfg.mouse ? "Arrow-key cursor" : "Mouse driver";
+    }
+    return "";
+}
+
+const char *cfg_label(int item)
+{
+    static const char *l[] = {"Graphics mode", "Sound", "SB port", "SB IRQ", "SB DMA (8-bit)", "SB high DMA", "Mouse"};
+    return item >= 0 && item < CFG_ITEMS ? l[item] : "";
+}
+
+/* ---------------------------------------------------- text-mode setup ---- */
+static unsigned short scr[80 * 25];
+
+static void tput(int x, int y, const char *s, int attr)
+{
+    for (; *s && x < 80; s++, x++) scr[y * 80 + x] = (unsigned short)((unsigned char)*s | (attr << 8));
+}
+static void tfill(int x, int y, int w, int h, int ch, int attr)
+{
+    int i, j;
+    for (j = y; j < y + h; j++) for (i = x; i < x + w; i++) scr[j * 80 + i] = (unsigned short)(ch | (attr << 8));
+}
+
+int cfg_setup_screen(void)
+{
+    __dpmi_regs r;
+    int sel = 0, n = CFG_ITEMS + 2, i;
+    memset(&r, 0, sizeof r); r.x.ax = 0x0003; __dpmi_int(0x10, &r);
+    memset(&r, 0, sizeof r); r.h.ah = 0x01; r.x.cx = 0x2000; __dpmi_int(0x10, &r);
+    for (;;) {
+        char line[80];
+        tfill(0, 0, 80, 25, 176, 0x19);
+        tfill(0, 0, 80, 1, ' ', 0x70);
+        tput(2, 0, "XMAS 2026 SETUP", 0x70);
+        tput(54, 0, "Dandy Radio Corp  1977", 0x70);
+        tfill(13, 2, 54, n * 2 + 4, ' ', 0x1F);
+        tput(15, 3, "Choose your hardware.  Settings are saved to XMAS.CFG", 0x1E);
+        for (i = 0; i < n; i++) {
+            int y = 5 + i * 2, a = i == sel ? 0x4F : 0x1F;
+            if (i < CFG_ITEMS) {
+                sprintf(line, " %-16s  < %-20s > ", cfg_label(i), cfg_value(i));
+            } else sprintf(line, i == CFG_ITEMS ? " %-44s " : " %-44s ", i == CFG_ITEMS ? "Save and start the demo" : "Quit to DOS");
+            tput(16, y, line, a);
+        }
+        tfill(0, 24, 80, 1, ' ', 0x70);
+        tput(2, 24, "Up/Down select   Left/Right change   Enter accept   Esc quit", 0x70);
+        dosmemput(scr, sizeof scr, 0xB8000);
+        {
+            int k = getkey();
+            if (k == K_Up) sel = (sel + n - 1) % n;
+            else if (k == K_Down) sel = (sel + 1) % n;
+            else if ((k == K_Left || k == K_Right) && sel < CFG_ITEMS) cfg_cycle(sel, k == K_Left ? -1 : 1);
+            else if (k == K_Escape) return 0;
+            else if (k == K_Return) {
+                if (sel < CFG_ITEMS) cfg_cycle(sel, 1);
+                else if (sel == CFG_ITEMS) { cfg_save(); return 1; }
+                else return 0;
+            }
+        }
+    }
+}
