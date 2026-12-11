@@ -84,9 +84,11 @@ Running record of what the program must do, collected from the project brief
   characters); captions carry no personal names. **done**
 
 ## Delivery
-- Everything fits on ONE 1.44 MB floppy (76 KB free): images are LZMA-compressed
-  (own decoder, src/lzma.c), large images are undithered, the window plate is half
-  size, the knobs are one image each, and the EXE is built with -Os.
+- Image quality is not traded for space: images keep full resolution and
+  Floyd-Steinberg dithering. Lossless savings in place: LZMA (own decoder,
+  src/lzma.c), one-image knobs, unused deck parts removed, EXE built with -Os.
+- Floppy: everything except WINDOW.DAT (336 KB) fits, with 122 KB free; the window
+  view is web-only until about 214 KB more is found (e.g. UPX-packed EXEs). **open**
 - Unused window scenes are archived in `assets/source/archive/window_scenes/`.
 - `dist/XMAS2026.IMG`: 1.44 MB FAT12 floppy (not bootable; boot DOS, run XMAS.BAT).
   CWSDPMI paging disabled so it runs without a C: drive. **done**

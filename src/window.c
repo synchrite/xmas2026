@@ -162,18 +162,7 @@ void view_draw(const Rect *clip)
     int i, f, n;
     if (!is_open) return;
     gfx_clip(clip);
-    {   /* background stored at half size: double every pixel */
-        int y, x, y0 = clip->y, y1 = clip->y + clip->h, x0 = clip->x, x1 = clip->x + clip->w;
-        if (x0 < 0) x0 = 0;
-        if (y0 < 0) y0 = 0;
-        if (x1 > SCR_W) x1 = SCR_W;
-        if (y1 > SCR_H) y1 = SCR_H;
-        for (y = y0; y < y1; y++) {
-            const unsigned char *src = plate->pix + (y >> 1) * plate->w;
-            unsigned char *d = back + y * SCR_W;
-            for (x = x0; x < x1; x++) d[x] = src[x >> 1];
-        }
-    }
+    gfx_blit_opaque(plate, 0, 0);
     /* clouds high in the sky */
     for (i = 0; i < 3 && ncloud; i++) {
         const Asset *c = cloud[clouds[i].k];

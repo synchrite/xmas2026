@@ -28,8 +28,7 @@ static const struct { const char *prefix; int frames; } groups[] = {
 };
 static const char *required[] = {
     "room", "logs", "deck", "rack", "c_arrow", "c_hand",
-    "d_meters_off", "d_lamp_off", "d_reelwin_on", "d_reelwin_off", "d_dooropen",
-    "d_door", "d_lever_up", "d_lever_dn", "d_counter",
+    "d_meters_off", "d_lamp_off", "d_dooropen", "d_lever_up", "d_lever_dn",
     "k_eject_up", "k_eject_dn", "k_stop_up", "k_stop_dn", "k_rew_up", "k_rew_dn",
     "k_play_up", "k_play_dn", "k_ffwd_up", "k_ffwd_dn", "k_pause_up", "k_pause_dn",
     "h_tv", "h_tvscreen", "h_deck", "h_rack", "h_fire", "h_window", "h_tree",

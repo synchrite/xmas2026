@@ -308,8 +308,6 @@ def kmeans(samples, k, iters=14, seed=1):
 
 def quantize(img, pal_img, alpha=None, dither=True):
     """Map RGB image to general palette indices 112..255 (0 where transparent)."""
-    if img.size[0] * img.size[1] > 30000:
-        dither = False          # big images: undithered compresses much better
     q = img.convert('RGB').quantize(palette=pal_img,
                                     dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
     idx = np.asarray(q).astype(np.int32) + GEN0
@@ -409,9 +407,7 @@ def main():
 
     deck_parts = []
     for name, arr, key in (('d_meters_off', d_off, 'meters'), ('d_lamp_off', d_off, 'lamp'),
-                           ('d_reelwin_on', d_on, 'reelwin'), ('d_reelwin_off', d_off, 'reelwin'),
-                           ('d_dooropen', d_open, 'dooropen'), ('d_door', d_on, 'door'),
-                           ('d_lever_up', d_on, 'lever'), ('d_counter', d_on, 'counter')):
+                           ('d_dooropen', d_open, 'dooropen'), ('d_lever_up', d_on, 'lever')):
         im, x, y = deck_part(arr, DECK_PARTS[key])
         deck_parts.append((name, im, x, y))
     lev = [p for p in deck_parts if p[0] == 'd_lever_up'][0]
@@ -982,7 +978,6 @@ def atlas_frames(path, row, scale):
 def build_window_dat():
     plate = Image.open(os.path.join(SRC, WIN_PLATE)).convert('RGB').resize((SCREEN_W, SCREEN_H), Image.LANCZOS)
     pa = np.asarray(plate).astype(np.int32)
-    plate_half = plate.resize((SCREEN_W // 2, SCREEN_H // 2), Image.LANCZOS)     # stored half size, drawn 2x
     sets = {
         'wv_scarf': atlas_frames(WIN_ATLAS, 0, 0.36), 'wv_smoke': atlas_frames(WIN_ATLAS, 1, 0.42),
         'wv_cloud': atlas_frames(WIN_ATLAS, 2, 0.62),
@@ -1036,8 +1031,8 @@ def build_window_dat():
     else:
         tile = Image.new('RGB', (16, 16), (120, 60, 25))
     clean = inpaint(pa.astype(np.float32), bars, 600)
-    plate_half = Image.fromarray(np.clip(clean, 0, 255).astype(np.uint8)).resize((SCREEN_W // 2, SCREEN_H // 2), Image.LANCZOS)
-    assets = [Asset('wv_plate', qz(plate_half), 0, 0)]
+    plate_full = Image.fromarray(np.clip(clean, 0, 255).astype(np.uint8))
+    assets = [Asset('wv_plate', qz(plate_full), 0, 0)]
     assets.append(Asset('wv_wood', qz(tile), 0, 0))
     assets.append(Asset('wv_woodh', qz(tile.transpose(Image.ROTATE_90)), 0, 0))
     ta = np.asarray(tile).astype(np.float32)
