@@ -139,6 +139,8 @@ int  music_ended(void);
 const char *music_song_title(void);
 int  music_track(void);
 void music_set_tempo(int bpm);
+void music_talk_script(const char *path);
+void music_talk_service(void);
 double music_tempo_ratio(void);
 void music_play(int on);
 void music_seek(double seconds);
@@ -146,6 +148,12 @@ double music_pos(void);
 double music_length(void);
 void music_render(float *l, float *r, int frames, int rate);
 int  music_playing(void);
+
+/* SBTALKER live voice (talker.c) */
+int  talker_init(const char *exe_dir);
+int  talker_available(void);
+short *talker_say(const char *text, int out_rate, int *len);
+void talker_shutdown(void);
 
 /* speech */
 int  speech_say(const char *phonemes, short **out_samples, int rate);

@@ -120,10 +120,10 @@ void audio_sfx(int which)
 
 void audio_mix(short *out, int frames)
 {
-    static float L[2048], R[2048];
+    static float L[4096], R[4096];
     float bg, tg, gl, gr, vol, pkL = 0, pkR = 0;
     int i, p;
-    if (frames > 2048) frames = 2048;
+    if (frames > 4096) frames = 4096;
     memset(L, 0, frames * sizeof(float));
     memset(R, 0, frames * sizeof(float));
     if (!actl.mute) music_render(L, R, frames, rate);

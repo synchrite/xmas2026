@@ -1,0 +1,117 @@
+# XMAS TALK tape script for the live SBTALKER voice.
+# Sections =A1= .. =A5= are side A, =B1= .. =B5= side B (one section per track).
+# Sentences are split at . ! ? and spoken one at a time. Keep each under 240 characters.
+# Lines starting with # are ignored. Write numbers out in words for the best pronunciation.
+
+=A1=
+Hello. I am the talking computer of the Dandy Radio living room.
+Thank you for putting me in the tape deck. It is very dark in that cassette case.
+Merry Christmas, and welcome to the year twenty twenty six.
+Please make yourself comfortable. The fire is lit, the tree is glowing, and the cat is asleep.
+Please do not wake the cat. She is not a morning person, and it is not morning.
+Tonight I will tell you about Christmas, read you a famous poem, and answer questions that nobody asked.
+Let us begin.
+
+=A2=
+Here are some facts about Christmas. I have checked them twice.
+People have brought evergreen trees and branches indoors in winter for many centuries, as a sign that spring will return.
+The custom of decorating a Christmas tree became popular in Germany, and spread around the world in the eighteen hundreds.
+The first electric Christmas tree lights were shown in eighteen eighty two. Before that, people used real candles on the tree.
+Please do not use real candles on the tree. I am a computer, and even I know that.
+Candy canes are said to have been bent into a hook so they could hang from the branches.
+In many countries, children leave out cookies and milk. In others they leave carrots and hay for the reindeer.
+Reindeer are real animals. They live in the far north, and both the males and the females grow antlers.
+A single snowflake can have more than a hundred tiny ice crystals. No two are quite the same.
+I computed this fact. It took me all afternoon.
+
+=A3=
+Now, a famous Christmas poem from the year eighteen twenty three. It is called A Visit from Saint Nicholas.
+'Twas the night before Christmas, when all through the house, not a creature was stirring, not even a mouse.
+The stockings were hung by the chimney with care, in hopes that St. Nicholas soon would be there.
+The children were nestled all snug in their beds, while visions of sugar-plums danced in their heads.
+And mamma in her kerchief, and I in my cap, had just settled our brains for a long winter's nap.
+When out on the lawn there arose such a clatter, I sprang from the bed to see what was the matter.
+Away to the window I flew like a flash, tore open the shutters and threw up the sash.
+The moon on the breast of the new-fallen snow gave the lustre of mid-day to objects below.
+When, what to my wondering eyes should appear, but a miniature sleigh, and eight tiny reindeer.
+With a little old driver, so lively and quick, I knew in a moment it must be St. Nick.
+More rapid than eagles his coursers they came, and he whistled, and shouted, and called them by name.
+Now, Dasher! now, Dancer! now, Prancer and Vixen! On, Comet! on, Cupid! on, Donder and Blitzen!
+To the top of the porch! to the top of the wall! Now dash away! dash away! dash away all!
+As dry leaves that before the wild hurricane fly, when they meet with an obstacle, mount to the sky.
+So up to the house-top the coursers they flew, with the sleigh full of toys, and St. Nicholas too.
+And then, in a twinkling, I heard on the roof the prancing and pawing of each little hoof.
+As I drew in my head, and was turning around, down the chimney St. Nicholas came with a bound.
+
+=A4=
+He was dressed all in fur, from his head to his foot, and his clothes were all tarnished with ashes and soot.
+A bundle of toys he had flung on his back, and he looked like a peddler just opening his pack.
+His eyes, how they twinkled! his dimples, how merry! His cheeks were like roses, his nose like a cherry!
+His droll little mouth was drawn up like a bow, and the beard of his chin was as white as the snow.
+The stump of a pipe he held tight in his teeth, and the smoke it encircled his head like a wreath.
+He had a broad face and a little round belly, that shook when he laughed, like a bowlful of jelly.
+He was chubby and plump, a right jolly old elf, and I laughed when I saw him, in spite of myself.
+A wink of his eye and a twist of his head soon gave me to know I had nothing to dread.
+He spoke not a word, but went straight to his work, and filled all the stockings; then turned with a jerk.
+And laying his finger aside of his nose, and giving a nod, up the chimney he rose.
+He sprang to his sleigh, to his team gave a whistle, and away they all flew like the down of a thistle.
+But I heard him exclaim, ere he drove out of sight, Happy Christmas to all, and to all a good night.
+That was A Visit from Saint Nicholas. It is more than two hundred years old, and it still rhymes. I am impressed.
+
+=A5=
+Here are some Christmas jokes. I have been told I have a great sense of humor. I told myself.
+What do you call a snowman with a six pack? An abdominal snowman.
+Why did the computer go to the Christmas party? It wanted a byte of fruitcake.
+What do elves learn in school? The elf-abet.
+Why was the cassette tape so calm? It always stayed on the right track.
+What did the tree say to the ornament? Quit hanging around.
+Thank you. I will be here all side.
+Please turn the tape over to hear side B. Or press stop. I will not be offended. I am a computer.
+
+=B1=
+Welcome to side B. This side is about winter evenings, lights, and one very important cat.
+Before electric lights, winter nights were long and dark, and families gathered around the fire.
+Fireplaces were for warmth, for cooking, and for telling stories.
+Today the fire in this room is made of mathematics. Every flame is a number. I find that very cozy.
+The colored lights on the tree turn on and off in patterns. Click the tree to change them.
+The window is full of snow. Click the window and it will snow even harder.
+Do not worry. It is not real snow. You will not need a shovel.
+
+=B2=
+Christmas is celebrated in many ways around the world.
+In some places the gift giver is Saint Nicholas, in others it is Father Christmas, and in others it is an old woman who flies on a broomstick.
+In some countries the big celebration is on Christmas Eve, with a late dinner and church at midnight.
+In others, families go to the beach, because December is the middle of summer.
+Many families make special foods that are only cooked once a year.
+And in many homes, someone always falls asleep on the couch after dinner.
+In this home, that someone is the cat.
+
+=B3=
+Now, a short story. It is called The Cat Who Guarded Christmas.
+Once upon a time, in a warm living room, there lived a tabby cat who loved only three things.
+She loved the fire. She loved the rug in front of the fire. And she loved being left alone on the rug in front of the fire.
+Every December, the family hung cards and photographs on a string above the fireplace.
+The cat watched them carefully, with one eye open. She did not trust them.
+One night, a draft from the chimney blew one card down to the floor. Then another. Then a painting fell with a crash.
+The cat stood up, stretched, and walked over to inspect the mess.
+She picked up a photograph in her mouth and carried it away, very seriously, to a secret place behind the couch.
+When she came back, she was carrying a different picture. It was a photograph of herself, as a tiny kitten, wearing a Santa hat.
+She walked once around the rug, lay down, and put her paw on it.
+Nobody knows where she found it. Nobody dared to ask.
+And if you try to put it back on the wall, she will simply go back to sleep, and wait for next year.
+The end.
+
+=B4=
+A few words about winter safety, from your friendly computer.
+Never leave a fire unattended. If you leave the room, the fire should leave too.
+Keep your tree watered. A thirsty tree is a crispy tree.
+Unplug the lights before you go to bed. They need their rest, just like you.
+If you build a snowman, give him a scarf. He cannot feel the cold, but it is polite.
+And if you play video games all night, remember to blink. I do not blink. That is why I am a computer.
+
+=B5=
+This is the end of the Christmas talk tape.
+Thank you for listening to a talking computer on a winter night.
+From all of us here in the Dandy Radio living room, the fire, the tree, the snowman, the Santa, and the cat, who is asleep, merry Christmas.
+Happy holidays, peace on earth, and a happy new year.
+Goodbye. Please rewind the tape when you are done. It is the polite thing to do.

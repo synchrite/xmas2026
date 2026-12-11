@@ -96,9 +96,12 @@ def main():
     exe = open(os.path.join(DIST, 'XMAS.EXE'), 'rb').read()
     dat = open(os.path.join(DIST, 'XMAS.DAT'), 'rb').read()
     files = [('XMAS.EXE', exe), ('XMAS.DAT', dat), ('XMAS.BAT', BAT), ('README.TXT', README.replace(b'\n', b'\r\n'))]
-    ctm = os.path.join(DIST, 'CTMOUSE.EXE')
-    if os.path.exists(ctm):
-        files.append(('CTMOUSE.EXE', open(ctm, 'rb').read()))
+    extras = []
+    for nm in ('XMASTALK.TXT', 'XMASCAP.DRV', 'SBTALKER.EXE', 'REMOVE.EXE', 'CTMOUSE.EXE'):
+        fp = os.path.join(DIST, nm)
+        if os.path.exists(fp):
+            extras.append((nm, open(fp, 'rb').read()))
+    files += extras
     img, free = fat12_image(files)
     open(os.path.join(DIST, 'XMAS2026.IMG'), 'wb').write(img)
     print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk)' % free)
@@ -141,6 +144,8 @@ XMAS.EXE
         z.writestr('XMAS.EXE', exe)
         z.writestr('XMAS.DAT', dat)
         z.writestr('XMAS.CFG', cfg)
+        for nm, data in extras:
+            z.writestr(nm, data)
     shutil.copy(os.path.join(DIST, 'XMAS2026.IMG'), os.path.join(DOCS, 'XMAS2026.IMG'))
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))

@@ -4,3 +4,4 @@ assets/build/
 capture/
 CWSDPMI.SWP
 __pycache__/
+build/hold/

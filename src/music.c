@@ -294,7 +294,7 @@ static int rate_hz = 22050;
 static long sample_in_tick = 0;
 static int tick = 0;
 static float tick_len[4];                 /* samples per 16th within a beat (swing) */
-static int loop_count = 0, talk_cur = -1;
+static int loop_count = 0, talk_cur = -1, talk_live = 0;
 static unsigned noise_seed = 12345;
 
 static float noise(void) { noise_seed = noise_seed * 1103515245u + 12345u; return ((noise_seed >> 9) & 0xFFFF) / 32768.0f - 1; }
@@ -351,12 +351,13 @@ static void note_on(int ins, int note, int len_ticks, float vel, float pan)
     }
 }
 
-static void voice_pcm(const short *pcm, int len)
+static Voice *voice_pcm(const short *pcm, int len)
 {
     Voice *x = alloc_voice();
     memset(x, 0, sizeof *x);
     x->active = 1; x->ins = -1; x->pcm = pcm; x->pcm_len = len; x->vel = 0.9f; x->pan = 0.5f;
     x->off_tick = 1 << 30;
+    return x;
 }
 
 static float voice_sample(Voice *x)
@@ -590,7 +591,7 @@ static void on_tick(int tk)
         break;
     case ST_TALK:
         if (chord_start) for (i = 0; i < 3; i++) note_on(I_PAD, ctone(c, i, 48), c->len, 0.6f, 0.3f + 0.2f * i);
-        if (t == 2 && loop_count == 0 && talk_cur >= 0 && seg_pcm[talk_cur]) voice_pcm(seg_pcm[talk_cur], seg_len[talk_cur]);
+        if (!talk_live && t == 2 && loop_count == 0 && talk_cur >= 0 && seg_pcm[talk_cur]) voice_pcm(seg_pcm[talk_cur], seg_len[talk_cur]);
         break;
     }
 }
@@ -632,13 +633,88 @@ static void talk_build(int k)
     (void)n;
 }
 
+static int in_gap_flag(void);
+/* ---- live SBTALKER script ---- */
+#define MAXSENT 64
+static char *talk_script = NULL;
+static char *talk_sent[10][MAXSENT];
+static int talk_nsent[10];
+static int talk_idx = 0, talk_done = 0;
+static double talk_next = 0;
+static short *talk_pcm[2];
+static int talk_buf = 0;
+static Voice *talk_voice = NULL;
+
+void music_talk_script(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    long n;
+    char *p, *line;
+    int sec = -1;
+    if (!f) return;
+    fseek(f, 0, SEEK_END); n = ftell(f); fseek(f, 0, SEEK_SET);
+    talk_script = malloc(n + 2);
+    fread(talk_script, 1, n, f); talk_script[n] = 0;
+    fclose(f);
+    for (p = talk_script; *p; ) {
+        line = p;
+        while (*p && *p != '\n') p++;
+        if (*p) *p++ = 0;
+        if (line[0] && line[strlen(line) - 1] == '\r') line[strlen(line) - 1] = 0;
+        if (line[0] == '#' || !line[0]) continue;
+        if (line[0] == '=' && (line[1] == 'A' || line[1] == 'B')) { sec = (line[1] - 'A') * 5 + line[2] - '1'; continue; }
+        if (sec < 0 || sec > 9) continue;
+        /* split into sentences */
+        while (*line) {
+            char *e = line;
+            while (*e == ' ') e++;
+            line = e;
+            while (*e && !((*e == '.' || *e == '!' || *e == '?') && (e[1] == ' ' || !e[1]))) e++;
+            if (*e) { e++; if (*e) *e++ = 0; }
+            if (*line && talk_nsent[sec] < MAXSENT) talk_sent[sec][talk_nsent[sec]++] = line;
+            line = e;
+        }
+    }
+}
+
+static double talk_estimate(int k)
+{
+    int i; double d = 2;
+    for (i = 0; i < talk_nsent[k]; i++) d += strlen(talk_sent[k][i]) * 0.066 + 0.5;
+    return d;
+}
+
+/* called from the main loop: speak the next sentence when the last one is done */
+void music_talk_service(void)
+{
+    double now;
+    if (!talk_live || !playing || in_gap_flag() || talk_done) return;
+    now = tick / 4.0;
+    if (talk_voice && talk_voice->active && talk_voice->pcm == talk_pcm[talk_buf]) return;
+    if (now < talk_next) return;
+    if (talk_idx >= talk_nsent[talk_cur]) { talk_done = 1; return; }
+    {
+        int len = 0;
+        short *pcm = talker_say(talk_sent[talk_cur][talk_idx++], rate_hz, &len);
+        talk_buf ^= 1;
+        free(talk_pcm[talk_buf]);
+        talk_pcm[talk_buf] = pcm;
+        if (pcm && len) { talk_voice = voice_pcm(pcm, len); talk_next = now + (double)len / rate_hz + 0.45; }
+        else talk_next = now + 0.3;
+    }
+}
+
 /* parse one playlist entry into mel/chd and set up the current song */
 static void load_entry(const Entry *e)
 {
     int i, sum = 0;
     const char *melody, *chords = NULL;
     int key = 0, minor = 0, bar8 = 8;
-    if (e->tune >= 200) {
+    talk_live = 0; talk_done = 0; talk_voice = NULL;
+    if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
+        talk_cur = e->tune - 200; talk_live = 1; talk_idx = 0; talk_next = 1.0;
+        melody = "R:16"; chords = "C:16 Am:16 F:16 G:16";
+    } else if (e->tune >= 200) {
         static char rbuf[32];
         talk_cur = e->tune - 200;
         talk_build(talk_cur);
@@ -657,6 +733,7 @@ static void load_entry(const Entry *e)
     parse_song(&cur_song);
     if (!chords) harmonize(key, minor, bar8);
     if (e->tune >= 200) { song_ticks = chd[nchd - 1].start + chd[nchd - 1].len; }
+    if (talk_live) song_ticks = 128;
     for (i = 0; i < nmel; i++) sum += mel[i].note;
     (void)sum;
     compute_tick_len();
@@ -674,7 +751,13 @@ static void build_side(int tp, int side)
         const char *mel_s;
         memset(e, 0, sizeof *e);
         e->tune = tune;
-        if (tune >= 200) {
+        if (tune >= 200 && talker_available() && talk_nsent[tune - 200]) {
+            e->bpm = 60; e->transpose = 0;
+            one = talk_estimate(tune - 200);
+            e->reps = 1000;                 /* the pad loops until the last sentence ends */
+            e->start = t; e->dur = one; t += one + GAP; nent++;
+            continue;
+        } else if (tune >= 200) {
             e->bpm = 60; e->reps = 1; e->transpose = 0;
             talk_build(tune - 200);
             one = ((int)((double)seg_len[tune - 200] / rate_hz * 2) + 3) / 16 * 16 + 16;   /* eighths */
@@ -725,6 +808,8 @@ static void build_side(int tp, int side)
     }
     side_len = t;
 }
+
+static int in_gap_flag(void) { return in_gap; }
 
 static void start_entry(int i)
 {
@@ -788,6 +873,11 @@ void music_seek(double sec)
         double beats = (sec - ent_[i].start) * ent_[i].bpm / 60.0;
         tick = (int)(beats * 4);
         loop_count = tick / song_ticks;
+        if (talk_live) {   /* jump to the matching sentence */
+            talk_idx = (int)((sec - ent_[i].start) / ent_[i].dur * talk_nsent[talk_cur]);
+            if (talk_idx >= talk_nsent[talk_cur]) talk_idx = talk_nsent[talk_cur] - 1;
+            talk_next = tick / 4.0;
+        }
     }
 }
 
@@ -805,6 +895,15 @@ void music_render(float *L, float *R, int frames, int rate)
                     else { ended = 1; playing = 0; }
                 }
             } else {
+                if (talk_live && talk_done && !(talk_voice && talk_voice->active)) {
+                    /* the spoken track is over: its real length replaces the estimate */
+                    int k2; double t2;
+                    ent_[cur_ent].dur = tick / 4.0;
+                    for (t2 = ent_[0].start, k2 = 0; k2 < nent; k2++) { ent_[k2].start = t2; t2 += ent_[k2].dur + GAP; }
+                    side_len = t2;
+                    talk_live = 0;
+                    tick = song_ticks * ent_[cur_ent].reps;
+                }
                 if (sample_in_tick <= 0) {
                     if (tick >= song_ticks * ent_[cur_ent].reps) {
                         int k2;

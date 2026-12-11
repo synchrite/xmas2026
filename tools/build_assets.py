@@ -492,15 +492,10 @@ def main():
     for name, (cx, cy, r) in KNOBS.items():
         box = (cx - r, cy - r, cx + r, cy + r)
         base = Image.fromarray(d_on.astype(np.uint8)).crop(box)
-        for f in range(16):
-            ang = -135 + 270 * f / 15
-            fr = rotate_knob(base, ang, r * 0.80)
-            w = int(round(2 * r * DSCALE))
-            fr = fr.resize((w, w), Image.LANCZOS)
-            x, y = dpt(box[0], box[1])
-            knobs.append((f'n_{name}_{f:02d}', fr, x, y))
+        w = int(round(2 * r * DSCALE))
         x, y = dpt(box[0], box[1])
-        hot.append((f'n_{name}', (x, y, int(round(2 * r * DSCALE)), int(round(2 * r * DSCALE)))))
+        knobs.append((f'n_{name}', base.resize((w, w), Image.LANCZOS), x, y))   # pointer drawn at runtime
+        hot.append((f'nk_{name}', (x, y, w, w)))
 
     # reels from the copper hub sheet
     reel_sheet = src('Twin copper cassette reel hubs.png').convert('RGBA')
@@ -947,7 +942,7 @@ def validate(assets, hot):
         h, w = a.img.shape
         assert w > 0 and h > 0, a.name
         assert 0 <= a.px <= w and 0 <= a.py <= h, 'pivot outside ' + a.name
-        if a.name.startswith(('n_', 'r_', 'g_', 't_', 'k_')):
+        if a.name.startswith(('r_', 'g_', 't_', 'k_')):
             g = a.name.rsplit('_', 1)[0] if not a.name.startswith('k_') else 'k_'
             groups.setdefault(g, set()).add((w, h) if not a.name.startswith(('k_', 't_')) else (0, 0))
     for g, dims in groups.items():

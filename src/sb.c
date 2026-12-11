@@ -11,7 +11,7 @@
 #include "xmas.h"
 
 #define RATE 22050
-#define FRAMES 1024                 /* frames per half buffer (~46 ms) */
+#define FRAMES 2048                 /* frames per half buffer (~93 ms): rides over speech synthesis */
 
 static int sb_base = 0x220, sb_irq = 7, sb_dma8 = 1, sb_dma16 = 5;
 static int bits16 = 0, stereo = 1, ok = 0, dspver = 0;

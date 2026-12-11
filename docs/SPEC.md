@@ -107,11 +107,17 @@ Running record of what the program must do, collected from the project brief
 - Check existing assets first; new or changed art is produced with Codex CLI and
   listed in `docs/ART_REQUESTS.md`. **ongoing**
 
-## Open decision: Dr. Sbaitso
-SBTALKER (Creative's text-to-speech TSR) can be called from the program
-(INT 2Fh, AX=FBFBh, function pointer at +4, text buffer at +20h). Options:
-1. Record his voice offline in DOSBox and ship it in a second data file
-   (`XMASTALK.DAT`, too big for the boot floppy for whole stories).
-2. Ship SBTALKER and call it live (small, but Creative's driver, speaking
-   blocks the animation, and the music pauses).
-3. Our own Sbaitso-style voice reading the stories (fits, original voice).
+## XMAS TALK voice (live SBTALKER)
+- Creative's SBTALKER (First Byte SmoothTalker) from the user's Dr. Sbaitso disk is
+  loaded at start with our own output driver `XMASCAP.DRV` (tools/xmascap), which
+  captures every speech sample into a DOS buffer instead of playing it. Our engine
+  calls SBTALKER (INT 2Fh FBFBh, AL=7 speak) one sentence at a time and mixes the
+  8.5 kHz voice through the deck, so tone controls, VU meters and music all work.
+  **done**
+- Script: `assets/source/talk/xmastalk.txt` → `XMASTALK.TXT` (10 tracks: greetings,
+  facts, A Visit from St. Nicholas (1823, public domain) in full, jokes, an original
+  story about the cat, closing). **done**
+- Without SBTALKER.EXE the tape falls back to our own formant voice. **done**
+- Distribution: SBTALKER.EXE/REMOVE.EXE are Creative's files and are NOT in the public
+  repo/Pages packages until the owner decides; local `dist/` includes them. **open**
+- A second public-domain story (e.g. The Gift of the Magi, 1905) to add. **todo**

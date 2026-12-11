@@ -25,7 +25,7 @@ static int drag = -1, drag_y0, drag_x0, drag_v0, drag_moved;
 
 static const Asset *a_deck, *a_meters_off, *a_lamp_off, *a_open, *a_lev_up, *a_lev_dn;
 static const Asset *a_doorwin, *a_cass_on, *a_cass_off, *a_bayview, *a_wlabel[NUM_TAPES];
-static const Asset *a_key[NKEYS][2], *a_knob[NKNOBS][16], *a_reel[8], *a_dig[10][2], *a_label[NUM_TAPES];
+static const Asset *a_key[NKEYS][2], *a_knob[NKNOBS], *a_reel[8], *a_dig[10][2], *a_label[NUM_TAPES];
 static Rect r_panel, r_key[NKEYS], r_knob[NKNOBS], r_reel[2], r_dig[3], r_door, r_open, r_lever, r_vu[2], r_caption;
 static Rect r_window, r_label;
 
@@ -51,8 +51,8 @@ void deck_init(void)
         sprintf(nm, "k_%s", key_names[i]); r_key[i] = dat_hot(nm);
     }
     for (i = 0; i < NKNOBS; i++) {
-        for (f = 0; f < 16; f++) { sprintf(nm, "n_%s_%02d", knob_names[i], f); a_knob[i][f] = dat_get(nm); }
-        sprintf(nm, "n_%s", knob_names[i]); r_knob[i] = dat_hot(nm);
+        sprintf(nm, "n_%s", knob_names[i]); a_knob[i] = dat_get(nm);
+        sprintf(nm, "nk_%s", knob_names[i]); r_knob[i] = dat_hot(nm);
     }
     for (f = 0; f < 8; f++) { sprintf(nm, "r_%d", f); a_reel[f] = dat_get(nm); }
     for (f = 0; f < 10; f++) {
@@ -334,8 +334,17 @@ void deck_draw(const Rect *clip)
         gfx_blit_opaque(k, k->x, k->y);
     }
     for (i = 0; i < NKNOBS; i++) {
-        const Asset *k = a_knob[i][knob[i]];
+        /* knob cap with its pointer at -135..+135 degrees */
+        const Asset *k = a_knob[i];
+        float ang = (-135.0f + 270.0f * knob[i] / 15.0f) * 3.14159f / 180.0f;
+        float cx = k->x + k->w / 2.0f, cy = k->y + k->h / 2.0f, rr = k->w * 0.36f;
+        float sa = sinf(ang), ca = -cosf(ang);
+        int t;
         gfx_blit(k, k->x, k->y);
+        for (t = 0; t < (k->w > 40 ? 3 : 2); t++) {
+            gfx_line((int)(cx + sa * rr * 0.4f) + t, (int)(cy + ca * rr * 0.4f), (int)(cx + sa * rr) + t, (int)(cy + ca * rr), PAL_NEEDLE);
+        }
+        gfx_line((int)(cx + sa * rr * 0.4f) - 1, (int)(cy + ca * rr * 0.4f) - 1, (int)(cx + sa * rr) - 1, (int)(cy + ca * rr) - 1, PAL_LGRAY);
     }
     {
         double c = tpos * COUNT_RATE;

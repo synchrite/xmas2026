@@ -145,6 +145,17 @@ int main(int argc, char **argv)
         if (!s) s = strrchr(exe_dir, '/');
         if (s) s[1] = 0; else exe_dir[0] = 0;
     }
+    for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/talktest")) {
+        int n = 0; double t1, t2; short *pcm;
+        printf("talker_init: %d\n", talker_init(exe_dir));
+        t1 = now_seconds();
+        pcm = talker_say("Merry Christmas twenty twenty six, from the Dandy Radio living room.", 22050, &n);
+        t2 = now_seconds();
+        printf("samples at 22050: %d (%.2f s of audio) in %.2f s\n", n, n / 22050.0, t2 - t1);
+        free(pcm);
+        talker_shutdown();
+        return 0;
+    }
     cfg_set_path(argv[0]);
     have_cfg = cfg_load();
     if ((!have_cfg && !demo_on) || force_setup) {
@@ -168,6 +179,12 @@ int main(int argc, char **argv)
     srand((unsigned)time(NULL));
     printf("XMAS 2026 - loading...\n");
     dat_load(dat);
+    {   /* live voice for the XMAS TALK tape (SBTALKER + our capture driver), loaded in text mode */
+        char p[300];
+        exe_file(p, "XMASTALK.TXT");
+        music_talk_script(p);
+        if (talker_init(exe_dir)) printf("SBTALKER voice ready.\n");
+    }
     if (!sb_init() && cfg.sound) printf("Sound Blaster not found at %Xh - running silent.\n", cfg.port);
 
     vid_init(cfg.gfx);
@@ -275,7 +292,7 @@ int main(int argc, char **argv)
             else { if (was) menu_open(); menu_status("Could not save the screenshot"); }
             break; }
         case MENU_RESET:
-            kb_shutdown(); sb_shutdown(); vid_shutdown();
+            kb_shutdown(); sb_shutdown(); vid_shutdown(); talker_shutdown();
             execv(argv[0], argv);
             return 1;
         case MENU_QUIT: menu_close(); quit_at = t; break;
@@ -296,11 +313,13 @@ int main(int argc, char **argv)
         }
         frame(t);
         sb_update();
+        music_talk_service();
     }
     for (i = 0; i < 3; i++) sb_update();
     kb_shutdown();
     sb_shutdown();
     vid_shutdown();
+    talker_shutdown();
     if (ctmouse_loaded) { char p[300]; exe_file(p, "CTMOUSE.EXE"); spawnl(P_WAIT, p, p, "/U", NULL); }
     printf("\n   * * *  MERRY CHRISTMAS 2026  * * *\n\n"
            "   Greetings from the Dandy Radio Corp living room.\n"
