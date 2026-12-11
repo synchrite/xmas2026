@@ -7,6 +7,7 @@
  * function AL=7 speaks it. XMASCAP.DRV appends every sample to the buffer
  * whose address we put in interrupt vector 6Eh (word count, then bytes). */
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -18,6 +19,41 @@
 #include "xmas.h"
 
 #define TALK_RATE 8475          /* SmoothTalker output rate through the SB driver */
+#define STRETCH 1.22            /* speak this much slower, same pitch (WSOLA) */
+
+/* WSOLA time stretch: overlap-add Hann-windowed slices, each aligned to the
+ * waveform so the pitch and the robot timbre are kept */
+static float *wsola(const float *x, int n, float alpha, int *outn)
+{
+    const int W = 256, Hs = W / 2, D = 40;
+    float Ha = Hs / alpha, *y, *win;
+    int frames = (int)((n - W) / Ha), k, i, prev = 0, len = frames * Hs + W;
+    if (frames < 2) { y = malloc(n * sizeof(float)); memcpy(y, x, n * sizeof(float)); *outn = n; return y; }
+    y = calloc(len, sizeof(float));
+    win = malloc(W * sizeof(float));
+    for (i = 0; i < W; i++) win[i] = 0.5f - 0.5f * cosf(6.2831853f * i / W);
+    for (k = 0; k < frames; k++) {
+        int ideal = (int)(k * Ha), best = ideal, d;
+        if (k > 0) {
+            float bestc = -1e30f;
+            int nat = prev + Hs;                     /* natural continuation of the last slice */
+            for (d = -D; d <= D; d++) {
+                int c0 = ideal + d;
+                float c = 0;
+                if (c0 < 0 || c0 + W > n || nat + W > n) continue;
+                for (i = 0; i < W; i += 2) c += x[c0 + i] * x[nat + i];
+                if (c > bestc) { bestc = c; best = c0; }
+            }
+        }
+        if (best < 0) best = 0;
+        if (best + W > n) best = n - W;
+        for (i = 0; i < W; i++) y[k * Hs + i] += x[best + i] * win[i];
+        prev = best;
+    }
+    free(win);
+    *outn = len;
+    return y;
+}
 
 static int loaded = 0, ok = 0, buf_sel = 0, buf_seg = 0;
 static unsigned short blk_seg, blk_off, fn_seg, fn_off;
@@ -90,18 +126,40 @@ short *talker_say(const char *text, int out_rate, int *len)
     if (count <= 0) return NULL;
     raw = malloc(count);
     dosmemget(buf_seg * 16 + 2, count, raw);
-    outn = (int)((long long)count * out_rate / TALK_RATE);
-    out = malloc(outn * sizeof(short));
-    for (i = 0; i < outn; i++) {
-        double p = (double)i * TALK_RATE / out_rate;
-        int k = (int)p;
-        double f = p - k;
-        int a = raw[k < count ? k : count - 1], b = raw[k + 1 < count ? k + 1 : count - 1];
-        out[i] = (short)(((a + (b - a) * f) - 128) * 200);
+    {
+        float *fx = malloc(count * sizeof(float)), *st;
+        int sn;
+        for (i = 0; i < count; i++) fx[i] = raw[i] - 128.0f;
+        st = wsola(fx, count, STRETCH, &sn);
+        free(fx);
+        outn = (int)((long long)sn * out_rate / TALK_RATE);
+        out = malloc(outn * sizeof(short));
+        for (i = 0; i < outn; i++) {
+            double p = (double)i * TALK_RATE / out_rate;
+            int k = (int)p;
+            float f = (float)(p - k);
+            float a = st[k < sn ? k : sn - 1], b = st[k + 1 < sn ? k + 1 : sn - 1];
+            float v = (a + (b - a) * f) * 200;
+            out[i] = (short)(v > 32000 ? 32000 : v < -32000 ? -32000 : v);
+        }
+        free(st);
     }
     free(raw);
     *len = outn;
     return out;
+}
+
+/* voice settings block at +200h: gender, tone, volume, pitch, speed (words); AL=2 applies */
+void talker_params(int *v, int set)
+{
+    int i;
+    __dpmi_regs r;
+    if (!ok) return;
+    if (!set) { for (i = 0; i < 5; i++) v[i] = _farpeekw(_dos_ds, blk_seg * 16 + blk_off + 0x200 + i * 2); return; }
+    for (i = 0; i < 5; i++) _farpokew(_dos_ds, blk_seg * 16 + blk_off + 0x200 + i * 2, (unsigned short)v[i]);
+    memset(&r, 0, sizeof r);
+    r.h.al = 2; r.x.cs = fn_seg; r.x.ip = fn_off; r.x.ds = blk_seg; r.x.es = blk_seg;
+    __dpmi_simulate_real_mode_procedure_retf(&r);
 }
 
 void talker_shutdown(void)

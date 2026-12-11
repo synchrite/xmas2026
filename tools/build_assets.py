@@ -436,13 +436,7 @@ def main():
     da_[wy0 - 3:wy1 + 3, wx0 - 3:wx1 + 3] = 18                        # black gasket
     door_alpha_full = np.full(da_.shape[:2], 255, np.uint8)
     door_alpha_full[wy0:wy1, wx0:wx1] = 0
-    # faint glass reflection: two diagonal dithered streaks across the window
-    for yy_ in range(wy0, wy1):
-        for xx_ in range(wx0, wx1):
-            d_ = (xx_ - wx0) + (yy_ - wy0) * 1.3
-            if (40 < d_ < 58 or 70 < d_ < 76) and (xx_ + yy_) % 3 == 0:
-                door_alpha_full[yy_, xx_] = 255
-                da_[yy_, xx_] = (225, 222, 214)
+
     door_im = Image.fromarray(np.clip(da_, 0, 255).astype(np.uint8)).resize(
         (int(round((door_box[2] - door_box[0]) * DSCALE)), int(round((door_box[3] - door_box[1]) * DSCALE))), Image.LANCZOS)
     door_alpha = np.asarray(Image.fromarray(door_alpha_full).resize(door_im.size, Image.NEAREST))
@@ -631,6 +625,13 @@ def main():
     reg_l, reg_e = lit_small[cy0:cy1, cx0:cx1], emp[cy0:cy1, cx0:cx1]
     rug_top = s(872) - cy0
     m_reg = cat_mask_full[cy0:cy1, cx0:cx1]
+    # clean edge: shrink the outline a pixel and drop orange carpet pixels near it
+    lit_reg = np.asarray(Image.fromarray(ROOM_LIT_ARR.astype(np.uint8)).resize((SCREEN_W, SCREEN_H), Image.LANCZOS)).astype(np.int32)[cy0:cy1, cx0:cx1]
+    core = np.asarray(Image.fromarray((m_reg * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3))) > 128
+    deep = np.asarray(Image.fromarray((m_reg * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(9))) > 128
+    carpet = (lit_reg[..., 0] > 150) & (lit_reg[..., 0] - lit_reg[..., 2] > 95) & (lit_reg[..., 1] > 70)
+    m_reg = core & ~(carpet & ~deep)
+    m_reg = np.asarray(Image.fromarray((m_reg * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3))) > 128
     patch = reg_e.copy()
     for band in (slice(0, max(1, rug_top)), slice(max(1, rug_top), reg_l.shape[0])):
         ok = ~m_reg[band]
@@ -641,16 +642,17 @@ def main():
     # the base room has no cat, so the patch under her is simply the room itself
     patch = room_arr[cy0:cy1, cx0:cx1]
     assets.append(Asset('cat_bg', quantize(Image.fromarray(patch.astype(np.uint8)), pal_img), cx0, cy0))
-    cat_rgba = np.dstack([reg_l, m_reg * 255]).astype(np.uint8)
-    cim = Image.fromarray(cat_rgba, 'RGBA')
+    # breathing frames: quantize the cat ONCE, then stretch the indexed image by
+    # repeating rows, so every pixel keeps its colour and the dither never sparkles
+    cat_idx = quantize(Image.fromarray(reg_l.astype(np.uint8)), pal_img, (m_reg * 255).astype(np.uint8))
     ch_, cw_ = m_reg.shape
-    for f, k in enumerate((0.0, 0.016, 0.032, 0.016)):
-        nh = int(round(ch_ * (1 + k)))
-        fr = cim.resize((cw_, nh), Image.LANCZOS)
-        canvas = Image.new('RGBA', (cw_, ch_ + 3), (0, 0, 0, 0))
-        canvas.paste(fr, (0, ch_ + 3 - nh), fr)
-        a = np.asarray(canvas.split()[-1])
-        assets.append(Asset(f'cat_{f}', quantize(canvas.convert('RGB'), pal_img, a), cx0, cy0 - 3))
+    seam = int(ch_ * 0.55)            # her back rises by one pixel above this line
+    for f, lift in enumerate((0, 0, 1, 1)):
+        frame = np.zeros((ch_ + 3, cw_), np.uint8)
+        frame[3:] = cat_idx
+        if lift:
+            frame[3 - lift:3 + seam - lift] = cat_idx[:seam]     # upper body one row higher
+        assets.append(Asset(f'cat_{f}', frame, cx0, cy0 - 3))
     hot.append(('cat_box', (cx0, cy0, cw_, ch_)))
     for i, (ex, ey) in enumerate(CAT_EYES):
         hot.append((f'cat_eye{i}', (s(ex) - 3, s(ey) - 2, 7, 4)))
@@ -924,10 +926,9 @@ def main():
             db = DECK_PARTS['door']
             part = im.crop(db).resize(door_im.size, Image.LANCZOS)
             al = np.asarray(part.split()[-1])
-            for a_ in assets:
-                if a_.name == 'd_doorwin':
-                    a_.img = quantize(part.convert('RGB'), pal_img, al)
-            print('deck art: door_window_closed.png')
+            # the painted door does not line up exactly with the deck render, so the door is
+            # still cut from the original render; only its window opening is taken from it
+            print('deck art: door_window_closed.png (window size only)')
 
     eye = build_window_dat()
     al_ = np.asarray(eye.split()[-1])

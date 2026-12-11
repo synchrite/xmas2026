@@ -31,8 +31,11 @@ Running record of what the program must do, collected from the project brief
   bundled; needs download + licence/source notice**
 
 ## The room
-- Fixed 1980s living room at night; only the fire, tree and TV light it (palette
-  lighting per index). **done**
+- Fixed 1980s living room at night; only the fire, tree and TV light it. Lighting
+  moves the whole scene palette evenly (warm fire pulse, faint TV/tree tint) and holds
+  steady while a close-up is open; per-colour lighting made dithered dots flicker. **done**
+- No sparkle: multi-frame sprites (the cat's breathing) are quantized once and
+  animated in index space, so dithering never changes between frames. **done**
 - Base image is the empty room render, relit to match the firelit render; cat, rack
   and stereo are layered on top. **done**
 - Fireplace: static logs and embers, procedural flames (slowed down). **done**
@@ -139,6 +142,14 @@ Running record of what the program must do, collected from the project brief
   facts, A Visit from St. Nicholas (1823, public domain) in full, jokes, an original
   story about the cat, closing). **done**
 - Without SBTALKER.EXE the tape falls back to our own formant voice. **done**
+- He interrupts himself with dad jokes, even mid-poem and mid-story (script lines
+  starting with `~`). **done**
+- Speaks about 20% slower than SBTALKER's default: the captured voice is time-
+  stretched (WSOLA) so pitch and timbre stay the same (SBTALKER ignores its speed
+  setting for English text). **done**
+- While the tape plays, a beige "DANDY PC" CRT appears top right: each sentence
+  types out word by word in time with the voice (current word brightest, asides in
+  amber) and the phosphor and its halo glow with the voice's loudness. **done**
 - Distribution: SBTALKER.EXE/REMOVE.EXE (Creative's files, from the owner's Dr. Sbaitso
   disk) ship on the floppy image and in the web bundle, at the owner's decision. **done**
 - A second public-domain story (e.g. The Gift of the Magi, 1905) to add. **todo**

@@ -79,6 +79,7 @@ static void compose(const Rect *r)
     if (view_is_open()) { view_draw(r); menu_draw(r); if (rect_overlap(r, &cr)) { gfx_clip(r); gfx_blit(cursor, cr.x, cr.y); } return; }
     room_draw(r);
     deck_draw(r);
+    crt_draw(r);
     rack_draw(r);
     games_draw(r);
     menu_draw(r);
@@ -158,6 +159,17 @@ int main(int argc, char **argv)
         t2 = now_seconds();
         printf("samples at 22050: %d (%.2f s of audio) in %.2f s\n", n, n / 22050.0, t2 - t1);
         free(pcm);
+        {
+            int v[5], k, sp;
+            talker_params(v, 0);
+            printf("params: %d %d %d %d %d\n", v[0], v[1], v[2], v[3], v[4]);
+            for (sp = 1; sp <= 9; sp += 4) {
+                int w[5]; for (k = 0; k < 5; k++) w[k] = v[k];
+                w[0] = 0; w[1] = 0; w[2] = 5; w[3] = 5; w[4] = sp; talker_params(w, 1);
+                pcm = talker_say("Merry Christmas twenty twenty six, from the Dandy Radio living room.", 22050, &n);
+                printf("speed %d: %.2f s\n", sp, n / 22050.0); free(pcm);
+            }
+        }
         talker_shutdown();
         return 0;
     }
@@ -286,6 +298,7 @@ int main(int argc, char **argv)
         rack_update(t, dt);
         games_update(dt);
         view_update(t, dt);
+        crt_update();
         sb_update();
 
         switch (menu_take_action()) {

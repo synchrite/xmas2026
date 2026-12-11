@@ -650,6 +650,7 @@ void room_palette(unsigned char *pal, double t)
     memcpy(pal, dat_palette, 768);
 
     tv_palette(t);
+    crt_palette(pal);
     if (games_is_open()) games_palette(tvpal);
     if (view_is_open()) {
         view_palette(pal);
@@ -672,15 +673,23 @@ void room_palette(unsigned char *pal, double t)
         float k = 0.75f + 0.25f * sinf((float)t * (2.0f + i * 0.37f) + i) + stoke * 0.2f;
         p[0] = clamp8(p[0] * k); p[1] = clamp8(p[1] * k); p[2] = clamp8(p[2] * k);
     }
-    for (i = PAL_GEN0; i < 256; i++) {
-        unsigned char *p = pal + i * 3;
-        float wf = dat_lite[i][0] / 255.0f, wt = dat_lite[i][1] / 255.0f;
-        float wv = dat_lite[i][2] / 255.0f, ww = dat_lite[i][3] / 255.0f;
-        float m = 1 + wf * 0.5f * (fl - 0.6f) + ww * 0.9f * (glowv - 0.85f);
-        float r = p[0] * m * (1 + wf * 0.06f * (fl - 0.5f)) + wv * tv_level * tv_col[0] * 0.12f + wt * tree_col[0] * 0.12f;
-        float gg = p[1] * m + wv * tv_level * tv_col[1] * 0.12f + wt * tree_col[1] * 0.12f;
-        float b = p[2] * m * (1 - wf * 0.05f * (fl - 0.5f)) + wv * tv_level * tv_col[2] * 0.12f + wt * tree_col[2] * 0.12f;
-        p[0] = clamp8(r); p[1] = clamp8(gg); p[2] = clamp8(b);
+    {
+        /* lighting moves the whole scene palette evenly: a gentle warm firelight
+         * pulse plus a faint TV / tree tint. Per-colour lighting made scattered
+         * dithered dots flicker on every image, so it is not used. */
+        int steady = deck_is_open() || rack_is_open() || games_is_open() || menu_is_open();
+        float m = steady ? 1.0f : 1.0f + 0.05f * (fl - 0.6f);
+        float warm = steady ? 0 : 0.03f * (fl - 0.5f);
+        float tr = steady ? 0 : (tv_level * tv_col[0] + tree_col[0]) * 0.012f;
+        float tg = steady ? 0 : (tv_level * tv_col[1] + tree_col[1]) * 0.012f;
+        float tb = steady ? 0 : (tv_level * tv_col[2] + tree_col[2]) * 0.012f;
+        (void)glowv;
+        for (i = PAL_GEN0; i < 256; i++) {
+            unsigned char *p = pal + i * 3;
+            p[0] = clamp8(p[0] * m * (1 + warm) + tr);
+            p[1] = clamp8(p[1] * m + tg);
+            p[2] = clamp8(p[2] * m * (1 - warm) + tb);
+        }
     }
     (void)tree_lvl;
     if (br < 1) for (i = 3; i < 768; i++) pal[i] = (unsigned char)(pal[i] * br);

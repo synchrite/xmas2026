@@ -144,6 +144,10 @@ int  music_track(void);
 void music_set_tempo(int bpm);
 void music_talk_script(const char *path);
 void music_talk_service(void);
+int  music_talk_status(const char **text, float *progress, float *level, int *aside);
+void crt_draw(const Rect *clip);
+void crt_update(void);
+void crt_palette(unsigned char *pal);
 double music_tempo_ratio(void);
 void music_play(int on);
 void music_seek(double seconds);
@@ -157,6 +161,7 @@ int  talker_init(const char *exe_dir);
 int  talker_available(void);
 short *talker_say(const char *text, int out_rate, int *len);
 void talker_shutdown(void);
+void talker_params(int *v, int set);
 
 /* speech */
 int  speech_say(const char *phonemes, short **out_samples, int rate);

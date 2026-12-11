@@ -638,6 +638,9 @@ static int in_gap_flag(void);
 #define MAXSENT 64
 static char *talk_script = NULL;
 static char *talk_sent[10][MAXSENT];
+static unsigned char talk_aside[10][MAXSENT];
+static const char *talk_now = NULL;
+static int talk_now_aside = 0, talk_now_len = 0;
 static int talk_nsent[10];
 static int talk_idx = 0, talk_done = 0;
 static double talk_next = 0;
@@ -664,6 +667,9 @@ void music_talk_script(const char *path)
         if (line[0] == '#' || !line[0]) continue;
         if (line[0] == '=' && (line[1] == 'A' || line[1] == 'B')) { sec = (line[1] - 'A') * 5 + line[2] - '1'; continue; }
         if (sec < 0 || sec > 9) continue;
+        {   /* ~ marks the computer interrupting himself */
+            int aside = 0;
+            if (line[0] == '~') { aside = 1; line++; }
         /* split into sentences */
         while (*line) {
             char *e = line;
@@ -671,8 +677,9 @@ void music_talk_script(const char *path)
             line = e;
             while (*e && !((*e == '.' || *e == '!' || *e == '?') && (e[1] == ' ' || !e[1]))) e++;
             if (*e) { e++; if (*e) *e++ = 0; }
-            if (*line && talk_nsent[sec] < MAXSENT) talk_sent[sec][talk_nsent[sec]++] = line;
+            if (*line && talk_nsent[sec] < MAXSENT) { talk_aside[sec][talk_nsent[sec]] = (unsigned char)aside; talk_sent[sec][talk_nsent[sec]++] = line; }
             line = e;
+        }
         }
     }
 }
@@ -685,6 +692,23 @@ static double talk_estimate(int k)
 }
 
 /* called from the main loop: speak the next sentence when the last one is done */
+/* for the CRT: current sentence, how far it has been spoken (0..1), loudness */
+int music_talk_status(const char **text, float *progress, float *level, int *aside)
+{
+    int k, n = 0;
+    float a = 0;
+    if (!talk_live || !talk_now || !playing) return 0;
+    *text = talk_now; *aside = talk_now_aside;
+    if (talk_voice && talk_voice->active && talk_voice->pcm == talk_pcm[talk_buf] && talk_now_len) {
+        int p = (int)talk_voice->pcm_pos;
+        *progress = (float)p / talk_now_len;
+        for (k = p; k < p + 600 && k < talk_now_len; k += 3) { a += fabsf(talk_voice->pcm[k]); n++; }
+        *level = n ? a / n / 9000.0f : 0;
+        if (*level > 1) *level = 1;
+    } else { *progress = 1; *level = 0; }
+    return 1;
+}
+
 void music_talk_service(void)
 {
     double now;
@@ -695,7 +719,11 @@ void music_talk_service(void)
     if (talk_idx >= talk_nsent[talk_cur]) { talk_done = 1; return; }
     {
         int len = 0;
-        short *pcm = talker_say(talk_sent[talk_cur][talk_idx++], rate_hz, &len);
+        short *pcm;
+        talk_now = talk_sent[talk_cur][talk_idx];
+        talk_now_aside = talk_aside[talk_cur][talk_idx];
+        pcm = talker_say(talk_sent[talk_cur][talk_idx++], rate_hz, &len);
+        talk_now_len = len;
         talk_buf ^= 1;
         free(talk_pcm[talk_buf]);
         talk_pcm[talk_buf] = pcm;
