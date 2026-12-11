@@ -177,3 +177,40 @@ Running record of what the program must do, collected from the project brief
   DOSBox-X). **done**
 - `build/preview/tapes_preview.mp3`: 40 s of each tape, rendered offline. Still
   synthesized stand-ins, not composed XM modules.
+
+### Song book, mash-ups and originals (11 Dec)
+- Songs live in `assets/source/music/songs.txt` (47 songs; `tools/build_songs.py`
+  checks every bar and packs them into XMAS.DAT). **done**
+- 12 more public-domain carols; six public-domain "hits" (Korobeiniki, When the
+  Saints, The Entertainer, Hall of the Mountain King, Can-can, Fur Elise); eight
+  mash-ups; nine originals (four 80s candidates to pick from). **done, awaiting picks**
+- Copyrighted hits (80s pop, rock, game music) are not used; styles only.
+- Restaurant tape: semitone key change every verse, wind chimes, cha-cha-cha
+  ending, "sax" on the last verse. **done**
+- Real XM modules: a separate worker session (`xm-winter-harvest`) builds the
+  first one from the user's "Winter Harvest" stems for the 16-bit tape. **waiting:
+  the session needs "Trust repository" clicked**
+
+### Room, 11 Dec
+- TV: painted window lights no longer show through other channels; fireplace
+  channel removed; when idle ~40 s the TV surfs to the game console (and back). **done**
+- Cat: breathing rises up to 2 px; Zzz's drift up every 11-20 s while she sleeps. **done**
+- Gold star on the tip of the tree (click = star power cycle); it lights the wall
+  behind it. Firelight patch over hearth, floor, rug and cat grows and shrinks;
+  fire itself is slower and lower. **done**
+- Not added: the two supplied polaroids ("Peach Claus", "Santa Mario") show
+  Nintendo characters, so they stay out of the published program.
+
+### Dandy PC (requested, not started)
+- A larger early-90s desktop PC on an oak desk, superimposed in front of the
+  living room, based on the XMAS TALK monitor: horizontal desktop case, large CRT.
+- Boots with DOS-style boot screens, then a DANDY PC XMAS '26 splash, then boots
+  the selected floppy:
+  1. Christmas poems (a list to read)
+  2. Christmas stories
+  3. A simple paint program
+  4. Songs sung in the Dr. Sbaitso voice
+  5. "Write a letter to Santa": export to an attached printer, with fun borders
+     and graphics (the cat, the polaroid pictures, a decorative ASCII-art border)
+- Open question: disk space. The floppy has about 2.5 KB free, so this needs a
+  second disk, compressing the program (UPX, needs a download), or web-only.

@@ -181,6 +181,7 @@ const char *cfg_label(int item);
 int  room_over_window(int x, int y);
 void window_click(void);
 void room_activity(void);
+void room_zzz(void);
 void window_santa(void);
 
 /* ---- Esc menu ---- */

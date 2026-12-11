@@ -295,7 +295,8 @@ static void cat_dirty(void) { Rect r = cat_box; r.x -= 6; r.y -= 8; r.w += 12; r
 #define FMIN255(v) ((v) > 255 ? 255 : (v))
 static unsigned char tint[6][256];
 static int star_step = -1, star_mode = 0;      /* 0 off, 1 lights, 2 lights + fast music */
-static int star_idx = -1;
+static const Asset *treestar;          /* the star on the tip of the tree */
+static Rect r_tstar;
 static void star_tint_init(void)
 {
     static const float hue[6][3] = {{1, 0.25f, 0.2f}, {1, 0.8f, 0.15f}, {0.3f, 1, 0.3f}, {0.25f, 0.9f, 1}, {0.4f, 0.4f, 1}, {1, 0.4f, 1}};
@@ -369,7 +370,8 @@ void props_init(void)
     img_spr[7] = dat_find("w_kitten");
     stash_img = img_spr[7] ? 7 : -1;
     star_tint_init();
-    for (i = 0; i < NORN; i++) if (!strcmp(orn_def[i].name, "star1")) star_idx = i;
+    treestar = dat_find("treestar");
+    if (treestar) { r_tstar.x = treestar->x; r_tstar.y = treestar->y; r_tstar.w = treestar->w; r_tstar.h = treestar->h; }
     stand_art = dat_find("cat_standp"); eyes_art = dat_find("cat_eyes"); head_art = dat_find("cat_head");
     present_art = dat_find("present_open"); bag_art = dat_find("snackbag");
     r_bag.w = 22; r_bag.h = 26; r_bag.x = r_present.x + r_present.w / 2 - 11; r_bag.y = r_present.y - 18;
@@ -417,6 +419,10 @@ void props_update(double t, double dt)
                 cat_state = CS_RISE; cat_t0 = (float)t; walk_x = spot_x(); walk_y = spot_y(); walk_dx = 1; walk_dy = 0;
                 audio_sfx(SFX_PURR); room_toast(cat_box, "Mrrrp?");
                 cat_dirty();
+            }
+            {                                 /* a few Zzz's drift up now and then while she sleeps */
+                static double next_z = 8;
+                if (!n && t > next_z) { room_zzz(); next_z = t + 11 + (rand() % 9); }
             }
             frame = (int)(fmod(t, period) / period * 4);
             frame = frame == 3 ? 1 : frame;
@@ -490,7 +496,7 @@ void props_update(double t, double dt)
         }
     }
     if (t - hearts_t < 2.6) { Rect r = cat_box; r.y -= 60; r.h = 70; dirty_addr(&r); }
-    if (star_mode && star_idx >= 0) { Rect r = orn_r[star_idx]; r.x -= 4; r.y -= 4; r.w += 8; r.h += 8; dirty_addr(&r); }
+    if (star_mode && treestar) dirty_addr(&r_tstar);
 }
 
 /* ================================================================ draw ==== */
@@ -505,11 +511,10 @@ void props_draw(const Rect *clip, int layer)
             if (wall_state[i] == W_WALL && (slot_img[i] != i || repl[i]))
                 gfx_blit_xform(SPR(i), (int)wx_[i], (int)wy_[i], 0, 1, 1);
         }
-        for (i = 0; i < NORN; i++) if (i != star_idx || !star_mode) orn_draw(i, now);
-        if (star_mode && star_idx >= 0) {
-            const Asset *a = orn_spr[star_idx];
-            gfx_blit_opaque(orn_bg[star_idx], orn_bg[star_idx]->x, orn_bg[star_idx]->y);
-            gfx_blit_remap(a, a->x, a->y, tint[(int)(now / 0.07) % 6]);
+        for (i = 0; i < NORN; i++) orn_draw(i, now);
+        if (treestar) {
+            if (star_mode) gfx_blit_remap(treestar, treestar->x, treestar->y, tint[(int)(now / 0.07) % 6]);
+            else gfx_blit(treestar, treestar->x, treestar->y);
         }
         /* snack present */
         if (present_open && present_art) {
@@ -613,22 +618,22 @@ int props_click(int x, int y)
                 return 1;
             }
         }
+    if (treestar && rect_hit(&r_tstar, x, y)) {
+        static const int seq[4] = {1, 0, 2, 0};     /* A, B, C, B */
+        star_step = (star_step + 1) % 4;
+        star_mode = seq[star_step];
+        room_star_mode(star_mode);
+        music_set_tempo(star_mode == 2 ? 150 : 0);
+        audio_sfx(SFX_CHIME);
+        room_toast(r_tstar, star_mode == 0 ? "Star power off." : star_mode == 1 ? "Star power: lights!" : "Star power: lights and music!");
+        dirty_addr(&r_tstar);
+        return 1;
+    }
     for (i = 0; i < NORN; i++)
         if (rect_hit(&orn_r[i], x, y)) {
             if (orn_t[i] > -50) return 1;
             orn_t[i] = (float)now;
             audio_sfx(orn_def[i].sfx);
-            if (i == star_idx) {
-                static const int seq[4] = {1, 0, 2, 0};     /* A, B, C, B */
-                orn_t[i] = -100;
-                star_step = (star_step + 1) % 4;
-                star_mode = seq[star_step];
-                room_star_mode(star_mode);
-                music_set_tempo(star_mode == 2 ? 150 : 0);
-                room_toast(orn_r[i], star_mode == 0 ? "Star off." : star_mode == 1 ? "Star power: lights!" : "Star power: lights and music!");
-                { Rect rr = orn_r[i]; rr.x -= 4; rr.y -= 4; rr.w += 8; rr.h += 8; dirty_addr(&rr); }
-                return 1;
-            }
             if (orn_def[i].fx == FX_GLOW || orn_def[i].fx == FX_SPIN) room_sparkle(orn_r[i]);
             return 1;
         }
@@ -653,7 +658,13 @@ int props_click(int x, int y)
     return 0;
 }
 
+static int props_hover2(int x, int y);
 int props_hover(int x, int y)
+{
+    if (treestar && rect_hit(&r_tstar, x, y)) return 1;
+    return props_hover2(x, y);
+}
+static int props_hover2(int x, int y)
 {
     int i;
     for (i = 0; i < NORN; i++) if (rect_hit(&orn_r[i], x, y)) return 1;

@@ -33,7 +33,7 @@ static void fire_init(void)
 static void fire_step(void)
 {
     int x, y;
-    float inten = 0.8f + stoke * 0.5f;
+    float inten = 0.58f + stoke * 0.6f;        /* a calm fire unless it has just been stoked */
     long sum = 0;
     unsigned char *seed = heat + seed_row * fw;
     for (x = 0; x < fw; x++) {
@@ -56,7 +56,7 @@ static void fire_step(void)
             int v;
             if (sx < 0) sx = 0;
             if (sx >= fw) sx = fw - 1;
-            v = below[sx] - (((r >> 4) % 5) < 2) - (stoke < 0.2f && ((r >> 8) & 15) == 0);
+            v = below[sx] - (((r >> 4) % 9) < 4) - (stoke < 0.2f && ((r >> 8) & 15) == 0);
             row[x] = (unsigned char)(v < 0 ? 0 : v);
         }
     }
@@ -325,6 +325,7 @@ enum { LM_CHASE, LM_TWINKLE, LM_STEADY, LM_FADE, LM_OFF, LM_COUNT };
 static int light_mode = LM_CHASE;
 static float bulb[4], bulb_target[4], star_burst = 0;
 static int star_hold = 0;
+static void glow_init(void);
 static const unsigned char bulb_rgb[6][3] = {{255,50,40},{60,230,70},{60,110,255},{255,200,40},{255,70,200},{255,140,30}};
 
 static void lights_update(double t, double dt)
@@ -382,6 +383,12 @@ static void tv_init(void)
         while (a < r_screen.w && !m[a]) a++;
         while (b > a && !m[b]) b--;
         for (x = a; x <= b && a < r_screen.w; x++) if (!m[x]) m[x] = 2;
+    }
+    for (x = 0; x < r_screen.w; x++) {
+        int a = 0, b = r_screen.h - 1;
+        while (a < r_screen.h && !tv_mask[a * r_screen.w + x]) a++;
+        while (b > a && !tv_mask[b * r_screen.w + x]) b--;
+        for (y = a; y <= b && a < r_screen.h; y++) if (!tv_mask[y * r_screen.w + x]) tv_mask[y * r_screen.w + x] = 2;
     }
 }
 
@@ -591,6 +598,7 @@ void room_sparkle(Rect r) { add_sparkle(r); }
 void room_star_burst(void) { star_burst = 2.0f; }
 void room_star_mode(int on) { star_hold = on; }
 void room_pet(void) { zzz_t = now_seconds(); audio_sfx(SFX_PURR); }
+void room_zzz(void) { zzz_t = now_seconds(); }
 
 void room_init(void)
 {
@@ -606,8 +614,76 @@ void room_init(void)
     snow_init();
     window_init();
     tv_init();
+    glow_init();
     nflakes = snow_counts[snow_mode];
     props_init();
+}
+
+/* ---- light painted onto the room: firelight on the hearth, floor and rug; the
+   treetop star on the wall behind the tree.  A whole patch is shifted to warmer,
+   brighter colours at once (solid inside, dithered only at its rim), so it reads
+   as light rather than as scattered dots; the patch grows and shrinks to flicker. ---- */
+static unsigned char warm_map[256], gold_map[256];
+static Rect r_fglow, r_sglow;
+static int fire_glow = 3, star_glow = 3;
+static float glow_acc = 0;
+
+static void glow_init(void)
+{
+    const Asset *st = dat_find("treestar");
+    int i;
+    for (i = 0; i < 256; i++) {
+        const unsigned char *p = dat_palette + i * 3;
+        int r1 = p[0] * 120 / 100 + 10, g1 = p[1] * 108 / 100 + 3, b1 = p[2] * 94 / 100;
+        int r2 = p[0] * 126 / 100 + 16, g2 = p[1] * 118 / 100 + 10, b2 = p[2] + 2;
+        warm_map[i] = gold_map[i] = (unsigned char)i;
+        if (i < PAL_GEN0) continue;              /* fire, bulbs, TV and UI colours are left alone */
+        warm_map[i] = (unsigned char)pal_nearest(r1 > 255 ? 255 : r1, g1 > 255 ? 255 : g1, b1);
+        gold_map[i] = (unsigned char)pal_nearest(r2 > 255 ? 255 : r2, g2 > 255 ? 255 : g2, b2 > 255 ? 255 : b2);
+    }
+    r_fglow.w = 470; r_fglow.h = 270;
+    r_fglow.x = r_fire.x + r_fire.w / 2 - r_fglow.w / 2; r_fglow.y = r_fire.y + r_fire.h + 20 - r_fglow.h / 2;
+    r_sglow.w = r_sglow.h = 0;
+    if (st) { r_sglow.w = 170; r_sglow.h = 150; r_sglow.x = st->x + st->w / 2 - 85; r_sglow.y = st->y + st->h / 2 - 60; }
+}
+
+static void glow_apply(const Rect *clip, const Rect *g, int level, const unsigned char *map)
+{
+    static const unsigned char bayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+    int x0 = clip->x > g->x ? clip->x : g->x, y0 = clip->y > g->y ? clip->y : g->y;
+    int x1 = clip->x + clip->w < g->x + g->w ? clip->x + clip->w : g->x + g->w;
+    int y1 = clip->y + clip->h < g->y + g->h ? clip->y + clip->h : g->y + g->h;
+    int cx = g->x + g->w / 2, cy = g->y + g->h / 2, x, y;
+    long fx = 65536L / (g->w / 2), fy = 65536L / (g->h / 2), lim = 65536L * (level + 1) / 5;
+    if (level <= 0 || !g->w) return;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > SCR_W) x1 = SCR_W;
+    if (y1 > SCR_H) y1 = SCR_H;
+    for (y = y0; y < y1; y++) {
+        long dy = ((y - cy) * fy) >> 8, dy2 = dy * dy;
+        unsigned char *row = back + y * SCR_W;
+        if (dy2 >= lim) continue;
+        for (x = x0; x < x1; x++) {
+            long dx = ((x - cx) * fx) >> 8, k = (lim - dx * dx - dy2) >> 9;
+            if (k > bayer[(y & 3) * 4 + (x & 3)]) row[x] = map[row[x]];
+        }
+    }
+}
+
+static void glow_update(double t, double dt)
+{
+    int f = fire_glow, s = star_glow;
+    if (deck_is_open() || rack_is_open() || games_is_open() || menu_is_open()) return;   /* hold still under the close-ups */
+    glow_acc += (float)dt;
+    if (glow_acc < 0.16f) return;
+    glow_acc = 0;
+    f += rnd(3) - 1;
+    if (f < (stoke > 0.4f ? 3 : 1)) f = stoke > 0.4f ? 3 : 1;
+    if (f > 4) f = 4;
+    s = star_hold ? 3 + (((int)(t * 4)) & 1) : 3;
+    if (f != fire_glow) { fire_glow = f; dirty_addr(&r_fglow); }
+    if (s != star_glow) { star_glow = s; dirty_addr(&r_sglow); }
 }
 
 /* Nobody touching anything?  The TV surfs over to the game console now and then
@@ -643,7 +719,7 @@ void room_update(double t, double dt)
     static double fire_acc = 0, tv_acc = 0, snow_acc = 0;
     int i;
     fire_acc += dt;
-    if (fire_acc > 1.0 / 17) {
+    if (fire_acc > 1.0 / 11) {
         fire_acc = 0;
         fire_step();
         dirty_add(r_fire.x, r_fire.y, r_fire.w, r_fire.h);
@@ -664,6 +740,7 @@ void room_update(double t, double dt)
         dirty_addr(&r_screen);
     }
     tv_idle(t, dt);
+    glow_update(t, dt);
     if (channel == CH_GAME) game_update(dt);
     if (channel == CH_GAME && nes_on && games_has_frame()) dirty_addr(&r_screen);
     tv_acc += dt;
@@ -695,12 +772,14 @@ void room_draw(const Rect *clip)
 {
     gfx_clip(clip);
     gfx_blit_opaque(room, 0, 0);
+    glow_apply(clip, &r_sglow, star_glow, gold_map);          /* starlight on the wall and the tree top */
     props_draw(clip, 0);
     gfx_clip(clip);
     if (rect_overlap(clip, &r_fire)) fire_draw();
     if (rect_overlap(clip, &r_win)) window_draw(clip);
     if (rect_overlap(clip, &r_screen)) tv_draw(now_seconds(), clip);
     props_draw(clip, 1);
+    glow_apply(clip, &r_fglow, fire_glow, warm_map);          /* firelight over hearth, floor, rug and cat */
     gfx_clip(clip);
     sparkles_draw();
     gust_draw();
@@ -849,7 +928,7 @@ void room_palette(unsigned char *pal, double t)
          * pulse plus a faint TV / tree tint. Per-colour lighting made scattered
          * dithered dots flicker on every image, so it is not used. */
         int steady = deck_is_open() || rack_is_open() || games_is_open() || menu_is_open();
-        float m = steady ? 1.05f : 1.05f + 0.05f * (fl - 0.6f);     /* matches the old lighting's average brightness */
+        float m = steady ? 1.05f : 1.05f + 0.09f * (fl - 0.6f);     /* matches the old lighting's average brightness */
         float warm = steady ? 0 : 0.03f * (fl - 0.5f);
         float tr = steady ? 0 : (tv_level * tv_col[0] + tree_col[0]) * 0.012f;
         float tg = steady ? 0 : (tv_level * tv_col[1] + tree_col[1]) * 0.012f;

@@ -433,6 +433,20 @@ def draw_snowman(ss=6, scale=1.35):
     d.rectangle([8.8 * ss, 3.2 * ss, 13.2 * ss, 3.9 * ss], fill=(120, 30, 40, 255))   # hat band
     return im.resize((int(W * scale), int(H * scale)), Image.LANCZOS)
 
+TREE_STAR_AT = (696, 16)           # screen centre of the star on the tip of the tree
+
+def draw_tree_star(ss=8, size=30):
+    """An original five-pointed gold star for the top of the tree."""
+    im = Image.new('RGBA', (size * ss, size * ss), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    c = size * ss / 2
+    def pts(ro, ri):
+        return [(c + (ro if k % 2 == 0 else ri) * math.sin(k * math.pi / 5), c - (ro if k % 2 == 0 else ri) * math.cos(k * math.pi / 5)) for k in range(10)]
+    d.polygon(pts(size * ss * 0.48, size * ss * 0.21), fill=(120, 70, 10, 255))        # dark gold edge
+    d.polygon(pts(size * ss * 0.42, size * ss * 0.17), fill=(250, 190, 40, 255))
+    d.polygon(pts(size * ss * 0.26, size * ss * 0.105), fill=(255, 235, 130, 255))     # bright heart
+    d.ellipse([c - ss * 2.2, c - ss * 2.2, c + ss * 2.2, c + ss * 2.2], fill=(255, 252, 225, 255))
+    return im.resize((size, size), Image.LANCZOS)
+
 def build_room_window(room):
     """Bake the snowman into the window glass and build what the opening window needs:
     the view outside with the sash bars removed, a mask of where drawing is allowed,
@@ -471,6 +485,8 @@ def build_room_window(room):
         lum = fa[..., :3].mean(2, keepdims=True) / 255
         rgb_ = np.array([150, 160, 225], np.float32) * (0.55 + 0.9 * lum)
         assets.append(Asset(f's_sleigh{i}', Image.fromarray(np.dstack([np.clip(rgb_, 0, 255), fa[..., 3:]]).astype(np.uint8), 'RGBA'), 0, 0))
+    star = draw_tree_star()
+    assets.append(Asset('treestar', star, TREE_STAR_AT[0] - star.size[0] // 2, TREE_STAR_AT[1] - star.size[1] // 2))
     hot = [('w_open', (x0, y0, ow, oh)), ('w_sashl', (x0, y0, WIN_SASH_SPLIT - x0, oh)),
            ('w_sashr', (WIN_SASH_SPLIT, y0, x1 - WIN_SASH_SPLIT, oh))]
     return room, assets, hot
@@ -695,7 +711,9 @@ def main():
     for wa in win_assets:          # window pieces, quantized to the shared palette
         im = wa.img.convert('RGBA')
         al_w = np.asarray(im.split()[-1])
-        if wa.name == 'w_mask':
+        if wa.name == 'treestar':
+            assets.append(Asset(wa.name, quantize(im.convert('RGB'), pal_img, al_w, dither=False), wa.x, wa.y))
+        elif wa.name == 'w_mask':
             assets.append(Asset(wa.name, (al_w > 127).astype(np.uint8) * PAL_WHITE_IDX, wa.x, wa.y))
         else:
             assets.append(Asset(wa.name, quantize(im.convert('RGB'), pal_img, al_w if wa.name != 'w_outside' else None), wa.x, wa.y))
@@ -757,8 +775,8 @@ def main():
     # repeating rows, so every pixel keeps its colour and the dither never sparkles
     cat_idx = quantize(Image.fromarray(reg_l.astype(np.uint8)), pal_img, (m_reg * 255).astype(np.uint8))
     ch_, cw_ = m_reg.shape
-    seam = int(ch_ * 0.55)            # her back rises by one pixel above this line
-    for f, lift in enumerate((0, 0, 1, 1)):
+    seam = int(ch_ * 0.55)            # her back rises above this line as she breathes in
+    for f, lift in enumerate((0, 1, 2, 3)):
         frame = np.zeros((ch_ + 3, cw_), np.uint8)
         frame[3:] = cat_idx
         if lift:
