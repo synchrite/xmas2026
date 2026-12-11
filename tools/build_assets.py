@@ -1045,6 +1045,13 @@ def main():
     al_ = np.asarray(eye.split()[-1])
     assets.append(Asset('c_eye', quantize(eye, pal_img, al_), 0, 0, px=eye.size[0] // 2, py=eye.size[1] // 2))
     validate(assets, hot)
+    # the song book rides along as a one-row "image" (LZMA shrinks the text well)
+    import build_songs
+    blob = build_songs.build()[0]
+    open(build_songs.OUT, 'wb').write(blob)
+    assert len(blob) < 65536, 'song book too large for one entry'
+    assets.append(Asset('songs', np.frombuffer(blob, np.uint8).reshape(1, -1).copy(), 0, 0))
+    print(f'song book: {len(blob)} bytes of text')
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
 

@@ -349,14 +349,12 @@ static void lights_update(double t, double dt)
 }
 
 /* ------------------------------------------------------------- TV ---- */
-enum { CH_ART, CH_BARS, CH_PLASMA, CH_YULE, CH_GAME, CH_OFF, CH_COUNT };
+enum { CH_ART, CH_BARS, CH_PLASMA, CH_GAME, CH_OFF, CH_COUNT };
 static int channel = CH_ART, next_channel = -1, nes_on = 0;
 static float static_t = 0;
 static unsigned char *tv_mask;
 static unsigned char tvpal[48];
 static float tv_level = 0.6f, tv_col[3] = {90, 120, 220};
-static unsigned char *yheat;
-static int yw, yh;
 static float game_x = 0, santa_y = 0, santa_vy = 0;
 static const char *scroll_msg = "     MERRY CHRISTMAS 2026  *  HAPPY HOLIDAYS FROM DANDY RADIO CORP  *  "
                                 "GREETINGS TO EVERYONE STILL RUNNING DOS  *  PEACE ON EARTH  *  ";
@@ -377,8 +375,14 @@ static void tv_init(void)
             unsigned char *m = tv_mask + y * r_screen.w + x;
             if (!*m && m[-1] && m[1] && m[-r_screen.w] && m[r_screen.w]) *m = 2;
         }
-    yw = r_screen.w / 2; yh = r_screen.h / 2;
-    yheat = calloc(yw * (yh + 1), 1);
+    /* the painted picture has warm lit windows in it: the whole span of each row is glass */
+    for (y = 0; y < r_screen.h; y++) {
+        unsigned char *m = tv_mask + y * r_screen.w;
+        int a = 0, b = r_screen.w - 1;
+        while (a < r_screen.w && !m[a]) a++;
+        while (b > a && !m[b]) b--;
+        for (x = a; x <= b && a < r_screen.w; x++) if (!m[x]) m[x] = 2;
+    }
 }
 
 static void setp(int i, int r, int g, int b) { tvpal[i * 3] = r; tvpal[i * 3 + 1] = g; tvpal[i * 3 + 2] = b; }
@@ -406,12 +410,6 @@ static void tv_palette(double t)
         tv_level = 0.8f;
         tv_col[0] = 128 + 120 * sinf((float)t * 1.5f); tv_col[1] = 128 + 120 * sinf((float)t * 1.5f + 2.1f);
         tv_col[2] = 128 + 120 * sinf((float)t * 1.5f + 4.2f); break;
-    case CH_YULE:
-        for (i = 0; i < 16; i++) {
-            const unsigned char *p = dat_palette + (PAL_FIRE0 + i * 2) * 3;
-            setp(i, p[0], p[1], p[2]);
-        }
-        tv_level = 0.5f + 0.2f * frnd(); tv_col[0] = 255; tv_col[1] = 140; tv_col[2] = 40; break;
     case CH_GAME:
         if (!nes_on) { for (i = 0; i < 16; i++) setp(i, i * 16, i * 16, i * 17); tv_level = 0.5f + 0.2f * frnd(); break; }
         games_palette(tvpal);
@@ -424,20 +422,6 @@ static void tv_palette(double t)
         for (i = 0; i < 16; i++) setp(i, i * 10, i * 12, i * 16);
         tv_level = 0.6f + 0.04f * sinf((float)t * 7); tv_col[0] = 90; tv_col[1] = 120; tv_col[2] = 230; break;
     }
-}
-
-static void yule_step(void)
-{
-    int x, y;
-    for (x = 0; x < yw; x++) yheat[(yh - 1) * yw + x] = frnd() < 0.6f ? 20 + rnd(12) : 0;
-    for (y = yh - 2; y >= 0; y--)
-        for (x = 0; x < yw; x++) {
-            int r = rand(), sx = x + (r % 3) - 1, v;
-            if (sx < 0) sx = 0;
-            if (sx >= yw) sx = yw - 1;
-            v = yheat[(y + 1) * yw + sx] - ((r >> 4) & 1);
-            yheat[y * yw + x] = v < 0 ? 0 : v;
-        }
 }
 
 static const char *santa_spr[10] = {
@@ -508,7 +492,6 @@ static void tv_draw(double t, const Rect *clip)
                 float s = sinf(fx + ft) + sinf(fy * 1.3f - ft * 1.1f) + sinf((fx + fy) * 0.7f + ft * 0.6f);
                 v = (int)((s + 3) * 2.5f) % 15;
                 break; }
-            case CH_YULE: v = yheat[(y / 2) * yw + x / 2] >> 1; if (v > 15) v = 15; break;
             case CH_GAME:
                 if (!nes_on) { v = rand() & 15; break; }
                 if (games_has_frame()) { d[x] = games_tv_pixel(x, y, W, H); continue; }
@@ -627,6 +610,34 @@ void room_init(void)
     props_init();
 }
 
+/* Nobody touching anything?  The TV surfs over to the game console now and then
+   (and back to the painted programme after a while). */
+static double idle_next = 40;
+static int surf_to = -1;
+static float surf_wait = 0;
+static void tv_switch(int ch);
+void room_activity(void) { idle_next = now_seconds() + 40; surf_to = -1; }
+static void tv_idle(double t, double dt)
+{
+    if (surf_to < 0) {
+        if (t < idle_next || games_is_open()) return;
+        surf_to = channel == CH_GAME ? CH_ART : CH_GAME;
+        idle_next = t + (surf_to == CH_GAME ? 50 : 45);
+        surf_wait = 0;
+    }
+    if (static_t > 0) return;
+    if (channel == surf_to) {
+        if (surf_to == CH_GAME && !nes_on) {            /* the console switches itself on */
+            const Asset *led = dat_find("nes_led_off");
+            nes_on = 1;
+            if (led) dirty_add(led->x, led->y, led->w, led->h);
+        }
+        surf_to = -1;
+        return;
+    }
+    if ((surf_wait -= (float)dt) <= 0) { tv_switch((channel + 1) % CH_COUNT); surf_wait = 0.9f; }
+}
+
 void room_update(double t, double dt)
 {
     static double fire_acc = 0, tv_acc = 0, snow_acc = 0;
@@ -652,12 +663,12 @@ void room_update(double t, double dt)
         if (static_t <= 0 && next_channel >= 0) { channel = next_channel; next_channel = -1; }
         dirty_addr(&r_screen);
     }
+    tv_idle(t, dt);
     if (channel == CH_GAME) game_update(dt);
     if (channel == CH_GAME && nes_on && games_has_frame()) dirty_addr(&r_screen);
     tv_acc += dt;
     if (tv_acc > 1.0 / 25) {
         tv_acc = 0;
-        if (channel == CH_YULE) yule_step();
         if (channel != CH_ART && channel != CH_BARS) dirty_addr(&r_screen);
     }
 

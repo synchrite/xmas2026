@@ -22,117 +22,65 @@ typedef struct {
     int bpm, bar8;            /* tempo (quarter notes), bar length in eighths */
     float swing;
     int style, transpose;
-    const char *melody, *chords;
+    const char *melody, *chords, *riff;
+    int flavor;
 } Song;
 static Song cur_song;
 static const Song *S = &cur_song;
 
-/* ---- public-domain carol library (melody in eighth-note units) ---- */
-typedef struct { const char *name; int bpm, bar8, key, minor; const char *melody, *chords; } Tune;
-enum { L_WISH, L_JINGLE, L_DECK, L_WENCES, L_JOY, L_SILENT, L_GODREST, L_HARK, L_ANGELS, L_AULD, L_BELLS, L_JASMINE, NTUNES };
-static const Tune tunes[NTUNES] = {
-    {"WE WISH YOU A MERRY CHRISTMAS", 168, 6, 7, 0,
-     "G4:2 G4:1 A4:1 G4:1 F#4:1 E4:2 E4:2 E4:2 A4:2 A4:1 B4:1 A4:1 G4:1 F#4:2 D4:2 D4:2 "
-     "B4:2 B4:1 C5:1 B4:1 A4:1 G4:2 E4:2 D4:1 D4:1 E4:2 A4:2 F#4:2 G4:4 D4:2 "
-     "G4:2 G4:2 G4:2 F#4:4 F#4:2 G4:2 F#4:2 E4:2 D4:4 A4:2 B4:2 A4:2 G4:2 D5:2 D4:2 D4:1 D4:1 "
-     "E4:2 A4:2 F#4:2 G4:4 D4:2",
-     "G:6 C:6 A7:6 D:6 B7:6 Em:6 C:3 D7:3 G:6 G:6 D:6 C:6 D:6 Em:6 G:6 C:3 D7:3 G:6"},
-    {"JINGLE BELLS", 150, 8, 0, 0,
-     "G4:2 E5:2 D5:2 C5:2 G4:6 G4:1 G4:1 G4:2 E5:2 D5:2 C5:2 A4:8 A4:2 F5:2 E5:2 D5:2 B4:8 "
-     "G5:2 G5:2 F5:2 D5:2 E5:8 G4:2 E5:2 D5:2 C5:2 G4:8 G4:2 E5:2 D5:2 C5:2 A4:6 A4:2 "
-     "A4:2 F5:2 E5:2 D5:2 G5:2 G5:2 G5:2 G5:2 A5:2 G5:2 F5:2 D5:2 C5:8 "
-     "E5:2 E5:2 E5:4 E5:2 E5:2 E5:4 E5:2 G5:2 C5:3 D5:1 E5:8 F5:2 F5:2 F5:3 F5:1 F5:2 E5:2 E5:2 E5:1 E5:1 "
-     "E5:2 D5:2 D5:2 E5:2 D5:4 G5:4 E5:2 E5:2 E5:4 E5:2 E5:2 E5:4 E5:2 G5:2 C5:3 D5:1 E5:8 "
-     "F5:2 F5:2 F5:3 F5:1 F5:2 E5:2 E5:2 E5:1 E5:1 G5:2 G5:2 F5:2 D5:2 C5:8",
-     "C:8 C:8 C:8 F:8 F:8 G:8 G7:8 C:8 C:8 C:8 C:8 F:8 F:8 G:8 G7:8 C:8 "
-     "C:8 C:8 C:8 C:8 F:8 C:8 D7:8 G:8 C:8 C:8 C:8 C:8 F:8 C:8 G7:8 C:8"},
-    {"DECK THE HALLS", 128, 8, 0, 0,
-     "G4:3 F4:1 E4:2 D4:2 C4:2 D4:2 E4:2 C4:2 D4:1 E4:1 F4:1 D4:1 E4:3 D4:1 C4:2 B3:2 C4:4 "
-     "G4:3 F4:1 E4:2 D4:2 C4:2 D4:2 E4:2 C4:2 D4:1 E4:1 F4:1 D4:1 E4:3 D4:1 C4:2 B3:2 C4:4 "
-     "D4:3 E4:1 F4:2 D4:2 E4:3 F4:1 G4:2 D4:2 E4:1 F4:1 G4:2 A4:1 B4:1 C5:2 B4:2 A4:2 G4:4 "
-     "G4:3 F4:1 E4:2 D4:2 C4:2 D4:2 E4:2 C4:2 A4:1 A4:1 A4:1 A4:1 G4:3 F4:1 E4:2 D4:2 C4:4",
-     "C:8 C:8 G:4 C:4 C:2 G:2 C:4 C:8 C:8 G:4 C:4 C:2 G:2 C:4 "
-     "G:8 C:4 G:4 C:4 Am:4 D:4 G:4 C:8 C:8 F:4 C:4 G:4 C:4"},
-    {"GOOD KING WENCESLAS", 116, 8, 7, 0,
-     "G4:2 G4:2 G4:2 A4:2 G4:2 G4:2 D4:4 E4:2 D4:2 E4:2 F#4:2 G4:4 G4:4 "
-     "G4:2 G4:2 G4:2 A4:2 G4:2 G4:2 D4:4 E4:2 D4:2 E4:2 F#4:2 G4:4 G4:4 "
-     "D5:2 C5:2 B4:2 A4:2 B4:2 A4:2 G4:4 E4:2 D4:2 E4:2 F#4:2 G4:4 G4:4 "
-     "D4:2 D4:2 E4:2 F#4:2 G4:2 G4:2 A4:4 D5:2 C5:2 B4:2 A4:2 G4:4 C5:4 G4:8 R:8",
-     "G:8 G:4 D:4 C:4 D:4 G:8 G:8 G:4 D:4 C:4 D:4 G:8 G:4 D:4 G:4 Em:4 C:4 D:4 G:8 "
-     "D:8 G:4 D:4 G:4 D:4 G:4 C:4 G:8 G:8"},
-    {"JOY TO THE WORLD", 132, 8, 0, 0,
-     "C5:4 B4:3 A4:1 G4:6 F4:2 E4:4 D4:4 C4:6 G4:2 A4:6 A4:2 B4:6 B4:2 C5:8 C5:6 C5:2 "
-     "C5:2 B4:2 A4:2 G4:2 G4:3 F4:1 E4:2 C5:2 C5:2 B4:2 A4:2 G4:2 G4:3 F4:1 E4:2 E4:2 "
-     "E4:2 E4:2 E4:2 E4:1 F4:1 G4:6 F4:1 E4:1 D4:2 D4:2 D4:2 D4:1 E4:1 F4:6 E4:1 D4:1 "
-     "C4:2 C5:4 A4:2 G4:3 F4:1 E4:2 F4:2 E4:4 D4:4 C4:8",
-     "C:8 G:4 C:4 F:4 G:4 C:8 F:8 G:8 C:8 C:8 C:4 G:4 C:8 C:4 G:4 C:8 C:8 G:8 G:8 G:8 "
-     "C:4 F:4 C:4 F:4 C:4 G:4 C:8"},
-    {"SILENT NIGHT", 84, 6, 0, 0,
-     "G4:3 A4:1 G4:2 E4:6 G4:3 A4:1 G4:2 E4:6 D5:4 D5:2 B4:6 C5:4 C5:2 G4:6 "
-     "A4:4 A4:2 C5:3 B4:1 A4:2 G4:3 A4:1 G4:2 E4:6 A4:4 A4:2 C5:3 B4:1 A4:2 G4:3 A4:1 G4:2 E4:6 "
-     "D5:4 D5:2 F5:3 D5:1 B4:2 C5:6 E5:6 C5:3 G4:1 E4:2 G4:3 F4:1 D4:2 C4:6 R:6",
-     "C:6 C:6 C:6 C:6 G:6 G:6 C:6 C:6 F:6 F:6 C:6 C:6 F:6 F:6 C:6 C:6 G:6 G7:6 C:6 C:6 C:6 G7:6 C:6 C:6"},
-    {"GOD REST YE MERRY GENTLEMEN", 126, 8, 4, 1,
-     "E4:2 B4:2 B4:2 A4:2 G4:2 F#4:2 E4:2 D4:2 E4:2 F#4:2 G4:2 A4:2 B4:6 E4:2 "
-     "E4:2 B4:2 B4:2 A4:2 G4:2 F#4:2 E4:2 D4:2 E4:2 F#4:2 G4:2 A4:2 B4:6 B4:2 "
-     "C5:2 A4:2 B4:2 C5:2 D5:2 E5:2 B4:2 A4:2 G4:2 E4:2 F#4:2 G4:2 A4:4 G4:2 A4:2 "
-     "B4:4 C5:2 B4:2 B4:2 A4:2 G4:2 F#4:2 E4:4 G4:2 F#4:1 E4:1 A4:4 G4:2 A4:2 "
-     "B4:2 C5:2 D5:2 E5:2 B4:2 A4:2 G4:2 F#4:2 E4:6 E4:2",
-     "Em:8 Em:4 B7:4 Em:4 D:4 G:4 B7:4 Em:8 Em:4 B7:4 Em:4 D:4 G:8 Am:8 G:4 Em:4 Em:8 D:8 "
-     "Em:4 G:4 Em:4 B7:4 Em:8 D:8 G:4 C:4 Em:4 B7:4 Em:8"},
-    {"HARK THE HERALD ANGELS SING", 112, 8, 7, 0,
-     "D4:2 G4:2 G4:3 F#4:1 G4:2 B4:2 B4:2 A4:2 D5:2 D5:2 D5:3 C5:1 B4:2 A4:2 B4:4 "
-     "D4:2 G4:2 G4:3 F#4:1 G4:2 B4:2 B4:2 A4:2 D5:2 A4:2 A4:3 F#4:1 F#4:2 E4:2 D4:4 "
-     "D5:2 D5:2 D5:2 G4:2 C5:2 B4:2 B4:4 D5:2 D5:2 D5:2 G4:2 C5:2 B4:2 B4:4 "
-     "E5:3 E5:1 E5:2 D5:2 C5:2 B4:2 C5:4 A4:2 B4:1 C5:1 D5:3 G4:1 G4:2 A4:2 B4:4 "
-     "E5:3 E5:1 E5:2 D5:2 C5:2 B4:2 C5:4 A4:2 B4:1 C5:1 D5:3 G4:1 G4:2 A4:2 G4:4",
-     "G:8 G:6 D:2 G:8 G:2 D:2 G:4 G:8 G:4 Em:4 D:2 A7:4 D:2 D:2 A7:2 D:4 "
-     "G:8 D7:2 G:6 G:8 D7:2 G:6 C:6 G:2 Am:8 D7:4 G:4 G:2 D:2 G:4 C:6 G:2 Am:8 D7:4 G:4 G:2 D7:2 G:4"},
-    {"ANGELS WE HAVE HEARD ON HIGH", 112, 8, 0, 0,
-     "E4:2 E4:2 E4:2 G4:2 G4:3 F4:1 E4:4 E4:2 D4:2 E4:2 G4:2 E4:3 D4:1 C4:4 "
-     "E4:2 E4:2 E4:2 G4:2 G4:3 F4:1 E4:4 E4:2 D4:2 E4:2 G4:2 E4:3 D4:1 C4:4 "
-     "G4:4 A4:1 G4:1 F4:1 E4:1 F4:4 G4:1 F4:1 E4:1 D4:1 E4:4 F4:1 E4:1 D4:1 C4:1 D4:6 G3:2 "
-     "C4:2 D4:2 E4:2 F4:2 E4:4 D4:4 G4:4 A4:1 G4:1 F4:1 E4:1 F4:4 G4:1 F4:1 E4:1 D4:1 "
-     "E4:4 F4:1 E4:1 D4:1 C4:1 D4:6 G3:2 C4:2 D4:2 E4:2 F4:2 E4:2 D4:2 C4:4",
-     "C:8 G:4 C:4 C:8 C:2 G:2 C:4 C:8 G:4 C:4 C:8 C:2 G:2 C:4 "
-     "C:4 Am:4 Dm:4 G:4 C:4 F:4 G:8 C:2 G:2 C:2 F:2 C:4 G:4 "
-     "C:4 Am:4 Dm:4 G:4 C:4 F:4 G:8 C:2 G:2 C:2 F:2 C:2 G7:2 C:4"},
-    {"AULD LANG SYNE", 96, 8, 0, 0,
-     "C5:3 C5:1 C5:2 E5:2 D5:3 C5:1 D5:2 E5:1 D5:1 C5:3 C5:1 E5:2 G5:2 A5:6 A5:2 "
-     "G5:3 E5:1 E5:2 C5:2 D5:3 C5:1 D5:2 E5:1 D5:1 C5:3 A4:1 A4:2 G4:2 C5:6 A5:2 "
-     "G5:3 E5:1 E5:2 C5:2 D5:3 C5:1 D5:2 A5:2 G5:3 E5:1 E5:2 G5:2 A5:6 C6:2 "
-     "G5:3 E5:1 E5:2 C5:2 D5:3 C5:1 D5:2 E5:1 D5:1 C5:3 A4:1 A4:2 G4:2 C5:6 G4:2",
-     "C:8 G:8 C:8 F:8 C:8 G:8 F:6 G:2 C:8 C:8 G:8 C:8 F:8 C:8 G:8 F:6 G:2 C:8"},
-    {"CAROL OF THE BELLS", 160, 6, 9, 1,
-     "C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 "
-     "E5:2 D5:1 E5:1 C5:2 E5:2 D5:1 E5:1 C5:2 E5:2 D5:1 E5:1 C5:2 E5:2 D5:1 E5:1 C5:2 "
-     "A5:2 G5:1 F5:1 E5:2 D5:2 C5:1 B4:1 A4:2 A5:2 G5:1 F5:1 E5:2 D5:2 C5:1 B4:1 A4:2 "
-     "A4:1 B4:1 C5:1 D5:1 E5:1 F5:1 G5:2 F5:2 E5:2 F5:1 E5:1 D5:1 C5:1 B4:1 A4:1 E5:6 "
-     "C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 A4:6",
-     "Am:6 G:6 F:6 Em:6 Am:6 G:6 F:6 Em:6 Am:6 Dm:6 Am:6 E7:6 Am:6 C:6 Dm:3 Am:3 E7:6 Am:6 G:6 F:6 Am:6"},
-    {"JASMINE FLOWER", 72, 8, 0, 0,
-     "E5:2 E5:1 G5:1 A5:1 C6:1 C6:1 A5:1 G5:2 G5:1 A5:1 G5:4 "
-     "E5:2 E5:1 G5:1 A5:1 C6:1 C6:1 A5:1 G5:2 G5:1 A5:1 G5:4 "
-     "G5:2 G5:2 G5:2 E5:1 G5:1 A5:2 A5:2 G5:4 E5:2 D5:1 E5:1 G5:2 E5:1 D5:1 C5:2 C5:1 D5:1 C5:4 "
-     "E5:1 D5:1 C5:1 E5:1 D5:3 E5:1 G5:2 A5:1 C6:1 G5:4 D5:2 E5:1 G5:1 D5:1 E5:1 C5:1 A4:1 "
-     "G4:4 A4:2 C5:2 D5:3 E5:1 C5:1 D5:1 C5:1 A4:1 G4:8",
-     "C:8 C:8 Am:8 C:8 C:8 F:8 Am:8 C:8 Am:8 C:8 G:8 C:8 G:8 C:8"},
-};
+/* ---- the song book: carols, mash-ups and originals, read from the 'songs' entry of XMAS.DAT
+   (source: assets/source/music/songs.txt, converted by tools/build_songs.py; lengths in sixteenths) ---- */
+typedef struct { const char *name; int bpm, bar8, key, minor, flavor; const char *melody, *chords, *riff; } Tune;
+#define MAXT 96
+static Tune tunes[MAXT];
+static int ntunes = 0;
 #define PENTA(n) (100 + (n))
 #define TALK(n) (200 + (n))
 
 /* ---- the tapes: a style, and five songs on each side ---- */
-static const struct { int style; float tempo, swing; int lead; short list[2][5]; } tapes[NUM_TAPES] = {
-    {ST_WALTZBELL, 1.0f, 0, 79, {{L_WISH, L_HARK, L_JINGLE, L_SILENT, L_ANGELS}, {L_DECK, L_BELLS, L_JOY, L_WENCES, L_AULD}}},
-    {ST_CHIP, 1.08f, 0, 76, {{L_JINGLE, L_DECK, L_WENCES, L_ANGELS, L_JOY}, {L_WISH, L_HARK, L_GODREST, L_BELLS, L_AULD}}},
-    {ST_16BIT, 1.0f, 0, 74, {{L_DECK, L_HARK, L_BELLS, L_JINGLE, L_JOY}, {L_WENCES, L_WISH, L_ANGELS, L_GODREST, L_SILENT}}},
-    {ST_80S, 0.95f, 0, 74, {{L_WENCES, L_JINGLE, L_JOY, L_ANGELS, L_BELLS}, {L_HARK, L_DECK, L_WISH, L_GODREST, L_AULD}}},
-    {ST_CNY, 1.0f, 0, 76, {{PENTA(1), L_JASMINE, PENTA(2), PENTA(3), PENTA(4)}, {PENTA(5), PENTA(6), PENTA(7), L_JASMINE, PENTA(8)}}},
-    {ST_LOUNGE, 0.75f, 0, 64, {{L_JASMINE, PENTA(11), PENTA(12), L_SILENT, PENTA(13)}, {PENTA(14), PENTA(15), L_JASMINE, L_AULD, PENTA(16)}}},
-    {ST_SWING, 1.05f, 1.0f, 72, {{L_GODREST, L_JINGLE, L_SILENT, L_HARK, L_WENCES}, {L_ANGELS, L_WISH, L_DECK, L_JOY, L_AULD}}},
-    {ST_ROCK, 1.12f, 0, 67, {{L_JOY, L_JINGLE, L_GODREST, L_DECK, L_BELLS}, {L_WENCES, L_HARK, L_ANGELS, L_WISH, L_AULD}}},
-    {ST_TALK, 1.0f, 0, 60, {{TALK(0), TALK(1), TALK(2), TALK(3), TALK(4)}, {TALK(5), TALK(6), TALK(7), TALK(8), TALK(9)}}},
+static const struct { int style; float tempo, swing; int lead; } tapes[NUM_TAPES] = {
+    {ST_WALTZBELL, 1.0f, 0, 79}, {ST_CHIP, 1.08f, 0, 76}, {ST_16BIT, 1.0f, 0, 74}, {ST_80S, 1.0f, 0, 74},
+    {ST_CNY, 1.0f, 0, 76}, {ST_LOUNGE, 0.8f, 0, 64}, {ST_SWING, 1.05f, 1.0f, 72}, {ST_ROCK, 1.08f, 0, 67}, {ST_TALK, 1.0f, 0, 60},
 };
+static short tape_list[NUM_TAPES][2][5] = {
+    {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}},
+    {{TALK(0), TALK(1), TALK(2), TALK(3), TALK(4)}, {TALK(5), TALK(6), TALK(7), TALK(8), TALK(9)}},
+};
+
+static void songs_init(void)
+{
+    static int done = 0;
+    const Asset *a;
+    char *p, *e, *buf;
+    Tune *t = NULL;
+    if (done) return;
+    done = 1;
+    a = dat_find("songs");
+    if (!a || !a->pix) return;
+    buf = malloc(a->w * a->h + 1);
+    memcpy(buf, a->pix, a->w * a->h);
+    buf[a->w * a->h] = 0;
+    for (p = buf; *p; p = e) {
+        e = strchr(p, '\n');
+        if (e) *e++ = 0; else e = p + strlen(p);
+        if (*p == '=' && ntunes < MAXT) {
+            char *q = strchr(p, '|');
+            t = &tunes[ntunes++];
+            memset(t, 0, sizeof *t);
+            t->name = p + 1; t->bpm = 120; t->bar8 = 8;
+            if (q) { *q++ = 0; sscanf(q, "%d|%d|%d|%d|%d", &t->bpm, &t->bar8, &t->key, &t->minor, &t->flavor); }
+        } else if (t && p[1] == ' ' && *p == 'M') t->melody = p + 2;
+        else if (t && p[1] == ' ' && *p == 'C') t->chords = p + 2;
+        else if (t && p[1] == ' ' && *p == 'R') t->riff = p + 2;
+        else if (*p == '@') {
+            int tp, sd, n[5];
+            if (sscanf(p + 1, "%d %d %d %d %d %d %d", &tp, &sd, &n[0], &n[1], &n[2], &n[3], &n[4]) == 7 && tp >= 0 && tp < NUM_TAPES - 1 && sd >= 0 && sd < 2) {
+                int k;
+                for (k = 0; k < 5; k++) tape_list[tp][sd][k] = (short)((n[k] < 100 && n[k] >= ntunes) ? PENTA(k + 1) : n[k]);
+            }
+        }
+    }
+}
 
 /* original pentatonic tunes, generated from a seed (Chinese New Year / restaurant tapes) */
 static char genbuf[2048];
@@ -160,7 +108,7 @@ static const char *gen_penta(int seed)
                 if (idx < 2) idx = 2;
                 if (idx > 10) idx = 10;
                 if (last) idx = ph == 3 ? 5 : (ph == 1 ? 3 : (RND(2) ? 4 : 8));
-                p += sprintf(p, "%s:%d ", nn[idx], rhy[r][k]);
+                p += sprintf(p, "%s:%d ", nn[idx], rhy[r][k] * 2);
                 n++;
             }
         }
@@ -198,8 +146,9 @@ static int seg_len[10];
 /* ------------------------------------------------------- parsed song ---- */
 typedef struct { int start, len, note; } Note;           /* ticks are 16ths */
 typedef struct { int start, len, root, type; } Chord;    /* type 0 maj, 1 min, 2 dom7 */
-#define MAXN 256
+#define MAXN 512
 static Note mel[MAXN]; static int nmel;
+static Note rif[128]; static int nrif, rif_ticks = 1;
 static Chord chd[MAXN]; static int nchd;
 static int song_ticks = 1, cur = -1, playing = 0, cur_bar8 = 8;
 static const Song *S;
@@ -229,11 +178,26 @@ static void parse_song(const Song *sg)
         if (!*p) break;
         n = parse_note(&p);
         if (*p == ':') p++;
-        d = (int)strtol(p, (char **)&p, 10) * 2;
+        d = (int)strtol(p, (char **)&p, 10);
         if (n >= 0 && nmel < MAXN) { mel[nmel].start = t; mel[nmel].len = d; mel[nmel].note = n + sg->transpose; nmel++; }
         t += d;
     }
     song_ticks = t > 0 ? t : 32;
+    nrif = 0; rif_ticks = 1;
+    if (sg->riff) {                       /* a hook that loops under the tune */
+        p = sg->riff; t = 0;
+        while (*p) {
+            int n, d;
+            while (*p == ' ') p++;
+            if (!*p) break;
+            n = parse_note(&p);
+            if (*p == ':') p++;
+            d = (int)strtol(p, (char **)&p, 10);
+            if (n >= 0 && nrif < 128) { rif[nrif].start = t; rif[nrif].len = d; rif[nrif].note = n; nrif++; }
+            t += d;
+        }
+        if (t > 0) rif_ticks = t;
+    }
     p = sg->chords; t = 0; nchd = 0;
     while (*p) {
         static const int pcs[7] = {9, 11, 0, 2, 4, 5, 7};
@@ -245,7 +209,7 @@ static void parse_song(const Song *sg)
         if (*p == 'm') { type = 1; p++; }
         if (*p == '7') { type = 2; p++; }
         if (*p == ':') p++;
-        d = (int)strtol(p, (char **)&p, 10) * 2;
+        d = (int)strtol(p, (char **)&p, 10);
         if (nchd < MAXN) { chd[nchd].start = t; chd[nchd].len = d; chd[nchd].root = (root + 12) % 12; chd[nchd].type = type; nchd++; }
         t += d;
     }
@@ -683,7 +647,7 @@ static void play_lead(const Chord *c, int note, int len, int sch)
         break;
     case ST_80S:
         if (sch < 0) { note_on(I_BELL, note, len, 0.6f, 0.5f); break; }
-        note_on(I_SAW, note, len, hum(0.9f), 0.45f);
+        note_on((S->flavor & 3) == 1 ? I_BRASS : I_SAW, note, len, hum(0.9f), 0.45f);
         if (sch >= 1) note_on(I_BELL, note + 12, len, 0.3f, 0.6f);
         if (sch == 2) note_on(I_SAW, harm_above(c, note), len, 0.4f, 0.7f);
         break;
@@ -698,7 +662,7 @@ static void play_lead(const Chord *c, int note, int len, int sch)
             note_on(I_FLUTE, note + 12, len, hum(0.75f), 0.55f);
             note_on(I_PLUCK, note, len, 0.45f, 0.35f);
         } else {
-            note_on(I_ERHU, note + 12, len, hum(0.85f), 0.5f);
+            note_on(sch == 2 ? I_CLAR : I_ERHU, note + 12, len, hum(0.85f), 0.5f);     /* last verse: the "sax" preset */
             if (sch == 2) note_on(I_FLUTE, h + 12, len, 0.4f, 0.65f);
         }
         break;
@@ -717,11 +681,31 @@ static void play_lead(const Chord *c, int note, int len, int sch)
     }
 }
 
+/* a song's own hook, looping under the tune */
+static void play_riff(int note, int len, int sch)
+{
+    float q = sch < 0 ? 1.25f : 1.0f;        /* the hook carries the introduction */
+    switch (S->style) {
+    case ST_CHIP: note_on(I_SQ50, note, len - 1, 0.35f * q, 0.3f); break;
+    case ST_16BIT: note_on(I_EPIANO, note, len, 0.45f * q, 0.3f); break;
+    case ST_80S:
+        if ((S->flavor & 3) == 1) { note_on(I_BRASS, note, len, 0.5f * q, 0.3f); note_on(I_BRASS, note - 12, len, 0.35f * q, 0.7f); }
+        else if ((S->flavor & 3) == 2) note_on(I_EPIANO, note, len + 1, 0.5f * q, 0.35f);
+        else { note_on(I_SEQ, note, len, 0.55f * q, 0.3f); note_on(I_BELL, note, len, 0.15f * q, 0.7f); }
+        break;
+    case ST_ROCK: note_on(I_DIST, note, len, 0.5f * q, 0.3f); note_on(I_DIST, note + 7, len, 0.3f * q, 0.7f); break;
+    case ST_SWING: note_on(I_EPIANO, note, len, 0.4f * q, 0.3f); break;
+    case ST_LOUNGE: note_on(I_VIBES, note, len, 0.35f * q, 0.3f); break;
+    default: note_on(I_PLUCK, note, len, 0.45f * q, 0.3f); break;
+    }
+}
+
 /* the band behind the tune.  light = introduction (no drum kit), fill = last beat before a new phrase */
 static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start, int sch, int light, int fill, int newsec)
 {
     int three = bar16 == 12, sub = inbar & 3, dense = sch >= 1, fk = inbar - (bar16 - 4);
-    int tr = ((S->transpose % 12) + 12) % 12;
+    int tr = ((S->transpose % 12) + 12) % 12 + kshift;
+    if (S->bpm >= 200 && (inbar & 1)) return;     /* very fast tunes: nothing on the off sixteenths */
 #define P(p4, p3) (pat(three ? (p3) : (p4), inbar) == 'x')
     switch (S->style) {
     case ST_WALTZBELL: {     /* strings, harp, sleigh bells */
@@ -775,6 +759,12 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
         if ((inbar & 1) == 0) note_on(I_FMBASS, ctone(c, 0, 36) + (((inbar >> 1) & 1) ? 12 : 0), 2, 0.8f, 0.5f);
         if (newsec) note_on(I_CRASH, -1, 1, 0.8f, 0.45f);
         if (fill) { static const int tm[4] = {60, 57, 52, 47}; note_on(I_TOM, tm[fk], 2, 0.9f, 0.25f + 0.17f * fk); break; }
+        if ((S->flavor & 3) == 2) {             /* power ballad: half-time, huge snare */
+            if (P("x.....x...x.....", "x...........")) note_on(I_KICK, -1, 1, 1.0f, 0.5f);
+            if (P("........x.......", "........x...")) { note_on(I_GSNARE, -1, 3, 1.0f, 0.5f); note_on(I_CLAP, -1, 1, 0.4f, 0.5f); }
+            if ((inbar & 1) == 0) note_on(I_HAT, -1, 1, sub ? 0.3f : 0.5f, 0.6f);
+            break;
+        }
         if (three ? inbar == 0 : sub == 0) note_on(I_KICK, -1, 1, 1.0f, 0.5f);
         if (P("....x.......x...", "........x...")) { note_on(I_GSNARE, -1, 2, 1.0f, 0.5f); if (dense) note_on(I_CLAP, -1, 1, 0.45f, 0.5f); }
         if (dense && sub == 2) note_on(I_OHAT, -1, 1, 0.4f, 0.6f);
@@ -810,6 +800,10 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
         if (light) break;
         if (P("x.....x.x.......", "x.........x.")) note_on(I_KICK, -1, 1, 0.45f, 0.5f);
         if (P("....x.......x...", "....x...x...")) note_on(I_WOOD, 91, 1, 0.45f, 0.4f);
+        /* maximum cheese: wind chimes into every section, a drum-machine "fill" before each key change */
+        if (t % (bar16 * 8) < 6) { int k = t % (bar16 * 8); note_on(I_BELL, 103 - 2 * k - (k > 2), 2, 0.16f, 0.2f + 0.12f * k); }
+        if (fill) note_on(I_TOM, 60 - 4 * fk, 2, 0.5f, 0.3f + 0.13f * fk);
+        if (t >= song_ticks - 2 && sub == 2) note_on(I_CLAP, -1, 1, 0.5f, 0.5f);
         break; }
     case ST_SWING: {
         int third = c->root + (c->type == 1 ? 3 : 4), sev = c->root + (c->type == 0 ? 9 : 10);
@@ -889,6 +883,13 @@ static void ending(int to, int bar16, int sch)
         case ST_SWING: note_on(I_CRASH, -1, 1, 0.35f, 0.4f); note_on(I_KICK, -1, 1, 0.3f, 0.5f); break;
         }
     }
+    if (st == ST_LOUNGE) {               /* ...cha-cha-cha */
+        if (to == 4 || to == 6 || to == 8) {
+            chord3(I_EPIANO, ctone(c, 0, 60), ctone(c, 1, 60), ctone(c, 2, 60), 1, 0.6f);
+            note_on(I_WOOD, 91, 1, 0.6f, 0.4f); note_on(I_KICK, -1, 1, 0.5f, 0.5f);
+        }
+        if (to == 10) note_on(I_GONG, 43, 6, 0.5f, 0.5f);
+    }
     if (to < 8 && st != ST_ROCK) {       /* a run up the chord */
         int gi = st == ST_CHIP || st == ST_80S ? I_SEQ : st == ST_SWING ? I_VIBES : st == ST_16BIT ? I_EPIANO : I_PLUCK;
         note_on(gi, ctone(c, to, 60), 6, 0.3f + 0.03f * to, 0.2f + 0.08f * to);
@@ -921,11 +922,17 @@ static void on_tick(int tk)
     }
     loop_count = pass;
     kshift = (sch == 2 && (S->style == ST_80S || S->style == ST_ROCK)) ? 2 : 0;    /* last verse up a tone */
+    if (S->style == ST_LOUNGE) kshift = pass;                                       /* every verse up a semitone, shamelessly */
     if (tk >= intro_ticks + body) { ending(tk - intro_ticks - body, bar16, sch); return; }
 
     inbar = t % bar16;
     c = chord_at(t);
+    for (i = 0; i < nrif; i++)
+        if (rif[i].start == t % rif_ticks) play_riff(rif[i].note + kshift, rif[i].len, sch);
+    if ((S->flavor & 16) && sch >= 0 && S->style != ST_WALTZBELL && ((inbar & 3) == 0 || (sch >= 1 && (inbar & 1) == 0)))
+        note_on(I_SLEIGH, -1, 1, (inbar & 3) == 0 ? 0.55f : 0.3f, 0.65f);
     for (i = 0; i < nmel; i++) {
+        if (sch < 0 && nrif) break;           /* a song with a hook opens on the hook alone */
         if (mel[i].start == t) play_lead(c, mel[i].note + kshift, mel[i].len, sch);
         /* chip echo: the tune again, an eighth late and quiet */
         if (S->style == ST_CHIP && sch != 1 && sch >= 0 && mel[i].start + 2 == t)
@@ -1079,27 +1086,29 @@ void music_talk_service(void)
 static void load_entry(const Entry *e)
 {
     int i, sum = 0;
-    const char *melody, *chords = NULL;
-    int key = 0, minor = 0, bar8 = 8;
+    const char *melody, *chords = NULL, *riff = NULL;
+    int key = 0, minor = 0, bar8 = 8, flavor = 0;
     talk_live = 0; talk_done = 0; talk_voice = NULL;
     if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
         talk_cur = e->tune - 200; talk_live = 1; talk_idx = 0; talk_next = 1.0;
-        melody = "R:16"; chords = "C:16 Am:16 F:16 G:16";
+        melody = "R:32"; chords = "C:32 Am:32 F:32 G:32";
     } else if (e->tune >= 200) {
         static char rbuf[32];
         talk_cur = e->tune - 200;
         talk_build(talk_cur);
-        sprintf(rbuf, "R:%d", ((int)((double)seg_len[talk_cur] / rate_hz * 2) + 3) / 16 * 16 + 16);
-        melody = rbuf; chords = "C:16 Am:16 F:16 G:16 C:16 Am:16 F:16 G:16 C:16 Am:16 F:16 G:16 C:16 Am:16 F:16 G:16";
+        sprintf(rbuf, "R:%d", (((int)((double)seg_len[talk_cur] / rate_hz * 2) + 3) / 16 * 16 + 16) * 2);
+        melody = rbuf; chords = "C:32 Am:32 F:32 G:32 C:32 Am:32 F:32 G:32 C:32 Am:32 F:32 G:32 C:32 Am:32 F:32 G:32";
     } else if (e->tune >= 100) {
         talk_cur = -1; melody = gen_penta(e->tune);
     } else {
         talk_cur = -1; melody = tunes[e->tune].melody; chords = tunes[e->tune].chords;
         key = tunes[e->tune].key; minor = tunes[e->tune].minor; bar8 = tunes[e->tune].bar8;
+        riff = tunes[e->tune].riff; flavor = tunes[e->tune].flavor;
     }
     cur_song.bpm = e->bpm; cur_song.bar8 = bar8; cur_song.swing = tapes[cur].swing;
     cur_song.style = tapes[cur].style; cur_song.transpose = e->transpose;
-    cur_song.melody = melody; cur_song.chords = chords ? chords : "";
+    cur_song.melody = melody ? melody : "R:32"; cur_song.chords = chords ? chords : "";
+    cur_song.riff = riff; cur_song.flavor = flavor;
     cur_bar8 = bar8;
     parse_song(&cur_song);
     if (!chords) harmonize(key, minor, bar8);
@@ -1118,11 +1127,12 @@ static void load_entry(const Entry *e)
 static void build_side(int tp, int side)
 {
     int i;
+    songs_init();
     double t = 0;
     nent = 0;
     for (i = 0; i < 5; i++) {
         Entry *e = &ent_[nent];
-        int tune = tapes[tp].list[side][i], total = 0, n = 0, k;
+        int tune = tape_list[tp][side][i], total = 0, n = 0, k;
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
@@ -1141,6 +1151,7 @@ static void build_side(int tp, int side)
         } else {
             int base_bpm = tune >= 100 ? (tapes[tp].style == ST_LOUNGE ? 92 : 118) : tunes[tune].bpm;
             mel_s = tune >= 100 ? gen_penta(tune) : tunes[tune].melody;
+            if (!mel_s) mel_s = "R:32";
             /* melody length and average pitch */
             {
                 const char *p = mel_s;
@@ -1156,13 +1167,12 @@ static void build_side(int tp, int side)
                     len8 += d;
                 }
                 e->bpm = (int)(base_bpm * tapes[tp].tempo);
-                one = len8 / 2.0 * 60.0 / e->bpm;
+                one = len8 / 4.0 * 60.0 / e->bpm;
             }
             k = n ? total / n : 72;
             e->transpose = 0;
             while (k + e->transpose < tapes[tp].lead - 6) e->transpose += 12;
             while (k + e->transpose > tapes[tp].lead + 6) e->transpose -= 12;
-            if (tune == L_JASMINE && i > 2) e->transpose += 5;     /* second appearance in a new key */
             e->reps = (int)(52.0 / one + 0.5);
             if (e->reps < 1) e->reps = 1;
             if (e->reps > 4) e->reps = 4;
@@ -1236,6 +1246,8 @@ const char *music_song_title(void)
     return tunes[e->tune].name;
 }
 int music_track(void) { return cur_ent + 1; }
+/* where each song on the loaded side starts (used by the offline preview tool) */
+double music_entry_start(int i) { return i >= 0 && i < nent ? ent_[i].start : -1; }
 
 double music_pos(void)
 {
