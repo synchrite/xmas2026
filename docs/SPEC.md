@@ -118,6 +118,6 @@ Running record of what the program must do, collected from the project brief
   facts, A Visit from St. Nicholas (1823, public domain) in full, jokes, an original
   story about the cat, closing). **done**
 - Without SBTALKER.EXE the tape falls back to our own formant voice. **done**
-- Distribution: SBTALKER.EXE/REMOVE.EXE are Creative's files and are NOT in the public
-  repo/Pages packages until the owner decides; local `dist/` includes them. **open**
+- Distribution: SBTALKER.EXE/REMOVE.EXE (Creative's files, from the owner's Dr. Sbaitso
+  disk) ship on the floppy image and in the web bundle, at the owner's decision. **done**
 - A second public-domain story (e.g. The Gift of the Magi, 1905) to add. **todo**
