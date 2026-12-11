@@ -19,7 +19,7 @@ extern int ndirty;
 /* /demo: scripted clicks through the hotspots (attract mode and test aid) */
 static const struct { double t; const char *hot; } demo[] = {
     {4, "h_tv"}, {7, "h_tv"}, {10, "h_tv"}, {13, "h_tv"}, {16, "h_tv"}, {19, "h_star1"},
-    {20, "h_orn_red"}, {21, "h_fire"}, {22, "h_window"}, {23, "h_cat"}, {26, "h_rack"},
+    {20, "h_orn_red"}, {21, "h_fire"}, {22, "h_window"}, {24, "@VIEW1"}, {25, "@VIEW2"}, {26.5, "view_esc"}, {27, "h_cat"}, {26, "h_rack"},
     {29, "tape5"}, {35, "n_volume"}, {36, "n_volume"}, {38, "n_bass"}, {41, "k_stop"},
     {43, "tape_esc"}, {45, "h_tree"}, {48, "h_gift1"}, {49, "h_gift0"}, {50, "h_card2"},
     {52, "h_nes"}, {54, "h_pad"}, {56, "@ENT"}, {60, "@R+"}, {61, "@Z"}, {62.5, "@Z"}, {64, "@Z"}, {65.5, "@Z"},
@@ -43,12 +43,16 @@ static void demo_step(double t)
         const char *h = demo[demo_i].hot + 1;
         static const struct { const char *n; int sc; } km[] = {{"R", SC_RIGHT}, {"L", SC_LEFT}, {"U", SC_UP}, {"D", SC_DOWN}, {"Z", SC_Z}, {NULL, 0}};
         int k;
-        if (!strcmp(h, "ENT")) games_key(13);
+        if (!strcmp(h, "VIEW1")) { Rect rr = dat_hot("wv_moon"); mouse.x = rr.x + rr.w / 2; mouse.y = rr.y + rr.h / 2; mouse.pressed = 1; }
+        else if (!strcmp(h, "VIEW2")) { Rect rr = dat_hot("wv_snowman"); mouse.x = rr.x + rr.w / 2; mouse.y = rr.y + rr.h / 2; mouse.pressed = 1; }
+        else if (!strcmp(h, "ENT")) games_key(13);
         else if (!strcmp(h, "ESC")) games_key(27);
         else if (!strcmp(h, "DN")) { key_state[SC_DOWN] = 1; demo_release = SC_DOWN; demo_release_t = t + 0.1; }
         else if (!strcmp(h, "Z")) { key_state[SC_Z] = 1; demo_release = SC_Z; demo_release_t = t + 0.25; }
         else for (k = 0; km[k].n; k++)
             if (h[0] == km[k].n[0]) key_state[km[k].sc] = h[1] == '+';
+    } else if (!strcmp(demo[demo_i].hot, "view_esc")) {
+        view_close();
     } else if (!strcmp(demo[demo_i].hot, "tape_esc")) {
         if (deck_is_open()) deck_close();
     } else {
@@ -59,7 +63,7 @@ static void demo_step(double t)
     demo_i++;
 }
 
-static const Asset *cur_arrow, *cur_hand;
+static const Asset *cur_arrow, *cur_hand, *cur_eye;
 static const Asset *cursor;
 static int cur_x = -100, cur_y = -100, kb_click = 0;
 
@@ -72,6 +76,7 @@ static Rect cursor_rect(const Asset *c, int x, int y)
 static void compose(const Rect *r)
 {
     Rect cr = cursor_rect(cursor, cur_x, cur_y);
+    if (view_is_open()) { view_draw(r); menu_draw(r); if (rect_overlap(r, &cr)) { gfx_clip(r); gfx_blit(cursor, cr.x, cr.y); } return; }
     room_draw(r);
     deck_draw(r);
     rack_draw(r);
@@ -179,6 +184,11 @@ int main(int argc, char **argv)
     srand((unsigned)time(NULL));
     printf("XMAS 2026 - loading...\n");
     dat_load(dat);
+    {
+        char p[300];
+        exe_file(p, "WINDOW.DAT");
+        dat_load_extra(p);
+    }
     {   /* live voice for the XMAS TALK tape (SBTALKER + our capture driver), loaded in text mode */
         char p[300];
         exe_file(p, "XMASTALK.TXT");
@@ -198,11 +208,13 @@ int main(int argc, char **argv)
 
     cur_arrow = dat_get("c_arrow");
     cur_hand = dat_get("c_hand");
+    cur_eye = dat_find("c_eye");
     cursor = cur_arrow;
     room_init();
     deck_init();
     rack_init();
     games_init();
+    view_init();
     kb_init();
 
     dirty_all();
@@ -229,6 +241,7 @@ int main(int argc, char **argv)
             int k = getkey();
             if (menu_is_open()) { menu_key(k == K_F10 || k == K_F1 ? K_Escape : k); continue; }
             if (games_is_open()) { games_key(k == K_Escape ? 27 : (k == K_Return || k == 13) ? 13 : k); continue; }
+            if (view_is_open() && k == K_Escape) { view_close(); continue; }
             if (k == K_F10 || k == K_F1) { menu_open(); continue; }
             if (k == K_Escape) {
                 if (rack_is_open()) rack_close();
@@ -261,6 +274,7 @@ int main(int argc, char **argv)
         demo_step(t);
         if (quit_at < 0) {
             if (menu_is_open()) { menu_hover(mouse.x, mouse.y); menu_mouse(); }
+            else if (view_is_open()) view_mouse();
             else if (games_is_open()) games_mouse();
             else if (rack_is_open()) rack_mouse();
             else if (deck_is_open()) deck_mouse();
@@ -271,6 +285,7 @@ int main(int argc, char **argv)
         deck_update(t, dt);
         rack_update(t, dt);
         games_update(dt);
+        view_update(t, dt);
         sb_update();
 
         switch (menu_take_action()) {
@@ -299,11 +314,14 @@ int main(int argc, char **argv)
         }
 
         hov = menu_is_open() ? menu_hover(mouse.x, mouse.y) || 1
+            : view_is_open() ? view_hover(mouse.x, mouse.y)
             : games_is_open() ? games_hover(mouse.x, mouse.y)
             : rack_is_open() ? rack_hover(mouse.x, mouse.y)
             : deck_is_open() ? deck_hover(mouse.x, mouse.y)
             : room_hover(mouse.x, mouse.y);
         want = hov ? cur_hand : cur_arrow;
+        if (view_is_open() && !menu_is_open() && hov && view_cursor() && !view_hover_glass(mouse.x, mouse.y)) want = view_cursor();
+        if (!view_is_open() && !menu_is_open() && !games_is_open() && !deck_is_open() && !rack_is_open() && room_over_window(mouse.x, mouse.y) && cur_eye) want = cur_eye;
         if (mouse.x != cur_x || mouse.y != cur_y || want != cursor) {
             Rect a = cursor_rect(cursor, cur_x, cur_y);
             Rect b;

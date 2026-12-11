@@ -48,6 +48,20 @@ Running record of what the program must do, collected from the project brief
 - TV channels: painted scene, bars, plasma scroller, yule log, NES input, off. **done**
 - NES: click the console to power on/off (LED); click the controller to play. **done**
 
+## Looking out of the window
+- Hovering the room's window shows the eye cursor; clicking it opens a full-screen
+  view out of the window (`WINDOW.DAT`, its own 256-colour palette). **done**
+- Animated on the glass only: drifting clouds, chimney smoke, the snowman's scarf in
+  the wind, twinkling village lights, snowfall; a sleigh crosses the moon and a
+  skier comes down the hill now and then. Clicks: snowman (gust), cottage (glow),
+  moon (sleigh), village (skier), sky (snowfall level). Frame / Esc returns; the
+  frame shows the green back-arrow cursor. **done**
+- Not used: the polar bear on a cola can (too close to a soft-drink brand's ads)
+  and the burglar pair with the van (too close to a famous film duo) from the
+  Christmas Eve atlas, until redrawn as generic. **open**
+- `WINDOW.DAT` is 381 KB and does not fit on the floppy with SBTALKER; it ships in
+  the web version, and the floppy falls back to the old window-snow click. **open**
+
 ## The cat
 - Sleeping cat breathes. **done**
 - Petting her while asleep shows the Zzz animation; she keeps breathing. **done**

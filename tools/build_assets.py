@@ -928,9 +928,118 @@ def main():
                     a_.img = quantize(part.convert('RGB'), pal_img, al)
             print('deck art: door_window_closed.png')
 
+    eye = build_window_dat()
+    al_ = np.asarray(eye.split()[-1])
+    assets.append(Asset('c_eye', quantize(eye, pal_img, al_), 0, 0, px=eye.size[0] // 2, py=eye.size[1] // 2))
     validate(assets, hot)
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
+
+
+# ---------------------------------------------------------- window view ----
+WIN_PLATE = 'Snowy village window clean plate.png'
+WIN_ATLAS = 'Winter village pixel-art sprite atlas.png'     # scarf, smoke, clouds, snow, lights
+EVE_ATLAS = 'Christmas Eve pixel art sprite atlas.png'      # sleigh, skier (other rows not used)
+
+def atlas_frames(path, row, scale):
+    a = np.asarray(Image.open(os.path.join(SRC, path)).convert('RGB')).astype(np.int32)
+    mag = (a[..., 0] > 170) & (a[..., 1] < 110) & (a[..., 2] > 170) & (a[..., 0] - a[..., 1] > 90)
+    fringe = (a[..., 0] > 110) & (a[..., 2] > 110) & (a[..., 1] < a[..., 0] * 0.6) & (a[..., 0] > a[..., 2] * 0.75)
+    obj = ~(mag | fringe)
+    ys = np.nonzero(obj.any(1))[0]
+    bands = []; st = pv = ys[0]
+    for y in ys[1:]:
+        if y > pv + 6: bands.append((st, pv)); st = y
+        pv = y
+    bands.append((st, pv))
+    y0, y1 = bands[row]
+    band = obj[y0:y1 + 1]
+    xs = np.nonzero(band.any(0))[0]
+    segs = []; st = pv = xs[0]
+    for x in xs[1:]:
+        if x > pv + 12: segs.append((st, pv)); st = x
+        pv = x
+    segs.append((st, pv))
+    frames = []
+    for x0, x1 in segs:
+        rgb = a[y0:y1 + 1, x0:x1 + 1].astype(np.uint8)
+        al = (obj[y0:y1 + 1, x0:x1 + 1] * 255).astype(np.uint8)
+        im = Image.fromarray(np.dstack([rgb, al]), 'RGBA')
+        im = im.resize((max(1, int(im.size[0] * scale)), max(1, int(im.size[1] * scale))), Image.LANCZOS)
+        frames.append(im)
+    # same canvas for the whole row so frames do not jump
+    w = max(f.size[0] for f in frames); h = max(f.size[1] for f in frames)
+    out = []
+    for f in frames:
+        c = Image.new('RGBA', (w, h), (0, 0, 0, 0)); c.paste(f, ((w - f.size[0]) // 2, h - f.size[1]), f); out.append(c)
+    return out
+
+def build_window_dat():
+    plate = Image.open(os.path.join(SRC, WIN_PLATE)).convert('RGB').resize((SCREEN_W, SCREEN_H), Image.LANCZOS)
+    pa = np.asarray(plate).astype(np.int32)
+    sets = {
+        'wv_scarf': atlas_frames(WIN_ATLAS, 0, 0.36), 'wv_smoke': atlas_frames(WIN_ATLAS, 1, 0.42),
+        'wv_cloud': atlas_frames(WIN_ATLAS, 2, 0.62),
+        'wv_light': atlas_frames(WIN_ATLAS, 4, 0.62), 'wv_sleigh': atlas_frames(EVE_ATLAS, 0, 0.34),
+        'wv_skier': atlas_frames(EVE_ATLAS, 1, 0.36),
+    }
+    cur = Image.open(os.path.join(SRC, 'Retro DOS arrow and eye cursors.png')).convert('RGBA')
+    ca = np.asarray(cur)
+    al = ca[..., 3] > 100
+    xs = np.nonzero(al.any(0))[0]
+    mid = (xs.min() + xs.max()) // 2
+    def crop_cursor(x0, x1, w):
+        sub = cur.crop((x0, 0, x1, cur.size[1]))
+        bb = sub.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox()
+        sub = sub.crop(bb)
+        return sub.resize((w, max(1, int(sub.size[1] * w / sub.size[0]))), Image.NEAREST)
+    back_cur = crop_cursor(0, mid, 30)
+    eye_cur = crop_cursor(mid, cur.size[0], 30)
+    # window palette: UI colours + 240 from the plate and sprites
+    rng = np.random.default_rng(3)
+    smp = [pa.reshape(-1, 3)[rng.integers(0, SCREEN_W * SCREEN_H, 90000)].astype(np.float32)]
+    for fr in sets.values():
+        for f in fr:
+            q = np.asarray(f)
+            px = q[q[..., 3] > 128][:, :3].astype(np.float32)
+            if len(px): smp.append(px[rng.integers(0, len(px), min(len(px), 3000))])
+    q = np.asarray(back_cur); smp.append(q[q[..., 3] > 128][:, :3].astype(np.float32))
+    samples = np.concatenate(smp)
+    cent = kmeans(samples, 240)
+    cent = cent[np.argsort(cent @ np.array([0.3, 0.59, 0.11], np.float32))]
+    gen = [tuple(int(round(c)) for c in v) for v in np.clip(cent, 0, 255)]
+    pimg = Image.new('P', (1, 1))
+    pimg.putpalette([v for c in gen for v in c] + [0] * (768 - 720))
+    def qz(im, alpha=None):
+        idx = np.asarray(im.convert('RGB').quantize(palette=pimg, dither=Image.Dither.FLOYDSTEINBERG)).astype(np.int32) + 16
+        if alpha is not None: idx[alpha < 128] = 0
+        return idx.astype(np.uint8)
+    assets = [Asset('wv_plate', qz(plate), 0, 0)]
+    # glass mask: wooden frame bars are warm orange, the night outside is blue
+    wood = (pa[..., 0] > pa[..., 2] + 25) & (pa[..., 0] > 90) & (pa[..., 1] < pa[..., 0])
+    wood = np.asarray(Image.fromarray((wood * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 128
+    for k, b in (('x', (0, 0, 800, 12)), ('y', (0, 588, 800, 600))):
+        pass
+    glass = (~wood).astype(np.uint8)
+    # bars are thin vertical/horizontal strips: keep only long runs as frame
+    colfrac = (~glass.astype(bool)).mean(0); rowfrac = (~glass.astype(bool)).mean(1)
+    frame = np.zeros_like(glass, bool)
+    frame[:, colfrac > 0.5] = True; frame[rowfrac > 0.5, :] = True
+    mask = (~frame).astype(np.uint8)
+    assets.append(Asset('wv_mask', mask, 0, 0))
+    for name, fr in sets.items():
+        for k, f in enumerate(fr):
+            assets.append(Asset('%s_%d' % (name, k), qz(f, np.asarray(f.split()[-1])), 0, 0, px=f.size[0] // 2, py=f.size[1] - 1))
+    assets.append(Asset('c_back', qz(back_cur, np.asarray(back_cur.split()[-1])), 0, 0, px=0, py=back_cur.size[1] // 2))
+    hot = [('wv_chimney', (s(1272), s(372), 1, 1)), ('wv_neck', (s(888), s(806), 1, 1)), ('wv_village', (s(765), s(478), 1, 1)),
+           ('wv_snowman', (s(790), s(700), s(1000) - s(790), s(950) - s(700))),
+           ('wv_cottage', (s(1080), s(380), s(1410) - s(1080), s(610) - s(380))),
+           ('wv_moon', (s(455), s(60), s(555) - s(455), s(160) - s(60))),
+           ('wv_villagebox', (s(430), s(400), s(940) - s(430), s(510) - s(400)))]
+    palette = ui_palette() + gen
+    write_dat(assets, hot, palette, np.zeros((256, 4), np.uint8), os.path.join(OUT, 'WINDOW.DAT'))
+    write_previews(assets, palette, prefix='win_')
+    return eye_cur
 
 def validate(assets, hot):
     names = set()
@@ -952,7 +1061,7 @@ def validate(assets, hot):
         assert 0 <= x and 0 <= y and x + w <= SCREEN_W and y + h <= SCREEN_H, ('hotspot off screen', n, x, y, w, h)
     print(f'validated {len(assets)} images in {len(groups)} sprite groups, {len(hot)} hotspots')
 
-def write_dat(assets, hot, palette, lite):
+def write_dat(assets, hot, palette, lite, path=None):
     body = b''
     entries = []
     raw_total = comp_total = 0
@@ -968,16 +1077,18 @@ def write_dat(assets, hot, palette, lite):
         entries.append(struct.pack('<16sHhhHHhhII', n.encode(), 1, x, y, w, h, 0, 0, 0, 0))
     pal = bytes(v for c in palette for v in c)
     data = b'XM26' + struct.pack('<HH', 1, len(entries)) + pal + lite.tobytes() + b''.join(entries)
-    path = os.path.join(OUT, 'XMAS.DAT')
+    path = path or os.path.join(OUT, 'XMAS.DAT')
     open(path, 'wb').write(data)
-    print(f'XMAS.DAT {len(data)} bytes (images {raw_total} raw -> {comp_total} deflated)')
+    print(f'{os.path.basename(path)} {len(data)} bytes (images {raw_total} raw -> {comp_total} deflated)')
 
-def write_previews(assets, palette):
+def write_previews(assets, palette, prefix=''):
     flat = [v for c in palette for v in c]
     full = Image.new('P', (SCREEN_W, SCREEN_H)); full.putpalette(flat)
     for a in assets:
         im = Image.fromarray(a.img, 'P'); im.putpalette(flat)
-        im.save(os.path.join(PREV, a.name + '.png'))
+        im.save(os.path.join(PREV, prefix + a.name + '.png'))
+    if prefix:
+        return
     # composite previews of the room and of each overlay
     def comp(names, out):
         canvas = np.array(Image.open(os.path.join(PREV, 'room.png')))
@@ -990,7 +1101,7 @@ def write_previews(assets, palette):
         im = Image.fromarray(canvas, 'P'); im.putpalette(flat)
         im.convert('RGB').save(os.path.join(PREV, out))
     comp(['logs'], '_room.png')
-    comp(['deck', 'd_cass_on', 'd_doorwin', 'k_play_dn', 'n_volume_10', 'n_bass_03'], '_deck.png')
+    comp(['deck', 'd_cass_on', 'd_doorwin', 'k_play_dn', 'n_volume', 'n_bass'], '_deck.png')
     comp(['rack'], '_rack.png')
     im = Image.open(os.path.join(PREV, '_room.png')).convert('RGB')
     d = ImageDraw.Draw(im)

@@ -421,7 +421,7 @@ static void zzz_draw(double t)
     }
 }
 
-static const char *hint = "Click everything! Tapes, stereo, NES + controller, gifts, cards, tree, fire.  ESC quits.";
+static const char *hint = "Click everything! Look out the window, tapes, stereo, NES, gifts, cards, tree.  Esc = menu.";
 
 /* ------------------------------------------------------------- API ---- */
 void room_toast(Rect near, const char *msg)
@@ -439,6 +439,7 @@ void room_toast(Rect near, const char *msg)
 }
 
 int room_nes_on(void) { return nes_on; }
+int room_over_window(int x, int y) { return dat_has_window && rect_hit(&r_win, x, y); }
 void room_sparkle(Rect r) { add_sparkle(r); }
 void room_star_burst(void) { star_burst = 2.0f; }
 void room_star_mode(int on) { star_hold = on; }
@@ -610,6 +611,7 @@ int room_click(int x, int y)
     if (rect_hit(&r_tv, x, y)) { tv_switch((channel + 1) % CH_COUNT); return 1; }
     if (rect_hit(&r_fire, x, y)) { stoke = 1.5f; audio_sfx(SFX_WHOOSH); return 1; }
     if (rect_hit(&r_win, x, y)) {
+        if (dat_has_window) { view_open(); return 1; }
         snow_mode = (snow_mode + 1) % 3; nflakes = snow_counts[snow_mode];
         audio_sfx(SFX_WHOOSH); return 1;
     }
@@ -649,6 +651,11 @@ void room_palette(unsigned char *pal, double t)
 
     tv_palette(t);
     if (games_is_open()) games_palette(tvpal);
+    if (view_is_open()) {
+        view_palette(pal);
+        if (br < 1) for (i = 3; i < 768; i++) pal[i] = (unsigned char)(pal[i] * br);
+        return;
+    }
     memcpy(pal + PAL_TV0 * 3, tvpal, 48);
 
     for (g = 0; g < 4; g++)

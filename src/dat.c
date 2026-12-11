@@ -69,6 +69,48 @@ static void validate(void)
     }
 }
 
+unsigned char dat_palette2[768];
+int dat_has_window = 0;
+
+/* extra data file (WINDOW.DAT): its assets are appended, its palette kept separately */
+int dat_load_extra(const char *path)
+{
+    FILE *fp = fopen(path, "rb");
+    long size;
+    unsigned char *buf, *p;
+    int i, n;
+    if (!fp) return 0;
+    fseek(fp, 0, SEEK_END); size = ftell(fp); fseek(fp, 0, SEEK_SET);
+    buf = malloc(size);
+    if (!buf || fread(buf, 1, size, fp) != (size_t)size) { fclose(fp); free(buf); return 0; }
+    fclose(fp);
+    if (memcmp(buf, "XM26", 4)) { free(buf); return 0; }
+    n = rd16(buf + 6);
+    memcpy(dat_palette2, buf + 8, 768);
+    p = buf + 8 + 768 + 1024;
+    assets = realloc(assets, (nassets + n) * sizeof(Asset));
+    for (i = 0; i < n; i++) {
+        Asset *a = &assets[nassets + i];
+        unsigned type, raw, comp;
+        memset(a, 0, sizeof *a);
+        memcpy(a->name, p, 15); a->name[15] = 0;
+        type = rd16(p + 16);
+        a->x = rds16(p + 18); a->y = rds16(p + 20); a->w = rd16(p + 22); a->h = rd16(p + 24);
+        a->px = rds16(p + 26); a->py = rds16(p + 28);
+        raw = rd32(p + 30); comp = rd32(p + 34);
+        p += 38;
+        if (type == 0) {
+            a->pix = malloc(raw);
+            if (!a->pix || inflate_raw(p, comp, a->pix, raw) != (int)raw) fatal("%s: corrupt %s", path, a->name);
+            p += comp;
+        }
+    }
+    nassets += n;
+    free(buf);
+    dat_has_window = dat_find("wv_plate") != NULL;
+    return 1;
+}
+
 int dat_load(const char *path)
 {
     FILE *fp = fopen(path, "rb");

@@ -97,12 +97,18 @@ def main():
     dat = open(os.path.join(DIST, 'XMAS.DAT'), 'rb').read()
     files = [('XMAS.EXE', exe), ('XMAS.DAT', dat), ('XMAS.BAT', BAT), ('README.TXT', README.replace(b'\n', b'\r\n'))]
     extras = []
-    for nm in ('XMASTALK.TXT', 'XMASCAP.DRV', 'SBTALKER.EXE', 'REMOVE.EXE', 'CTMOUSE.EXE'):
+    for nm in ('XMASTALK.TXT', 'XMASCAP.DRV', 'SBTALKER.EXE', 'REMOVE.EXE', 'CTMOUSE.EXE', 'WINDOW.DAT'):
         fp = os.path.join(DIST, nm)
         if os.path.exists(fp):
             extras.append((nm, open(fp, 'rb').read()))
     files += extras
-    img, free = fat12_image(files)
+    while True:
+        try:
+            img, free = fat12_image(files)
+            break
+        except SystemExit as e:
+            dropped = files.pop()       # last optional file does not fit: web-only
+            print('floppy: leaving out', dropped[0], '-', e)
     open(os.path.join(DIST, 'XMAS2026.IMG'), 'wb').write(img)
     print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk)' % free)
 
