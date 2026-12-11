@@ -1,7 +1,7 @@
 /* Tape music: a small tracker-style arranger with synthesized instruments.
- * Each tape is a public-domain carol (or an original tune) with a chord chart
- * and a style that generates bass, accompaniment and drums.
- * Placeholder until composed XM modules replace it. */
+ * Each tape is a set of public-domain carols (or original tunes) with chord charts
+ * and a style: who plays the tune, the band behind it, and how it grows from
+ * verse to verse. */
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -14,7 +14,8 @@ const char *tape_titles[NUM_TAPES] = {
 };
 
 enum { I_SQ25, I_SQ50, I_TRI, I_SAW, I_PAD, I_BELL, I_EPIANO, I_ORGAN, I_PLUCK, I_DIST, I_SINEB,
-       I_FLUTE, I_VIBES, I_KICK, I_SNARE, I_HAT, I_RIDE, I_WOOD, I_GONG, I_CHIPN, I_CRASH, I_TOM, I_ERHU, NINS };
+       I_FLUTE, I_VIBES, I_KICK, I_SNARE, I_HAT, I_RIDE, I_WOOD, I_GONG, I_CHIPN, I_CRASH, I_TOM, I_ERHU,
+       I_BRASS, I_CLAR, I_FMBASS, I_UPR, I_MUTE, I_OHAT, I_CLAP, I_SLEIGH, I_GSNARE, I_SEQ, NINS };
 enum { ST_WALTZBELL, ST_CHIP, ST_16BIT, ST_80S, ST_CNY, ST_LOUNGE, ST_SWING, ST_ROCK, ST_TALK };
 
 typedef struct {
@@ -84,24 +85,31 @@ static const Tune tunes[NTUNES] = {
      "D4:2 G4:2 G4:3 F#4:1 G4:2 B4:2 B4:2 A4:2 D5:2 A4:2 A4:3 F#4:1 F#4:2 E4:2 D4:4 "
      "D5:2 D5:2 D5:2 G4:2 C5:2 B4:2 B4:4 D5:2 D5:2 D5:2 G4:2 C5:2 B4:2 B4:4 "
      "E5:3 E5:1 E5:2 D5:2 C5:2 B4:2 C5:4 A4:2 B4:1 C5:1 D5:3 G4:1 G4:2 A4:2 B4:4 "
-     "E5:3 E5:1 E5:2 D5:2 C5:2 B4:2 C5:4 A4:2 B4:1 C5:1 D5:3 G4:1 G4:2 A4:2 G4:4", NULL},
+     "E5:3 E5:1 E5:2 D5:2 C5:2 B4:2 C5:4 A4:2 B4:1 C5:1 D5:3 G4:1 G4:2 A4:2 G4:4",
+     "G:8 G:6 D:2 G:8 G:2 D:2 G:4 G:8 G:4 Em:4 D:2 A7:4 D:2 D:2 A7:2 D:4 "
+     "G:8 D7:2 G:6 G:8 D7:2 G:6 C:6 G:2 Am:8 D7:4 G:4 G:2 D:2 G:4 C:6 G:2 Am:8 D7:4 G:4 G:2 D7:2 G:4"},
     {"ANGELS WE HAVE HEARD ON HIGH", 112, 8, 0, 0,
      "E4:2 E4:2 E4:2 G4:2 G4:3 F4:1 E4:4 E4:2 D4:2 E4:2 G4:2 E4:3 D4:1 C4:4 "
      "E4:2 E4:2 E4:2 G4:2 G4:3 F4:1 E4:4 E4:2 D4:2 E4:2 G4:2 E4:3 D4:1 C4:4 "
      "G4:4 A4:1 G4:1 F4:1 E4:1 F4:4 G4:1 F4:1 E4:1 D4:1 E4:4 F4:1 E4:1 D4:1 C4:1 D4:6 G3:2 "
      "C4:2 D4:2 E4:2 F4:2 E4:4 D4:4 G4:4 A4:1 G4:1 F4:1 E4:1 F4:4 G4:1 F4:1 E4:1 D4:1 "
-     "E4:4 F4:1 E4:1 D4:1 C4:1 D4:6 G3:2 C4:2 D4:2 E4:2 F4:2 E4:2 D4:2 C4:4", NULL},
+     "E4:4 F4:1 E4:1 D4:1 C4:1 D4:6 G3:2 C4:2 D4:2 E4:2 F4:2 E4:2 D4:2 C4:4",
+     "C:8 G:4 C:4 C:8 C:2 G:2 C:4 C:8 G:4 C:4 C:8 C:2 G:2 C:4 "
+     "C:4 Am:4 Dm:4 G:4 C:4 F:4 G:8 C:2 G:2 C:2 F:2 C:4 G:4 "
+     "C:4 Am:4 Dm:4 G:4 C:4 F:4 G:8 C:2 G:2 C:2 F:2 C:2 G7:2 C:4"},
     {"AULD LANG SYNE", 96, 8, 0, 0,
      "C5:3 C5:1 C5:2 E5:2 D5:3 C5:1 D5:2 E5:1 D5:1 C5:3 C5:1 E5:2 G5:2 A5:6 A5:2 "
      "G5:3 E5:1 E5:2 C5:2 D5:3 C5:1 D5:2 E5:1 D5:1 C5:3 A4:1 A4:2 G4:2 C5:6 A5:2 "
      "G5:3 E5:1 E5:2 C5:2 D5:3 C5:1 D5:2 A5:2 G5:3 E5:1 E5:2 G5:2 A5:6 C6:2 "
-     "G5:3 E5:1 E5:2 C5:2 D5:3 C5:1 D5:2 E5:1 D5:1 C5:3 A4:1 A4:2 G4:2 C5:6 G4:2", NULL},
+     "G5:3 E5:1 E5:2 C5:2 D5:3 C5:1 D5:2 E5:1 D5:1 C5:3 A4:1 A4:2 G4:2 C5:6 G4:2",
+     "C:8 G:8 C:8 F:8 C:8 G:8 F:6 G:2 C:8 C:8 G:8 C:8 F:8 C:8 G:8 F:6 G:2 C:8"},
     {"CAROL OF THE BELLS", 160, 6, 9, 1,
      "C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 "
      "E5:2 D5:1 E5:1 C5:2 E5:2 D5:1 E5:1 C5:2 E5:2 D5:1 E5:1 C5:2 E5:2 D5:1 E5:1 C5:2 "
      "A5:2 G5:1 F5:1 E5:2 D5:2 C5:1 B4:1 A4:2 A5:2 G5:1 F5:1 E5:2 D5:2 C5:1 B4:1 A4:2 "
      "A4:1 B4:1 C5:1 D5:1 E5:1 F5:1 G5:2 F5:2 E5:2 F5:1 E5:1 D5:1 C5:1 B4:1 A4:1 E5:6 "
-     "C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 A4:6", NULL},
+     "C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 A4:6",
+     "Am:6 G:6 F:6 Em:6 Am:6 G:6 F:6 Em:6 Am:6 Dm:6 Am:6 E7:6 Am:6 C:6 Dm:3 Am:3 E7:6 Am:6 G:6 F:6 Am:6"},
     {"JASMINE FLOWER", 72, 8, 0, 0,
      "E5:2 E5:1 G5:1 A5:1 C6:1 C6:1 A5:1 G5:2 G5:1 A5:1 G5:4 "
      "E5:2 E5:1 G5:1 A5:1 C6:1 C6:1 A5:1 G5:2 G5:1 A5:1 G5:4 "
@@ -282,12 +290,12 @@ static void harmonize(int key, int minor, int bar8)
 /* ----------------------------------------------------------- voices ---- */
 typedef struct {
     int active, ins, note, off_tick, released;
-    float freq, phase, phase2, amp, env, vel, pan, slide;
-    float lp, noise_lp;
+    float freq, f2, f3, phase, phase2, phase3, lfo, amp, env, vel, pan, slide, age;
+    float lp, lp2, noise_lp;
     float *ks; int ks_len, ks_pos;
     const short *pcm; int pcm_len; float pcm_pos;
 } Voice;
-#define NV 20
+#define NV 28
 static Voice v[NV];
 static float ksbuf[NV][1024];
 static int rate_hz = 22050;
@@ -296,23 +304,47 @@ static int tick = 0;
 static float tick_len[4];                 /* samples per 16th within a beat (swing) */
 static int loop_count = 0, talk_cur = -1, talk_live = 0;
 static unsigned noise_seed = 12345;
+static float k_bell = 0.9997f, k_fast = 0.9989f, k_kick = 0.9993f;   /* per-sample decays, set from the rate */
+static float g_dt = 1.0f / 22050, e_atk[64], e_dec[64], e_rel[64];    /* per-sample envelope steps */
 
 static float noise(void) { noise_seed = noise_seed * 1103515245u + 12345u; return ((noise_seed >> 9) & 0xFFFF) / 32768.0f - 1; }
 static float mtof(int n) { return 440.0f * powf(2.0f, (n - 69) / 12.0f); }
 
-static const struct { float atk, dec, sus, rel, gain; } env_tab[NINS] = {
-    /* SQ25 */ {0.002f, 0.10f, 0.6f, 0.05f, 0.20f}, /* SQ50 */ {0.002f, 0.08f, 0.5f, 0.04f, 0.14f},
-    /* TRI */ {0.002f, 0.20f, 0.8f, 0.05f, 0.40f}, /* SAW */ {0.005f, 0.25f, 0.6f, 0.10f, 0.20f},
-    /* PAD */ {0.30f, 0.50f, 0.8f, 0.60f, 0.09f}, /* BELL */ {0.001f, 1.2f, 0.0f, 0.8f, 0.30f},
-    /* EPIANO */ {0.002f, 1.0f, 0.2f, 0.4f, 0.30f}, /* ORGAN */ {0.01f, 0.1f, 0.9f, 0.08f, 0.12f},
-    /* PLUCK */ {0.001f, 0.0f, 1.0f, 0.2f, 0.45f}, /* DIST */ {0.001f, 0.0f, 1.0f, 0.15f, 0.30f},
-    /* SINEB */ {0.003f, 0.30f, 0.7f, 0.08f, 0.45f}, /* FLUTE */ {0.06f, 0.2f, 0.85f, 0.12f, 0.28f},
-    /* VIBES */ {0.001f, 1.5f, 0.0f, 0.9f, 0.30f}, /* KICK */ {0.001f, 0.18f, 0.0f, 0.05f, 0.80f},
-    /* SNARE */ {0.001f, 0.14f, 0.0f, 0.05f, 0.40f}, /* HAT */ {0.001f, 0.04f, 0.0f, 0.02f, 0.12f},
-    /* RIDE */ {0.001f, 0.40f, 0.0f, 0.10f, 0.08f}, /* WOOD */ {0.001f, 0.05f, 0.0f, 0.02f, 0.35f},
-    /* GONG */ {0.005f, 3.0f, 0.0f, 1.5f, 0.35f}, /* CHIPN */ {0.001f, 0.07f, 0.0f, 0.02f, 0.25f},
-    /* CRASH */ {0.001f, 1.2f, 0.0f, 0.4f, 0.12f}, /* TOM */ {0.001f, 0.20f, 0.0f, 0.05f, 0.45f},
-    /* ERHU */ {0.09f, 0.4f, 0.85f, 0.18f, 0.24f},
+/* attack, decay, sustain, release, gain, reverb send, vibrato depth */
+static const struct { float atk, dec, sus, rel, gain, send, vib; } env_tab[NINS] = {
+    /* SQ25 */   {0.002f, 0.10f, 0.6f, 0.05f, 0.26f, 0.0f, 0.004f},
+    /* SQ50 */   {0.002f, 0.08f, 0.5f, 0.04f, 0.15f, 0.0f, 0.004f},
+    /* TRI */    {0.002f, 0.20f, 0.8f, 0.05f, 0.27f, 0.0f, 0},
+    /* SAW */    {0.008f, 0.25f, 0.7f, 0.12f, 0.20f, 0.35f, 0.005f},
+    /* PAD */    {0.25f, 0.50f, 0.8f, 0.60f, 0.055f, 0.5f, 0},
+    /* BELL */   {0.001f, 0.8f, 0.0f, 0.45f, 0.32f, 0.6f, 0},
+    /* EPIANO */ {0.002f, 0.9f, 0.15f, 0.35f, 0.26f, 0.35f, 0},
+    /* ORGAN */  {0.01f, 0.1f, 0.9f, 0.08f, 0.11f, 0.3f, 0},
+    /* PLUCK */  {0.001f, 0.0f, 1.0f, 0.25f, 0.46f, 0.4f, 0},
+    /* DIST */   {0.001f, 0.0f, 1.0f, 0.12f, 0.22f, 0.25f, 0},
+    /* SINEB */  {0.003f, 0.30f, 0.7f, 0.08f, 0.30f, 0.0f, 0},
+    /* FLUTE */  {0.05f, 0.2f, 0.85f, 0.12f, 0.32f, 0.5f, 0.006f},
+    /* VIBES */  {0.001f, 1.5f, 0.0f, 0.9f, 0.34f, 0.5f, 0},
+    /* KICK */   {0.001f, 0.18f, 0.0f, 0.05f, 0.65f, 0.0f, 0},
+    /* SNARE */  {0.001f, 0.13f, 0.0f, 0.05f, 0.42f, 0.2f, 0},
+    /* HAT */    {0.001f, 0.035f, 0.0f, 0.02f, 0.14f, 0.05f, 0},
+    /* RIDE */   {0.001f, 0.35f, 0.0f, 0.10f, 0.11f, 0.2f, 0},
+    /* WOOD */   {0.001f, 0.05f, 0.0f, 0.02f, 0.32f, 0.3f, 0},
+    /* GONG */   {0.005f, 3.0f, 0.0f, 1.5f, 0.32f, 0.6f, 0},
+    /* CHIPN */  {0.001f, 0.07f, 0.0f, 0.02f, 0.22f, 0.0f, 0},
+    /* CRASH */  {0.001f, 1.2f, 0.0f, 0.4f, 0.13f, 0.3f, 0},
+    /* TOM */    {0.001f, 0.22f, 0.0f, 0.05f, 0.36f, 0.25f, 0},
+    /* ERHU */   {0.09f, 0.4f, 0.85f, 0.18f, 0.26f, 0.5f, 0.010f},
+    /* BRASS */  {0.035f, 0.3f, 0.75f, 0.10f, 0.24f, 0.4f, 0.004f},
+    /* CLAR */   {0.03f, 0.2f, 0.85f, 0.10f, 0.28f, 0.45f, 0.005f},
+    /* FMBASS */ {0.001f, 0.25f, 0.5f, 0.06f, 0.30f, 0.0f, 0},
+    /* UPR */    {0.004f, 0.5f, 0.25f, 0.10f, 0.36f, 0.1f, 0},
+    /* MUTE */   {0.001f, 0.0f, 1.0f, 0.03f, 0.22f, 0.1f, 0},
+    /* OHAT */   {0.001f, 0.25f, 0.0f, 0.06f, 0.12f, 0.1f, 0},
+    /* CLAP */   {0.001f, 0.12f, 0.0f, 0.05f, 0.30f, 0.35f, 0},
+    /* SLEIGH */ {0.001f, 0.10f, 0.0f, 0.05f, 0.11f, 0.3f, 0},
+    /* GSNARE */ {0.001f, 0.25f, 0.75f, 0.015f, 0.36f, 0.5f, 0},
+    /* SEQ */    {0.001f, 0.09f, 0.0f, 0.05f, 0.16f, 0.3f, 0},
 };
 
 static Voice *alloc_voice(void)
@@ -333,22 +365,35 @@ static void note_on(int ins, int note, int len_ticks, float vel, float pan)
     x->vel = vel; x->pan = pan;
     x->off_tick = tick + (len_ticks > 0 ? len_ticks : 1);
     x->env = 0;
-    if (ins == I_PLUCK || ins == I_DIST) {
+    if (ins == I_PLUCK || ins == I_DIST || ins == I_MUTE) {
         int k;
+        float prev = 0, bright = ins == I_PLUCK ? 0.55f + 0.4f * vel : 1.0f;
         x->ks = ksbuf[idx];
         x->ks_len = (int)(rate_hz / x->freq);
         if (x->ks_len > 1023) x->ks_len = 1023;
         if (x->ks_len < 2) x->ks_len = 2;
-        for (k = 0; k < x->ks_len; k++) x->ks[k] = noise() * (ins == I_DIST ? 0.8f : 0.6f);
+        for (k = 0; k < x->ks_len; k++) {      /* softer plucks start duller */
+            prev += (noise() - prev) * bright;
+            x->ks[k] = prev * (ins == I_PLUCK ? 0.6f : 0.8f);
+        }
         x->env = 1;
     }
-    if (ins == I_KICK) x->slide = 1;
+    if (ins == I_KICK || ins == I_BELL || ins == I_EPIANO || ins == I_FMBASS || ins == I_UPR ||
+        ins == I_SNARE || ins == I_GSNARE || ins == I_VIBES) x->slide = 1;
     if (ins == I_ERHU) {
         static float last = 0;
         x->slide = last > 0 ? (last / x->freq - 1) : 0;
         if (x->slide > 0.3f || x->slide < -0.3f) x->slide = 0;
         last = x->freq;
     }
+}
+
+/* three notes in one voice (string pad or electric piano): much cheaper than three voices */
+static void chord3(int ins, int n1, int n2, int n3, int len_ticks, float vel)
+{
+    Voice *x;
+    note_on(ins, n1, len_ticks, vel, 0.5f);
+    for (x = v; x < v + NV; x++) if (x->active && x->ins == ins && x->note == n1 && x->age == 0 && x->f2 == 0) { x->f2 = mtof(n2); x->f3 = mtof(n3); break; }
 }
 
 static Voice *voice_pcm(const short *pcm, int len)
@@ -360,9 +405,30 @@ static Voice *voice_pcm(const short *pcm, int len)
     return x;
 }
 
+#define TWO_PI 6.2831853f
+/* band-limited steps, so the pulse and saw waves do not alias into a harsh fizz */
+static float blep(float t, float dt)
+{
+    if (t < dt) { t /= dt; return t + t - t * t - 1; }
+    if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; }
+    return 0;
+}
+static float osc_saw(float ph, float inc) { return 2 * ph - 1 - blep(ph, inc); }
+static float osc_pulse(float ph, float inc, float duty)
+{
+    float p2 = ph + 1 - duty;
+    if (p2 >= 1) p2 -= 1;
+    return (ph < duty ? 1.0f : -1.0f) + blep(ph, inc) - blep(p2, inc);
+}
+#define ADV(p, hz) { (p) += (hz) * dt; while ((p) >= 1) (p) -= 1; }
+/* sine from a table: libm's sinf is far too slow to call dozens of times per sample on a Pentium */
+#define INV2PI 0.15915494f
+static float sintab[4096];
+#define FSIN(cyc) sintab[__builtin_lrintf((cyc) * 4096.0f) & 4095]
+
 static float voice_sample(Voice *x)
 {
-    float s = 0, dt = 1.0f / rate_hz, ph;
+    float s = 0, dt = g_dt, ph, f, inc;
     int ins = x->ins;
     if (ins < 0) {   /* PCM (speech) */
         int k = (int)x->pcm_pos;
@@ -372,86 +438,193 @@ static float voice_sample(Voice *x)
     }
     /* envelope */
     if (!x->released) {
-        if (env_tab[ins].atk > 0 && x->amp < 1 && x->env < 1 && ins != I_PLUCK && ins != I_DIST) {
-            x->env += dt / env_tab[ins].atk;
+        if (x->amp < 1 && x->env < 1 && !x->ks) {
+            x->env += e_atk[ins];
             if (x->env >= 1) { x->env = 1; x->amp = 1; }
         } else {
-            float sus = env_tab[ins].sus;
             x->amp = 1;
-            if (env_tab[ins].dec > 0) x->env += (sus - x->env) * (dt / env_tab[ins].dec) * 3;
+            x->env += (env_tab[ins].sus - x->env) * e_dec[ins];
         }
     } else {
-        x->env -= x->env * (dt / env_tab[ins].rel) * 3;
+        x->env -= x->env * e_rel[ins];
         if (x->env < 0.001f) { x->active = 0; return 0; }
     }
+    x->age += dt;
+    f = x->freq;
+    if (env_tab[ins].vib > 0 && x->age > 0.22f) {      /* vibrato comes in after the note has settled */
+        f *= 1 + env_tab[ins].vib * FSIN(x->lfo);
+        ADV(x->lfo, 5.6f);
+    }
+    inc = f * dt;
     ph = x->phase;
     switch (ins) {
-    case I_SQ25: s = ph < 0.25f ? 1 : -1; break;
-    case I_SQ50: s = ph < 0.5f ? 1 : -1; break;
+    case I_SQ25: s = osc_pulse(ph, inc, 0.25f); break;
+    case I_SQ50: case I_SEQ: s = osc_pulse(ph, inc, 0.5f); break;
     case I_TRI: s = ph < 0.5f ? 4 * ph - 1 : 3 - 4 * ph; break;
-    case I_SAW: s = 2 * ph - 1; x->phase2 += x->freq * 1.006f * dt; if (x->phase2 >= 1) x->phase2 -= 1;
-        s = s * 0.6f + (2 * x->phase2 - 1) * 0.4f; x->lp += (s - x->lp) * 0.35f; s = x->lp; break;
-    case I_PAD: x->phase2 += x->freq * 1.009f * dt; if (x->phase2 >= 1) x->phase2 -= 1;
-        s = (2 * ph - 1) + (2 * x->phase2 - 1); x->lp += (s - x->lp) * 0.08f; s = x->lp; break;
-    case I_BELL: s = sinf(ph * 6.2832f + 1.8f * x->env * sinf(ph * 6.2832f * 3.5f)); break;
-    case I_EPIANO: s = sinf(ph * 6.2832f + 0.9f * x->env * sinf(ph * 6.2832f)); break;
-    case I_ORGAN: s = sinf(ph * 6.2832f) + 0.5f * sinf(ph * 12.566f) + 0.3f * sinf(ph * 18.85f); s *= 0.6f; break;
-    case I_SINEB: s = sinf(ph * 6.2832f) + 0.2f * sinf(ph * 12.566f); break;
-    case I_FLUTE: {
-        float vib = 1 + 0.006f * sinf(x->phase2 * 6.2832f);
-        x->phase2 += 5.5f * dt; if (x->phase2 >= 1) x->phase2 -= 1;
-        s = sinf(ph * 6.2832f) + 0.15f * sinf(ph * 12.566f); x->noise_lp += (noise() - x->noise_lp) * 0.2f;
-        s += x->noise_lp * 0.15f;
-        x->phase += x->freq * (vib - 1) * dt;
+    case I_SAW: case I_BRASS: {
+        float a = ins == I_SAW ? 0.18f + 0.45f * x->env : 0.07f + 0.45f * x->env * x->env;
+        ADV(x->phase2, f * 1.007f);
+        s = osc_saw(ph, inc) * 0.6f + osc_saw(x->phase2, inc) * 0.4f;
+        x->lp += (s - x->lp) * a; x->lp2 += (x->lp - x->lp2) * a; s = x->lp2 * 1.3f; break; }
+    case I_PAD:      /* string section: three detuned saws through a soft filter */
+        if (x->f2 > 0) {                       /* a whole chord in one voice */
+            ADV(x->phase2, x->f2); ADV(x->phase3, x->f3);
+            s = osc_saw(ph, inc) + osc_saw(x->phase2, x->f2 * dt) + osc_saw(x->phase3, x->f3 * dt);
+        } else {
+            ADV(x->phase2, f * 1.008f); ADV(x->phase3, f * 0.993f);
+            s = osc_saw(ph, inc) + osc_saw(x->phase2, inc) + osc_saw(x->phase3, inc);
+        }
+        x->lp += (s - x->lp) * 0.11f; x->lp2 += (x->lp - x->lp2) * 0.25f; s = x->lp2; break;
+    case I_BELL:
+        x->slide *= k_bell;
+        s = FSIN(ph + (0.35f + 2.3f * x->slide) * INV2PI * FSIN(ph * 3.5f)); break;
+    case I_EPIANO: {
+        float t2 = x->slide * x->slide, t8;
+        x->slide *= k_bell;
+        t2 *= t2; t8 = t2 * t2;
+        s = FSIN(ph + (0.25f + 1.1f * x->slide) * INV2PI * FSIN(ph));
+        if (x->f2 > 0) {                       /* a whole chord in one voice */
+            float ix = (0.25f + 1.1f * x->slide) * INV2PI;
+            ADV(x->phase2, x->f2); ADV(x->phase3, x->f3);
+            s += FSIN(x->phase2 + ix * FSIN(x->phase2)) + FSIN(x->phase3 + ix * FSIN(x->phase3));
+        }
+        if (f * 14 < rate_hz * 0.45f) s += 0.3f * t8 * FSIN(ph * 14);     /* tine */
         break; }
-    case I_ERHU: {
-        /* bowed two-string fiddle: bright saw through a soft filter, delayed vibrato, slide-in */
-        float vd = x->env > 0.6f ? 0.012f : 0.003f;
-        float f = x->freq * (1 + vd * sinf(x->phase2 * 6.2832f)) * (1 + x->slide);
-        x->phase2 += 6.0f * dt; if (x->phase2 >= 1) x->phase2 -= 1;
+    case I_ORGAN: s = FSIN(ph) + 0.5f * FSIN(ph * 2) + 0.3f * FSIN(ph * 3); s *= 0.6f; break;
+    case I_SINEB: s = FSIN(ph) + 0.2f * FSIN(ph * 2); break;
+    case I_UPR:      /* upright bass: a round note with a plucked edge */
+        x->slide *= k_fast;
+        s = FSIN(ph) + (0.15f + 0.5f * x->slide) * FSIN(ph * 2) + 0.3f * x->slide * FSIN(ph * 3); break;
+    case I_FMBASS:
+        x->slide *= k_kick;
+        s = FSIN(ph + (0.5f + 3.0f * x->slide) * INV2PI * FSIN(ph)); break;
+    case I_FLUTE:
+        s = FSIN(ph) + 0.15f * FSIN(ph * 2);
+        x->noise_lp += (noise() - x->noise_lp) * 0.2f;
+        s += x->noise_lp * 0.15f; break;
+    case I_CLAR:     /* hollow reed: odd harmonics, softly filtered */
+        s = osc_pulse(ph, inc, 0.5f);
+        x->lp += (s - x->lp) * 0.24f; x->lp2 += (x->lp - x->lp2) * 0.4f;
+        x->noise_lp += (noise() - x->noise_lp) * 0.1f;
+        s = x->lp2 * 1.2f + x->noise_lp * 0.05f; break;
+    case I_ERHU:     /* bowed two-string fiddle: saw through a soft filter, slide-in */
+        inc = f * (1 + x->slide) * dt;
         x->slide *= 0.9985f;
-        s = 2 * ph - 1;
+        s = osc_saw(ph, inc);
         x->lp += (s - x->lp) * 0.22f;
         x->noise_lp += (noise() - x->noise_lp) * 0.1f;
-        s = x->lp + x->noise_lp * 0.08f;
-        x->phase += f * dt;
-        if (x->phase >= 1) x->phase -= (float)(int)x->phase;
-        return s * x->env * x->vel * env_tab[ins].gain; }
+        s = x->lp + x->noise_lp * 0.08f; break;
     case I_VIBES: {
-        float trem = 0.75f + 0.25f * sinf(x->phase2 * 6.2832f);
-        x->phase2 += 5.0f * dt; if (x->phase2 >= 1) x->phase2 -= 1;
-        s = (sinf(ph * 6.2832f) + 0.25f * sinf(ph * 6.2832f * 4)) * trem; break; }
-    case I_PLUCK: case I_DIST: {
+        float trem = 0.75f + 0.25f * FSIN(x->phase2);
+        ADV(x->phase2, 5.0f);
+        x->slide *= k_fast;
+        s = (FSIN(ph + 0.8f * x->slide * INV2PI * FSIN(ph * 4)) + 0.2f * FSIN(ph * 4)) * trem; break; }
+    case I_PLUCK: case I_DIST: case I_MUTE: {
         int a = x->ks_pos, b = (a + 1) % x->ks_len;
         float o = x->ks[a];
-        x->ks[a] = (x->ks[a] + x->ks[b]) * (ins == I_DIST ? 0.4985f : 0.496f);
+        x->ks[a] = (x->ks[a] + x->ks[b]) * (ins == I_DIST ? 0.4985f : ins == I_MUTE ? 0.475f : 0.4972f);
         x->ks_pos = b;
         s = o;
-        if (ins == I_DIST) { s *= 6; s = s / (1 + fabsf(s)); }
+        if (ins != I_PLUCK) {                  /* amp and speaker cabinet */
+            s *= 8; s = s / (1 + fabsf(s));
+            x->lp += (s - x->lp) * 0.45f; s = x->lp;
+        }
         return s * x->env * x->vel * env_tab[ins].gain;
     }
     case I_KICK:
-        x->slide *= 0.9993f;
-        s = sinf(ph * 6.2832f);
-        x->phase += (45 + 110 * x->slide * x->slide) * dt; if (x->phase >= 1) x->phase -= 1;
+        x->slide *= k_kick;
+        s = FSIN(ph);
+        if (x->age < 0.004f) s += noise() * 0.5f;                  /* beater click */
+        ADV(x->phase, 45 + 110 * x->slide * x->slide);
         return s * x->env * x->vel * env_tab[ins].gain;
     case I_TOM:
-        s = sinf(ph * 6.2832f); x->phase += (x->freq * (0.7f + 0.3f * x->env)) * dt;
-        if (x->phase >= 1) x->phase -= 1;
+        s = FSIN(ph);
+        ADV(x->phase, x->freq * (0.7f + 0.3f * x->env));
         return s * x->env * x->vel * env_tab[ins].gain;
-    case I_SNARE: x->noise_lp += (noise() - x->noise_lp) * 0.6f; s = x->noise_lp + 0.4f * sinf(ph * 6.2832f); break;
-    case I_HAT: case I_CRASH: { float n = noise(); s = n - x->noise_lp; x->noise_lp = n; break; }
-    case I_RIDE: { float n = noise(); s = (n - x->noise_lp) * 0.6f + 0.4f * sinf(ph * 6.2832f); x->noise_lp = n; break; }
-    case I_WOOD: s = sinf(ph * 6.2832f); break;
-    case I_GONG: s = sinf(ph * 6.2832f) + 0.6f * sinf(ph * 6.2832f * 1.52f) + 0.4f * sinf(ph * 6.2832f * 2.22f); s *= 0.5f; break;
+    case I_SNARE: case I_GSNARE: {              /* drum head tone under a band of snare-wire noise */
+        float n = noise();
+        x->slide *= k_fast;
+        x->noise_lp += (n - x->noise_lp) * 0.30f;
+        s = (n - x->noise_lp) * 0.9f + 0.55f * x->slide * FSIN(ph);
+        ADV(x->phase, 165 + 90 * x->slide);
+        return s * x->env * x->vel * env_tab[ins].gain; }
+    case I_HAT: case I_OHAT: case I_CRASH: { float n = noise(); s = n - x->noise_lp; x->noise_lp = n; break; }
+    case I_RIDE: {
+        float n = noise();
+        s = (n - x->noise_lp) * 0.5f + 0.35f * FSIN(ph) + 0.25f * FSIN(x->phase2);
+        x->noise_lp = n;
+        ADV(x->phase, 5100); ADV(x->phase2, 7350);
+        return s * x->env * x->vel * env_tab[ins].gain; }
+    case I_CLAP: {                              /* three quick bursts, then a tail */
+        float n = noise(), g = (x->age < 0.008f || (x->age > 0.012f && x->age < 0.020f) || x->age > 0.024f) ? 1.0f : 0.15f;
+        x->noise_lp += (n - x->noise_lp) * 0.45f;
+        x->lp += (x->noise_lp - x->lp) * 0.12f;
+        s = (x->noise_lp - x->lp) * 1.6f * g; break; }
+    case I_SLEIGH: {                            /* sleigh bells: a cluster of tiny high bells, jangling */
+        float n = noise();
+        s = (FSIN(ph) + FSIN(x->phase2) + FSIN(x->phase3)) * (0.45f + 0.35f * n) + (n - x->noise_lp) * 0.35f;
+        x->noise_lp = n;
+        ADV(x->phase, 2850); ADV(x->phase2, 3720); ADV(x->phase3, 4610);
+        return s * x->env * x->vel * env_tab[ins].gain; }
+    case I_WOOD: s = FSIN(ph); break;
+    case I_GONG: s = FSIN(ph) + 0.6f * FSIN(ph * 1.52f) + 0.4f * FSIN(ph * 2.22f); s *= 0.5f; break;
     case I_CHIPN: s = noise() > 0 ? 1 : -1; break;
     }
-    x->phase += x->freq * dt;
-    if (x->phase >= 1) x->phase -= (float)(int)x->phase;
+    x->phase += inc;
+    while (x->phase >= 1) x->phase -= 1;
     return s * x->env * x->vel * env_tab[ins].gain;
 }
 
+/* a small room reverb: four damped combs and an allpass per side */
+#define RVN 4
+static float rv_buf[RVN][2048], rv_lp[RVN], rv_ap[2][512];
+static int rv_len[RVN], rv_pos[RVN], ap_len[2], ap_pos[2], rv_rate = 0;
+static void reverb_setup(int rate)
+{
+    static const int base[RVN] = {1116, 1277, 1422, 1617};
+    int i;
+    memset(rv_buf, 0, sizeof rv_buf); memset(rv_ap, 0, sizeof rv_ap); memset(rv_lp, 0, sizeof rv_lp);
+    for (i = 0; i < RVN; i++) { rv_len[i] = (int)((long)base[i] * rate / 44100); if (rv_len[i] > 2047) rv_len[i] = 2047; rv_pos[i] = 0; }
+    ap_len[0] = (int)(556L * rate / 44100); ap_len[1] = (int)(441L * rate / 44100);
+    if (ap_len[0] > 511) ap_len[0] = 511;
+    if (ap_len[1] > 511) ap_len[1] = 511;
+    ap_pos[0] = ap_pos[1] = 0;
+    rv_rate = rate;
+    for (i = 0; i < 4096; i++) sintab[i] = sinf(i * (TWO_PI / 4096));
+    g_dt = 1.0f / rate;
+    for (i = 0; i < NINS; i++) {
+        e_atk[i] = env_tab[i].atk > 0 ? g_dt / env_tab[i].atk : 1;
+        e_dec[i] = env_tab[i].dec > 0 ? g_dt / env_tab[i].dec * 3 : 0;
+        e_rel[i] = g_dt / env_tab[i].rel * 3;
+    }
+    k_bell = expf(-5.0f / rate); k_fast = expf(-25.0f / rate); k_kick = expf(-15.4f / rate);
+}
+static void reverb(float in, float *wl, float *wr)
+{
+    float o[RVN], y[2];
+    int i;
+    for (i = 0; i < RVN; i++) {
+        o[i] = rv_buf[i][rv_pos[i]];
+        rv_lp[i] += (o[i] - rv_lp[i]) * 0.45f;
+        rv_buf[i][rv_pos[i]] = in + rv_lp[i] * 0.80f;
+        if (++rv_pos[i] >= rv_len[i]) rv_pos[i] = 0;
+    }
+    y[0] = o[0] + o[2]; y[1] = o[1] + o[3];
+    for (i = 0; i < 2; i++) {
+        float b = rv_ap[i][ap_pos[i]], out = b - y[i];
+        rv_ap[i][ap_pos[i]] = y[i] + b * 0.5f;
+        if (++ap_pos[i] >= ap_len[i]) ap_pos[i] = 0;
+        y[i] = out;
+    }
+    *wl = y[0] * 0.3f; *wr = y[1] * 0.3f;
+}
+
 /* ---------------------------------------------------------- arranger ---- */
+/* Every song is played as: a two-bar introduction (its own last phrase, the way an
+   organist introduces a carol), then the tune several times with the band growing
+   each time, then a held final chord. */
+static int intro_ticks = 0, outro_ticks = 0, total_ticks = 1, body_reps = 1, kshift = 0;
+
 static const Chord *chord_at(int t)
 {
     int i;
@@ -462,138 +635,308 @@ static const Chord *chord_at(int t)
 static int ctone(const Chord *c, int k, int base)
 {
     static const int iv[3][4] = {{0, 4, 7, 12}, {0, 3, 7, 12}, {0, 4, 7, 10}};
-    return base + c->root + iv[c->type][k & 3] + 12 * (k >> 2);
+    return base + c->root + iv[c->type][k & 3] + 12 * (k >> 2) + kshift;
 }
 
+static int chord_has(const Chord *c, int note)
+{
+    int pc = ((note - kshift - c->root) % 12 + 12) % 12;
+    return pc == 0 || pc == 7 || pc == (c->type == 1 ? 3 : 4) || (c->type == 2 && pc == 10);
+}
+/* a harmony line: the nearest chord note a third to a sixth away from the tune */
+static int harm_below(const Chord *c, int note)
+{
+    int p;
+    if (c) for (p = note - 3; p >= note - 9; p--) if (chord_has(c, p)) return p;
+    return note - 12;
+}
+static int harm_above(const Chord *c, int note)
+{
+    int p;
+    if (c) for (p = note + 3; p <= note + 9; p++) if (chord_has(c, p)) return p;
+    return note + 12;
+}
+static float hum(float vel) { return vel * (0.93f + 0.07f * noise()); }     /* players are not machines */
 static int pat(const char *p, int i) { int n = (int)strlen(p); return p[i % n]; }
+
+/* the tune: who plays it changes from verse to verse (sch -1 = introduction, then 0, 1, 2) */
+static void play_lead(const Chord *c, int note, int len, int sch)
+{
+    int h = harm_below(c, note);
+    switch (S->style) {
+    case ST_WALTZBELL:
+        if (sch < 0) { note_on(I_BELL, note + 12, len, 0.5f, 0.5f); break; }
+        if (sch == 0) { note_on(I_BELL, note, len, hum(0.9f), 0.45f); break; }
+        note_on(I_FLUTE, note, len, hum(0.85f), 0.45f);
+        note_on(I_BELL, note + 12, len, 0.28f, 0.6f);
+        if (sch == 2) { note_on(I_BRASS, note - 12, len, 0.5f, 0.35f); note_on(I_FLUTE, h, len, 0.4f, 0.65f); }
+        break;
+    case ST_CHIP:
+        if (sch < 0) { note_on(I_SQ50, note, len - 1, 0.6f, 0.5f); break; }
+        note_on(sch == 1 ? I_SQ50 : I_SQ25, note + (sch == 2 ? 12 : 0), len - 1, hum(0.9f), 0.5f);
+        if (sch == 1) note_on(I_SQ25, h, len - 1, 0.4f, 0.65f);
+        break;
+    case ST_16BIT:
+        if (sch < 0) { note_on(I_EPIANO, note, len, 0.7f, 0.5f); break; }
+        if (sch == 1) { note_on(I_FLUTE, note + 12, len, hum(0.8f), 0.5f); note_on(I_SAW, note, len, 0.35f, 0.6f); }
+        else { note_on(I_BRASS, note, len, hum(0.9f), 0.5f); if (sch == 2) note_on(I_BRASS, h, len, 0.5f, 0.3f); }
+        break;
+    case ST_80S:
+        if (sch < 0) { note_on(I_BELL, note, len, 0.6f, 0.5f); break; }
+        note_on(I_SAW, note, len, hum(0.9f), 0.45f);
+        if (sch >= 1) note_on(I_BELL, note + 12, len, 0.3f, 0.6f);
+        if (sch == 2) note_on(I_SAW, harm_above(c, note), len, 0.4f, 0.7f);
+        break;
+    case ST_CNY:
+        if (sch < 0) { note_on(I_PLUCK, note, len, 0.7f, 0.5f); break; }
+        if (sch != 1) { note_on(I_FLUTE, note, len, hum(0.85f), 0.45f); note_on(I_PLUCK, note - 12, len, 0.35f, 0.65f); }
+        if (sch >= 1) note_on(I_ERHU, note - (sch == 2 ? 12 : 0), len, hum(0.8f), 0.55f);
+        break;
+    case ST_LOUNGE:
+        if (sch < 0) { note_on(I_PLUCK, note + 12, len, 0.6f, 0.5f); break; }
+        if (sch == 1) {                      /* dizi flute + guzheng */
+            note_on(I_FLUTE, note + 12, len, hum(0.75f), 0.55f);
+            note_on(I_PLUCK, note, len, 0.45f, 0.35f);
+        } else {
+            note_on(I_ERHU, note + 12, len, hum(0.85f), 0.5f);
+            if (sch == 2) note_on(I_FLUTE, h + 12, len, 0.4f, 0.65f);
+        }
+        break;
+    case ST_SWING:
+        if (sch < 0) { note_on(I_EPIANO, note, len, 0.7f, 0.5f); break; }
+        if (sch == 0) { note_on(I_VIBES, note, len, hum(0.85f), 0.55f); break; }
+        note_on(I_CLAR, note, len, hum(0.85f), 0.45f);
+        if (sch == 2) note_on(I_VIBES, h, len, 0.5f, 0.65f);
+        break;
+    case ST_ROCK:
+        if (sch < 0) { note_on(I_PLUCK, note, len, 0.8f, 0.5f); break; }
+        note_on(I_DIST, note, len, hum(0.85f), 0.4f);
+        if (sch >= 1) note_on(I_DIST, h, len, 0.5f, 0.65f);         /* twin guitars */
+        if (sch == 2) note_on(I_DIST, note + 12, len, 0.3f, 0.5f);
+        break;
+    }
+}
+
+/* the band behind the tune.  light = introduction (no drum kit), fill = last beat before a new phrase */
+static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start, int sch, int light, int fill, int newsec)
+{
+    int three = bar16 == 12, sub = inbar & 3, dense = sch >= 1, fk = inbar - (bar16 - 4);
+    int tr = ((S->transpose % 12) + 12) % 12;
+#define P(p4, p3) (pat(three ? (p3) : (p4), inbar) == 'x')
+    switch (S->style) {
+    case ST_WALTZBELL: {     /* strings, harp, sleigh bells */
+        static const int arp4[8] = {0, 1, 2, 3, 2, 3, 2, 1}, arp3[6] = {0, 1, 2, 3, 2, 1};
+        if (chord_start) chord3(I_PAD, ctone(c, 0, 48), ctone(c, 1, 48), ctone(c, 2, 48), c->len, 0.8f);
+        if ((inbar & 1) == 0 && (dense || sub == 0)) {
+            int k = three ? arp3[(inbar >> 1) % 6] : arp4[(inbar >> 1) & 7];
+            note_on(I_PLUCK, ctone(c, k, 60), 3, hum(0.36f), 0.3f + 0.4f * ((inbar >> 1) & 1));
+        }
+        if (inbar == 0) note_on(I_UPR, ctone(c, 0, 36), 6, 0.8f, 0.5f);
+        if (!three && inbar == 8) note_on(I_UPR, ctone(c, 2, 36), 6, 0.65f, 0.5f);
+        if (sub == 0 || (dense && (inbar & 1) == 0)) note_on(I_SLEIGH, -1, 1, sub == 0 ? 0.6f : 0.35f, 0.6f);
+        if (light) break;
+        if (inbar == 0) note_on(I_KICK, -1, 1, 0.3f, 0.5f);
+        if (fill) note_on(I_BELL, ctone(c, fk, 72), 2, 0.3f, 0.3f + 0.1f * fk);
+        if (newsec && sch == 2) note_on(I_CRASH, -1, 1, 0.35f, 0.5f);
+        break; }
+    case ST_CHIP: {
+        static const int arp[4] = {0, 1, 2, 3};
+        note_on(I_SEQ, ctone(c, arp[sub], 60), 1, dense ? 0.5f : 0.4f, 0.65f);
+        if ((inbar & 1) == 0)
+            note_on(I_TRI, dense ? ctone(c, 0, 36) + ((inbar >> 1) & 1) * 12 : ctone(c, (inbar & 4) ? 2 : 0, 36), 2, 0.7f, 0.4f);
+        if (light) break;
+        if (fill) { note_on(I_CHIPN, -1, 1, 0.4f + 0.15f * fk, 0.5f); break; }
+        if (P("x...x...x...x...", "x...........")) note_on(I_TOM, 40, 1, 0.9f, 0.5f);
+        if (P("....x.......x...", "....x...x...")) note_on(I_CHIPN, -1, 1, 0.8f, 0.5f);
+        if (dense) note_on(I_HAT, -1, 1, (inbar & 1) ? 0.45f : 0.25f, 0.5f);
+        else if (inbar & 1) note_on(I_HAT, -1, 1, 0.4f, 0.5f);
+        break; }
+    case ST_16BIT: {
+        int ch = pat(three ? "0.....5...0." : "0..0..8.0.5...8.", inbar);
+        if (chord_start) chord3(I_PAD, ctone(c, 0, 48), ctone(c, 1, 48), ctone(c, 2, 48), c->len, 0.55f);
+        if (P("x..x..x...x.x...", "....x...x..."))
+            chord3(I_EPIANO, ctone(c, 0, 60), ctone(c, 1, 60), ctone(c, 2, 60), 2, hum(0.4f));
+        if (ch != '.') note_on(I_FMBASS, ch == '5' ? ctone(c, 2, 36) : ctone(c, 0, 36) + (ch == '8' ? 12 : 0), 2, 0.85f, 0.5f);
+        if (light) { if (sub == 0) note_on(I_HAT, -1, 1, 0.4f, 0.55f); break; }
+        if (newsec) note_on(I_CRASH, -1, 1, 0.7f, 0.45f);
+        if (fill) { static const int tm[4] = {57, 55, 50, 45}; note_on(I_TOM, tm[fk], 2, 0.7f + 0.08f * fk, 0.3f + 0.13f * fk); break; }
+        if (P("x.......x.x.....", "x.........x.")) note_on(I_KICK, -1, 1, 0.85f, 0.5f);
+        if (P("....x.......x...", "....x...x...")) { note_on(I_SNARE, -1, 1, 0.75f, 0.5f); if (sch == 2) note_on(I_CLAP, -1, 1, 0.5f, 0.5f); }
+        if (P("..............x.", "..........x.")) note_on(I_OHAT, -1, 2, 0.5f, 0.6f);
+        else if (dense || (inbar & 1) == 0) note_on(I_HAT, -1, 1, (inbar & 1) ? 0.35f : 0.65f, 0.6f);
+        break; }
+    case ST_80S: {
+        static const int seq[8] = {0, 2, 1, 3, 2, 1, 3, 2};
+        if (chord_start) chord3(I_PAD, ctone(c, 0, 60), ctone(c, 1, 60), ctone(c, 2, 60), c->len, 0.7f);
+        if (P("..x...x...x...x.", "....x...x..."))
+            chord3(I_EPIANO, ctone(c, 0, 60), ctone(c, 1, 60), ctone(c, 2, 60), 2, hum(0.4f));
+        if (light) { if (sub == 0) { note_on(I_FMBASS, ctone(c, 0, 36), 3, 0.7f, 0.5f); note_on(I_HAT, -1, 1, 0.4f, 0.6f); } break; }
+        if (dense) note_on(I_SEQ, ctone(c, seq[inbar & 7], 72), 1, 0.3f, (inbar & 1) ? 0.75f : 0.25f);
+        if ((inbar & 1) == 0) note_on(I_FMBASS, ctone(c, 0, 36) + (((inbar >> 1) & 1) ? 12 : 0), 2, 0.8f, 0.5f);
+        if (newsec) note_on(I_CRASH, -1, 1, 0.8f, 0.45f);
+        if (fill) { static const int tm[4] = {60, 57, 52, 47}; note_on(I_TOM, tm[fk], 2, 0.9f, 0.25f + 0.17f * fk); break; }
+        if (three ? inbar == 0 : sub == 0) note_on(I_KICK, -1, 1, 1.0f, 0.5f);
+        if (P("....x.......x...", "........x...")) { note_on(I_GSNARE, -1, 2, 1.0f, 0.5f); if (dense) note_on(I_CLAP, -1, 1, 0.45f, 0.5f); }
+        if (dense && sub == 2) note_on(I_OHAT, -1, 1, 0.4f, 0.6f);
+        else note_on(I_HAT, -1, 1, (inbar & 1) ? 0.3f : 0.55f, 0.6f);
+        break; }
+    case ST_CNY: {
+        static const int run[8] = {0, 2, 4, 7, 9, 12, 14, 16};
+        int ph = t % (bar16 * 4);
+        if ((inbar & 1) == 0) note_on(I_PLUCK, ctone(c, (inbar >> 1) % 3, 60), 2, hum(0.45f), 0.3f + 0.4f * ((inbar >> 1) & 1));
+        if (inbar == 0) note_on(I_SINEB, ctone(c, 0, 36), 6, 0.55f, 0.5f);
+        if (!three && inbar == 8) note_on(I_SINEB, ctone(c, 2, 36), 6, 0.45f, 0.5f);
+        if (ph < 8 && !light) note_on(I_PLUCK, 72 + tr + run[ph], 4, 0.3f, 0.2f + 0.08f * ph);
+        if (light) { if (sub == 0) note_on(I_WOOD, 84, 1, 0.5f, 0.7f); break; }
+        if (t % (bar16 * 8) == 0) note_on(I_GONG, 43, 16, 0.8f, 0.5f);
+        if (fill) { note_on(I_TOM, (fk & 1) ? 48 : 41, 2, 0.6f + 0.12f * fk, 0.4f); break; }
+        if (P(dense ? "x..x..x.x.x.x.x." : "x.....x.x...x...", dense ? "x...x.x.x.x." : "x.....x.x...")) note_on(I_TOM, 41, 2, 0.6f, 0.4f);
+        if (P("....x.......x...", "....x...x...")) note_on(I_OHAT, -1, 1, 0.5f, 0.6f);
+        if (sub == 2) note_on(I_WOOD, 84, 1, 0.5f, 0.7f);
+        break; }
+    case ST_LOUNGE: {
+        /* 1991 keyboard preset bank: soft string pad with an added sixth, bossa-ish bass, rim and shaker */
+        static const int run[8] = {0, 2, 4, 7, 9, 12, 14, 16};
+        int ph = t % (bar16 * 4);
+        if (chord_start) {
+            chord3(I_PAD, ctone(c, 0, 60), ctone(c, 1, 60), ctone(c, 2, 60), c->len, 0.75f);
+            note_on(I_EPIANO, c->root + 60 + (c->type == 1 ? 10 : 9), c->len, 0.3f, 0.7f);
+        }
+        if (P("x..x..x.x..x..x.", "x.....x..x.."))
+            note_on(I_SINEB, ctone(c, (inbar % 6 == 3) ? 2 : 0, 36), 2, 0.55f, 0.5f);
+        if (ph < 8) note_on(I_PLUCK, 72 + tr + run[ph], 4, 0.28f, 0.2f + 0.08f * ph);      /* guzheng run into each phrase */
+        if (sub == 2) note_on(I_PLUCK, ctone(c, (inbar >> 2) % 3, 60), 2, 0.3f, 0.75f);
+        note_on(I_HAT, -1, 1, (inbar & 1) ? 0.22f : 0.35f, 0.7f);
+        if (light) break;
+        if (P("x.....x.x.......", "x.........x.")) note_on(I_KICK, -1, 1, 0.45f, 0.5f);
+        if (P("....x.......x...", "....x...x...")) note_on(I_WOOD, 91, 1, 0.45f, 0.4f);
+        break; }
+    case ST_SWING: {
+        int third = c->root + (c->type == 1 ? 3 : 4), sev = c->root + (c->type == 0 ? 9 : 10);
+        if (sub == 0) {      /* walking bass, stepping into the next chord */
+            int beat = inbar >> 2, nb = bar16 >> 2, n;
+            const Chord *nx = chord_at((t - inbar + bar16) % song_ticks);
+            if (beat == 0) n = ctone(c, 0, 36);
+            else if (beat == nb - 1 && nx) n = ctone(nx, 0, 36) + (((t / bar16) & 1) ? 1 : -1);
+            else n = ctone(c, beat == 1 ? 1 : 2, 36);
+            note_on(I_UPR, n, 3, hum(0.7f), 0.45f);
+        }
+        if (P("x.....x.........", "x.....x.....") || (dense && P("..............x.", "..........x."))) {
+            chord3(I_EPIANO, 48 + third + kshift, 48 + sev + kshift, 62 + c->root + kshift, 2, hum(0.32f));   /* rootless piano voicing */
+        }
+        if (light) { if (P("....x.......x...", "....x...x...")) note_on(I_HAT, -1, 1, 0.5f, 0.6f); break; }
+        if (newsec) note_on(I_CRASH, -1, 1, 0.35f, 0.4f);
+        if (P("x...x.x.x...x.x.", "x...x.x.x.x.")) note_on(I_RIDE, -1, 1, hum(0.8f), 0.65f);
+        if (P("....x.......x...", "....x...x...")) note_on(I_HAT, -1, 1, 0.55f, 0.6f);
+        if (inbar == 0) note_on(I_KICK, -1, 1, 0.25f, 0.5f);
+        if (fill) { if (fk != 1) note_on(I_SNARE, -1, 1, 0.4f + 0.12f * fk, 0.5f); }
+        else if (dense && P("..............x.", "..........x.")) note_on(I_SNARE, -1, 1, 0.22f, 0.5f);
+        break; }
+    case ST_ROCK: {
+        int root = 40 + ((c->root + kshift + 8) % 12);          /* E2 and up */
+        if (light) {         /* clean guitar picks the chord before the band comes in */
+            if ((inbar & 1) == 0) note_on(I_PLUCK, ctone(c, (inbar >> 1) % 3, 52), 3, hum(0.6f), 0.4f);
+            if (inbar == 0) note_on(I_FMBASS, root - 12, 6, 0.7f, 0.5f);
+            if (sub == 0) note_on(I_HAT, -1, 1, 0.5f, 0.6f);
+            break;
+        }
+        if ((inbar & 1) == 0) {
+            if (chord_start || P("x.....x...x.....", "x.....x.....")) {
+                note_on(I_DIST, root, 3, 0.5f, 0.25f); note_on(I_DIST, root + 7, 3, 0.45f, 0.75f);
+                note_on(I_DIST, root + 12, 3, 0.3f, 0.5f);
+            } else {         /* palm-muted chug */
+                note_on(I_MUTE, root, 1, hum(0.55f), 0.3f); note_on(I_MUTE, root + 7, 1, hum(0.45f), 0.7f);
+            }
+            note_on(I_FMBASS, root - 12, 2, 0.6f, 0.5f);
+        }
+        if (newsec) note_on(I_CRASH, -1, 1, 0.9f, 0.4f);
+        if (fill) {
+            static const int tm[4] = {55, 52, 48, 43};
+            note_on(I_TOM, tm[fk], 2, 0.9f, 0.3f + 0.13f * fk);
+            if (sch == 2 || fk == 0) note_on(I_KICK, -1, 1, 0.9f, 0.5f);
+            break;
+        }
+        if (P(dense ? "x.....x.x.x....." : "x.......x.x.....", "x.........x.")) note_on(I_KICK, -1, 1, 1.0f, 0.5f);
+        if (P("....x.......x...", "......x.....")) note_on(I_SNARE, -1, 1, 1.0f, 0.5f);
+        if (dense) { if (sub == 0) note_on(I_OHAT, -1, 1, 0.45f, 0.6f); else if (sub == 2) note_on(I_HAT, -1, 1, 0.5f, 0.6f); }
+        else if ((inbar & 1) == 0) note_on(I_HAT, -1, 1, 0.6f, 0.6f);
+        break; }
+    }
+#undef P
+}
+
+/* the last chord, held, with a little flourish */
+static void ending(int to, int bar16, int sch)
+{
+    const Chord *c = chord_at(song_ticks - 1);
+    int st = S->style, i;
+    if (!c) return;
+    if (to == 0) {
+        if (st != ST_CHIP) chord3(I_PAD, ctone(c, 0, 48), ctone(c, 1, 48), ctone(c, 2, 48), bar16, 0.7f);
+        note_on(st == ST_CHIP ? I_TRI : st == ST_SWING || st == ST_WALTZBELL ? I_UPR : st == ST_CNY || st == ST_LOUNGE ? I_SINEB : I_FMBASS,
+                ctone(c, 0, 36), bar16, 0.9f, 0.5f);
+        if (nmel) play_lead(c, mel[nmel - 1].note + kshift, bar16, sch);
+        switch (st) {
+        case ST_WALTZBELL: for (i = 0; i < 3; i++) note_on(I_BELL, ctone(c, i, 72), bar16, 0.4f, 0.3f + 0.2f * i); break;
+        case ST_CHIP: note_on(I_CHIPN, -1, 1, 0.8f, 0.5f); break;
+        case ST_16BIT: case ST_80S: note_on(I_KICK, -1, 1, 1.0f, 0.5f); note_on(I_CRASH, -1, 1, 0.8f, 0.45f); break;
+        case ST_ROCK: {
+            int root = 40 + ((c->root + kshift + 8) % 12);
+            note_on(I_KICK, -1, 1, 1.0f, 0.5f); note_on(I_CRASH, -1, 1, 0.9f, 0.45f);
+            note_on(I_DIST, root, bar16, 0.55f, 0.25f); note_on(I_DIST, root + 7, bar16, 0.5f, 0.75f); note_on(I_DIST, root + 12, bar16, 0.35f, 0.5f);
+            break; }
+        case ST_CNY: note_on(I_GONG, 43, 16, 0.9f, 0.5f); note_on(I_TOM, 41, 2, 0.9f, 0.4f); break;
+        case ST_SWING: note_on(I_CRASH, -1, 1, 0.35f, 0.4f); note_on(I_KICK, -1, 1, 0.3f, 0.5f); break;
+        }
+    }
+    if (to < 8 && st != ST_ROCK) {       /* a run up the chord */
+        int gi = st == ST_CHIP || st == ST_80S ? I_SEQ : st == ST_SWING ? I_VIBES : st == ST_16BIT ? I_EPIANO : I_PLUCK;
+        note_on(gi, ctone(c, to, 60), 6, 0.3f + 0.03f * to, 0.2f + 0.08f * to);
+    }
+    if (st == ST_WALTZBELL && (to & 1) == 0) note_on(I_SLEIGH, -1, 1, 0.6f - 0.03f * to, 0.6f);
+}
 
 static void on_tick(int tk)
 {
-    int t = tk % song_ticks;
-    int bar16 = S->bar8 * 2;
-    int inbar = t % bar16;
-    int i;
-    const Chord *c = chord_at(t);
-    int chord_start = c && c->start == t;
+    int bar16 = S->bar8 * 2, t, inbar, i, pass = 0, sch, light = 0, fill, body = song_ticks * body_reps;
+    const Chord *c;
 
-    if (t == 0 && tk > 0) loop_count++;
-
-    /* melody */
-    for (i = 0; i < nmel; i++) {
-        if (mel[i].start != t) continue;
-        switch (S->style) {
-        case ST_WALTZBELL: note_on(I_BELL, mel[i].note, mel[i].len, 0.9f, 0.45f); break;
-        case ST_CHIP: note_on(I_SQ25, mel[i].note, mel[i].len - 1, 0.9f, 0.5f); break;
-        case ST_16BIT: note_on(I_SAW, mel[i].note, mel[i].len - 1, 0.9f, 0.5f);
-            note_on(I_SQ50, mel[i].note - 12, mel[i].len - 1, 0.35f, 0.7f); break;
-        case ST_80S: note_on(I_SAW, mel[i].note, mel[i].len, 0.9f, 0.45f);
-            note_on(I_BELL, mel[i].note + 12, mel[i].len, 0.3f, 0.6f); break;
-        case ST_CNY: note_on(I_FLUTE, mel[i].note, mel[i].len, 0.85f, 0.45f);
-            note_on(I_PLUCK, mel[i].note - 12, mel[i].len, 0.35f, 0.65f); break;
-        case ST_LOUNGE:
-            if (loop_count & 1) {            /* second pass: dizi flute + guzheng */
-                note_on(I_FLUTE, mel[i].note + 12, mel[i].len, 0.75f, 0.55f);
-                note_on(I_PLUCK, mel[i].note, mel[i].len, 0.45f, 0.35f);
-            } else {
-                note_on(I_ERHU, mel[i].note + 12, mel[i].len, 0.85f, 0.5f);
-            }
-            break;
-        case ST_SWING: note_on(I_VIBES, mel[i].note, mel[i].len, 0.85f, 0.55f); break;
-        case ST_ROCK: note_on(I_DIST, mel[i].note, mel[i].len, 0.8f, 0.4f);
-            note_on(I_DIST, mel[i].note + 7, mel[i].len, 0.35f, 0.6f); break;
-        }
-    }
-    if (!c) return;
-
-    /* accompaniment */
-    if (bar16 == 12 && S->style != ST_WALTZBELL && S->style != ST_TALK) {
-        static const int padi[9] = {0, I_SQ50, I_ORGAN, I_PAD, I_PLUCK, I_PAD, I_EPIANO, I_DIST, 0};
-        int pi = padi[S->style];
-        if (inbar == 0) note_on(S->style == ST_80S ? I_SAW : S->style == ST_CHIP ? I_TRI : I_SINEB, ctone(c, 0, 36), 4, 0.9f, 0.5f);
-        if (inbar == 4 || inbar == 8) for (i = 0; i < 3; i++) note_on(pi, ctone(c, i, 60), 3, 0.45f, 0.3f + 0.2f * i);
-        if ((inbar & 3) == 0) note_on(I_HAT, -1, 1, inbar ? 0.4f : 0.6f, 0.6f);
-        if (inbar == 0 && S->style != ST_LOUNGE) note_on(I_KICK, -1, 1, 0.6f, 0.5f);
+    if (S->style == ST_TALK) {            /* a quiet pad under the voice */
+        t = tk % song_ticks;
+        c = chord_at(t);
+        if (t == 0 && tk > 0) loop_count++;
+        if (!c) return;
+        if (c->start == t) chord3(I_PAD, ctone(c, 0, 48), ctone(c, 1, 48), ctone(c, 2, 48), c->len, 0.6f);
+        if (!talk_live && t == 2 && loop_count == 0 && talk_cur >= 0 && seg_pcm[talk_cur]) voice_pcm(seg_pcm[talk_cur], seg_len[talk_cur]);
         return;
     }
-    switch (S->style) {
-    case ST_WALTZBELL:
-        if (chord_start) for (i = 0; i < 3; i++) note_on(I_PAD, ctone(c, i, 48), c->len, 0.8f, 0.3f + 0.2f * i);
-        if (inbar == 0) note_on(I_SINEB, ctone(c, 0, 36), 4, 0.9f, 0.5f);
-        if (inbar == 4 || inbar == 8) note_on(I_HAT, -1, 1, 0.8f, 0.6f);
-        if (inbar == 0) note_on(I_KICK, -1, 1, 0.5f, 0.5f);
-        break;
-    case ST_CHIP:
-        note_on(I_SQ50, ctone(c, (tk % 3), 60), 1, 0.6f, 0.65f);                 /* arpeggio */
-        if ((inbar & 1) == 0) note_on(I_TRI, ctone(c, (inbar & 2) ? 2 : 0, 36), 2, 1.0f, 0.4f);
-        if (pat("x...x...x...x...", inbar) == 'x') note_on(I_CHIPN, -1, 1, 0.9f, 0.5f);
-        if (pat("....x.......x...", inbar) == 'x') note_on(I_SNARE, -1, 1, 0.5f, 0.5f);
-        if ((inbar & 1) == 1) note_on(I_HAT, -1, 1, 0.5f, 0.5f);
-        break;
-    case ST_16BIT:
-        if (chord_start) for (i = 0; i < 3; i++) note_on(I_ORGAN, ctone(c, i, 60), c->len, 0.6f, 0.3f + 0.2f * i);
-        if ((inbar & 3) == 0) note_on(I_SINEB, ctone(c, 0, (inbar & 4) ? 48 : 36), 3, 0.9f, 0.5f);
-        if (pat("x.......x.x.....", inbar) == 'x') note_on(I_KICK, -1, 1, 0.8f, 0.5f);
-        if (pat("....x.......x...", inbar) == 'x') note_on(I_SNARE, -1, 1, 0.7f, 0.5f);
-        if ((inbar & 1) == 0) note_on(I_HAT, -1, 1, 0.7f, 0.55f);
-        break;
-    case ST_80S:
-        if (chord_start) for (i = 0; i < 3; i++) note_on(I_PAD, ctone(c, i, 60), c->len, 0.8f, 0.25f + 0.25f * i);
-        if ((inbar & 1) == 0) note_on(I_SAW, ctone(c, 0, 36), 1, 0.7f, 0.5f);           /* pumping bass */
-        if (pat("x.......x.......", inbar) == 'x') note_on(I_KICK, -1, 1, 1.0f, 0.5f);
-        if (pat("....x.......x...", inbar) == 'x') { note_on(I_SNARE, -1, 1, 1.0f, 0.5f); note_on(I_CRASH, -1, 1, 0.25f, 0.5f); }
-        note_on(I_HAT, -1, 1, (inbar & 1) ? 0.4f : 0.7f, 0.6f);
-        break;
-    case ST_CNY:
-        if ((inbar & 1) == 0) note_on(I_PLUCK, ctone(c, (inbar >> 1) % 3, 60), 2, 0.5f, 0.3f + 0.4f * ((inbar >> 1) & 1));
-        if ((inbar & 3) == 0) note_on(I_WOOD, 84, 1, 0.6f, 0.7f);
-        if (pat("x.....x.x.......", inbar) == 'x') note_on(I_TOM, 45, 2, 0.9f, 0.4f);
-        if (t % (bar16 * 4) == 0) note_on(I_GONG, 43, 16, 0.8f, 0.5f);
-        if (inbar == 0) note_on(I_SINEB, ctone(c, 0, 36), 6, 0.7f, 0.5f);
-        break;
-    case ST_LOUNGE:
-        /* 1991 keyboard preset bank: soft string pad with an added sixth, bossa-ish bass, rim and shaker */
-        if (chord_start) {
-            for (i = 0; i < 3; i++) note_on(I_PAD, ctone(c, i, 60), c->len, 0.75f, 0.25f + 0.25f * i);
-            note_on(I_EPIANO, c->root + 60 + (c->type == 1 ? 10 : 9), c->len, 0.3f, 0.7f);
-        }
-        if (pat("x..x..x.x..x..x.", inbar) == 'x') note_on(I_SINEB, ctone(c, (inbar % 6 == 3) ? 2 : 0, 36), 2, 0.7f, 0.5f);
-        if (pat("x.....x.x.......", inbar) == 'x') note_on(I_KICK, -1, 1, 0.45f, 0.5f);
-        if (pat("....x.......x...", inbar) == 'x') note_on(I_WOOD, 91, 1, 0.45f, 0.4f);
-        note_on(I_HAT, -1, 1, (inbar & 1) ? 0.22f : 0.35f, 0.7f);
-        {                                     /* guzheng glissando into each phrase */
-            static const int run[8] = {0, 2, 4, 7, 9, 12, 14, 16};
-            int ph = t % (bar16 * 4);
-            if (ph < 8) note_on(I_PLUCK, 72 + run[ph], 4, 0.28f, 0.2f + 0.08f * ph);
-        }
-        if ((inbar & 3) == 2) note_on(I_PLUCK, ctone(c, (inbar >> 2) % 3, 60), 2, 0.3f, 0.75f);
-        break;
-    case ST_SWING:
-        if ((inbar & 3) == 0) {   /* walking bass */
-            int beat = inbar / 4;
-            int n = beat == 0 ? ctone(c, 0, 36) : beat == 1 ? ctone(c, 1, 36) : beat == 2 ? ctone(c, 2, 36) : ctone(c, 0, 36) + ((tk / 16) & 1 ? -1 : 2);
-            note_on(I_SINEB, n, 3, 0.9f, 0.45f);
-        }
-        if (pat("x...x.x.x...x.x.", inbar) == 'x') note_on(I_RIDE, -1, 1, 0.8f, 0.65f);
-        if (pat("....x.......x...", inbar) == 'x') note_on(I_HAT, -1, 1, 0.6f, 0.6f);
-        if (pat("......x.......x.", inbar) == 'x' || (chord_start && inbar == 0))
-            for (i = 0; i < 4; i++) note_on(I_EPIANO, ctone(c, i == 3 ? 6 : i + 1, 48), 2, 0.3f, 0.35f + 0.1f * i);
-        break;
-    case ST_ROCK:
-        if ((inbar & 1) == 0) {
-            note_on(I_DIST, ctone(c, 0, 40), 2, 0.55f, 0.3f);
-            note_on(I_DIST, ctone(c, 0, 40) + 7, 2, 0.45f, 0.7f);
-            note_on(I_SINEB, ctone(c, 0, 28), 2, 0.9f, 0.5f);
-        }
-        if (pat("x.....x.x.......", inbar) == 'x') note_on(I_KICK, -1, 1, 1.0f, 0.5f);
-        if (pat("....x.......x...", inbar) == 'x') note_on(I_SNARE, -1, 1, 1.0f, 0.5f);
-        if ((inbar & 1) == 0) note_on(I_HAT, -1, 1, 0.6f, 0.6f);
-        if (t % (bar16 * 4) == 0) note_on(I_CRASH, -1, 1, 0.9f, 0.4f);
-        break;
-    case ST_TALK:
-        if (chord_start) for (i = 0; i < 3; i++) note_on(I_PAD, ctone(c, i, 48), c->len, 0.6f, 0.3f + 0.2f * i);
-        if (!talk_live && t == 2 && loop_count == 0 && talk_cur >= 0 && seg_pcm[talk_cur]) voice_pcm(seg_pcm[talk_cur], seg_len[talk_cur]);
-        break;
+    /* which verse, and how full the band is */
+    if (tk < intro_ticks) { t = song_ticks - intro_ticks + tk; sch = -1; light = t < song_ticks - 4; }
+    else {
+        int k = tk - intro_ticks;
+        if (k >= body) k = body - 1;
+        t = k % song_ticks; pass = k / song_ticks;
+        if (body_reps == 1) sch = t < song_ticks / 2 ? 0 : 1;
+        else sch = pass == 0 ? 0 : (pass == body_reps - 1 && body_reps > 2) ? 2 : 1;
     }
+    loop_count = pass;
+    kshift = (sch == 2 && (S->style == ST_80S || S->style == ST_ROCK)) ? 2 : 0;    /* last verse up a tone */
+    if (tk >= intro_ticks + body) { ending(tk - intro_ticks - body, bar16, sch); return; }
+
+    inbar = t % bar16;
+    c = chord_at(t);
+    for (i = 0; i < nmel; i++) {
+        if (mel[i].start == t) play_lead(c, mel[i].note + kshift, mel[i].len, sch);
+        /* chip echo: the tune again, an eighth late and quiet */
+        if (S->style == ST_CHIP && sch != 1 && sch >= 0 && mel[i].start + 2 == t)
+            note_on(I_SQ50, mel[i].note + (sch == 2 ? 12 : 0), mel[i].len - 1, 0.22f, 0.7f);
+        /* yangqin tremolo on long notes */
+        if (S->style == ST_CNY && sch >= 1 && mel[i].len >= 6 && t > mel[i].start && t < mel[i].start + mel[i].len)
+            note_on(I_PLUCK, mel[i].note, 1, 0.26f, 0.6f);
+    }
+    if (!c) return;
+    fill = !light && (tk < intro_ticks || (t / bar16) % 4 == 3) && inbar >= bar16 - 4;
+    backing(t, inbar, bar16, c, c->start == t || tk == 0, sch, light, fill, tk >= intro_ticks && t % (bar16 * 8) == 0);
 }
 
 static int tempo_override = 0;
@@ -606,7 +949,7 @@ static void compute_tick_len(void)
 }
 
 /* ---- side playlist ---- */
-typedef struct { int tune, reps, bpm, transpose; double start, dur; } Entry;
+typedef struct { int tune, reps, bpm, transpose; double start, dur, one, extra; } Entry;
 static Entry ent_[5];
 static int nent = 0, cur_ent = 0, in_gap = 0, ended = 0, cur_side = 0;
 static long gap_left = 0;
@@ -762,6 +1105,11 @@ static void load_entry(const Entry *e)
     if (!chords) harmonize(key, minor, bar8);
     if (e->tune >= 200) { song_ticks = chd[nchd - 1].start + chd[nchd - 1].len; }
     if (talk_live) song_ticks = 128;
+    body_reps = e->reps;
+    intro_ticks = outro_ticks = 0;
+    if (e->tune < 200) { intro_ticks = bar8 * 4; outro_ticks = bar8 * 2; }      /* two bars in, one bar out */
+    if (intro_ticks > song_ticks) intro_ticks = 0;
+    total_ticks = intro_ticks + song_ticks * e->reps + outro_ticks;
     for (i = 0; i < nmel; i++) sum += mel[i].note;
     (void)sum;
     compute_tick_len();
@@ -818,9 +1166,12 @@ static void build_side(int tp, int side)
             e->reps = (int)(52.0 / one + 0.5);
             if (e->reps < 1) e->reps = 1;
             if (e->reps > 4) e->reps = 4;
+            /* introduction and final chord: three bars */
+            e->extra = 3 * (tune >= 100 ? 8 : tunes[tune].bar8) / 2.0 * 60.0 / e->bpm;
         }
         e->start = t;
-        e->dur = one * e->reps;
+        e->one = one;
+        e->dur = one * e->reps + e->extra;
         t += e->dur + GAP;
         nent++;
     }
@@ -829,10 +1180,21 @@ static void build_side(int tp, int side)
         int longest = 0;
         for (i = 1; i < nent; i++) if (ent_[i].dur > ent_[longest].dur) longest = i;
         if (ent_[longest].reps <= 1) break;
-        ent_[longest].dur = ent_[longest].dur / ent_[longest].reps * (ent_[longest].reps - 1);
         ent_[longest].reps--;
+        ent_[longest].dur = ent_[longest].one * ent_[longest].reps + ent_[longest].extra;
         t = 0;
         for (i = 0; i < nent; i++) { ent_[i].start = t; t += ent_[i].dur + GAP; }
+    }
+    /* still over five minutes (long songs played once): take the tempo up a little */
+    if (t > 300) {
+        double music = t - GAP * nent, f = music / (300 - GAP * nent);
+        t = 0;
+        for (i = 0; i < nent; i++) {
+            Entry *e = &ent_[i];
+            int nb = (int)(e->bpm * f) + 1;
+            if (e->tune < 200) { double k = (double)e->bpm / nb; e->one *= k; e->extra *= k; e->dur *= k; e->bpm = nb; }
+            e->start = t; t += e->dur + GAP;
+        }
     }
     side_len = t;
 }
@@ -900,7 +1262,7 @@ void music_seek(double sec)
     } else {
         double beats = (sec - ent_[i].start) * ent_[i].bpm / 60.0;
         tick = (int)(beats * 4);
-        loop_count = tick / song_ticks;
+        loop_count = tick > intro_ticks ? (tick - intro_ticks) / song_ticks : 0;
         if (talk_live) {   /* jump to the matching sentence */
             talk_idx = (int)((sec - ent_[i].start) / ent_[i].dur * talk_nsent[talk_cur]);
             if (talk_idx >= talk_nsent[talk_cur]) talk_idx = talk_nsent[talk_cur] - 1;
@@ -912,10 +1274,13 @@ void music_seek(double sec)
 void music_render(float *L, float *R, int frames, int rate)
 {
     int i, k;
+    static const float room[9] = {0.50f, 0.05f, 0.30f, 0.38f, 0.35f, 0.30f, 0.25f, 0.20f, 0.30f};   /* reverb per style */
+    static float lim = 1;
     rate_hz = rate;
+    if (rv_rate != rate) reverb_setup(rate);
     if (cur < 0) return;
     for (i = 0; i < frames; i++) {
-        float l = 0, r = 0;
+        float l = 0, r = 0, wet = 0, wl, wr, pk;
         if (playing) {
             if (in_gap) {
                 if (--gap_left <= 0) {
@@ -930,10 +1295,10 @@ void music_render(float *L, float *R, int frames, int rate)
                     for (t2 = ent_[0].start, k2 = 0; k2 < nent; k2++) { ent_[k2].start = t2; t2 += ent_[k2].dur + GAP; }
                     side_len = t2;
                     talk_live = 0;
-                    tick = song_ticks * ent_[cur_ent].reps;
+                    tick = total_ticks;
                 }
                 if (sample_in_tick <= 0) {
-                    if (tick >= song_ticks * ent_[cur_ent].reps) {
+                    if (tick >= total_ticks) {
                         int k2;
                         in_gap = 1; gap_left = (long)(GAP * rate_hz);
                         for (k2 = 0; k2 < NV; k2++) v[k2].released = 1;
@@ -954,7 +1319,10 @@ void music_render(float *L, float *R, int frames, int rate)
             s = voice_sample(x);
             l += s * (1 - x->pan) * 1.4f;
             r += s * x->pan * 1.4f;
+            if (x->ins >= 0) wet += s * env_tab[x->ins].send;
         }
+        reverb(wet * room[S->style], &wl, &wr);
+        l += wl; r += wr;
         if (S->style == ST_LOUNGE) {        /* cheap digital echo, straight off a 1991 keyboard */
             static float dl[8192], dr[8192];
             static int dp = 0;
@@ -965,7 +1333,11 @@ void music_render(float *L, float *R, int frames, int rate)
             dp = (dp + 1) & 8191;
             l += el * 0.45f; r += er * 0.45f;
         }
-        L[i] += l * 0.5f;
-        R[i] += r * 0.5f;
+        /* gentle limiter so a full band never clips */
+        pk = fabsf(l) > fabsf(r) ? fabsf(l) : fabsf(r);
+        if (pk * lim > 1.4f) lim = 1.4f / pk;
+        else if (lim < 1) lim += (1 - lim) * 0.0004f;
+        L[i] += l * lim * 0.65f;
+        R[i] += r * lim * 0.65f;
     }
 }

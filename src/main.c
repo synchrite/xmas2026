@@ -147,6 +147,22 @@ int main(int argc, char **argv)
         if (!s) s = strrchr(exe_dir, '/');
         if (s) s[1] = 0; else exe_dir[0] = 0;
     }
+    for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/musbench")) {
+        /* how much faster than real time each tape's music renders (needs to stay well above 1) */
+        static float bl[1024], br[1024];
+        FILE *f = fopen("MUSBENCH.LOG", "w");
+        int tp, k;
+        for (tp = 0; tp < NUM_TAPES - 1; tp++) {
+            double t1;
+            music_render(bl, br, 1, 22050);
+            music_load_side(tp, 0); music_seek(40); music_play(1);
+            t1 = now_seconds();
+            for (k = 0; k < 20 * 22050 / 1024; k++) music_render(bl, br, 1024, 22050);
+            fprintf(f, "tape %d: 20 s of music in %.2f s\n", tp, now_seconds() - t1);
+        }
+        fclose(f);
+        return 0;
+    }
     for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/talktest")) {
         int n = 0; double t1, t2; short *pcm;
         printf("talker_init: %d\n", talker_init(exe_dir));

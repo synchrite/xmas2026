@@ -162,3 +162,18 @@ Running record of what the program must do, collected from the project brief
 - Clicking the window swings both casement sashes outward on their hinges for
   about 7 seconds (click again to shut early); snow blusters in and drifts across
   the room. Curtains always stay in front. **done**
+
+### Music engine, second pass
+- Every song now has a two-bar introduction (its own last phrase), verses that grow
+  (new lead instrument, harmony line, fuller band; the 80s and rock tapes go up a
+  tone for the last verse), drum fills, and a held final chord. **done**
+- New and reworked instruments: band-limited pulse/saw, string pad, FM electric
+  piano and bass, brass, clarinet, upright bass, palm-muted guitar, sleigh bells,
+  claps, gated snare, open hat; a small room reverb and a limiter. **done**
+- Written chord charts for Hark the Herald, Angels We Have Heard, Auld Lang Syne
+  and Carol of the Bells (were auto-harmonised). **done**
+- Speed: music.c is built -O1 with a sine table and one-voice chords; `XMAS.EXE
+  /musbench` writes MUSBENCH.LOG (20 s of each tape renders in 0.5-2.3 s in
+  DOSBox-X). **done**
+- `build/preview/tapes_preview.mp3`: 40 s of each tape, rendered offline. Still
+  synthesized stand-ins, not composed XM modules.

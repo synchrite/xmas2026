@@ -13,7 +13,10 @@ if [ "$1" != "--no-assets" ]; then
 fi
 
 mkdir -p build dist
-$CC $CFLAGS -o build/xmas.exe src/*.c -lm
+# the music synth is the hot loop: build it for speed, everything else for size
+$CC ${CFLAGS/-Os/-O1} -c -o build/music.o src/music.c
+OTHERS=$(ls src/*.c | grep -v src/music.c)
+$CC $CFLAGS -o build/xmas.exe $OTHERS build/music.o -lm
 $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
 # replace the go32 stub with CWSDSTUB so no separate DPMI host is needed
 rm -f build/xmas; "$EXE2COFF" build/xmas.exe
