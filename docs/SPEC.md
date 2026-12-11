@@ -55,17 +55,17 @@ Running record of what the program must do, collected from the project brief
   twitch, eyes open). **done (drawn eyes; art todo)**
 - All pictures on the floor: she gets up, picks one up in her mouth, leaves the
   screen, comes back, lies down with a paw on it. Putting that one back sends her
-  back to sleep. **partial – walking cat is a drawn placeholder**
+  back to sleep. **done (painted walk/carry cycles by Codex)**
 - Present under the tree hides a bag of snacks: hover the closed present → her eyes
   open, head stays down; click → it opens; hover the snack bag → head turns toward
-  it; click the bag → she eats. **partial – needs head-turn/eating art**
+  it; click the bag → she eats. **partial – head-turn, eyes-open and open present painted; eating art todo**
 - Brushing her (needs a brush prop) and petting animations. **todo – art**
 
 ## Dandy Radio Corp deck
 - Integrated 1970s amplified cassette deck close-up: counter, lamp, lever, door,
   six piano keys, twin VU meters, BASS/TREBLE/BALANCE, VOLUME; all animated. **done**
 - Closed door keeps a metal door frame with a window; the cassette shows through it
-  with a readable label, and the reels show only through the window. **done (better door art requested)**
+  with a readable label, and the reels show only through the window. **done (painted door by Codex)**
 - Tapes have two sides, about five songs each, at most five minutes per side; the
   counter runs per side and stops at the end; click the cassette in the open bay to
   flip it. **done**

@@ -1,0 +1,95 @@
+{
+  "mode": "built-in image_gen",
+  "assets": [
+    {
+      "name": "cat_walk_0",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-d95bff29-9f4f-475b-8268-d927998e7511.png",
+      "prompt": "Use case: stylized-concept. Create ONE original DOS adventure-game cat sprite on perfectly flat pure #FF00FF magenta, no ground, shadow, text or props. Match the attached brown/grey striped tabby with white muzzle and white paws and amber eyes in the warm firelit painterly slightly pixelated room. Full-body strict side view walking RIGHT, natural feline anatomy, horizontal back, tail trails left with gently raised tip. Frame 0 of a six-frame walk: near foreleg reaches forward right, near hindleg trailing left, far legs opposite. All four paws visible, no cropping. Cozy orange firelight above, dark brown shadows; fine detailed fur with restrained dithery texture, not cartoon outlines. Center cat, occupy 80% width, aspect of cat about 230x150 including tail. Subject isolated; backdrop exactly #FF00FF."
+    },
+    {
+      "name": "cat_walk_1",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-0185844e-5198-4ab2-b1bd-6c3c6979476e.png",
+      "prompt": "Edit this sprite into walk cycle frame 1 of 6. Keep EXACT same cat identity, body proportions, side view facing RIGHT, fur markings, white paws/muzzle, tail, head position and warm painterly pixel texture. Flat pure #FF00FF background. Change only legs to next walking phase: near front leg now below shoulder supporting weight, far front leg bends and lifts forward; near hind leg swings forward under belly while far hind leg supports behind hip. Full body centered, all extremities visible, no shadows or text."
+    },
+    {
+      "name": "cat_walk_2",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-78f3aee7-d8c2-4450-be3d-93a77ad64ecc.png",
+      "prompt": "Use case: stylized-concept. Create ONE original DOS adventure-game cat sprite on perfectly flat pure #FF00FF magenta, no ground, shadow, text or props. Match the attached brown/grey striped tabby with white muzzle and white paws and amber eyes in the warm firelit painterly slightly pixelated room. Full-body strict side view walking RIGHT, natural feline anatomy, horizontal back, tail trails left with gently raised tip. Frame 0 of a six-frame walk: near foreleg reaches forward right, near hindleg trailing left, far legs opposite. All four paws visible, no cropping. Cozy orange firelight above, dark brown shadows; fine detailed fur with restrained dithery texture, not cartoon outlines. Center cat, occupy 80% width, aspect of cat about 230x150 including tail. Subject isolated; backdrop exactly #FF00FF. Edit the reference into frame 2 of the same walk cycle. Preserve head, back, tail, body registration and exact fur identity. Change legs only: Near front paw pushes backward left behind shoulder; far front paw reaches forward right to land. Near rear paw reaches forward right underneath belly; far rear leg extends behind left."
+    },
+    {
+      "name": "cat_walk_3",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-8583937a-50b2-4744-a30d-dce8eed8edcb.png",
+      "prompt": "Use case: stylized-concept. Create ONE original DOS adventure-game cat sprite on perfectly flat pure #FF00FF magenta, no ground, shadow, text or props. Match the attached brown/grey striped tabby with white muzzle and white paws and amber eyes in the warm firelit painterly slightly pixelated room. Full-body strict side view walking RIGHT, natural feline anatomy, horizontal back, tail trails left with gently raised tip. Frame 0 of a six-frame walk: near foreleg reaches forward right, near hindleg trailing left, far legs opposite. All four paws visible, no cropping. Cozy orange firelight above, dark brown shadows; fine detailed fur with restrained dithery texture, not cartoon outlines. Center cat, occupy 80% width, aspect of cat about 230x150 including tail. Subject isolated; backdrop exactly #FF00FF. Edit the reference into frame 3 of the same walk cycle. Preserve head, back, tail, body registration and exact fur identity. Change legs only: Opposite stride to frame zero: near foreleg extends backward left, far foreleg extends forward right. Near rear leg extends forward right, far rear leg extends backward left."
+    },
+    {
+      "name": "cat_walk_4",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-cf510690-a8db-475e-bf46-467d712f6b1f.png",
+      "prompt": "Use case: stylized-concept. Create ONE original DOS adventure-game cat sprite on perfectly flat pure #FF00FF magenta, no ground, shadow, text or props. Match the attached brown/grey striped tabby with white muzzle and white paws and amber eyes in the warm firelit painterly slightly pixelated room. Full-body strict side view walking RIGHT, natural feline anatomy, horizontal back, tail trails left with gently raised tip. Frame 0 of a six-frame walk: near foreleg reaches forward right, near hindleg trailing left, far legs opposite. All four paws visible, no cropping. Cozy orange firelight above, dark brown shadows; fine detailed fur with restrained dithery texture, not cartoon outlines. Center cat, occupy 80% width, aspect of cat about 230x150 including tail. Subject isolated; backdrop exactly #FF00FF. Edit the reference into frame 4 of the same walk cycle. Preserve head, back, tail, body registration and exact fur identity. Change legs only: PASSING POSE, markedly different legs from reference: NEAR front leg bent with white paw lifted underneath chest, FAR front leg straight vertical on ground. NEAR hind leg vertical on ground, FAR hind leg bent with paw lifted under belly. Feet NOT spread apart."
+    },
+    {
+      "name": "cat_walk_5",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-ee0c8bf1-3bbd-45b9-aa13-f378798d51f6.png",
+      "prompt": "Use case: stylized-concept. Create ONE original DOS adventure-game cat sprite on perfectly flat pure #FF00FF magenta, no ground, shadow, text or props. Match the attached brown/grey striped tabby with white muzzle and white paws and amber eyes in the warm firelit painterly slightly pixelated room. Full-body strict side view walking RIGHT, natural feline anatomy, horizontal back, tail trails left with gently raised tip. Frame 0 of a six-frame walk: near foreleg reaches forward right, near hindleg trailing left, far legs opposite. All four paws visible, no cropping. Cozy orange firelight above, dark brown shadows; fine detailed fur with restrained dithery texture, not cartoon outlines. Center cat, occupy 80% width, aspect of cat about 230x150 including tail. Subject isolated; backdrop exactly #FF00FF. Edit the reference into frame 5 of the same walk cycle. Preserve head, back, tail, body registration and exact fur identity. Change legs only: RECOVERY POSE: NEAR front leg lifted and reaching forward right, FAR front leg supporting tilted backward left. NEAR hind leg extends backward left with paw lifting, FAR hind leg reaches forward under belly. Show four separate anatomical legs."
+    },
+    {
+      "name": "cat_carry_0",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-a6e047b0-d886-4277-9bf2-c5f11f4c0997.png",
+      "prompt": "Precise sprite edit. Keep this EXACT walking tabby and its leg pose, dimensions, position, head, tail, warm pixel-painterly fur and solid pure #FF00FF background unchanged. Add ONLY a small folded cream Christmas greeting card held by its upper edge in her mouth, hanging down below muzzle, printed with a tiny original red poinsettia and green leaves, no lettering or logo. Card size about 1/6 of body length, do not cover paws. No shadows, no other changes."
+    },
+    {
+      "name": "cat_carry_1",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-8184ddb1-b8d1-46b0-a383-c00aadd2ca39.png",
+      "prompt": "Precise sprite edit. Keep this EXACT walking tabby and its leg pose, dimensions, position, head, tail, warm pixel-painterly fur and solid pure #FF00FF background unchanged. Add ONLY a small folded cream Christmas greeting card held by its upper edge in her mouth, hanging down below muzzle, printed with a tiny original red poinsettia and green leaves, no lettering or logo. Card size about 1/6 of body length, do not cover paws. No shadows, no other changes."
+    },
+    {
+      "name": "cat_carry_2",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-96ff9284-077e-41b0-a7a2-4e0f0bf3e95a.png",
+      "prompt": "Precise sprite edit. Keep this EXACT walking tabby and its leg pose, dimensions, position, head, tail, warm pixel-painterly fur and solid pure #FF00FF background unchanged. Add ONLY a small folded cream Christmas greeting card held by its upper edge in her mouth, hanging down below muzzle, printed with a tiny original red poinsettia and green leaves, no lettering or logo. Card size about 1/6 of body length, do not cover paws. No shadows, no other changes."
+    },
+    {
+      "name": "cat_carry_3",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-32bc8753-5ae7-460d-abc7-8b2470b8253b.png",
+      "prompt": "Precise sprite edit. Keep this EXACT walking tabby and its leg pose, dimensions, position, head, tail, warm pixel-painterly fur and solid pure #FF00FF background unchanged. Add ONLY a small folded cream Christmas greeting card held by its upper edge in her mouth, hanging down below muzzle, printed with a tiny original red poinsettia and green leaves, no lettering or logo. Card size about 1/6 of body length, do not cover paws. No shadows, no other changes."
+    },
+    {
+      "name": "cat_carry_4",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-c6d10716-ed46-462a-983a-fc1086fcfa22.png",
+      "prompt": "Precise sprite edit. Keep this EXACT walking tabby and its leg pose, dimensions, position, head, tail, warm pixel-painterly fur and solid pure #FF00FF background unchanged. Add ONLY a small folded cream Christmas greeting card held by its upper edge in her mouth, hanging down below muzzle, printed with a tiny original red poinsettia and green leaves, no lettering or logo. Card size about 1/6 of body length, do not cover paws. No shadows, no other changes."
+    },
+    {
+      "name": "cat_carry_5",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-72655eaf-bc62-42fa-b961-22a7d6ee90d2.png",
+      "prompt": "Precise sprite edit. Keep this EXACT walking tabby and its leg pose, dimensions, position, head, tail, warm pixel-painterly fur and solid pure #FF00FF background unchanged. Add ONLY a small folded cream Christmas greeting card held by its upper edge in her mouth, hanging down below muzzle, printed with a tiny original red poinsettia and green leaves, no lettering or logo. Card size about 1/6 of body length, do not cover paws. No shadows, no other changes."
+    },
+    {
+      "name": "cat_stand",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-4c5b7654-fd39-4a81-a560-a1b2954a8782.png",
+      "prompt": "Use case: stylized-concept. Create ONE original DOS adventure-game cat sprite on perfectly flat pure #FF00FF magenta, no ground, shadow, text or props. Match the attached brown/grey striped tabby with white muzzle and white paws and amber eyes in the warm firelit painterly slightly pixelated room. Full-body strict side view walking RIGHT, natural feline anatomy, horizontal back, tail trails left with gently raised tip. Frame 0 of a six-frame walk: near foreleg reaches forward right, near hindleg trailing left, far legs opposite. All four paws visible, no cropping. Cozy orange firelight above, dark brown shadows; fine detailed fur with restrained dithery texture, not cartoon outlines. Center cat, occupy 80% width, aspect of cat about 230x150 including tail. Subject isolated; backdrop exactly #FF00FF. EDIT to STANDING STILL, facing right. All four legs resting naturally and almost vertical under shoulders and hips, white paws on a common horizontal floor line. Preserve same head and back, coat pattern and trailing tail. No card."
+    },
+    {
+      "name": "cat_eyesopen",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-6245bcd8-334b-41ae-8684-16c7b8c60057.png",
+      "prompt": "Use case: identity-preserve. Isolate ONLY the exact curled brown/grey striped tabby cat from this reference onto perfectly flat pure #FF00FF magenta. Remove ALL rug, floor, bricks and cast shadows. Match exact curled body, fur markings, white muzzle and tucked white paws, tail curled across foreground, warm amber firelight and painterly slightly pixelated dithered texture. Entire cat visible with margin, no text, logos or extra objects. Keep head DOWN resting on paws in exactly the reference position. Change ONLY the eyes to clearly OPEN, relaxed amber eyes, quietly awake."
+    },
+    {
+      "name": "cat_headturn",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-22a10cf2-acd2-4f7b-ab18-4a585face2dd.png",
+      "prompt": "Use case: identity-preserve. Isolate ONLY the exact curled brown/grey striped tabby cat from this reference onto perfectly flat pure #FF00FF magenta. Remove ALL rug, floor, bricks and cast shadows. Match exact curled body, fur markings, white muzzle and tucked white paws, tail curled across foreground, warm amber firelight and painterly slightly pixelated dithered texture. Entire cat visible with margin, no text, logos or extra objects. Keep the body and wrapped tail curled in EXACTLY the reference pose. Lift the head UP off paws and TURN it to the RIGHT, looking attentively to right edge of image, ears alert. White paws remain tucked on floor."
+    },
+    {
+      "name": "present_open",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-2cd95fb6-f5e3-4bf8-a6ba-03dfd185f4ac.png",
+      "prompt": "Use case: stylized-concept. Original DOS game isolated prop: the small green wrapped Christmas present immediately left of the glowing Santa in the reference room, OPENED, containing a bag of cat snacks. Only this gift, isolated on flat pure #FF00FF magenta backdrop. Match its three-quarter camera: front and right face visible, dark forest green paper decorated with tiny red/gold flowers, gold ribbon. Lid removed and leaning against left side with gold bow attached; crumpled cream tissue inside and one modest upright cream-and-burgundy cat treat pouch emerging. Pouch has a simple original cat silhouette, tiny fish shapes, no words or brand. Warm orange firelight from upper left, painterly slightly pixelated high-detail dithered texture matching reference. No room, floor, cat, Santa or cast shadow; entire prop visible with margin."
+    },
+    {
+      "name": "snackbag",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-c4ae6b39-45f7-4ca4-961e-f8f1b7fea763.png",
+      "prompt": "Precise object edit: isolate ONLY the cream-and-burgundy cat snack pouch from this reference, fully visible standing on its own, remove the entire gift box, lid, ribbons, tissue. Flat pure #FF00FF background, no ground or cast shadow. Preserve the pouch's exact cat silhouette and little fish illustrations, burgundy sealed top with die-cut hang hole, cream center, burgundy lower trim and treat viewing area. Complete the hidden lower half naturally as a small upright gusseted pouch. Match warm firelight and detailed slightly pixelated painterly DOS-game style. No lettering or brands."
+    },
+    {
+      "name": "door_window_closed",
+      "source": "C:\\Users\\synchrite\\.codex\\generated_images\\01a266ba-8154-78d0-ad9f-6a15166523db\\exec-9717ccc5-28ea-4c91-92e6-7bd983f62e95.png",
+      "prompt": "Use case: precise-object-edit. Create ONLY the closed cassette door as a sprite from this reference, on the SAME full 1448x1086 canvas with EXACT original registration: outer rounded door rectangle x=299..720, y=329..615, horizontal hinge at bottom. Remove absolutely EVERYTHING outside this door and replace with pure flat #FF00FF magenta. Keep same brushed SILVER metal with warm amber reflections, four slotted corner screws and segmented bottom hinge. MODIFY the door: replace the narrow existing reel window with ONE LARGE rectangular window opening at x=350..670, y=390..551, rounded inner corners, dark bevel, silver metal frame clearly visible on all FOUR sides. Window interior must be SOLID PURE #FF00FF magenta, exactly same magenta as outside. No glass, reels, cassette, glow or reflections inside opening. Do not show deck, buttons, branding, wood or backdrop. Full canvas, door remains at exact reference position, not enlarged or centered."
+    }
+  ]
+}

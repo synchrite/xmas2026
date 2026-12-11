@@ -106,9 +106,12 @@ Placeholder in the program now: the door window is cut and bevelled in code and 
 cassette is taken from another deck render.
 
 ## 4. Priority order for Codex
-1. `room/cat_walk_*`, `cat_carry_*`, `cat_stand`, `cat_liedown_*` (the card story)
-2. `deck/door_window_closed.png` + `door_window_glass.png`
-3. `room/present_open.png`, `snackbag.png`, `cat_headturn.png`, `cat_eyesopen.png`, `cat_eat_*`
+Done (2026-12-11): `cat_walk_0-5`, `cat_carry_0-5`, `cat_stand`, `cat_eyesopen`, `cat_headturn`,
+`present_open`, `snackbag`, `deck/door_window_closed`.
+
+1. `room/cat_liedown_*`, `cat_paw.png`
+2. `deck/door_window_glass.png`
+3. `room/cat_eat_*`
 4. `room/room_nowallcards.png` (bare wall behind the cards and painting)
 5. NES art for Present Stack, Cookie Maze, Snowball Storm (section 1)
 6. `cat_brush_*`, `brush.png`, `cat_pet_*`

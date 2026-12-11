@@ -416,7 +416,17 @@ def main():
     deck_parts.append(('d_lever_dn', lev[1].transpose(Image.FLIP_TOP_BOTTOM), lev[2], lev[3]))
 
     # ---- closed door with a large window, and the cassette seen through it
+    global DOOR_WIN
     door_box = DECK_PARTS['door']
+    cdoor = os.path.join(SRC, 'deck', 'door_window_closed.png')
+    if os.path.exists(cdoor):     # painted door: take the window opening from its transparency
+        al_ = np.asarray(Image.open(cdoor).convert('RGBA'))[..., 3]
+        sub = al_[door_box[1] + 20:door_box[3] - 20, door_box[0] + 20:door_box[2] - 20] < 128
+        ys_, xs_ = np.nonzero(sub)
+        if len(ys_):
+            DOOR_WIN = (door_box[0] + 20 + xs_.min(), door_box[1] + 20 + ys_.min(),
+                        door_box[0] + 21 + xs_.max(), door_box[1] + 21 + ys_.max())
+            print('door window from painted door:', DOOR_WIN)
     door_full = Image.fromarray(d_on.astype(np.uint8)).crop(door_box)
     da_ = np.asarray(door_full).astype(np.float32)
     wx0, wy0 = DOOR_WIN[0] - door_box[0], DOOR_WIN[1] - door_box[1]

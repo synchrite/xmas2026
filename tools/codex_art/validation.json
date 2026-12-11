@@ -1,0 +1,293 @@
+[
+  {
+    "file": "assets\\source\\room\\cat_walk_0.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      25,
+      234,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_walk_1.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      25,
+      234,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_walk_2.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      27,
+      237,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_walk_3.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      26,
+      234,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_walk_4.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      26,
+      234,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_walk_5.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      27,
+      235,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_carry_0.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      25,
+      234,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_carry_1.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      25,
+      234,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_carry_2.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      27,
+      237,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_carry_3.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      26,
+      235,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_carry_4.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      26,
+      234,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_carry_5.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      27,
+      235,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_stand.png",
+    "canvas": [
+      256,
+      168
+    ],
+    "alpha_bbox": [
+      8,
+      10,
+      235,
+      160
+    ],
+    "pivot": [
+      8,
+      160
+    ]
+  },
+  {
+    "file": "assets\\source\\room\\cat_eyesopen.png",
+    "canvas": [
+      256,
+      164
+    ],
+    "alpha_bbox": [
+      8,
+      38,
+      248,
+      156
+    ],
+    "pivot": null
+  },
+  {
+    "file": "assets\\source\\room\\cat_headturn.png",
+    "canvas": [
+      256,
+      164
+    ],
+    "alpha_bbox": [
+      8,
+      7,
+      248,
+      156
+    ],
+    "pivot": null
+  },
+  {
+    "file": "assets\\source\\room\\present_open.png",
+    "canvas": [
+      160,
+      158
+    ],
+    "alpha_bbox": [
+      0,
+      0,
+      160,
+      158
+    ],
+    "pivot": null
+  },
+  {
+    "file": "assets\\source\\room\\snackbag.png",
+    "canvas": [
+      60,
+      83
+    ],
+    "alpha_bbox": [
+      0,
+      0,
+      60,
+      83
+    ],
+    "pivot": null
+  },
+  {
+    "file": "assets\\source\\deck\\door_window_closed.png",
+    "canvas": [
+      1448,
+      1086
+    ],
+    "alpha_bbox": [
+      298,
+      330,
+      719,
+      617
+    ],
+    "pivot": null
+  }
+]
