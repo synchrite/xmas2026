@@ -1,0 +1,755 @@
+{
+  "assets": [
+    {
+      "file": "assets\\source\\room\\cat_carry_0.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "11b05b9e04c1a3231499e6030cff374343f07fde6b9a69b6f575c582491cf19b"
+    },
+    {
+      "file": "assets\\source\\room\\cat_carry_1.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "c094b8fe278a940ebf28fb41f1fd7681348fb0c2a2f3f29a2d5e57174b552efb"
+    },
+    {
+      "file": "assets\\source\\room\\cat_carry_2.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "f038a9f4566679f189c04877d3a7d4072afb9e4fb7082eba2c961914118d66c7"
+    },
+    {
+      "file": "assets\\source\\room\\cat_carry_3.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "0b1de24c1c91a94c9fff3302c165b0f4ea3a53f1d8e39f74049f5d8e36b35e90"
+    },
+    {
+      "file": "assets\\source\\room\\cat_carry_4.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "8910ad2c1b40c0c5274be19578e137e5d166e0924e6ad6fa00ec5add729649db"
+    },
+    {
+      "file": "assets\\source\\room\\cat_carry_5.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "ab7d7cef6e428f32507668637f91d6d39d02ff5f04451b86fa03299c16a604ac"
+    },
+    {
+      "file": "assets\\source\\room\\cat_carry_6.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "cbfc928521e03abc0d3093f44fedca342096a36ef1f092513c0210acb6297a5f"
+    },
+    {
+      "file": "assets\\source\\room\\cat_carry_7.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "a57036e5f2766e6244ca4a2b1b1ba64a7d98dcbda879c3246afe8150b106f212"
+    },
+    {
+      "file": "assets\\source\\room\\cat_liedown_0.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "5ef786e669db52f70523b6eb4a2b3eb5bedd768d05c5d9c2696e10f9bca052e8"
+    },
+    {
+      "file": "assets\\source\\room\\cat_liedown_1.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        20,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "991d49b0b7ed3c3174e4275a443e168c15bf4a601c79d74902851f992fc312e0"
+    },
+    {
+      "file": "assets\\source\\room\\cat_liedown_2.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        38,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "478449efd8beda69e45cf5da383b97468b7364d1dc132c90f9d810e885f4bf0a"
+    },
+    {
+      "file": "assets\\source\\room\\cat_liedown_3.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        48,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "c7c551b25802b76efae37dc8ae261b391db79fd1cf2340a81d5f972691a4c42d"
+    },
+    {
+      "file": "assets\\source\\room\\cat_rise_0.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        48,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "c7c551b25802b76efae37dc8ae261b391db79fd1cf2340a81d5f972691a4c42d"
+    },
+    {
+      "file": "assets\\source\\room\\cat_rise_1.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        38,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "478449efd8beda69e45cf5da383b97468b7364d1dc132c90f9d810e885f4bf0a"
+    },
+    {
+      "file": "assets\\source\\room\\cat_rise_2.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        20,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "991d49b0b7ed3c3174e4275a443e168c15bf4a601c79d74902851f992fc312e0"
+    },
+    {
+      "file": "assets\\source\\room\\cat_rise_3.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "5ef786e669db52f70523b6eb4a2b3eb5bedd768d05c5d9c2696e10f9bca052e8"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walk_0.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "624526afe5e66087f75d424df9fbc02012966fe8cee4da4d031d62b936178c2e"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walk_1.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "de6f9319218f58dae5e10bac437113e3c41a11343fd8d735c94448aa55c84479"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walk_2.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "42908661d0ec641fe9c72700840e361f3de745b3b97434d8fae5e299240020a6"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walk_3.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "a07bd75526d6200f4c291b73c430c2927ebbcbf63e2d40fc089bf89ef69c42c4"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walk_4.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "3645db659fe78f8d5e6751eb06978f732e19a1352abe2ec5078eb00f98f0dc65"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walk_5.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "e24e1d23a878210489cfd10560256f42cf3b1add5d92c78e8e78738c11fc0bba"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walk_6.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "78c76417942454ad26e2a7542d7e50af14a01aac0a3c9e37bf3f97a9b2b80b94"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walk_7.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        13,
+        10,
+        243,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "0795e3a14a7a428e6b64003fcd5ad8b02abe3af3b98fa812b7cf880d1baec771"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkback_0.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        85,
+        10,
+        171,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "c6d7f75cd57b144eeb4b61a90ca3b8df7c227b3d6dbe04763312b170afd5b393"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkback_1.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        81,
+        10,
+        174,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "5682ddc5e727249df7ff0ffaab8a6dc5c96712a976987a772e10fe468ef893e5"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkback_2.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        81,
+        10,
+        174,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "47b4bb73bf4fb46c3d27696718ac20e99da3bd22be83621a1487a8e458ef47e9"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkback_3.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        85,
+        10,
+        170,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "9d94c2fc17147fb002088cc5a1fdd782453efcc3fa6b5863ceb4e4a4bba85d1a"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkback_4.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        85,
+        10,
+        171,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "d143f0f22e5fa4c46d6fc8b864d7810b334a36a16b3ee5fd5a605f870b9c9fd0"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkback_5.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        85,
+        10,
+        171,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "9dc2fffdc01188ab52fd01a56de28b8e19dc603289c5288c4809acbe8f2bf0ab"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkfront_0.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        90,
+        10,
+        165,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "61228a0ee52ad51c71e2f852031fecc762054074837c89e28f625fc613a48c4c"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkfront_1.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        88,
+        10,
+        167,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "9188c6f8ff0f3e5a25b78f1fd0401935d7212bf4d2071e87a3ee06f161c1905e"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkfront_2.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        89,
+        10,
+        166,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "b55eb6a6b3e17df91f5dcbaf9e050412c4c2103a1aff2e45e87e10d6375282f0"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkfront_3.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        90,
+        10,
+        165,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "ad6ad6173b020cddc06db8e8a9fd25306b11647e263564a6a6dc4e89e182c702"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkfront_4.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        90,
+        10,
+        166,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "171136bd9359b380c16f781d55d3af6ec4b21cac1061ec6f9aa8e8909b75603d"
+    },
+    {
+      "file": "assets\\source\\room\\cat_walkfront_5.png",
+      "canvas": [
+        256,
+        168
+      ],
+      "alpha_bbox": [
+        90,
+        10,
+        166,
+        160
+      ],
+      "baseline": 160,
+      "pivot": [
+        128,
+        160
+      ],
+      "sha256": "1f6fdb73866658bf9377b13389c2ab20369c2e8869141998841e2194eecd74b4"
+    },
+    {
+      "file": "assets\\source\\room\\photo_elf.png",
+      "canvas": [
+        160,
+        200
+      ],
+      "alpha_bbox": [
+        0,
+        0,
+        160,
+        200
+      ],
+      "baseline": null,
+      "pivot": null,
+      "sha256": "250a19a32e6061d2b2c6d765efc4fbe130c6d7a2a5554fc12e06bdf080199036"
+    },
+    {
+      "file": "assets\\source\\room\\photo_kitten.png",
+      "canvas": [
+        160,
+        200
+      ],
+      "alpha_bbox": [
+        0,
+        0,
+        160,
+        200
+      ],
+      "baseline": null,
+      "pivot": null,
+      "sha256": "8d695dde116132875c824791f6f5593ae994f0870841a819cad10ff96adc1d8a"
+    },
+    {
+      "file": "assets\\source\\room\\photo_mrsclaus.png",
+      "canvas": [
+        160,
+        200
+      ],
+      "alpha_bbox": [
+        0,
+        0,
+        160,
+        200
+      ],
+      "baseline": null,
+      "pivot": null,
+      "sha256": "0240ebf6d144b917d9b2f789f1ac61a6d2bfe32d9d1622525d87c9c356b026a1"
+    },
+    {
+      "file": "assets\\source\\room\\photo_santa.png",
+      "canvas": [
+        160,
+        200
+      ],
+      "alpha_bbox": [
+        0,
+        0,
+        160,
+        200
+      ],
+      "baseline": null,
+      "pivot": null,
+      "sha256": "f5752be0df0db22f147dc2969e5142d5052316674517266314f5a5bc26d960dd"
+    }
+  ],
+  "count": 40,
+  "lie_down": "exact reverse of registered rise poses",
+  "alpha": "RGBA; source art, not DOS-indexed runtime assets"
+}

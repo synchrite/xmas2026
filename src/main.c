@@ -27,7 +27,7 @@ static const struct { double t; const char *hot; } demo[] = {
     {74, "@ESC"}, {74.5, "@DN"}, {75, "@ENT"}, {77, "@U+"}, {78, "@U-"}, {78.5, "@L+"},
     {81, "@L-"}, {81.5, "@ESC"}, {82, "@DN"}, {82.5, "@ENT"}, {83, "@U+"}, {83.5, "@Z"}, {84, "@Z"}, {84.5, "@Z"},
     {86, "@U-"}, {88, "@ESC"}, {88.5, "@ESC"},
-    {90, "h_orn_plad"}, {90.5, "h_orn_slvr"}, {91, "h_orn_red2"}, {91.5, "h_orn_appl2"}, {92, "h_orn_house"},
+    {90, "h_orn_plad"}, {90.5, "h_orn_slvr"}, {91, "h_orn_red2"}, {91.5, "h_orn_appl2"}, {92, "h_orn_house"}, {92.5, "h_star1"},
     {94, "h_card0"}, {94.5, "h_card1"}, {95, "h_card2"}, {95.5, "h_card3"}, {96, "h_card4"}, {96.5, "h_card5"},
     {97, "h_frame"}, {0, NULL}
 };

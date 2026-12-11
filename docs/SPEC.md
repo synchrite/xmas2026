@@ -53,13 +53,27 @@ Running record of what the program must do, collected from the project brief
 - Petting her while asleep shows the Zzz animation; she keeps breathing. **done**
 - The more pictures are on the floor, the more awake she gets (faster breathing,
   twitch, eyes open). **done (drawn eyes; art todo)**
-- All pictures on the floor: she gets up, picks one up in her mouth, leaves the
-  screen, comes back, lies down with a paw on it. Putting that one back sends her
+- All pictures on the floor: she stands up (animated), walks to one, picks it up in
+  her mouth, walks off screen, comes back with a DIFFERENT photo, walks a lap around
+  her spot and lies down (animated) with a paw on it. Painted frames are colour-
+  matched to the sleeping cat. Putting that one back sends her
   back to sleep. **done (painted walk/carry cycles by Codex)**
 - Present under the tree hides a bag of snacks: hover the closed present → her eyes
   open, head stays down; click → it opens; hover the snack bag → head turns toward
   it; click the bag → she eats. **partial – head-turn, eyes-open and open present painted; eating art todo**
 - Brushing her (needs a brush prop) and petting animations. **todo – art**
+
+- Treetop star: each click steps A, B, C, B: A = rainbow flashing + tree lights,
+  B = off, C = lights + the playing tape sped up to 150 BPM. **done**
+- Garland photos: original Santa, Mrs. Claus and elf snapshots (no third-party
+  characters); captions carry no personal names. **done**
+
+## Delivery
+- `dist/XMAS2026.IMG`: 1.44 MB FAT12 floppy (not bootable; boot DOS, run XMAS.BAT).
+  CWSDPMI paging disabled so it runs without a C: drive. **done**
+- Web: `docs/index.html` + `docs/xmas.jsdos` (js-dos), published with GitHub Pages
+  at https://synchrite.github.io/xmas2026/ from the xmas-program branch. F10 opens
+  the menu there because Esc releases the browser's mouse capture. **done**
 
 ## Dandy Radio Corp deck
 - Integrated 1970s amplified cassette deck close-up: counter, lamp, lever, door,
