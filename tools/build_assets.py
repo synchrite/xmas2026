@@ -494,7 +494,15 @@ def main():
         base = Image.fromarray(d_on.astype(np.uint8)).crop(box)
         w = int(round(2 * r * DSCALE))
         x, y = dpt(box[0], box[1])
-        knobs.append((f'n_{name}', base.resize((w, w), Image.LANCZOS), x, y))   # pointer drawn at runtime
+        # the outer ring never moves: store the whole knob once ('nb_'), then only the
+        # rotating cap for each of the 16 positions ('n_'), notch painted in
+        knobs.append((f'nb_{name}', rotate_knob(base, -135, r * 0.80).resize((w, w), Image.LANCZOS), x, y))
+        ri = int(np.ceil(r * 0.80 * DSCALE)) + 1
+        c0 = w // 2 - ri
+        for f in range(16):
+            ang = -135 + 270 * f / 15
+            fr = rotate_knob(base, ang, r * 0.80).resize((w, w), Image.LANCZOS)
+            knobs.append((f'n_{name}_{f:02d}', fr.crop((c0, c0, c0 + 2 * ri, c0 + 2 * ri)), x + c0, y + c0))
         hot.append((f'nk_{name}', (x, y, w, w)))
 
     # reels from the copper hub sheet
@@ -738,7 +746,7 @@ def main():
     assets.append(Asset('deck', deck_idx, DECK_X, DECK_Y))
     for name, im, x, y in deck_parts + keys + knobs:
         a = door_alpha if name == 'd_doorwin' else None
-        if name.startswith('n_'):
+        if name.startswith(('n_', 'nb_')):
             w = im.size[0]
             m = Image.new('L', im.size, 0)
             ImageDraw.Draw(m).ellipse((0, 0, w - 1, w - 1), fill=255)
@@ -1072,7 +1080,7 @@ def validate(assets, hot):
         h, w = a.img.shape
         assert w > 0 and h > 0, a.name
         assert 0 <= a.px <= w and 0 <= a.py <= h, 'pivot outside ' + a.name
-        if a.name.startswith(('r_', 'g_', 't_', 'k_')):
+        if a.name.startswith(('n_', 'r_', 'g_', 't_', 'k_')):
             g = a.name.rsplit('_', 1)[0] if not a.name.startswith('k_') else 'k_'
             groups.setdefault(g, set()).add((w, h) if not a.name.startswith(('k_', 't_')) else (0, 0))
     for g, dims in groups.items():
@@ -1122,7 +1130,7 @@ def write_previews(assets, palette, prefix=''):
         im = Image.fromarray(canvas, 'P'); im.putpalette(flat)
         im.convert('RGB').save(os.path.join(PREV, out))
     comp(['logs'], '_room.png')
-    comp(['deck', 'd_cass_on', 'd_doorwin', 'k_play_dn', 'n_volume', 'n_bass'], '_deck.png')
+    comp(['deck', 'd_cass_on', 'd_doorwin', 'k_play_dn', 'n_volume_10', 'n_bass_03'], '_deck.png')
     comp(['rack'], '_rack.png')
     im = Image.open(os.path.join(PREV, '_room.png')).convert('RGB')
     d = ImageDraw.Draw(im)

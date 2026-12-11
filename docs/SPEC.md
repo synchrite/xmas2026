@@ -89,7 +89,7 @@ Running record of what the program must do, collected from the project brief
 ## Delivery
 - Image quality is not traded for space: images keep full resolution and
   Floyd-Steinberg dithering. Lossless savings in place: LZMA (own decoder,
-  src/lzma.c), one-image knobs, unused deck parts removed, EXE built with -Os.
+  src/lzma.c), rotated knob artwork (ring stored once + 16 cap frames), unused deck parts removed, EXE built with -Os.
 - Floppy: everything except WINDOW.DAT (336 KB) fits, with 122 KB free; the window
   view is web-only until about 214 KB more is found (e.g. UPX-packed EXEs). **open**
 - Unused window scenes are archived in `assets/source/archive/window_scenes/`.

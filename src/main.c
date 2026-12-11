@@ -20,7 +20,7 @@ extern int ndirty;
 static const struct { double t; const char *hot; } demo[] = {
     {4, "h_tv"}, {7, "h_tv"}, {10, "h_tv"}, {13, "h_tv"}, {16, "h_tv"}, {19, "h_star1"},
     {20, "h_orn_red"}, {21, "h_fire"}, {22, "h_window"}, {24, "@VIEW1"}, {25, "@VIEW2"}, {26.5, "view_esc"}, {27, "h_cat"}, {26, "h_rack"},
-    {29, "tape5"}, {35, "n_volume"}, {36, "n_volume"}, {38, "n_bass"}, {41, "k_stop"},
+    {29, "tape5"}, {35, "nk_volume"}, {36, "nk_volume"}, {38, "nk_bass"}, {41, "k_stop"},
     {43, "tape_esc"}, {45, "h_tree"}, {48, "h_gift1"}, {49, "h_gift0"}, {50, "h_card2"},
     {52, "h_nes"}, {54, "h_pad"}, {56, "@ENT"}, {60, "@R+"}, {61, "@Z"}, {62.5, "@Z"}, {64, "@Z"}, {65.5, "@Z"},
     {67, "@R-"}, {67.5, "@ESC"}, {68, "@DN"}, {68.5, "@ENT"}, {69, "@L+"}, {69.6, "@L-"}, {70, "@Z"},

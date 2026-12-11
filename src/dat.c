@@ -24,6 +24,7 @@ static int rds16(const unsigned char *p) { return (short)rd16(p); }
 
 /* sprite groups that must exist with uniform frame sizes */
 static const struct { const char *prefix; int frames; } groups[] = {
+    {"n_bass_", 16}, {"n_treble_", 16}, {"n_balance_", 16}, {"n_volume_", 16},
     {"r_", 8}, {"t_", 9}, {NULL, 0}
 };
 static const char *required[] = {
