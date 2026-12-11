@@ -1,0 +1,171 @@
+/* Software mixer: music through the deck's tone controls, room sound effects on top. */
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "xmas.h"
+
+AudioCtl actl = {0.66f, 0.5f, 0.5f, 0.5f, 1, 0, 0};
+
+static int rate = 22050;
+static float lpL = 0, lpR = 0, hpL = 0, hpR = 0;
+static float bass_a, treb_a;
+
+typedef struct { short *data; int len; } Sample;
+static Sample sfx[SFX_COUNT];
+typedef struct { const Sample *s; float pos, step, gain; } Play;
+#define NPLAY 6
+static Play play[NPLAY];
+
+static float frand(void) { return (float)rand() / RAND_MAX * 2 - 1; }
+
+static Sample render(int ms, float (*gen)(float t, float dur))
+{
+    Sample s; int i;
+    float dur = ms / 1000.0f;
+    s.len = rate * ms / 1000;
+    s.data = malloc(s.len * sizeof(short));
+    for (i = 0; i < s.len; i++) {
+        float v = gen((float)i / rate, dur) * 20000;
+        if (v > 32767) v = 32767;
+        if (v < -32768) v = -32768;
+        s.data[i] = (short)v;
+    }
+    return s;
+}
+
+static float lp_state;
+static float g_click(float t, float d) { (void)d; return (frand() * 0.6f + sinf(t * 6.2832f * 2200)) * expf(-t * 600); }
+static float g_key(float t, float d) { (void)d; lp_state += (frand() - lp_state) * 0.3f; return (lp_state * 1.4f + 0.8f * sinf(t * 6.2832f * 310)) * expf(-t * 140); }
+static float g_chime(float t, float d) { (void)d; return (sinf(t * 6.2832f * 1568) * 0.6f + sinf(t * 6.2832f * 1568 * 2.76f) * 0.3f * expf(-t * 6) + sinf(t * 6.2832f * 3136) * 0.15f) * expf(-t * 2.6f) * 0.8f; }
+static float g_static(float t, float d) { return frand() * 0.5f * (t < d - 0.05f ? 1 : (d - t) / 0.05f) + (rand() % 40 == 0 ? frand() : 0); }
+static float g_purr(float t, float d) { lp_state += (frand() - lp_state) * 0.04f; return lp_state * 3.0f * (0.5f + 0.5f * sinf(t * 6.2832f * 24)) * sinf(3.14159f * t / d); }
+static float g_gong(float t, float d)
+{
+    (void)d;
+    return (sinf(t * 6.2832f * 110) * 0.5f + sinf(t * 6.2832f * 167.3f) * 0.35f * expf(-t * 1.5f) +
+            sinf(t * 6.2832f * 244.6f) * 0.3f * expf(-t * 2.2f) + sinf(t * 6.2832f * 312.1f) * 0.2f * expf(-t * 3.0f)) *
+           expf(-t * 0.9f) * (1 - expf(-t * 60));
+}
+static float g_whoosh(float t, float d) { lp_state += (frand() - lp_state) * (0.05f + 0.25f * t / d); return lp_state * 2.2f * sinf(3.14159f * t / d); }
+static float g_clunk(float t, float d) { (void)d; lp_state += (frand() - lp_state) * 0.2f; return (sinf(t * 6.2832f * (140 - t * 600)) + lp_state) * expf(-t * 45); }
+
+static float sq(float ph) { return ph - (int)ph < 0.5f ? 1.0f : -1.0f; }
+static float g_jump(float t, float d) { (void)d; return sq(t * (300 + 900 * t / 0.18f)) * 0.35f * (1 - t / 0.2f); }
+static float g_coin(float t, float d) { (void)d; return sq(t * (t < 0.07f ? 988 : 1319)) * 0.3f * expf(-t * 6); }
+static float g_stomp(float t, float d) { (void)d; return sq(t * (220 - 600 * t)) * 0.4f * expf(-t * 25); }
+static float g_power(float t, float d) { static const float n[8] = {523, 659, 784, 1047, 587, 740, 880, 1175}; (void)d; return sq(t * n[(int)(t / 0.06f) & 7]) * 0.28f; }
+static float g_die(float t, float d) { return sq(t * (600 - 500 * t / d)) * 0.3f * (1 - t / d); }
+static float g_line(float t, float d) { return (sq(t * 880) * 0.5f + frand() * 0.4f) * 0.3f * (1 - t / d); }
+static float g_chomp(float t, float d) { (void)d; return sq(t * (t < 0.04f ? 330 : 440)) * 0.25f; }
+static float g_shoot(float t, float d) { return (sq(t * (1400 - 1200 * t / d)) * 0.3f) * (1 - t / d); }
+static float g_boom(float t, float d) { lp_state += (frand() - lp_state) * 0.15f; return lp_state * 2.5f * (1 - t / d); }
+static float g_rattle(float t, float d) { (void)d; lp_state += (frand() - lp_state) * 0.5f; return lp_state * (sinf(t * 6.2832f * 9) > 0.3f ? 1.4f : 0.1f) * (1 - t / d); }
+static float g_ting(float t, float d) { (void)d; return (sinf(t * 6.2832f * 2350) * 0.5f + sinf(t * 6.2832f * 3920) * 0.25f) * expf(-t * 5); }
+static float g_bump(float t, float d) { (void)d; return sq(t * 160) * 0.4f * expf(-t * 30); }
+static float g_jingle(float t, float d)
+{
+    float s = 0; int k;
+    (void)d;
+    for (k = 0; k < 4; k++) {
+        float tt = t - k * 0.06f;
+        if (tt > 0) s += sinf(tt * 6.2832f * (2600 + k * 310)) * expf(-tt * 14) * (frand() * 0.3f + 0.7f);
+    }
+    return s * 0.35f;
+}
+
+void audio_init(int r)
+{
+    static int done = 0;
+    rate = r;
+    bass_a = 1 - expf(-6.2832f * 220 / rate);
+    treb_a = 1 - expf(-6.2832f * 3200 / rate);
+    if (done) return;
+    done = 1;
+    sfx[SFX_CLICK] = render(40, g_click);
+    sfx[SFX_KEY] = render(70, g_key);
+    sfx[SFX_CHIME] = render(1600, g_chime);
+    sfx[SFX_STATIC] = render(380, g_static);
+    sfx[SFX_PURR] = render(1600, g_purr);
+    sfx[SFX_GONG] = render(2600, g_gong);
+    sfx[SFX_WHOOSH] = render(800, g_whoosh);
+    sfx[SFX_CLUNK] = render(120, g_clunk);
+    sfx[SFX_JUMP] = render(200, g_jump);
+    sfx[SFX_COIN] = render(450, g_coin);
+    sfx[SFX_STOMP] = render(150, g_stomp);
+    sfx[SFX_POWER] = render(480, g_power);
+    sfx[SFX_DIE] = render(900, g_die);
+    sfx[SFX_LINE] = render(350, g_line);
+    sfx[SFX_CHOMP] = render(80, g_chomp);
+    sfx[SFX_SHOOT] = render(120, g_shoot);
+    sfx[SFX_BOOM] = render(500, g_boom);
+    sfx[SFX_RATTLE] = render(600, g_rattle);
+    sfx[SFX_TING] = render(900, g_ting);
+    sfx[SFX_BUMP] = render(120, g_bump);
+    sfx[SFX_JINGLE] = render(700, g_jingle);
+}
+
+void audio_sfx(int which)
+{
+    static const float pent[5] = {1.0f, 1.122f, 1.26f, 1.498f, 1.682f};
+    int i, best = 0;
+    for (i = 0; i < NPLAY; i++) if (!play[i].s) { best = i; break; }
+    if (i == NPLAY) {
+        for (i = 1; i < NPLAY; i++) if (play[i].pos > play[best].pos) best = i;
+    }
+    play[best].s = &sfx[which];
+    play[best].pos = 0;
+    play[best].step = which == SFX_CHIME ? pent[rand() % 5] : 1.0f;
+    play[best].gain = which == SFX_CLICK ? 0.35f : which == SFX_STATIC ? 0.3f : which >= SFX_JUMP && which <= SFX_BUMP ? 0.4f : 0.55f;
+}
+
+void audio_mix(short *out, int frames)
+{
+    static float L[2048], R[2048];
+    float bg, tg, gl, gr, vol, pkL = 0, pkR = 0;
+    int i, p;
+    if (frames > 2048) frames = 2048;
+    memset(L, 0, frames * sizeof(float));
+    memset(R, 0, frames * sizeof(float));
+    if (!actl.mute) music_render(L, R, frames, rate);
+
+    bg = powf(10.0f, (actl.bass - 0.5f) * 24 / 20);       /* +-12 dB shelves */
+    tg = powf(10.0f, (actl.treble - 0.5f) * 24 / 20);
+    gl = actl.balance < 0.5f ? 1 : (1 - actl.balance) * 2;
+    gr = actl.balance > 0.5f ? 1 : actl.balance * 2;
+    vol = actl.volume * actl.volume * 1.3f;
+    for (i = 0; i < frames; i++) {
+        float l = L[i], r = R[i];
+        lpL += (l - lpL) * bass_a; lpR += (r - lpR) * bass_a;
+        hpL += (l - hpL) * treb_a; hpR += (r - hpR) * treb_a;
+        l = l + (bg - 1) * lpL + (tg - 1) * (l - hpL);
+        r = r + (bg - 1) * lpR + (tg - 1) * (r - hpR);
+        l *= gl * vol; r *= gr * vol;
+        if (fabsf(l) > pkL) pkL = fabsf(l);
+        if (fabsf(r) > pkR) pkR = fabsf(r);
+        L[i] = l; R[i] = r;
+    }
+    pkL = pkL > 1 ? 1 : pkL; pkR = pkR > 1 ? 1 : pkR;
+    actl.vu_l = pkL > actl.vu_l ? pkL : actl.vu_l * 0.82f;
+    actl.vu_r = pkR > actl.vu_r ? pkR : actl.vu_r * 0.82f;
+
+    for (p = 0; p < NPLAY; p++) {
+        Play *pl = &play[p];
+        if (!pl->s) continue;
+        for (i = 0; i < frames; i++) {
+            int k = (int)pl->pos;
+            float v;
+            if (k >= pl->s->len) { pl->s = NULL; break; }
+            v = pl->s->data[k] / 32768.0f * pl->gain;
+            L[i] += v; R[i] += v;
+            pl->pos += pl->step;
+        }
+    }
+    for (i = 0; i < frames; i++) {
+        float l = L[i], r = R[i];
+        /* soft clip */
+        l = l > 1 ? 1 : l < -1 ? -1 : l - l * l * l * 0.15f;
+        r = r > 1 ? 1 : r < -1 ? -1 : r - r * r * r * 0.15f;
+        out[i * 2] = (short)(l * 32000);
+        out[i * 2 + 1] = (short)(r * 32000);
+    }
+}

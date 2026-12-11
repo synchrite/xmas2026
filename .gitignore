@@ -1,0 +1,6 @@
+build/
+dist/
+assets/build/
+capture/
+CWSDPMI.SWP
+__pycache__/

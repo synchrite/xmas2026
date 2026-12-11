@@ -1,0 +1,210 @@
+/* XMAS 2026 - interactive Merry Christmas demo for Pentium-era DOS.
+ * VESA 800x600x256, Sound Blaster 16, mouse. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <pc.h>
+#include <crt0.h>
+#include <keys.h>
+#include "xmas.h"
+
+int _crt0_startup_flags = _CRT0_FLAG_LOCK_MEMORY;
+
+extern Rect dirty[];
+extern int ndirty;
+
+/* /demo: scripted clicks through the hotspots (attract mode and test aid) */
+static const struct { double t; const char *hot; } demo[] = {
+    {4, "h_tv"}, {7, "h_tv"}, {10, "h_tv"}, {13, "h_tv"}, {16, "h_tv"}, {19, "h_star1"},
+    {20, "h_orn_red"}, {21, "h_fire"}, {22, "h_window"}, {23, "h_cat"}, {26, "h_rack"},
+    {29, "tape5"}, {35, "n_volume"}, {36, "n_volume"}, {38, "n_bass"}, {41, "k_stop"},
+    {43, "tape_esc"}, {45, "h_tree"}, {48, "h_gift1"}, {50, "h_card2"},
+    {52, "h_nes"}, {54, "h_pad"}, {56, "@ENT"}, {60, "@R+"}, {61, "@Z"}, {62.5, "@Z"}, {64, "@Z"}, {65.5, "@Z"},
+    {67, "@R-"}, {67.5, "@ESC"}, {68, "@DN"}, {68.5, "@ENT"}, {69, "@L+"}, {69.6, "@L-"}, {70, "@Z"},
+    {74, "@ESC"}, {74.5, "@DN"}, {75, "@ENT"}, {77, "@U+"}, {78, "@U-"}, {78.5, "@L+"},
+    {81, "@L-"}, {81.5, "@ESC"}, {82, "@DN"}, {82.5, "@ENT"}, {83, "@U+"}, {83.5, "@Z"}, {84, "@Z"}, {84.5, "@Z"},
+    {86, "@U-"}, {88, "@ESC"}, {88.5, "@ESC"},
+    {90, "h_orn_plad"}, {90.5, "h_orn_slvr"}, {91, "h_orn_red2"}, {91.5, "h_orn_appl2"}, {92, "h_orn_house"},
+    {94, "h_card0"}, {94.5, "h_card1"}, {95, "h_card2"}, {95.5, "h_card3"}, {96, "h_card4"}, {96.5, "h_card5"},
+    {97, "h_frame"}, {0, NULL}
+};
+static int demo_on = 0, demo_i = 0, demo_release = 0;
+static double demo_release_t = 0;
+
+static void demo_step(double t)
+{
+    Rect r;
+    if (demo_release && t >= demo_release_t) { key_state[demo_release] = 0; demo_release = 0; }
+    if (!demo_on || !demo[demo_i].hot || t < demo[demo_i].t) return;
+    if (demo[demo_i].hot[0] == '@') {
+        const char *h = demo[demo_i].hot + 1;
+        static const struct { const char *n; int sc; } km[] = {{"R", SC_RIGHT}, {"L", SC_LEFT}, {"U", SC_UP}, {"D", SC_DOWN}, {"Z", SC_Z}, {NULL, 0}};
+        int k;
+        if (!strcmp(h, "ENT")) games_key(13);
+        else if (!strcmp(h, "ESC")) games_key(27);
+        else if (!strcmp(h, "DN")) { key_state[SC_DOWN] = 1; demo_release = SC_DOWN; demo_release_t = t + 0.1; }
+        else if (!strcmp(h, "Z")) { key_state[SC_Z] = 1; demo_release = SC_Z; demo_release_t = t + 0.25; }
+        else for (k = 0; km[k].n; k++)
+            if (h[0] == km[k].n[0]) key_state[km[k].sc] = h[1] == '+';
+    } else if (!strcmp(demo[demo_i].hot, "tape_esc")) {
+        if (deck_is_open()) deck_close();
+    } else {
+        r = dat_hot(demo[demo_i].hot);
+        mouse.x = r.x + r.w * 3 / 4; mouse.y = r.y + r.h / 2;
+        mouse.pressed = 1; mouse.buttons = 1;
+    }
+    demo_i++;
+}
+
+static const Asset *cur_arrow, *cur_hand;
+static const Asset *cursor;
+static int cur_x = -100, cur_y = -100;
+
+static Rect cursor_rect(const Asset *c, int x, int y)
+{
+    Rect r; r.x = x - c->px; r.y = y - c->py; r.w = c->w; r.h = c->h;
+    return r;
+}
+
+static void compose(const Rect *r)
+{
+    Rect cr = cursor_rect(cursor, cur_x, cur_y);
+    room_draw(r);
+    deck_draw(r);
+    rack_draw(r);
+    games_draw(r);
+    if (rect_overlap(r, &cr)) {
+        gfx_clip(r);
+        gfx_blit(cursor, cr.x, cr.y);
+    }
+}
+
+static void frame(double t)
+{
+    static unsigned char pal[768];
+    int i;
+    for (i = 0; i < ndirty; i++) compose(&dirty[i]);
+    room_palette(pal, t);
+    vid_vsync();
+    vid_setpal(pal);
+    for (i = 0; i < ndirty; i++) vid_present(&dirty[i]);
+    ndirty = 0;
+}
+
+int main(int argc, char **argv)
+{
+    double t0, t, last, quit_at = -1;
+    int running = 1, i;
+    const char *dat = "XMAS.DAT";
+    for (i = 1; i < argc; i++) if (!strcmp(argv[i], "/demo") || !strcmp(argv[i], "-demo")) demo_on = 1;
+
+    /* look for the data file next to the executable */
+    {
+        static char path[256];
+        char *s;
+        strncpy(path, argv[0], sizeof path - 16);
+        path[sizeof path - 16] = 0;
+        s = strrchr(path, '\\');
+        if (!s) s = strrchr(path, '/');
+        if (s) {
+            FILE *f;
+            strcpy(s + 1, "XMAS.DAT");
+            if ((f = fopen(path, "rb")) != NULL) { fclose(f); dat = path; }
+        }
+    }
+    srand((unsigned)time(NULL));
+    printf("XMAS 2026 - loading...\n");
+    dat_load(dat);
+    if (!sb_init()) printf("No Sound Blaster found (set BLASTER) - running silent.\n");
+
+    vid_init();
+    gfx_load_font();
+    {
+        static unsigned char black[768];
+        vid_setpal(black);
+    }
+    if (!mouse_init()) { vid_shutdown(); sb_shutdown(); printf("A mouse driver is required.\n"); return 1; }
+
+    cur_arrow = dat_get("c_arrow");
+    cur_hand = dat_get("c_hand");
+    cursor = cur_arrow;
+    room_init();
+    deck_init();
+    rack_init();
+    games_init();
+    kb_init();
+
+    dirty_all();
+    t0 = last = now_seconds();
+    while (running) {
+        double dt;
+        int hov;
+        const Asset *want;
+        t = now_seconds() - t0;
+        dt = t - last;
+        if (dt > 0.1) dt = 0.1;
+        if (dt < 0) dt = 0;
+        last = t;
+
+        /* fade in / out via the DAC */
+        if (quit_at < 0) { room_brightness = (float)(t / 1.5); if (room_brightness > 1) room_brightness = 1; }
+        else {
+            room_brightness = (float)(1 - (t - quit_at) / 0.8);
+            actl.volume *= 0.9f;
+            if (room_brightness <= 0) { room_brightness = 0; running = 0; }
+        }
+
+        while (kbhit()) {
+            int k = getkey();
+            if (games_is_open()) { games_key(k == K_Escape ? 27 : (k == K_Return || k == 13) ? 13 : k); continue; }
+            if (k == K_Escape) {
+                if (rack_is_open()) rack_close();
+                else if (deck_is_open()) deck_close();
+                else if (quit_at < 0) quit_at = t;
+            } else if ((k == 'd' || k == 'D') && !rack_is_open()) {
+                if (deck_is_open()) deck_close(); else deck_open();
+            } else if ((k == 't' || k == 'T') && !deck_is_open()) {
+                if (rack_is_open()) rack_close(); else rack_open();
+            }
+        }
+
+        mouse_poll();
+        demo_step(t);
+        if (quit_at < 0) {
+            if (games_is_open()) games_mouse();
+            else if (rack_is_open()) rack_mouse();
+            else if (deck_is_open()) deck_mouse();
+            else if (mouse.pressed & 1) room_click(mouse.x, mouse.y);
+        }
+
+        room_update(t, dt);
+        deck_update(t, dt);
+        rack_update(t, dt);
+        games_update(dt);
+        sb_update();
+
+        hov = games_is_open() ? games_hover(mouse.x, mouse.y)
+            : rack_is_open() ? rack_hover(mouse.x, mouse.y)
+            : deck_is_open() ? deck_hover(mouse.x, mouse.y)
+            : room_hover(mouse.x, mouse.y);
+        want = hov ? cur_hand : cur_arrow;
+        if (mouse.x != cur_x || mouse.y != cur_y || want != cursor) {
+            Rect a = cursor_rect(cursor, cur_x, cur_y);
+            Rect b;
+            cursor = want; cur_x = mouse.x; cur_y = mouse.y;
+            b = cursor_rect(cursor, cur_x, cur_y);
+            dirty_addr(&a); dirty_addr(&b);
+        }
+        frame(t);
+        sb_update();
+    }
+    for (i = 0; i < 3; i++) sb_update();
+    kb_shutdown();
+    sb_shutdown();
+    vid_shutdown();
+    printf("\n   * * *  MERRY CHRISTMAS 2026  * * *\n\n"
+           "   Greetings from the Dandy Radio Corp living room.\n"
+           "   Keep the fire lit and the tapes rolling.\n\n");
+    return 0;
+}

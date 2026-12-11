@@ -1,0 +1,202 @@
+/* XMAS 2026 - shared declarations */
+#ifndef XMAS_H
+#define XMAS_H
+
+#define SCR_W 800
+#define SCR_H 600
+
+/* ---- palette layout (matches tools/build_assets.py) ---- */
+#define PAL_TRANSPARENT 0
+#define PAL_BLACK       1
+#define PAL_DGRAY       2
+#define PAL_GRAY        3
+#define PAL_LGRAY       4
+#define PAL_WHITE       5
+#define PAL_RED         6
+#define PAL_AMBER       7
+#define PAL_AMBERDIM    8
+#define PAL_GREEN       9
+#define PAL_NEEDLE      10
+#define PAL_SNOW        11
+#define PAL_SNOW2       12
+#define PAL_YELLOW      13
+#define PAL_BLUE        14
+#define PAL_CYAN        15
+#define PAL_FIRE0       16   /* 32 entries */
+#define PAL_EMBER0      48   /* 16 entries */
+#define PAL_BULB0       64   /* 4 groups x 6 hues */
+#define PAL_GLINT0      88   /* 8 entries */
+#define PAL_TV0         96   /* 16 entries */
+#define PAL_GEN0        112  /* 144 scene colours */
+
+typedef struct { int x, y, w, h; } Rect;
+
+/* ---- assets ---- */
+typedef struct {
+    char name[16];
+    int x, y, w, h, px, py;
+    unsigned char *pix;      /* NULL for hotspots */
+} Asset;
+
+int  dat_load(const char *path);
+const Asset *dat_get(const char *name);       /* fatal if missing */
+const Asset *dat_find(const char *name);      /* NULL if missing */
+Rect dat_hot(const char *name);               /* hotspot rect, fatal if missing */
+extern unsigned char dat_palette[768];        /* 8-bit RGB */
+extern unsigned char dat_lite[256][4];        /* fire, tree, tv, glow weights */
+void fatal(const char *fmt, ...);
+
+/* ---- video ---- */
+extern unsigned char *back;                   /* SCR_W*SCR_H back buffer */
+int  vid_init(void);
+void vid_shutdown(void);
+void vid_present(const Rect *r);              /* copy rect of back buffer to VRAM */
+void vid_setpal(const unsigned char *rgb8);   /* 256 entries, 8-bit components */
+void vid_vsync(void);
+int  vid_using_lfb(void);
+
+/* ---- drawing (all clipped to the current clip rect) ---- */
+void gfx_clip(const Rect *r);
+void gfx_blit(const Asset *a, int x, int y);          /* honours index 0 = transparent */
+void gfx_blit_opaque(const Asset *a, int x, int y);
+void gfx_blit_region(const Asset *a, int x, int y, const Rect *sub); /* opaque sub-rect */
+void gfx_fill(int x, int y, int w, int h, int c);
+void gfx_pixel(int x, int y, int c);
+void gfx_line(int x0, int y0, int x1, int y1, int c);
+void gfx_text(int x, int y, const char *s, int c);
+void gfx_text_shadow(int x, int y, const char *s, int c);
+void gfx_text8(int x, int y, const char *s, int c);
+void gfx_blit_xform(const Asset *a, int dx, int dy, float ang, float sx, float sy);
+void gfx_blit_burst(const Asset *a, int x, int y, float k);
+int  pal_nearest(int r, int g, int b);
+int  gfx_text_w(const char *s);
+void gfx_load_font(void);
+int  rect_hit(const Rect *r, int x, int y);
+int  rect_overlap(const Rect *a, const Rect *b);
+Rect rect_union(const Rect *a, const Rect *b);
+
+/* ---- dirty rectangles ---- */
+void dirty_add(int x, int y, int w, int h);
+void dirty_addr(const Rect *r);
+void dirty_all(void);
+
+/* ---- mouse ---- */
+typedef struct { int x, y, buttons, pressed, released; } Mouse;
+extern Mouse mouse;
+int  mouse_init(void);
+void mouse_poll(void);
+
+/* ---- keyboard (held state from an INT 9 hook) ---- */
+extern volatile unsigned char key_state[128];
+void kb_init(void);
+void kb_shutdown(void);
+#define SC_ESC 0x01
+#define SC_ENTER 0x1C
+#define SC_CTRL 0x1D
+#define SC_SPACE 0x39
+#define SC_Z 0x2C
+#define SC_X 0x2D
+#define SC_P 0x19
+#define SC_UP 0x48
+#define SC_DOWN 0x50
+#define SC_LEFT 0x4B
+#define SC_RIGHT 0x4D
+#define SC_ALT 0x38
+
+/* ---- timing ---- */
+double now_seconds(void);
+
+/* ---- audio ---- */
+int  sb_init(void);
+void sb_shutdown(void);
+void sb_update(void);                   /* call often: mixes finished halves */
+int  sb_present(void);
+
+typedef struct {
+    float volume, bass, treble, balance; /* 0..1, 0.5 = flat / centre */
+    int   mute;
+    float vu_l, vu_r;                   /* 0..1 meter levels */
+} AudioCtl;
+extern AudioCtl actl;
+void audio_init(int rate);
+void audio_mix(short *out, int frames); /* stereo interleaved */
+void audio_sfx(int which);
+enum { SFX_CLICK, SFX_KEY, SFX_CHIME, SFX_STATIC, SFX_PURR, SFX_GONG, SFX_WHOOSH, SFX_CLUNK,
+       SFX_JUMP, SFX_COIN, SFX_STOMP, SFX_POWER, SFX_DIE, SFX_LINE, SFX_CHOMP, SFX_SHOOT, SFX_BOOM,
+       SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_COUNT };
+
+/* music / tape transport */
+#define NUM_TAPES 9
+extern const char *tape_titles[NUM_TAPES];
+void music_load(int tape);              /* -1 = none */
+void music_load_side(int tape, int side);
+int  music_ended(void);
+const char *music_song_title(void);
+int  music_track(void);
+void music_play(int on);
+void music_seek(double seconds);
+double music_pos(void);
+double music_length(void);
+void music_render(float *l, float *r, int frames, int rate);
+int  music_playing(void);
+
+/* speech */
+int  speech_say(const char *phonemes, short **out_samples, int rate);
+
+/* ---- scene modules ---- */
+void room_init(void);
+void room_update(double t, double dt);
+void room_draw(const Rect *clip);
+int  room_click(int x, int y);
+int  room_hover(int x, int y);
+void room_palette(unsigned char *pal, double t);
+extern float room_brightness;
+
+void deck_init(void);
+void deck_open(void);
+void deck_close(void);
+int  deck_is_open(void);
+void deck_update(double t, double dt);
+void deck_draw(const Rect *clip);
+int  deck_mouse(void);                  /* returns 1 if it consumed input */
+int  deck_hover(int x, int y);
+void deck_insert(int tape);
+
+int  room_nes_on(void);
+void room_sparkle(Rect r);
+void room_star_burst(void);
+void room_pet(void);
+
+/* ---- animated props: cat, wall cards, ornaments, snack present ---- */
+void props_init(void);
+void props_update(double t, double dt);
+void props_draw(const Rect *clip, int layer);
+int  props_click(int x, int y);
+int  props_hover(int x, int y);
+void room_toast(Rect near, const char *msg);
+
+/* ---- NES (Dandy Entertainment System) ---- */
+void games_init(void);
+void games_open(void);
+void games_close(void);
+void games_reset(void);
+int  games_is_open(void);
+int  games_has_frame(void);
+void games_update(double dt);
+void games_draw(const Rect *clip);
+int  games_mouse(void);
+int  games_hover(int x, int y);
+void games_key(int k);
+void games_palette(unsigned char *pal48);
+unsigned char games_tv_pixel(int x, int y, int w, int h);
+
+void rack_init(void);
+void rack_open(void);
+void rack_close(void);
+int  rack_is_open(void);
+void rack_update(double t, double dt);
+void rack_draw(const Rect *clip);
+int  rack_mouse(void);
+int  rack_hover(int x, int y);
+
+#endif

@@ -1,0 +1,892 @@
+"""XMAS 2026 asset converter.
+
+Turns the approved source artwork in assets/source into DOS-ready indexed
+runtime assets: one shared 256-colour palette, LZ-compressed (raw deflate)
+images, sprite frames and hotspot rectangles, packed into assets/build/XMAS.DAT.
+
+Source art is never modified.  Preview PNGs of every converted asset are written
+to assets/build/preview for review.
+
+Palette layout (must match src/pal.h):
+    0         transparent / black
+    1..15     UI colours (fixed)
+    16..47    fire ramp (procedural flames)
+    48..63    ember ramp (log embers, DAC-cycled)
+    64..87    tree bulbs: 4 chase groups x 6 hues
+    88..95    spare light slots (ornament glints)
+    96..111   TV screen (rewritten per channel)
+    112..255  shared scene colours (144), with per-index lighting weights
+"""
+import os, sys, struct, zlib, math
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'assets', 'source')
+OUT = os.path.join(ROOT, 'assets', 'build')
+PREV = os.path.join(OUT, 'preview')
+os.makedirs(PREV, exist_ok=True)
+
+SCREEN_W, SCREEN_H = 800, 600
+# cartridge palette (must match gpal in src/games.c), TV palette slots 96..111
+NES_PAL = [(0, 0, 0), (18, 22, 70), (92, 148, 252), (252, 252, 252), (176, 180, 196), (220, 40, 20), (130, 20, 10),
+           (20, 170, 40), (0, 84, 24), (140, 82, 30), (252, 190, 150), (248, 216, 20), (248, 124, 30), (30, 90, 240),
+           (90, 210, 252), (150, 70, 210)]
+GEN0, NGEN = 112, 144
+FIRE0, EMBER0, BULB0, TV0 = 16, 48, 64, 96
+
+def src(name):
+    return Image.open(os.path.join(SRC, name))
+
+def rgb(name):
+    return np.asarray(src(name).convert('RGB')).astype(np.float32)
+
+# ---------------------------------------------------------------- room ----
+ROOM_LIT = 'Nine festive cassette cases.png'          # fire-lit, rack, deck, cat
+ROOM_EMPTY = 'Snowy window, clear navy night.png'     # empty firebox, clear window
+SCALE = SCREEN_W / 1448.0
+
+def feather_mask(shape, box, feather):
+    m = Image.new('L', (shape[1], shape[0]), 0)
+    ImageDraw.Draw(m).rectangle(box, fill=255)
+    if feather:
+        m = m.filter(ImageFilter.GaussianBlur(feather))
+    return np.asarray(m).astype(np.float32)[..., None] / 255.0
+
+def blur_norm(img, w, radius):
+    """Normalised (masked) gaussian blur of an HxWx3 float image."""
+    h_, w_ = w.shape
+    out = np.zeros_like(img)
+    wb = np.asarray(Image.fromarray((w * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius))).astype(np.float32) / 255 + 1e-4
+    for c in range(3):
+        ch = np.clip(img[..., c] * w / 2, 0, 255).astype(np.uint8)   # /2 keeps headroom in 8 bits
+        b = np.asarray(Image.fromarray(ch).filter(ImageFilter.GaussianBlur(radius))).astype(np.float32) * 2 / 255
+        out[..., c] = b / wb * 255
+    return out
+
+RACK_SRC_BOX = (6, 656, 176, 892)
+DECKTV_SRC_BOX = (96, 424, 348, 512)
+
+def build_room():
+    """Empty room (no cat, rack or stereo) relit to match the fire-lit render."""
+    lit = rgb(ROOM_LIT)
+    empty = rgb(ROOM_EMPTY)
+    h_, w_ = empty.shape[:2]
+    # lighting ratio field estimated where both renders show the same things
+    w = np.ones((h_, w_), np.float32)
+    cm = Image.new('L', (w_, h_), 0)
+    dr = ImageDraw.Draw(cm)
+    dr.polygon(CAT_POLY, fill=255)
+    for b in (RACK_SRC_BOX, DECKTV_SRC_BOX, (642, 528, 928, 742), (104, 58, 410, 378), (170, 530, 410, 752)):
+        dr.rectangle(b, fill=255)
+    cmask = np.asarray(cm.filter(ImageFilter.MaxFilter(15))) > 0
+    w[cmask] = 0
+    rad = 28
+    lb = blur_norm(lit, w, rad)
+    eb = blur_norm(empty, w, rad)
+    ratio = np.clip((lb + 4) / (eb + 4), 0.4, 3.5)
+    out = np.clip(empty * ratio, 0, 255)
+    # window keeps the clear cool night sky; TV screen, rack and stereo come from the lit render
+    for box, f, srcimg in (((104, 58, 410, 378), 2, empty), ((170, 530, 410, 752), 2, lit),
+                           (RACK_SRC_BOX, 3, lit), (DECKTV_SRC_BOX, 3, lit)):
+        m = feather_mask(lit.shape, box, f)
+        out = out * (1 - m) + srcimg * m
+    # firebox: empty interior with a little warm cast so it reads as lit by the coded flames
+    m = feather_mask(lit.shape, (642, 528, 928, 742), 3)
+    out = out * (1 - m) + np.clip(empty * np.array([1.25, 1.0, 0.85], np.float32), 0, 255) * m
+    full = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+    full.save(os.path.join(PREV, 'room_nocat_full.png'))
+    global ROOM_LIT_ARR
+    ROOM_LIT_ARR = lit
+    return full.resize((SCREEN_W, SCREEN_H), Image.LANCZOS)
+
+def _old_build_room():
+    lit = rgb(ROOM_LIT)
+    empty = rgb(ROOM_EMPTY)
+    # firebox interior (src coords) - empty and dark, flames are procedural
+    fire_box = (642, 528, 928, 742)
+    # window glass (src coords) - clear night sky, snow is procedural
+    win_box = (104, 58, 410, 378)
+    out = lit.copy()
+    for box, f in ((fire_box, 3), (win_box, 2)):
+        m = feather_mask(lit.shape, box, f)
+        patch = empty
+        if box is fire_box:
+            # keep a little of the warm cast so the box reads as lit by flames
+            patch = empty * np.array([1.25, 1.0, 0.85], np.float32)
+        out = out * (1 - m) + np.clip(patch, 0, 255) * m
+    img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+    return img.resize((SCREEN_W, SCREEN_H), Image.LANCZOS)
+
+def s(v):
+    return int(round(v * SCALE))
+
+def sbox(b):
+    return (s(b[0]), s(b[1]), s(b[2]) - s(b[0]), s(b[3]) - s(b[1]))
+
+# hotspots in room space, defined in source pixels then scaled
+ROOM_HOT = {
+    'tv':       (165, 525, 410, 755),
+    'tvscreen': (178, 538, 398, 742),
+    'deck':     (100, 428, 342, 508),
+    'rack':     (8, 660, 172, 888),
+    'fire':     (650, 540, 920, 735),
+    'window':   (104, 58, 410, 378),
+    'cat':      (588, 832, 832, 938),
+    'nes':      (218, 842, 404, 944),
+    'pad':      (302, 946, 424, 1010),
+    'stock_l':  (572, 322, 670, 506),
+    'stock_r':  (890, 336, 984, 512),
+    'frame':    (684, 86, 904, 218),
+    'bow_l':    (564, 26, 682, 172),
+    'bow_r':    (910, 26, 1027, 177),
+    'card0':    (583, 192, 657, 258),
+    'card1':    (627, 236, 703, 318),
+    'card2':    (700, 262, 780, 346),
+    'card3':    (803, 266, 868, 332),
+    'card4':    (873, 243, 947, 327),
+    'card5':    (928, 195, 1010, 278),
+    'jar':      (810, 322, 868, 388),
+    'bowl':     (350, 442, 447, 502),
+    'tools':    (526, 518, 627, 752),
+    'gift0':    (938, 728, 1062, 868),
+    'gift1':    (1093, 798, 1230, 908),
+    'gift2':    (1270, 778, 1402, 908),
+    'gift3':    (1316, 728, 1448, 862),
+    'santa':    (1030, 608, 1180, 872),
+    'snowman':  (1180, 655, 1292, 885),
+    'tree':     (1000, 40, 1448, 760),
+    'star1':    (1238, 120, 1300, 188),
+    'orn_red':  (1168, 430, 1212, 478),
+    'orn_appl': (1132, 495, 1172, 540),
+    'orn_slvr': (1075, 500, 1118, 545),
+    'orn_plad': (1338, 352, 1386, 400),
+    'orn_fu':   (1235, 392, 1328, 440),
+    'orn_lamp': (1245, 438, 1300, 538),
+}
+
+
+# cat outline (src coords on the lit room render), eyes and front paws
+CAT_POLY = [(594, 905), (597, 875), (615, 852), (645, 837), (685, 832), (720, 837), (737, 850), (742, 846),
+            (760, 866), (805, 872), (829, 866), (818, 890), (811, 915), (796, 933), (770, 939), (735, 933),
+            (695, 941), (645, 944), (610, 939), (596, 922)]
+CAT_EYES = [(752, 895), (781, 902)]
+CAT_PAW = (770, 926)
+# extra tree ornaments that animate (src coords)
+ROOM_HOT_EXTRA = {
+    'orn_star_a': (1108, 385, 1151, 440),
+    'orn_star_b': (1307, 516, 1357, 570),
+    'orn_bell':   (1151, 575, 1186, 612),
+    'orn_icicle': (1238, 489, 1263, 570),
+    'orn_house':  (1245, 271, 1285, 330),
+    'orn_appl2':  (1158, 203, 1198, 244),
+    'orn_red2':   (1327, 603, 1361, 643),
+}
+ORNAMENTS = ['orn_red', 'orn_appl', 'orn_slvr', 'orn_plad', 'orn_lamp', 'orn_fu', 'star1'] + list(ROOM_HOT_EXTRA)
+WALL_ITEMS = ['card0', 'card1', 'card2', 'card3', 'card4', 'card5', 'frame']
+
+# ---------------------------------------------------------------- deck ----
+DECK_OFF = 'Dandy radio with power off.png'
+DECK_ON = 'Dandy radio with warm cassette backlight.png'
+DECK_DARK = 'Dandy cassette radio with lights off.png'
+DECK_OPEN = 'Dandy Radio deck with open cassette door.png'
+DECK_CROP = (26, 238, 1424, 842)           # src coords of whole unit
+DECK_W = 774
+DSCALE = DECK_W / (DECK_CROP[2] - DECK_CROP[0])
+DECK_H = int(round((DECK_CROP[3] - DECK_CROP[1]) * DSCALE))
+DECK_X, DECK_Y = (SCREEN_W - DECK_W) // 2, 150
+
+def dpt(x, y):
+    return (DECK_X + int(round((x - DECK_CROP[0]) * DSCALE)),
+            DECK_Y + int(round((y - DECK_CROP[1]) * DSCALE)))
+
+def dbox(b):
+    x0, y0 = dpt(b[0], b[1]); x1, y1 = dpt(b[2], b[3])
+    return (x0, y0, x1 - x0, y1 - y0)
+
+DECK_PARTS = {               # src coords on the deck renders
+    'counter':  (138, 378, 252, 428),
+    'lamp':     (168, 543, 212, 588),
+    'lever':    (168, 596, 214, 716),
+    'door':     (296, 326, 722, 612),
+    'dooropen': (274, 326, 740, 634),
+    'reelwin':  (356, 428, 664, 504),
+    'meters':   (776, 328, 1318, 458),
+    'vu_l':     (780, 333, 1036, 452),
+    'vu_r':     (1058, 333, 1314, 452),
+}
+KEYS = ['eject', 'stop', 'rew', 'play', 'ffwd', 'pause']
+KEY_X = [(290, 362), (364, 436), (438, 510), (512, 584), (586, 658), (660, 733)]
+KEY_Y = (690, 754)
+KNOBS = {'bass': (935, 520, 40), 'treble': (935, 618, 40), 'balance': (935, 716, 40),
+         'volume': (1177, 646, 104)}
+REELS = [(428, 467), (593, 467)]
+REEL_R = 37
+DIGITS_X = [(150, 182), (184, 214), (216, 246)]
+# enlarged cassette window cut into the closed door (src coords on the deck render)
+DOOR_WIN = (338, 374, 680, 530)
+CASS_SRC = 'Dandy 1970s Silver Walnut Cassette Deck.png'
+CASS_CROP = (172, 428, 654, 672)                 # cassette face in that render
+CASS_HUBS = [(133, 122), (346, 122)]             # hub centres, local to CASS_CROP
+CASS_HUB_R = 46
+CASS_CLEAN = [(28, 24, 454, 74), (386, 140, 452, 170)]   # printed text to blank out
+CASS_LABEL = (30, 24, 452, 100)                  # writable label area (local)
+DIGITS_Y = (384, 422)
+
+# ---------------------------------------------------------------- rack ----
+RACK_SRC = 'Retro Christmas cassette rack with pixel Santas.png'
+RACK_CROP = (186, 0, 1262, 1086)
+RACK_H = 500
+RSCALE = RACK_H / (RACK_CROP[3] - RACK_CROP[1])
+RACK_W = int(round((RACK_CROP[2] - RACK_CROP[0]) * RSCALE))
+RACK_X, RACK_Y = (SCREEN_W - RACK_W) // 2, (SCREEN_H - RACK_H) // 2
+SPINE_Y = [(62, 158), (176, 274), (291, 390), (406, 507), (522, 620),
+           (636, 718), (732, 815), (832, 918), (932, 1018)]
+SPINE_X = (232, 1214)
+
+def rbox(b):
+    return (RACK_X + int(round((b[0] - RACK_CROP[0]) * RSCALE)),
+            RACK_Y + int(round((b[1] - RACK_CROP[1]) * RSCALE)),
+            int(round((b[2] - b[0]) * RSCALE)), int(round((b[3] - b[1]) * RSCALE)))
+
+# ------------------------------------------------------------ helpers -----
+class Asset:
+    def __init__(self, name, img, x=0, y=0, alpha=None, px=0, py=0, kind=0):
+        self.name, self.img, self.x, self.y = name, img, x, y
+        self.alpha, self.px, self.py, self.kind = alpha, px, py, kind
+        self.idx = None
+
+def crop_scale(arr, box, scale):
+    im = Image.fromarray(arr.astype(np.uint8)).crop(box)
+    w = max(1, int(round((box[2] - box[0]) * scale)))
+    h = max(1, int(round((box[3] - box[1]) * scale)))
+    return im.resize((w, h), Image.LANCZOS)
+
+def ui_palette():
+    return [(0, 0, 0), (0, 0, 0), (40, 40, 40), (96, 96, 96), (170, 170, 170),
+            (255, 255, 255), (255, 40, 30), (255, 176, 40), (150, 90, 20),
+            (60, 200, 80), (20, 20, 20), (240, 244, 255), (176, 188, 220),
+            (255, 230, 120), (60, 90, 220), (90, 220, 230)]
+
+def fire_palette():
+    pts = [(0, (0, 0, 0)), (6, (90, 8, 2)), (12, (190, 30, 4)), (18, (240, 100, 10)),
+           (24, (255, 180, 40)), (29, (255, 236, 140)), (31, (255, 255, 230))]
+    out = []
+    for i in range(32):
+        for (a, ca), (b, cb) in zip(pts, pts[1:]):
+            if a <= i <= b:
+                t = (i - a) / max(1, b - a)
+                out.append(tuple(int(ca[k] + (cb[k] - ca[k]) * t) for k in range(3)))
+                break
+    return out
+
+def ember_palette():
+    return [(int(70 + 185 * t), int(10 + 110 * t * t), int(2 + 30 * t ** 3))
+            for t in (i / 15 for i in range(16))]
+
+BULB_HUES = [(255, 50, 40), (60, 230, 70), (60, 110, 255), (255, 200, 40),
+             (255, 70, 200), (255, 140, 30)]
+
+def bulb_palette():
+    return [BULB_HUES[c] for g in range(4) for c in range(6)] + [(255, 255, 220)] * 8
+
+def tv_palette():
+    return [(int(10 + 16 * i), int(14 + 15 * i), int(40 + 14 * i)) for i in range(16)]
+
+def kmeans(samples, k, iters=14, seed=1):
+    rng = np.random.default_rng(seed)
+    # kmeans++-lite init: spread over luminance-sorted samples
+    order = np.argsort(samples @ np.array([0.3, 0.59, 0.11], np.float32))
+    cent = samples[order[np.linspace(0, len(order) - 1, k).astype(int)]].copy()
+    for _ in range(iters):
+        d = ((samples[:, None, :] - cent[None, :, :]) ** 2).sum(2)
+        lab = d.argmin(1)
+        for j in range(k):
+            sel = samples[lab == j]
+            cent[j] = sel.mean(0) if len(sel) else samples[rng.integers(len(samples))]
+    return cent
+
+def quantize(img, pal_img, alpha=None, dither=True):
+    """Map RGB image to general palette indices 112..255 (0 where transparent)."""
+    q = img.convert('RGB').quantize(palette=pal_img,
+                                    dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
+    idx = np.asarray(q).astype(np.int32) + GEN0
+    if alpha is not None:
+        idx[alpha < 128] = 0
+    return idx.astype(np.uint8)
+
+def rotate_knob(im, angle, r_inner):
+    """Rotate the inner (cap) disc of a knob crop and draw a pointer notch."""
+    w, h = im.size
+    cx, cy = w / 2, h / 2
+    rot = im.rotate(-angle, resample=Image.BICUBIC, center=(cx, cy))
+    m = Image.new('L', im.size, 0)
+    ImageDraw.Draw(m).ellipse((cx - r_inner, cy - r_inner, cx + r_inner, cy + r_inner), fill=255)
+    out = im.copy()
+    out.paste(rot, (0, 0), m)
+    d = ImageDraw.Draw(out)
+    a = math.radians(angle - 90)
+    r0, r1 = r_inner * 0.45, r_inner * 0.92
+    lw = max(2, int(r_inner / 7))
+    d.line((cx + r0 * math.cos(a), cy + r0 * math.sin(a), cx + r1 * math.cos(a), cy + r1 * math.sin(a)),
+           fill=(30, 18, 10), width=lw)
+    d.line((cx + r0 * math.cos(a) + 1, cy + r0 * math.sin(a) + 1,
+            cx + r1 * math.cos(a) + 1, cy + r1 * math.sin(a) + 1), fill=(255, 220, 160), width=1)
+    return out
+
+def components(mask):
+    """4-connected components of a boolean mask -> list of (ys, xs)."""
+    h, w = mask.shape
+    lab = np.zeros((h, w), np.int32)
+    comps = []
+    cur = 0
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if lab[y0, x0]:
+            continue
+        cur += 1
+        stack = [(y0, x0)]; lab[y0, x0] = cur; pts = []
+        while stack:
+            y, x = stack.pop(); pts.append((y, x))
+            for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not lab[ny, nx]:
+                    lab[ny, nx] = cur; stack.append((ny, nx))
+        ys, xs = zip(*pts)
+        comps.append((np.array(ys), np.array(xs)))
+    return comps
+
+def alpha_split(im, thresh=40):
+    """Split an RGBA sheet into objects by alpha and brightness."""
+    a = np.asarray(im.convert('RGBA')).astype(np.int32)
+    lum = a[..., :3].max(2)
+    m = (a[..., 3] > 128) & (lum > thresh)
+    small = Image.fromarray((m * 255).astype(np.uint8)).resize((a.shape[1] // 8, a.shape[0] // 8))
+    sm = np.asarray(small) > 60
+    boxes = []
+    for ys, xs in components(sm):
+        if len(ys) < 6:
+            continue
+        boxes.append((xs.min() * 8, ys.min() * 8, (xs.max() + 1) * 8, (ys.max() + 1) * 8))
+    return sorted(boxes)
+
+# -------------------------------------------------------------- build -----
+def inpaint(region, mask, iters=300):
+    """Diffusion fill of mask==True pixels from their surroundings."""
+    out = region.copy()
+    m = mask.copy()
+    known = ~m
+    if known.any():
+        out[m] = region[known].mean(0)
+    for _ in range(iters):
+        avg = (np.roll(out, 1, 0) + np.roll(out, -1, 0) + np.roll(out, 1, 1) + np.roll(out, -1, 1)) / 4
+        out[m] = avg[m]
+    return out
+
+def main():
+    ROOM_HOT.update(ROOM_HOT_EXTRA)
+    assets = []
+    hot = []
+    room = build_room()
+    room_arr = np.asarray(room).astype(np.float32)
+
+    # ---- deck renders, cropped and scaled to overlay size
+    d_off, d_on, d_open = rgb(DECK_OFF), rgb(DECK_ON), rgb(DECK_OPEN)
+    deck_base = crop_scale(d_on, DECK_CROP, DSCALE)
+    # transparency: unit body + feet only, the patterned backdrop is dropped
+    dm = Image.new('L', (DECK_CROP[2] - DECK_CROP[0], DECK_CROP[3] - DECK_CROP[1]), 0)
+    dd = ImageDraw.Draw(dm)
+    ox, oy = DECK_CROP[0], DECK_CROP[1]
+    dd.rounded_rectangle((30 - ox, 244 - oy, 1420 - ox, 808 - oy), radius=10, fill=255)
+    for fx0, fx1 in ((104, 210), (1238, 1345)):
+        dd.rectangle((fx0 - ox, 806 - oy, fx1 - ox, 838 - oy), fill=255)
+    deck_alpha = np.asarray(dm.resize(deck_base.size, Image.NEAREST))
+
+    def deck_part(arr, box):
+        im = crop_scale(arr, box, DSCALE)
+        x, y = dpt(box[0], box[1])
+        return im, x, y
+
+    deck_parts = []
+    for name, arr, key in (('d_meters_off', d_off, 'meters'), ('d_lamp_off', d_off, 'lamp'),
+                           ('d_reelwin_on', d_on, 'reelwin'), ('d_reelwin_off', d_off, 'reelwin'),
+                           ('d_dooropen', d_open, 'dooropen'), ('d_door', d_on, 'door'),
+                           ('d_lever_up', d_on, 'lever'), ('d_counter', d_on, 'counter')):
+        im, x, y = deck_part(arr, DECK_PARTS[key])
+        deck_parts.append((name, im, x, y))
+    lev = [p for p in deck_parts if p[0] == 'd_lever_up'][0]
+    deck_parts.append(('d_lever_dn', lev[1].transpose(Image.FLIP_TOP_BOTTOM), lev[2], lev[3]))
+
+    # ---- closed door with a large window, and the cassette seen through it
+    door_box = DECK_PARTS['door']
+    door_full = Image.fromarray(d_on.astype(np.uint8)).crop(door_box)
+    da_ = np.asarray(door_full).astype(np.float32)
+    wx0, wy0 = DOOR_WIN[0] - door_box[0], DOOR_WIN[1] - door_box[1]
+    wx1, wy1 = DOOR_WIN[2] - door_box[0], DOOR_WIN[3] - door_box[1]
+    bev = 7
+    da_[wy0 - bev:wy1 + bev, wx0 - bev:wx1 + bev] *= 0.62           # recessed bezel
+    da_[wy0 - bev:wy0 - bev + 2, wx0 - bev:wx1 + bev] = da_[wy0 - bev:wy0 - bev + 2, wx0 - bev:wx1 + bev] * 0.5
+    da_[wy1 + bev - 3:wy1 + bev, wx0 - bev:wx1 + bev] = np.minimum(da_[wy1 + bev - 3:wy1 + bev, wx0 - bev:wx1 + bev] * 1.9, 255)
+    da_[wy0 - 3:wy1 + 3, wx0 - 3:wx1 + 3] = 18                        # black gasket
+    door_alpha_full = np.full(da_.shape[:2], 255, np.uint8)
+    door_alpha_full[wy0:wy1, wx0:wx1] = 0
+    # faint glass reflection: two diagonal dithered streaks across the window
+    for yy_ in range(wy0, wy1):
+        for xx_ in range(wx0, wx1):
+            d_ = (xx_ - wx0) + (yy_ - wy0) * 1.3
+            if (40 < d_ < 58 or 70 < d_ < 76) and (xx_ + yy_) % 3 == 0:
+                door_alpha_full[yy_, xx_] = 255
+                da_[yy_, xx_] = (225, 222, 214)
+    door_im = Image.fromarray(np.clip(da_, 0, 255).astype(np.uint8)).resize(
+        (int(round((door_box[2] - door_box[0]) * DSCALE)), int(round((door_box[3] - door_box[1]) * DSCALE))), Image.LANCZOS)
+    door_alpha = np.asarray(Image.fromarray(door_alpha_full).resize(door_im.size, Image.NEAREST))
+    dx_, dy_ = dpt(door_box[0], door_box[1])
+    deck_parts.append(('d_doorwin', door_im, dx_, dy_))
+    hx0, hy0 = dpt(DOOR_WIN[0], DOOR_WIN[1]); hx1, hy1 = dpt(DOOR_WIN[2], DOOR_WIN[3])
+    hole = (hx0, hy0, hx1 - hx0, hy1 - hy0)
+    hot.append(('d_window', hole))
+
+    cass = Image.open(os.path.join(SRC, CASS_SRC)).convert('RGB').crop(CASS_CROP)
+    ca = np.asarray(cass).astype(np.float32)
+    lab = ca[30:70, 180:240].reshape(-1, 3)
+    lab = np.median(lab[lab.sum(1) > 480], 0)
+    for b in CASS_CLEAN:
+        ca[b[1]:b[3], b[0]:b[2]] = lab
+    cw_ = hole[2] - 4
+    cscale = min(cw_ / cass.size[0], (hole[3] - 4) / cass.size[1])
+    csz = (int(round(cass.size[0] * cscale)), int(round(cass.size[1] * cscale)))
+    cx_, cy_ = hole[0] + (hole[2] - csz[0]) // 2, hole[1] + (hole[3] - csz[1]) // 2
+    cass_on = Image.fromarray(np.clip(ca * np.array([1.08, 1.0, 0.86]), 0, 255).astype(np.uint8)).resize(csz, Image.LANCZOS)
+    cass_off = Image.fromarray(np.clip(ca * 0.5, 0, 255).astype(np.uint8)).resize(csz, Image.LANCZOS)
+    deck_parts.append(('d_cass_on', cass_on, cx_, cy_))
+    deck_parts.append(('d_cass_off', cass_off, cx_, cy_))
+    # empty bay view (door closed, no tape): the open-door render's bay, shrunk into the window
+    bay = Image.fromarray(d_open.astype(np.uint8)).crop((306, 338, 712, 520)).resize((hole[2], hole[3]), Image.LANCZOS)
+    deck_parts.append(('d_bayview', bay, hole[0], hole[1]))
+    hub_d = int(round(2 * CASS_HUB_R * cscale)) | 1
+    for i, (lx, ly) in enumerate(CASS_HUBS):
+        hot.append((f'hub{i}', (cx_ + int(round(lx * cscale)) - hub_d // 2, cy_ + int(round(ly * cscale)) - hub_d // 2, hub_d, hub_d)))
+    lb = CASS_LABEL
+    hot.append(('d_label', (cx_ + int(lb[0] * cscale), cy_ + int(lb[1] * cscale),
+                            int((lb[2] - lb[0]) * cscale), int((lb[3] - lb[1]) * cscale))))
+    win_label_w = int((lb[2] - lb[0]) * cscale) - 4
+
+    keys = []
+    for i, k in enumerate(KEYS):
+        box = (KEY_X[i][0], KEY_Y[0], KEY_X[i][1], KEY_Y[1])
+        up, x, y = deck_part(d_on, box)      # raised keys (lit render)
+        dn, _, _ = deck_part(d_off, box)     # depressed keys (power-off render)
+        keys.append((f'k_{k}_up', up, x, y))
+        keys.append((f'k_{k}_dn', dn, x, y))
+        hot.append((f'k_{k}', (x, y, up.size[0], up.size[1])))
+
+    knobs = []
+    for name, (cx, cy, r) in KNOBS.items():
+        box = (cx - r, cy - r, cx + r, cy + r)
+        base = Image.fromarray(d_on.astype(np.uint8)).crop(box)
+        for f in range(16):
+            ang = -135 + 270 * f / 15
+            fr = rotate_knob(base, ang, r * 0.80)
+            w = int(round(2 * r * DSCALE))
+            fr = fr.resize((w, w), Image.LANCZOS)
+            x, y = dpt(box[0], box[1])
+            knobs.append((f'n_{name}_{f:02d}', fr, x, y))
+        x, y = dpt(box[0], box[1])
+        hot.append((f'n_{name}', (x, y, int(round(2 * r * DSCALE)), int(round(2 * r * DSCALE)))))
+
+    # reels from the copper hub sheet
+    reel_sheet = src('Twin copper cassette reel hubs.png').convert('RGBA')
+    rb = alpha_split(reel_sheet)[0]
+    hub = reel_sheet.crop(rb)
+    rsz = hub_d
+    reels = []
+    for f in range(8):
+        fr = hub.rotate(-f * 360 / 8 / 6, resample=Image.BICUBIC)   # 6-spoke hub: 1/6 turn period
+        fr = fr.resize((rsz, rsz), Image.LANCZOS)
+        reels.append((f'r_{f}', fr))
+
+
+    # counter digits: whole digits and half-rolled frames
+    dsheet = src('Vintage Cassette Counter Digit Sprites.png').convert('RGBA')
+    # ten evenly spaced digit tiles in one row: split the lit area into equal columns
+    da = np.asarray(dsheet).astype(np.int32)
+    lit = (da[..., 3] > 128) & (da[..., :3].max(2) > 25)
+    ys, xs = np.nonzero(lit)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    cw = (x1 - x0) / 10
+    dboxes = [(int(x0 + i * cw + 2), int(y0), int(x0 + (i + 1) * cw - 2), int(y1)) for i in range(10)]
+    dw = int(round((DIGITS_X[0][1] - DIGITS_X[0][0]) * DSCALE))
+    dh = int(round((DIGITS_Y[1] - DIGITS_Y[0]) * DSCALE))
+    dig_full = [dsheet.crop(b).convert('RGB').resize((dw, dh), Image.LANCZOS) for b in dboxes]
+    digits = []
+    for i in range(10):
+        digits.append((f'g_{i}', dig_full[i]))
+        tall = Image.new('RGB', (dw, dh * 2))
+        tall.paste(dig_full[i], (0, 0)); tall.paste(dig_full[(i + 1) % 10], (0, dh))
+        digits.append((f'g_{i}h', tall.crop((0, dh // 2, dw, dh // 2 + dh))))
+    for i, (x0, x1) in enumerate(DIGITS_X):
+        x, y = dpt(x0, DIGITS_Y[0])
+        hot.append((f'digit{i}', (x, y, dw, dh)))
+
+    # rack overlay
+    rack_arr = rgb(RACK_SRC)
+    rack = crop_scale(rack_arr, RACK_CROP, RSCALE)
+    for i, (y0, y1) in enumerate(SPINE_Y):
+        hot.append((f'tape{i}', rbox((SPINE_X[0], y0, SPINE_X[1], y1))))
+    # small label for the loaded tape shown in the open deck bay
+    labels = []
+    for i, (y0, y1) in enumerate(SPINE_Y):
+        lab = Image.fromarray(rack_arr.astype(np.uint8)).crop((SPINE_X[0], y0, SPINE_X[1], y1))
+        bw = int(round((DECK_PARTS['dooropen'][2] - DECK_PARTS['dooropen'][0]) * DSCALE * 0.62))
+        labels.append((f't_{i}', lab.resize((bw, int(bw * (y1 - y0) / (SPINE_X[1] - SPINE_X[0]))), Image.LANCZOS)))
+        labels.append((f'w_{i}', lab.resize((win_label_w, int(win_label_w * (y1 - y0) / (SPINE_X[1] - SPINE_X[0]))), Image.LANCZOS)))
+
+    # logs (static, in front of the procedural flames)
+    logs_im = src('Charred Firewood and Glowing Embers.png').convert('RGBA')
+    logs_im = logs_im.crop(logs_im.split()[-1].point(lambda v: 255 if v > 128 else 0).getbbox())
+    fx, fy, fw, fh = sbox(ROOM_HOT['fire'])
+    lw = int(fw * 0.92)
+    logs_im = logs_im.resize((lw, int(lw * logs_im.size[1] / logs_im.size[0])), Image.LANCZOS)
+    logs_x = fx + (fw - lw) // 2
+    logs_y = fy + fh - logs_im.size[1] + 2
+
+    # ---- palette from weighted samples of everything shown at runtime
+    rng = np.random.default_rng(7)
+    def samp(im, n):
+        a = np.asarray(im.convert('RGB')).reshape(-1, 3).astype(np.float32)
+        return a[rng.integers(0, len(a), n)]
+    samples = np.concatenate([
+        samp(room, 70000), samp(deck_base, 30000), samp(Image.fromarray(d_on.astype(np.uint8)).crop(DECK_PARTS['meters']), 6000),
+        samp(Image.fromarray(d_open.astype(np.uint8)).crop(DECK_PARTS['dooropen']), 6000),
+        samp(rack, 30000), samp(Image.fromarray(ROOM_LIT_ARR.astype(np.uint8)).crop((590, 828, 832, 946)), 6000), samp(logs_im, 3000), samp(hub, 3000), samp(dig_full[0], 1000)])
+    cent = kmeans(samples, NGEN)
+    cent = cent[np.argsort(cent @ np.array([0.3, 0.59, 0.11], np.float32))]
+    gen = [tuple(int(round(c)) for c in v) for v in np.clip(cent, 0, 255)]
+    pal_img = Image.new('P', (1, 1))
+    flat = []
+    for c in gen:
+        flat += list(c)
+    flat += [0] * (768 - len(flat))
+    pal_img.putpalette(flat)
+
+    palette = ui_palette() + fire_palette() + ember_palette() + bulb_palette() + tv_palette() + gen
+    assert len(palette) == 256, len(palette)
+
+    # ---- room image + bulbs
+    room_idx = quantize(room, pal_img)
+    tx, ty, tw, th = sbox(ROOM_HOT['tree'])
+    hsv = np.asarray(room.convert('HSV')).astype(np.int32)
+    sub = np.zeros(room_idx.shape, bool)
+    sub[ty:ty + th, tx:tx + tw] = True
+    bulbmask = sub & (hsv[..., 2] > 225) & (hsv[..., 1] > 110)
+    nb = 0
+    for ys, xs in components(bulbmask):
+        if not (2 <= len(ys) <= 60):
+            continue
+        c = room_arr[ys, xs].mean(0)
+        hue = min(range(6), key=lambda k: ((np.array(BULB_HUES[k]) - c) ** 2).sum())
+        g = (int(xs.mean()) * 7 + int(ys.mean()) * 3) // 5 % 4
+        room_idx[ys, xs] = BULB0 + g * 6 + hue
+        nb += 1
+    print('tree bulbs found:', nb)
+    assets.append(Asset('room', room_idx, 0, 0))
+
+    # NES power LED: bright red pixels on the console front -> dark 'off' overlay
+    nx, ny, nw, nh = sbox(ROOM_HOT['nes'])
+    reg = room_arr[ny:ny + nh, nx:nx + nw]
+    led = (reg[..., 0] > 170) & (reg[..., 1] < 110) & (reg[..., 2] < 110) & (reg[..., 0] > reg[..., 1] * 1.8)
+    ys, xs = np.nonzero(led)
+    if len(ys):
+        # keep the largest cluster near the console's lower left
+        comps = [c for c in components(led) if c[0].mean() > nh * 0.6 and c[1].mean() < nw * 0.5]
+        comps = sorted(comps or components(led), key=lambda c: -len(c[0]))
+        cy, cx = comps[0]
+        y0, y1, x0, x1 = cy.min() - 1, cy.max() + 2, cx.min() - 1, cx.max() + 2
+        off = np.zeros((y1 - y0, x1 - x0), np.uint8)
+        dark = int(np.argmin(((np.array(gen) - np.array([70, 30, 30])) ** 2).sum(1))) + GEN0
+        darker = int(np.argmin(((np.array(gen) - np.array([45, 22, 22])) ** 2).sum(1))) + GEN0
+        for yy_, xx_ in zip(cy, cx):
+            off[yy_ - y0, xx_ - x0] = dark
+        for yy_ in range(off.shape[0]):
+            for xx_ in range(off.shape[1]):
+                if off[yy_, xx_] == 0 and led[min(max(y0 + yy_, 0), nh - 1), min(max(x0 + xx_, 0), nw - 1)]:
+                    off[yy_, xx_] = darker
+        assets.append(Asset('nes_led_off', off, nx + x0, ny + y0))
+        print('NES LED at', nx + x0, ny + y0, off.shape)
+    else:
+        print('NES LED not found')
+
+    # ---- cat: sprite (breathing frames) + rug patch for when she gets up
+    cat_m = Image.new('L', (SCREEN_W, SCREEN_H), 0)
+    ImageDraw.Draw(cat_m).polygon([(s(x), s(y)) for x, y in CAT_POLY], fill=255)
+    cat_mask_full = np.asarray(cat_m) > 128
+    ys, xs = np.nonzero(cat_mask_full)
+    cx0, cy0, cx1, cy1 = xs.min() - 3, ys.min() - 4, xs.max() + 4, ys.max() + 3
+    emp = np.asarray(Image.open(os.path.join(SRC, ROOM_EMPTY)).convert('RGB').resize((SCREEN_W, SCREEN_H), Image.LANCZOS)).astype(np.float32)
+    lit_small = np.asarray(Image.fromarray(ROOM_LIT_ARR.astype(np.uint8)).resize((SCREEN_W, SCREEN_H), Image.LANCZOS)).astype(np.float32)
+    reg_l, reg_e = lit_small[cy0:cy1, cx0:cx1], emp[cy0:cy1, cx0:cx1]
+    rug_top = s(872) - cy0
+    m_reg = cat_mask_full[cy0:cy1, cx0:cx1]
+    patch = reg_e.copy()
+    for band in (slice(0, max(1, rug_top)), slice(max(1, rug_top), reg_l.shape[0])):
+        ok = ~m_reg[band]
+        if ok.sum() > 20:
+            for c in range(3):
+                lv, ev = reg_l[band][..., c][ok], reg_e[band][..., c][ok]
+                patch[band][..., c] = (reg_e[band][..., c] - ev.mean()) / max(ev.std(), 1) * lv.std() + lv.mean()
+    # the base room has no cat, so the patch under her is simply the room itself
+    patch = room_arr[cy0:cy1, cx0:cx1]
+    assets.append(Asset('cat_bg', quantize(Image.fromarray(patch.astype(np.uint8)), pal_img), cx0, cy0))
+    cat_rgba = np.dstack([reg_l, m_reg * 255]).astype(np.uint8)
+    cim = Image.fromarray(cat_rgba, 'RGBA')
+    ch_, cw_ = m_reg.shape
+    for f, k in enumerate((0.0, 0.016, 0.032, 0.016)):
+        nh = int(round(ch_ * (1 + k)))
+        fr = cim.resize((cw_, nh), Image.LANCZOS)
+        canvas = Image.new('RGBA', (cw_, ch_ + 3), (0, 0, 0, 0))
+        canvas.paste(fr, (0, ch_ + 3 - nh), fr)
+        a = np.asarray(canvas.split()[-1])
+        assets.append(Asset(f'cat_{f}', quantize(canvas.convert('RGB'), pal_img, a), cx0, cy0 - 3))
+    hot.append(('cat_box', (cx0, cy0, cw_, ch_)))
+    for i, (ex, ey) in enumerate(CAT_EYES):
+        hot.append((f'cat_eye{i}', (s(ex) - 3, s(ey) - 2, 7, 4)))
+    hot.append(('cat_paw', (s(CAT_PAW[0]) - 6, s(CAT_PAW[1]) - 4, 12, 8)))
+    # cat fur palette for the procedural walking cat
+    fur = reg_l[m_reg]
+    lum = fur @ np.array([0.3, 0.59, 0.11], np.float32)
+    for i, q in enumerate((0.08, 0.35, 0.65, 0.92)):
+        c = fur[np.argsort(lum)[int(q * (len(lum) - 1))]]
+        idx = int(np.argmin(((np.array(gen) - c) ** 2).sum(1))) + GEN0
+        hot.append((f'cat_fur{i}', (idx, 0, 1, 1)))
+
+    # ---- wall cards and picture: sprite + wall patch
+    for k in WALL_ITEMS:
+        x, y, w, h = sbox(ROOM_HOT[k])
+        mg = 9 if k == 'frame' else 3
+        x -= mg; y -= mg; w += 2 * mg; h += 2 * mg
+        reg = room_arr[y:y + h, x:x + w]
+        border = np.zeros((h, w), bool); border[2:-2, 2:-2] = True
+        wall = inpaint(reg, border)
+        diff = np.abs(reg - wall).sum(2) > 55
+        dm = Image.fromarray((diff * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+        dmask = np.asarray(dm) > 128
+        comps = [c for c in components(dmask) if len(c[0]) > 25]
+        dmask = np.zeros_like(dmask)
+        for c in comps: dmask[c] = True
+        dmask = np.asarray(Image.fromarray((dmask * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 128
+        if k == 'frame':      # take the drop shadow with it
+            shadow = np.asarray(Image.fromarray((dmask * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(11))) > 128
+        dmask[:2] = dmask[-2:] = False; dmask[:, :2] = dmask[:, -2:] = False
+        hole = shadow if k == 'frame' else np.asarray(Image.fromarray((dmask * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 128
+        hole[:2] = hole[-2:] = False; hole[:, :2] = hole[:, -2:] = False
+        wall2 = inpaint(reg, hole, 500)
+        wall2[~hole] = reg[~hole]
+        assets.append(Asset('wb_' + k, quantize(Image.fromarray(wall2.astype(np.uint8)), pal_img), x, y))
+        assets.append(Asset('w_' + k, quantize(Image.fromarray(reg.astype(np.uint8)), pal_img, (dmask * 255).astype(np.uint8)),
+                            x, y, px=w // 2, py=h // 2))
+
+    # ---- ornaments: round sprite + cloned tree texture to show behind it
+    for k in ORNAMENTS:
+        x, y, w, h = sbox(ROOM_HOT[k])
+        om = Image.new('L', (w, h), 0)
+        ImageDraw.Draw(om).ellipse((0, 0, w - 1, h - 1), fill=255)
+        oma = np.asarray(om)
+        best = None
+        for dx, dy in ((-w - 3, 0), (w + 3, 0), (0, h + 3), (0, -h - 3), (-w - 3, h + 3), (w + 3, -h - 3)):
+            if x + dx < 0 or y + dy < 0 or x + dx + w > SCREEN_W or y + dy + h > SCREEN_H: continue
+            src_ = room_arr[y + dy:y + dy + h, x + dx:x + dx + w]
+            score_ = np.abs(src_.mean((0, 1)) - np.array([40, 70, 35])).sum() + src_.std() * 0.5
+            if best is None or score_ < best[0]: best = (score_, dx, dy)
+        _, dx, dy = best
+        clone = room_arr[y + dy:y + dy + h, x + dx:x + dx + w].copy()
+        reg = room_arr[y:y + h, x:x + w]
+        soft = np.asarray(om.filter(ImageFilter.GaussianBlur(1.5))).astype(np.float32)[..., None] / 255
+        bgp = reg * (1 - soft) + clone * soft
+        assets.append(Asset('ob_' + k, quantize(Image.fromarray(bgp.astype(np.uint8)), pal_img), x, y))
+        assets.append(Asset('o_' + k, quantize(Image.fromarray(reg.astype(np.uint8)), pal_img, oma), x, y, px=w // 2, py=0))
+
+
+    # ---- lighting weights per general index
+    yy, xx = np.mgrid[0:SCREEN_H, 0:SCREEN_W].astype(np.float32)
+    def prox(box, radius):
+        x, y, w, h = sbox(box)
+        cx, cy = x + w / 2, y + h / 2
+        d = np.hypot(xx - cx, (yy - cy) * 1.2)
+        return np.clip(1 - d / radius, 0, 1) ** 1.5
+    fireW = prox(ROOM_HOT['fire'], 520)
+    treeW = prox(ROOM_HOT['tree'], 330)
+    tvW = prox(ROOM_HOT['tvscreen'], 260)
+    glowW = np.maximum(prox(ROOM_HOT['santa'], 70), prox(ROOM_HOT['snowman'], 60))
+    excl = np.zeros(room_idx.shape, bool)
+    for k in ('window', 'tvscreen'):
+        x, y, w, h = sbox(ROOM_HOT[k]); excl[y:y + h, x:x + w] = True
+    x, y, w, h = sbox(ROOM_HOT['fire']); excl[y:y + h, x:x + w] = True
+
+    # ---- remaining images
+    deck_idx = quantize(deck_base, pal_img, deck_alpha)
+    assets.append(Asset('deck', deck_idx, DECK_X, DECK_Y))
+    for name, im, x, y in deck_parts + keys + knobs:
+        a = door_alpha if name == 'd_doorwin' else None
+        if name.startswith('n_'):
+            w = im.size[0]
+            m = Image.new('L', im.size, 0)
+            ImageDraw.Draw(m).ellipse((0, 0, w - 1, w - 1), fill=255)
+            a = np.asarray(m)
+        assets.append(Asset(name, quantize(im, pal_img, a), x, y))
+    for name, im in reels:
+        a = np.asarray(im.split()[-1])
+        m = Image.new('L', im.size, 0)
+        ImageDraw.Draw(m).ellipse((0, 0, im.size[0] - 1, im.size[1] - 1), fill=255)
+        a = np.minimum(a, np.asarray(m))
+        assets.append(Asset(name, quantize(im, pal_img, a), 0, 0, px=im.size[0] // 2, py=im.size[1] // 2))
+    for name, im in digits:
+        assets.append(Asset(name, quantize(im, pal_img, dither=False), 0, 0))
+    assets.append(Asset('rack', quantize(rack, pal_img), RACK_X, RACK_Y))
+    for name, im in labels:
+        assets.append(Asset(name, quantize(im, pal_img), 0, 0))
+    la = np.asarray(logs_im.split()[-1])
+    logs_idx = quantize(logs_im, pal_img, la)
+    lh = np.asarray(logs_im.convert('HSV')).astype(np.int32)
+    ember = (la > 128) & (lh[..., 2] > 150) & (lh[..., 1] > 120) & (lh[..., 0] < 40)
+    logs_idx[ember] = EMBER0 + np.clip((lh[..., 2][ember] - 150) * 16 // 106, 0, 15)
+    assets.append(Asset('logs', logs_idx, logs_x, logs_y))
+
+    # cursors (drawn, UI colours)
+    arrow = ["X..........", "XX.........", "XWX........", "XWWX.......", "XWWWX......",
+             "XWWWWX.....", "XWWWWWX....", "XWWWWWWX...", "XWWWWWWWX..", "XWWWWWWWWX.",
+             "XWWWWWXXXXX", "XWWXWWX....", "XWX.XWWX...", "XX..XWWX...", "X....XWWX..",
+             ".....XWWX..", "......XX..."]
+    hand = ["....XX.........", "...XWWX........", "...XWWX........", "...XWWX........",
+            "...XWWXXX......", "...XWWXWWXXX...", "...XWWXWWXWWXX.", "XXXXWWXWWXWWXWX",
+            "XWWXWWWWWWWWXWX", "XWWWWWWWWWWWWWX", ".XWWWWWWWWWWWWX", "..XWWWWWWWWWWWX",
+            "..XWWWWWWWWWWX.", "...XWWWWWWWWWX.", "....XWWWWWWWX..", "....XWWWWWWWX..",
+            "....XXXXXXXXX.."]
+    for name, rows, px in (('c_arrow', arrow, 0), ('c_hand', hand, 5)):
+        a = np.zeros((len(rows), len(rows[0])), np.uint8)
+        for y, r in enumerate(rows):
+            for x, ch in enumerate(r):
+                a[y, x] = {'X': 1, 'W': 5}.get(ch, 0)
+        assets.append(Asset(name, a, 0, 0, px=px, py=0))
+
+    # ---- lighting weights (fire, tree, tv, glow) per palette index
+    lite = np.zeros((256, 4), np.float32)
+    cnt = np.zeros(256, np.float32)
+    rid = room_idx.astype(np.int32)
+    ok = ~excl
+    for ch, W in enumerate((fireW, treeW, tvW, glowW)):
+        np.add.at(lite[:, ch], rid[ok], W[ok])
+    np.add.at(cnt, rid.ravel(), 1)
+    for a in assets[1:]:
+        if a.kind == 0:
+            np.add.at(cnt, a.img.astype(np.int32).ravel(), 1)
+    lite /= np.maximum(cnt, 1)[:, None]
+    lite[:GEN0] = 0
+    lite = np.clip(lite / max(1e-6, lite[GEN0:].max(0).max()) * 255, 0, 255).astype(np.uint8)
+
+    # ---- hotspots
+    for k, b in ROOM_HOT.items():
+        hot.append(('h_' + k, sbox(b)))
+    for k in ('reelwin', 'door', 'dooropen', 'lever', 'lamp', 'vu_l', 'vu_r', 'counter'):
+        hot.append(('d_' + k, dbox(DECK_PARTS[k])))
+    hot.append(('deckpanel', (DECK_X, DECK_Y, DECK_W, DECK_H)))
+    hot.append(('rackpanel', (RACK_X, RACK_Y, RACK_W, RACK_H)))
+    hot[:] = [hh if not hh[0].startswith('cat_fur') else hh for hh in hot]
+
+    # ---- optional NES cartridge art (assets/source/nes/*.png), quantized to the 16-colour cartridge palette
+    nes_dir = os.path.join(SRC, 'nes')
+    if os.path.isdir(nes_dir):
+        cart = np.array(NES_PAL, np.float32)
+        for fn in sorted(os.listdir(nes_dir)):
+            if not fn.lower().endswith('.png'):
+                continue
+            stem = os.path.splitext(fn)[0].lower()
+            fw = fh = None
+            m = __import__('re').match(r'(.+)_(\d+)x(\d+)$', stem)
+            if m:
+                stem, fw, fh = m.group(1), int(m.group(2)), int(m.group(3))
+            im = Image.open(os.path.join(nes_dir, fn)).convert('RGBA')
+            a = np.asarray(im).astype(np.float32)
+            rgb_, al = a[..., :3], a[..., 3]
+            magenta = (rgb_[..., 0] > 240) & (rgb_[..., 1] < 16) & (rgb_[..., 2] > 240)
+            d = ((rgb_[:, :, None, :] - cart[None, None, :, :]) ** 2).sum(3)
+            idx = (d.argmin(2) + 96).astype(np.uint8)
+            idx[(al < 128) | magenta] = 0
+            frames = [(0, 0, idx.shape[1], idx.shape[0])] if not fw else \
+                [(x, y, fw, fh) for y in range(0, idx.shape[0] - fh + 1, fh) for x in range(0, idx.shape[1] - fw + 1, fw)]
+            for k, (x, y, w, h) in enumerate(frames):
+                nm = ('nes_%s' % stem) if not fw else ('nes_%s_%02d' % (stem, k))
+                assets.append(Asset(nm[:15], idx[y:y + h, x:x + w].copy(), 0, 0))
+            print('NES art:', fn, len(frames), 'frame(s)')
+
+    validate(assets, hot)
+    write_dat(assets, hot, palette, lite)
+    write_previews(assets, palette)
+
+def validate(assets, hot):
+    names = set()
+    groups = {}
+    for a in assets:
+        assert a.name not in names, 'duplicate ' + a.name
+        assert len(a.name) < 16, a.name
+        names.add(a.name)
+        h, w = a.img.shape
+        assert w > 0 and h > 0, a.name
+        assert 0 <= a.px <= w and 0 <= a.py <= h, 'pivot outside ' + a.name
+        if a.name.startswith(('n_', 'r_', 'g_', 't_', 'k_')):
+            g = a.name.rsplit('_', 1)[0] if not a.name.startswith('k_') else 'k_'
+            groups.setdefault(g, set()).add((w, h) if not a.name.startswith(('k_', 't_')) else (0, 0))
+    for g, dims in groups.items():
+        assert len(dims) == 1, f'group {g} has mixed frame sizes {dims}'
+    for n, (x, y, w, h) in hot:
+        if n.startswith('cat_fur'): continue
+        assert 0 <= x and 0 <= y and x + w <= SCREEN_W and y + h <= SCREEN_H, ('hotspot off screen', n, x, y, w, h)
+    print(f'validated {len(assets)} images in {len(groups)} sprite groups, {len(hot)} hotspots')
+
+def write_dat(assets, hot, palette, lite):
+    body = b''
+    entries = []
+    raw_total = comp_total = 0
+    for a in assets:
+        raw = np.ascontiguousarray(a.img, np.uint8).tobytes()
+        c = zlib.compressobj(9, zlib.DEFLATED, -15)
+        comp = c.compress(raw) + c.flush()
+        h, w = a.img.shape
+        entries.append(struct.pack('<16sHhhHHhhII', a.name.encode(), 0, a.x, a.y, w, h, a.px, a.py,
+                                   len(raw), len(comp)) + comp)
+        raw_total += len(raw); comp_total += len(comp)
+    for n, (x, y, w, h) in hot:
+        entries.append(struct.pack('<16sHhhHHhhII', n.encode(), 1, x, y, w, h, 0, 0, 0, 0))
+    pal = bytes(v for c in palette for v in c)
+    data = b'XM26' + struct.pack('<HH', 1, len(entries)) + pal + lite.tobytes() + b''.join(entries)
+    path = os.path.join(OUT, 'XMAS.DAT')
+    open(path, 'wb').write(data)
+    print(f'XMAS.DAT {len(data)} bytes (images {raw_total} raw -> {comp_total} deflated)')
+
+def write_previews(assets, palette):
+    flat = [v for c in palette for v in c]
+    full = Image.new('P', (SCREEN_W, SCREEN_H)); full.putpalette(flat)
+    for a in assets:
+        im = Image.fromarray(a.img, 'P'); im.putpalette(flat)
+        im.save(os.path.join(PREV, a.name + '.png'))
+    # composite previews of the room and of each overlay
+    def comp(names, out):
+        canvas = np.array(Image.open(os.path.join(PREV, 'room.png')))
+        for n in names:
+            a = next(x for x in assets if x.name == n)
+            h, w = a.img.shape
+            reg = canvas[a.y:a.y + h, a.x:a.x + w]
+            m = a.img != 0
+            reg[m] = a.img[m]
+        im = Image.fromarray(canvas, 'P'); im.putpalette(flat)
+        im.convert('RGB').save(os.path.join(PREV, out))
+    comp(['logs'], '_room.png')
+    comp(['deck', 'd_cass_on', 'd_doorwin', 'k_play_dn', 'n_volume_10', 'n_bass_03'], '_deck.png')
+    comp(['rack'], '_rack.png')
+    im = Image.open(os.path.join(PREV, '_room.png')).convert('RGB')
+    d = ImageDraw.Draw(im)
+    for k, b in ROOM_HOT.items():
+        x, y, w, h = sbox(b)
+        d.rectangle((x, y, x + w - 1, y + h - 1), outline=(0, 255, 0))
+        d.text((x + 2, y + 1), k, fill=(255, 255, 0))
+    im.save(os.path.join(PREV, '_hotspots.png'))
+
+if __name__ == '__main__':
+    main()

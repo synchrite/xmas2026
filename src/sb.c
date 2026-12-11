@@ -1,0 +1,228 @@
+/* Sound Blaster 16 (and SB Pro/2.0 8-bit fallback) auto-init DMA output.
+ * The IRQ handler only acknowledges and counts blocks; mixing happens in
+ * sb_update() from the main loop so no FPU work runs at interrupt time. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <dpmi.h>
+#include <go32.h>
+#include <pc.h>
+#include <sys/nearptr.h>
+#include "xmas.h"
+
+#define RATE 22050
+#define FRAMES 1024                 /* frames per half buffer (~46 ms) */
+
+static int sb_base = 0x220, sb_irq = 7, sb_dma8 = 1, sb_dma16 = 5;
+static int bits16 = 0, stereo = 1, ok = 0, dspver = 0;
+static volatile unsigned long irq_count = 0;
+static volatile int ack_port = 0x22E, irq_num = 7;
+static unsigned long mixed = 0;
+static int dos_sel = 0;
+static unsigned long dma_phys = 0;
+static unsigned char *dma_buf = NULL;
+static int half_bytes;
+static _go32_dpmi_seginfo old_isr, new_isr;
+static int isr_vec = 0, isr_installed = 0;
+static short mixbuf[FRAMES * 2];
+
+static void dsp_write(int v)
+{
+    int guard = 0;
+    while ((inportb(sb_base + 0xC) & 0x80) && ++guard < 100000) ;
+    outportb(sb_base + 0xC, v);
+}
+
+static int dsp_read(void)
+{
+    int guard = 0;
+    while (!(inportb(sb_base + 0xE) & 0x80) && ++guard < 100000) ;
+    return inportb(sb_base + 0xA);
+}
+
+static int dsp_reset(void)
+{
+    int i;
+    outportb(sb_base + 6, 1);
+    for (i = 0; i < 100; i++) inportb(sb_base + 6);
+    outportb(sb_base + 6, 0);
+    for (i = 0; i < 1000; i++)
+        if ((inportb(sb_base + 0xE) & 0x80) && inportb(sb_base + 0xA) == 0xAA) return 1;
+    return 0;
+}
+
+static void sb_isr(void)
+{
+    inportb(ack_port);
+    irq_count++;
+    if (irq_num >= 8) outportb(0xA0, 0x20);
+    outportb(0x20, 0x20);
+}
+static void sb_isr_end(void) {}
+
+static void parse_blaster(void)
+{
+    const char *e = getenv("BLASTER");
+    if (!e) return;
+    while (*e) {
+        while (*e == ' ') e++;
+        switch (*e) {
+        case 'A': case 'a': sb_base = (int)strtol(e + 1, NULL, 16); break;
+        case 'I': case 'i': sb_irq = atoi(e + 1); break;
+        case 'D': case 'd': sb_dma8 = atoi(e + 1); break;
+        case 'H': case 'h': sb_dma16 = atoi(e + 1); break;
+        }
+        while (*e && *e != ' ') e++;
+    }
+}
+
+static void program_dma(void)
+{
+    unsigned long len = half_bytes * 2;
+    if (bits16) {
+        int ch = sb_dma16 & 3;
+        static const int page16[4] = {0x8F, 0x8B, 0x89, 0x8A};
+        unsigned long words = len / 2;
+        outportb(0xD4, 4 | ch);
+        outportb(0xD8, 0);
+        outportb(0xD6, 0x58 | ch);                 /* single, auto-init, read */
+        outportb(0xC0 + ch * 4, (dma_phys >> 1) & 0xFF);
+        outportb(0xC0 + ch * 4, (dma_phys >> 9) & 0xFF);
+        outportb(page16[ch], (dma_phys >> 16) & 0xFF);
+        outportb(0xC2 + ch * 4, (words - 1) & 0xFF);
+        outportb(0xC2 + ch * 4, ((words - 1) >> 8) & 0xFF);
+        outportb(0xD4, ch);
+    } else {
+        int ch = sb_dma8 & 3;
+        static const int page8[4] = {0x87, 0x83, 0x81, 0x82};
+        outportb(0x0A, 4 | ch);
+        outportb(0x0C, 0);
+        outportb(0x0B, 0x58 | ch);
+        outportb(ch * 2, dma_phys & 0xFF);
+        outportb(ch * 2, (dma_phys >> 8) & 0xFF);
+        outportb(page8[ch], (dma_phys >> 16) & 0xFF);
+        outportb(ch * 2 + 1, (len - 1) & 0xFF);
+        outportb(ch * 2 + 1, ((len - 1) >> 8) & 0xFF);
+        outportb(0x0A, ch);
+    }
+}
+
+static void fill_half(int half)
+{
+    int i;
+    unsigned char *dst = dma_buf + half * half_bytes;
+    audio_mix(mixbuf, FRAMES);
+    if (bits16) {
+        if (stereo) memcpy(dst, mixbuf, FRAMES * 4);
+        else for (i = 0; i < FRAMES; i++) ((short *)dst)[i] = (short)((mixbuf[i * 2] + mixbuf[i * 2 + 1]) / 2);
+    } else if (stereo) {
+        for (i = 0; i < FRAMES * 2; i++) dst[i] = (unsigned char)((mixbuf[i] >> 8) + 128);
+    } else {
+        for (i = 0; i < FRAMES; i++) dst[i] = (unsigned char)(((mixbuf[i * 2] + mixbuf[i * 2 + 1]) >> 9) + 128);
+    }
+}
+
+int sb_present(void) { return ok; }
+
+int sb_init(void)
+{
+    int seg, need, i, rate = RATE;
+    parse_blaster();
+    audio_init(RATE);
+    if (!getenv("BLASTER")) return 0;
+    if (!dsp_reset()) return 0;
+    dsp_write(0xE1);
+    dspver = dsp_read() << 8; dspver |= dsp_read();
+    bits16 = dspver >= 0x400 && sb_dma16 >= 5 && sb_dma16 <= 7;
+    stereo = dspver >= 0x300;
+    if (dspver < 0x200) return 0;
+    if (!bits16 && stereo) rate = RATE;           /* SB Pro stereo: time constant set below */
+
+    half_bytes = FRAMES * (stereo ? 2 : 1) * (bits16 ? 2 : 1);
+    /* DOS memory for the DMA ring; must not cross a 64K (8-bit) / 128K (16-bit) page */
+    need = half_bytes * 2;
+    seg = __dpmi_allocate_dos_memory((need * 2 + 15) / 16, &dos_sel);
+    if (seg < 0) return 0;
+    dma_phys = (unsigned long)seg * 16;
+    {
+        unsigned long pagesz = bits16 ? 0x20000 : 0x10000;
+        if ((dma_phys / pagesz) != ((dma_phys + need - 1) / pagesz)) dma_phys = (dma_phys + need) & ~(pagesz - 1);
+        if (dma_phys & 1) dma_phys++;
+    }
+    dma_buf = (unsigned char *)(dma_phys + __djgpp_conventional_base);
+
+    for (i = 0; i < 2; i++) fill_half(i);
+
+    /* interrupt */
+    irq_num = sb_irq;
+    ack_port = sb_base + (bits16 ? 0xF : 0xE);
+    isr_vec = sb_irq < 8 ? 8 + sb_irq : 0x70 + sb_irq - 8;
+    _go32_dpmi_lock_code(sb_isr, (char *)sb_isr_end - (char *)sb_isr);
+    _go32_dpmi_lock_data((void *)&irq_count, sizeof irq_count);
+    _go32_dpmi_lock_data((void *)&ack_port, sizeof ack_port);
+    _go32_dpmi_lock_data((void *)&irq_num, sizeof irq_num);
+    _go32_dpmi_get_protected_mode_interrupt_vector(isr_vec, &old_isr);
+    new_isr.pm_offset = (unsigned long)sb_isr;
+    new_isr.pm_selector = _go32_my_cs();
+    if (_go32_dpmi_allocate_iret_wrapper(&new_isr)) return 0;
+    _go32_dpmi_set_protected_mode_interrupt_vector(isr_vec, &new_isr);
+    isr_installed = 1;
+    if (sb_irq < 8) outportb(0x21, inportb(0x21) & ~(1 << sb_irq));
+    else { outportb(0xA1, inportb(0xA1) & ~(1 << (sb_irq - 8))); outportb(0x21, inportb(0x21) & ~4); }
+
+    program_dma();
+    if (bits16) {
+        int samples = FRAMES * (stereo ? 2 : 1);
+        dsp_write(0x41); dsp_write(rate >> 8); dsp_write(rate & 0xFF);
+        dsp_write(0xB6);                         /* 16-bit, DAC, auto-init, FIFO */
+        dsp_write(stereo ? 0x30 : 0x10);         /* signed, stereo/mono */
+        dsp_write((samples - 1) & 0xFF); dsp_write(((samples - 1) >> 8) & 0xFF);
+    } else {
+        int tc;
+        int bytes = half_bytes;
+        dsp_write(0xD1);                         /* speaker on */
+        if (stereo) {
+            /* SB Pro: stereo via mixer, time constant for 2x rate */
+            outportb(sb_base + 4, 0x0E); outportb(sb_base + 5, inportb(sb_base + 5) | 2);
+            tc = 256 - 1000000 / (rate * 2);
+        } else tc = 256 - 1000000 / rate;
+        dsp_write(0x40); dsp_write(tc);
+        dsp_write(0x48); dsp_write((bytes - 1) & 0xFF); dsp_write(((bytes - 1) >> 8) & 0xFF);
+        dsp_write(dspver >= 0x201 ? 0x90 : 0x1C); /* high-speed or normal auto-init 8-bit */
+    }
+    mixed = 0;
+    irq_count = 0;
+    ok = 1;
+    return 1;
+}
+
+void sb_update(void)
+{
+    unsigned long done;
+    if (!ok) return;
+    done = irq_count;
+    if (done > mixed + 1) mixed = done - 1;      /* fell behind: skip ahead */
+    while (mixed < done) {
+        fill_half((int)(mixed & 1));
+        mixed++;
+    }
+}
+
+void sb_shutdown(void)
+{
+    if (!ok) return;
+    ok = 0;
+    if (bits16) { dsp_write(0xD9); dsp_write(0xD5); }
+    else { dsp_write(0xDA); dsp_write(0xD0); dsp_write(0xD3); }
+    dsp_reset();
+    if (bits16) outportb(0xD4, 4 | (sb_dma16 & 3));
+    else outportb(0x0A, 4 | (sb_dma8 & 3));
+    if (isr_installed) {
+        if (sb_irq < 8) outportb(0x21, inportb(0x21) | (1 << sb_irq));
+        else outportb(0xA1, inportb(0xA1) | (1 << (sb_irq - 8)));
+        _go32_dpmi_set_protected_mode_interrupt_vector(isr_vec, &old_isr);
+        _go32_dpmi_free_iret_wrapper(&new_isr);
+        isr_installed = 0;
+    }
+    if (dos_sel) { __dpmi_free_dos_memory(dos_sel); dos_sel = 0; }
+}

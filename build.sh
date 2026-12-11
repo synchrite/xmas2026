@@ -1,0 +1,22 @@
+#!/bin/sh
+# Build XMAS 2026 for DOS with DJGPP (i586-pc-msdosdjgpp-gcc).
+# Output: dist/XMAS.EXE (CWSDPMI embedded) + dist/XMAS.DAT
+set -e
+cd "$(dirname "$0")"
+DJ=${DJGPP_PREFIX:-/c/djgpp}
+CC="$DJ/bin/i586-pc-msdosdjgpp-gcc"
+EXE2COFF="$DJ/i586-pc-msdosdjgpp/bin/exe2coff.exe"
+CFLAGS="-O2 -march=i586 -ffast-math -fomit-frame-pointer -Wall -Wno-unused-result"
+
+if [ "$1" != "--no-assets" ]; then
+    python tools/build_assets.py
+fi
+
+mkdir -p build dist
+$CC $CFLAGS -o build/xmas.exe src/*.c -lm
+$DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
+# replace the go32 stub with CWSDSTUB so no separate DPMI host is needed
+rm -f build/xmas; "$EXE2COFF" build/xmas.exe
+cat tools/CWSDSTUB.EXE build/xmas > dist/XMAS.EXE
+cp assets/build/XMAS.DAT dist/XMAS.DAT
+ls -l dist

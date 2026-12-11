@@ -1,0 +1,368 @@
+/* Dandy Radio Corp integrated amplified cassette deck (close-up overlay). */
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+#include "xmas.h"
+
+enum { K_EJECT, K_STOP, K_REW, K_PLAY, K_FFWD, K_PAUSE, NKEYS };
+enum { T_STOP, T_PLAY, T_REW, T_FFWD };
+enum { N_BASS, N_TREBLE, N_BALANCE, N_VOLUME, NKNOBS };
+
+static const char *key_names[NKEYS] = {"eject", "stop", "rew", "play", "ffwd", "pause"};
+static const char *knob_names[NKNOBS] = {"bass", "treble", "balance", "volume"};
+
+static int is_open = 0;
+static int power = 0, door_open = 0, tape = -1, transport = T_STOP, paused = 0;
+static int knob[NKNOBS] = {7, 7, 7, 10};
+static int key_held = -1;                 /* momentary key under the mouse */
+static float auto_close = 0;              /* door auto-close timer after insert */
+static double tpos = 0;                   /* tape position in seconds */
+static int side = 0;
+#define TAPE_LEN (music_length())
+#define COUNT_RATE 0.8
+static float reel_angle = 0, needle[2] = {0, 0};
+static int drag = -1, drag_y0, drag_x0, drag_v0, drag_moved;
+
+static const Asset *a_deck, *a_meters_off, *a_lamp_off, *a_open, *a_lev_up, *a_lev_dn;
+static const Asset *a_doorwin, *a_cass_on, *a_cass_off, *a_bayview, *a_wlabel[NUM_TAPES];
+static const Asset *a_key[NKEYS][2], *a_knob[NKNOBS][16], *a_reel[8], *a_dig[10][2], *a_label[NUM_TAPES];
+static Rect r_panel, r_key[NKEYS], r_knob[NKNOBS], r_reel[2], r_dig[3], r_door, r_open, r_lever, r_vu[2], r_caption;
+static Rect r_window, r_label;
+
+void deck_init(void)
+{
+    char nm[24];
+    int i, f;
+    a_deck = dat_get("deck");
+    a_meters_off = dat_get("d_meters_off");
+    a_lamp_off = dat_get("d_lamp_off");
+    a_doorwin = dat_get("d_doorwin");
+    a_cass_on = dat_get("d_cass_on");
+    a_cass_off = dat_get("d_cass_off");
+    a_bayview = dat_get("d_bayview");
+    r_window = dat_hot("d_window");
+    r_label = dat_hot("d_label");
+    a_open = dat_get("d_dooropen");
+    a_lev_up = dat_get("d_lever_up");
+    a_lev_dn = dat_get("d_lever_dn");
+    for (i = 0; i < NKEYS; i++) {
+        sprintf(nm, "k_%s_up", key_names[i]); a_key[i][0] = dat_get(nm);
+        sprintf(nm, "k_%s_dn", key_names[i]); a_key[i][1] = dat_get(nm);
+        sprintf(nm, "k_%s", key_names[i]); r_key[i] = dat_hot(nm);
+    }
+    for (i = 0; i < NKNOBS; i++) {
+        for (f = 0; f < 16; f++) { sprintf(nm, "n_%s_%02d", knob_names[i], f); a_knob[i][f] = dat_get(nm); }
+        sprintf(nm, "n_%s", knob_names[i]); r_knob[i] = dat_hot(nm);
+    }
+    for (f = 0; f < 8; f++) { sprintf(nm, "r_%d", f); a_reel[f] = dat_get(nm); }
+    for (f = 0; f < 10; f++) {
+        sprintf(nm, "g_%d", f); a_dig[f][0] = dat_get(nm);
+        sprintf(nm, "g_%dh", f); a_dig[f][1] = dat_get(nm);
+    }
+    for (f = 0; f < NUM_TAPES; f++) {
+        sprintf(nm, "t_%d", f); a_label[f] = dat_get(nm);
+        sprintf(nm, "w_%d", f); a_wlabel[f] = dat_get(nm);
+    }
+    for (i = 0; i < 2; i++) { sprintf(nm, "hub%d", i); r_reel[i] = dat_hot(nm); }
+    for (i = 0; i < 3; i++) { sprintf(nm, "digit%d", i); r_dig[i] = dat_hot(nm); }
+    r_panel = dat_hot("deckpanel");
+    r_door = dat_hot("d_door");
+    r_open = dat_hot("d_dooropen");
+    r_lever = dat_hot("d_lever");
+    r_vu[0] = dat_hot("d_vu_l");
+    r_vu[1] = dat_hot("d_vu_r");
+    r_caption.x = r_panel.x; r_caption.y = r_panel.y - 24; r_caption.w = r_panel.w; r_caption.h = 22;
+}
+
+static Rect overlay_rect(void) { return rect_union(&r_panel, &r_caption); }
+
+void deck_open(void) { if (!is_open) { is_open = 1; audio_sfx(SFX_CLICK); dirty_all(); } }
+void deck_close(void) { if (is_open) { is_open = 0; drag = -1; key_held = -1; dirty_all(); } }
+int deck_is_open(void) { return is_open; }
+
+static void dirty_all_parts(void) { Rect r = overlay_rect(); dirty_addr(&r); }
+
+static void set_transport(int t)
+{
+    transport = t;
+    if (t != T_PLAY) paused = 0;
+    music_play(t == T_PLAY && !paused);
+    if (t == T_PLAY) music_seek(tpos);
+    dirty_all_parts();
+}
+
+void deck_insert(int t)
+{
+    tape = t; side = 0;
+    music_load_side(t, 0);
+    tpos = 0;
+    transport = T_STOP; paused = 0;
+    if (!power) power = 1;
+    door_open = 1;
+    auto_close = 0.8f;
+    audio_sfx(SFX_CLUNK);
+    dirty_all_parts();
+}
+
+static int key_down(int k)
+{
+    if (k == key_held) return 1;
+    switch (k) {
+    case K_PLAY: return transport == T_PLAY;
+    case K_REW: return transport == T_REW;
+    case K_FFWD: return transport == T_FFWD;
+    case K_PAUSE: return paused;
+    }
+    return 0;
+}
+
+static void press_key(int k)
+{
+    int ready = power && tape >= 0 && !door_open;
+    audio_sfx(SFX_KEY);
+    switch (k) {
+    case K_EJECT:
+        if (transport != T_STOP) set_transport(T_STOP);
+        door_open = !door_open;
+        auto_close = 0;
+        audio_sfx(SFX_CLUNK);
+        break;
+    case K_STOP: set_transport(T_STOP); break;
+    case K_PLAY: if (ready) set_transport(T_PLAY); break;
+    case K_REW: if (ready) set_transport(transport == T_REW ? T_STOP : T_REW); break;
+    case K_FFWD: if (ready) set_transport(transport == T_FFWD ? T_STOP : T_FFWD); break;
+    case K_PAUSE:
+        if (power) { paused = !paused; music_play(transport == T_PLAY && !paused); }
+        break;
+    }
+    dirty_all_parts();
+}
+
+int deck_hover(int x, int y)
+{
+    int i;
+    if (!rect_hit(&r_panel, x, y)) return 1;   /* click outside closes */
+    for (i = 0; i < NKEYS; i++) if (rect_hit(&r_key[i], x, y)) return 1;
+    for (i = 0; i < NKNOBS; i++) if (rect_hit(&r_knob[i], x, y)) return 1;
+    if (rect_hit(&r_lever, x, y)) return 1;
+    if (door_open && rect_hit(&r_open, x, y)) return 1;
+    return 0;
+}
+
+int deck_mouse(void)
+{
+    int i;
+    if (!is_open) return 0;
+    if (drag >= 0) {
+        if (mouse.buttons & 1) {
+            int dv = (drag_y0 - mouse.y) / 6 + (mouse.x - drag_x0) / 6;
+            int v = drag_v0 + dv;
+            if (dv) drag_moved = 1;
+            if (v < 0) v = 0;
+            if (v > 15) v = 15;
+            if (v != knob[drag]) { knob[drag] = v; dirty_addr(&r_knob[drag]); audio_sfx(SFX_CLICK); }
+        } else {
+            if (!drag_moved) {
+                int dir = mouse.x < r_knob[drag].x + r_knob[drag].w / 2 ? -1 : 1;
+                int v = knob[drag] + dir;
+                if (v >= 0 && v <= 15) { knob[drag] = v; audio_sfx(SFX_CLICK); }
+                dirty_addr(&r_knob[drag]);
+            }
+            drag = -1;
+        }
+        return 1;
+    }
+    if (key_held >= 0 && (mouse.released & 1)) {
+        int k = key_held;
+        key_held = -1;
+        dirty_addr(&r_key[k]);
+    }
+    if (!(mouse.pressed & 1)) return 1;
+    if (!rect_hit(&r_panel, mouse.x, mouse.y)) { deck_close(); return 1; }
+    for (i = 0; i < NKEYS; i++)
+        if (rect_hit(&r_key[i], mouse.x, mouse.y)) {
+            key_held = i;
+            press_key(i);
+            return 1;
+        }
+    for (i = 0; i < NKNOBS; i++)
+        if (rect_hit(&r_knob[i], mouse.x, mouse.y)) {
+            drag = i; drag_x0 = mouse.x; drag_y0 = mouse.y; drag_v0 = knob[i]; drag_moved = 0;
+            return 1;
+        }
+    if (rect_hit(&r_lever, mouse.x, mouse.y)) {
+        power = !power;
+        if (!power) { transport = T_STOP; paused = 0; music_play(0); }
+        audio_sfx(SFX_CLUNK);
+        dirty_all_parts();
+        return 1;
+    }
+    if (door_open && tape >= 0 && rect_hit(&r_open, mouse.x, mouse.y) && mouse.y < r_open.y + r_open.h / 2) {
+        /* flip the cassette over */
+        side = !side; tpos = 0;
+        music_load_side(tape, side);
+        audio_sfx(SFX_CLUNK);
+        dirty_all_parts();
+        return 1;
+    }
+    if (door_open && rect_hit(&r_open, mouse.x, mouse.y)) {
+        deck_close();
+        rack_open();
+        return 1;
+    }
+    return 1;
+}
+
+void deck_update(double t, double dt)
+{
+    float speed = 0;
+    int i;
+    (void)t;
+    if (auto_close > 0) {
+        auto_close -= (float)dt;
+        if (auto_close <= 0) {
+            door_open = 0;
+            audio_sfx(SFX_CLUNK);
+            if (power && tape >= 0) set_transport(T_PLAY);
+            dirty_all_parts();
+        }
+    }
+    if (power && tape >= 0 && !door_open) {
+        if (transport == T_PLAY && !paused) speed = 1;
+        else if (transport == T_FFWD) speed = 14;
+        else if (transport == T_REW) speed = -14;
+    }
+    if (speed != 0) {
+        double prev = tpos;
+        tpos += speed * dt;
+        if (tpos <= 0) { tpos = 0; set_transport(T_STOP); }
+        if (tpos >= TAPE_LEN) { tpos = TAPE_LEN; set_transport(T_STOP); }
+        reel_angle += (float)(speed * dt * 1.6);
+        if (is_open && ((int)(prev * COUNT_RATE * 4) != (int)(tpos * COUNT_RATE * 4))) {
+            for (i = 0; i < 3; i++) dirty_addr(&r_dig[i]);
+        }
+        if (is_open) { dirty_addr(&r_reel[0]); dirty_addr(&r_reel[1]); }
+    }
+    if (transport == T_PLAY && !paused && speed > 0 && fabs(music_pos() - tpos) > 0.6)
+        music_seek(tpos);
+    if (transport == T_PLAY && music_ended()) { tpos = TAPE_LEN; set_transport(T_STOP); audio_sfx(SFX_CLUNK); }
+    {   /* refresh caption when the song changes */
+        static int last_track = -1;
+        if (is_open && music_track() != last_track) { last_track = music_track(); dirty_all_parts(); }
+    }
+
+    /* audio controls follow the knobs */
+    actl.bass = knob[N_BASS] / 15.0f;
+    actl.treble = knob[N_TREBLE] / 15.0f;
+    actl.balance = knob[N_BALANCE] / 15.0f;
+    actl.volume = knob[N_VOLUME] / 15.0f;
+    actl.mute = !power;
+
+    for (i = 0; i < 2; i++) {
+        float lvl = power ? (i ? actl.vu_r : actl.vu_l) : 0;
+        float target = power ? -0.85f + 1.6f * sqrtf(lvl) : -0.95f;
+        float k = (float)(dt * (target > needle[i] ? 14 : 5));
+        if (k > 1) k = 1;
+        needle[i] += (target - needle[i]) * k;
+        if (is_open) dirty_addr(&r_vu[i]);
+    }
+}
+
+static void draw_needle(int i, const Rect *clip)
+{
+    Rect face = r_vu[i], c;
+    int cx, cy, len, x1, y1;
+    float a = needle[i];
+    face.x += 6; face.y += 6; face.w -= 12; face.h -= 12;
+    if (!rect_overlap(clip, &face)) return;
+    c.x = face.x > clip->x ? face.x : clip->x;
+    c.y = face.y > clip->y ? face.y : clip->y;
+    c.w = (face.x + face.w < clip->x + clip->w ? face.x + face.w : clip->x + clip->w) - c.x;
+    c.h = (face.y + face.h < clip->y + clip->h ? face.y + face.h : clip->y + clip->h) - c.y;
+    gfx_clip(&c);
+    cx = r_vu[i].x + r_vu[i].w / 2;
+    cy = r_vu[i].y + r_vu[i].h + r_vu[i].h / 3;
+    len = r_vu[i].h + r_vu[i].h / 6;
+    x1 = cx + (int)(sinf(a) * len);
+    y1 = cy - (int)(cosf(a) * len);
+    gfx_line(cx, cy, x1, y1, PAL_NEEDLE);
+    gfx_line(cx + 1, cy, x1 + 1, y1, PAL_NEEDLE);
+    gfx_line(cx + 2, cy, x1 + 2, y1, PAL_AMBERDIM);
+    gfx_clip(clip);
+}
+
+void deck_draw(const Rect *clip)
+{
+    Rect ov = overlay_rect();
+    int i;
+    if (!is_open || !rect_overlap(clip, &ov)) return;
+    gfx_clip(clip);
+    gfx_blit(a_deck, a_deck->x, a_deck->y);
+    if (!power) {
+        gfx_blit_opaque(a_meters_off, a_meters_off->x, a_meters_off->y);
+        gfx_blit_opaque(a_lamp_off, a_lamp_off->x, a_lamp_off->y);
+    }
+    if (door_open) {
+        gfx_blit_opaque(a_open, a_open->x, a_open->y);
+        if (tape >= 0) {
+            const Asset *l = a_label[tape];
+            gfx_blit_opaque(l, r_open.x + (r_open.w - l->w) / 2, r_open.y + r_open.h / 6);
+        }
+    } else if (rect_overlap(clip, &r_window)) {
+        /* closed door: the cassette is seen only through the door window */
+        int f = ((int)(reel_angle * 8 * 6 / 6.28318f) % 8 + 8) % 8;
+        if (tape >= 0) {
+            const Asset *c = power ? a_cass_on : a_cass_off;
+            const Asset *l = a_wlabel[tape];
+            gfx_fill(r_window.x, r_window.y, r_window.w, r_window.h, PAL_BLACK);
+            gfx_blit_opaque(c, c->x, c->y);
+            gfx_text8(r_label.x + 4, r_label.y + 3, side ? "SIDE B" : "SIDE A", PAL_BLACK);
+            gfx_text8(r_label.x + r_label.w - 8 * 5 - 4, r_label.y + 3, "C-60", PAL_BLACK);
+            gfx_blit_opaque(l, r_label.x + (r_label.w - l->w) / 2, r_label.y + r_label.h - l->h - 1);
+            for (i = 0; i < 2; i++) gfx_blit(a_reel[f], r_reel[i].x, r_reel[i].y);
+        } else {
+            gfx_blit_opaque(a_bayview, a_bayview->x, a_bayview->y);
+        }
+        gfx_blit(a_doorwin, a_doorwin->x, a_doorwin->y);
+    }
+    {
+        const Asset *lv = power ? a_lev_up : a_lev_dn;
+        gfx_blit_opaque(lv, lv->x, lv->y);
+    }
+    for (i = 0; i < NKEYS; i++) {
+        const Asset *k = a_key[i][key_down(i)];
+        gfx_blit_opaque(k, k->x, k->y);
+    }
+    for (i = 0; i < NKNOBS; i++) {
+        const Asset *k = a_knob[i][knob[i]];
+        gfx_blit(k, k->x, k->y);
+    }
+    {
+        double c = tpos * COUNT_RATE;
+        int n = (int)c % 1000;
+        double frac = c - floor(c);
+        int d[3]; d[0] = n / 100; d[1] = n / 10 % 10; d[2] = n % 10;
+        for (i = 0; i < 3; i++) {
+            int rolling = 0;
+            if (i == 2) rolling = frac > 0.5;
+            else if (i == 1) rolling = d[2] == 9 && frac > 0.5;
+            else rolling = d[2] == 9 && d[1] == 9 && frac > 0.5;
+            gfx_blit_opaque(a_dig[d[i]][rolling], r_dig[i].x, r_dig[i].y);
+        }
+    }
+    for (i = 0; i < 2; i++) draw_needle(i, clip);
+    {
+        char cap[80];
+        if (tape >= 0 && transport == T_PLAY && !paused && !door_open && power)
+            sprintf(cap, "%s  SIDE %c  #%d %s", tape_titles[tape], side ? 'B' : 'A', music_track(), music_song_title());
+        else if (tape >= 0) sprintf(cap, "%s  SIDE %c  -  %s", tape_titles[tape], side ? 'B' : 'A',
+                               !power ? "POWER OFF" : door_open ? "DOOR OPEN" : paused ? "PAUSED" :
+                               transport == T_PLAY ? "PLAYING" : transport == T_REW ? "REWIND" :
+                               transport == T_FFWD ? "FAST FORWARD" : "STOPPED");
+        else strcpy(cap, power ? "NO TAPE - press EJECT and click the bay" : "Flip the POWER lever");
+        gfx_fill(r_caption.x + 4, r_caption.y + 1, gfx_text_w(cap) + 10, 19, PAL_BLACK);
+        gfx_fill(r_caption.x + r_caption.w - gfx_text_w("ESC closes") - 12, r_caption.y + 1, gfx_text_w("ESC closes") + 10, 19, PAL_BLACK);
+        gfx_text(r_caption.x + 9, r_caption.y + 3, cap, PAL_AMBER);
+        gfx_text(r_caption.x + r_caption.w - gfx_text_w("ESC closes") - 7, r_caption.y + 3, "ESC closes", PAL_LGRAY);
+    }
+}

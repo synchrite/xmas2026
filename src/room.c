@@ -1,0 +1,677 @@
+/* The living room: fire, window snow, tree lights, TV, lighting, hotspots. */
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "xmas.h"
+
+float room_brightness = 0.0f;
+
+static const Asset *room, *logs;
+static Rect r_fire, r_win, r_tv, r_screen;
+
+/* ------------------------------------------------------------ fire ---- */
+static unsigned char *heat;
+static int fw, fh, seed_row;
+static float stoke = 0, fire_level = 0.6f;
+typedef struct { float x, y, vx, vy, life; } Spark;
+#define NSPARK 24
+static Spark sparks[NSPARK];
+
+static int rnd(int n) { return rand() % n; }
+static float frnd(void) { return (float)rand() / RAND_MAX; }
+
+static void fire_init(void)
+{
+    fw = r_fire.w; fh = r_fire.h;
+    heat = calloc(fw * (fh + 2), 1);
+    seed_row = (logs->y - r_fire.y) + logs->h / 3;
+    if (seed_row > fh - 1) seed_row = fh - 1;
+    if (seed_row < 8) seed_row = fh - 1;
+}
+
+static void fire_step(void)
+{
+    int x, y;
+    float inten = 0.8f + stoke * 0.5f;
+    long sum = 0;
+    unsigned char *seed = heat + seed_row * fw;
+    for (x = 0; x < fw; x++) {
+        float u = (float)x / (fw - 1);
+        float prof = sinf(u * 3.14159f);
+        int v = 0;
+        prof = prof > 0 ? powf(prof, 0.7f) : 0;
+        if (frnd() < 0.8f * prof * inten + 0.08f) v = 25 + rnd(7);
+        else v = seed[x] > 5 ? seed[x] - 5 : 0;
+        if (v > 31) v = 31;
+        seed[x] = (unsigned char)v;
+        sum += v;
+    }
+    for (y = seed_row - 1; y >= 0; y--) {
+        unsigned char *row = heat + y * fw;
+        unsigned char *below = heat + (y + 1) * fw;
+        for (x = 0; x < fw; x++) {
+            int r = rand();
+            int sx = x + (r % 3) - 1;
+            int v;
+            if (sx < 0) sx = 0;
+            if (sx >= fw) sx = fw - 1;
+            v = below[sx] - (((r >> 4) % 5) < 2) - (stoke < 0.2f && ((r >> 8) & 15) == 0);
+            row[x] = (unsigned char)(v < 0 ? 0 : v);
+        }
+    }
+    {
+        float lvl = (float)sum / (fw * 31.0f);
+        fire_level = fire_level * 0.7f + lvl * 0.3f * 1.6f;
+        if (fire_level > 1) fire_level = 1;
+    }
+}
+
+static void fire_draw(void)
+{
+    int x, y, i;
+    for (y = seed_row - 1; y >= 0; y--) {
+        const unsigned char *row = heat + y * fw;
+        for (x = 0; x < fw; x++) {
+            int v = row[x];
+            if (v >= 5) gfx_pixel(r_fire.x + x, r_fire.y + y, PAL_FIRE0 + v);
+        }
+    }
+    gfx_blit(logs, logs->x, logs->y);
+    for (i = 0; i < NSPARK; i++) {
+        if (sparks[i].life <= 0) continue;
+        gfx_pixel((int)sparks[i].x, (int)sparks[i].y, sparks[i].life > 0.5f ? PAL_FIRE0 + 31 : PAL_FIRE0 + 24);
+    }
+}
+
+static void sparks_update(double dt)
+{
+    int i;
+    for (i = 0; i < NSPARK; i++) {
+        Spark *s = &sparks[i];
+        if (s->life > 0) {
+            s->x += s->vx * dt; s->y += s->vy * dt; s->vy += 20 * dt; s->life -= dt;
+            if (!rect_hit(&r_fire, (int)s->x, (int)s->y)) s->life = 0;
+        } else if (frnd() < (0.01f + stoke * 0.15f)) {
+            s->x = r_fire.x + fw * (0.3f + 0.4f * frnd());
+            s->y = r_fire.y + seed_row - 4;
+            s->vx = (frnd() - 0.5f) * 20; s->vy = -40 - 50 * frnd(); s->life = 0.6f + frnd();
+        }
+    }
+}
+
+/* ------------------------------------------------------------ snow ---- */
+typedef struct { float x, y, vy, ph; unsigned char size, col; } Flake;
+#define MAXFLAKE 420
+static Flake flakes[MAXFLAKE];
+static int nflakes = 160, snow_mode = 1;
+static unsigned char *win_mask;
+static const int snow_counts[3] = {70, 170, 400};
+
+static void snow_reset(Flake *f, int top)
+{
+    f->x = r_win.x + frnd() * r_win.w;
+    f->y = top ? r_win.y - frnd() * 20 : r_win.y + frnd() * r_win.h;
+    f->size = frnd() < 0.3f ? 2 : 1;
+    f->vy = (f->size == 2 ? 28 : 14) + frnd() * 16;
+    f->ph = frnd() * 6.28f;
+    f->col = frnd() < 0.5f ? PAL_SNOW : PAL_SNOW2;
+}
+
+static void snow_init(void)
+{
+    int x, y, i;
+    win_mask = calloc(r_win.w * r_win.h, 1);
+    for (y = 0; y < r_win.h; y++)
+        for (x = 0; x < r_win.w; x++) {
+            int c = room->pix[(r_win.y + y) * SCR_W + r_win.x + x];
+            int r = dat_palette[c * 3], g = dat_palette[c * 3 + 1], b = dat_palette[c * 3 + 2];
+            win_mask[y * r_win.w + x] = (b > r + 12 && b >= g) || (r > 150 && g > 165 && b > 200 && b >= r);
+        }
+    for (i = 0; i < MAXFLAKE; i++) snow_reset(&flakes[i], 0);
+}
+
+static void snow_update(double t, double dt)
+{
+    int i;
+    float wind = 6 * sinf((float)t * 0.3f) + (snow_mode == 2 ? 25 : 0);
+    for (i = 0; i < nflakes; i++) {
+        Flake *f = &flakes[i];
+        f->y += f->vy * dt * (snow_mode == 2 ? 1.8f : 1.0f);
+        f->x += (wind + 8 * sinf(f->ph + (float)t * 1.3f)) * dt * (f->size == 2 ? 1.0f : 0.6f);
+        if (f->y > r_win.y + r_win.h || f->x < r_win.x - 4 || f->x > r_win.x + r_win.w + 4) snow_reset(f, 1);
+    }
+}
+
+static void snow_draw(void)
+{
+    int i, dx, dy;
+    for (i = 0; i < nflakes; i++) {
+        const Flake *f = &flakes[i];
+        for (dy = 0; dy < f->size; dy++)
+            for (dx = 0; dx < f->size; dx++) {
+                int x = (int)f->x + dx - r_win.x, y = (int)f->y + dy - r_win.y;
+                if (x < 0 || y < 0 || x >= r_win.w || y >= r_win.h) continue;
+                if (win_mask[y * r_win.w + x]) gfx_pixel(x + r_win.x, y + r_win.y, f->col);
+            }
+    }
+}
+
+/* ------------------------------------------------------- tree lights ---- */
+enum { LM_CHASE, LM_TWINKLE, LM_STEADY, LM_FADE, LM_OFF, LM_COUNT };
+static int light_mode = LM_CHASE;
+static float bulb[4], bulb_target[4], star_burst = 0;
+static const unsigned char bulb_rgb[6][3] = {{255,50,40},{60,230,70},{60,110,255},{255,200,40},{255,70,200},{255,140,30}};
+
+static void lights_update(double t, double dt)
+{
+    int g;
+    for (g = 0; g < 4; g++) {
+        float v = 1;
+        switch (light_mode) {
+        case LM_CHASE: v = ((int)(t * 3.0) % 4 == g) ? 1.0f : 0.28f; break;
+        case LM_TWINKLE:
+            if (frnd() < dt * 3) bulb_target[g] = 0.2f + 0.8f * frnd();
+            v = bulb_target[g]; break;
+        case LM_STEADY: v = 1; break;
+        case LM_FADE: v = 0.55f + 0.45f * sinf((float)t * 1.6f + g * 1.5708f); break;
+        case LM_OFF: v = 0.06f; break;
+        }
+        if (star_burst > 0) v = ((int)(t * 16) + g) & 1 ? 1.0f : 0.3f;
+        bulb[g] += (v - bulb[g]) * (float)(dt * 12 > 1 ? 1 : dt * 12);
+    }
+    if (star_burst > 0) star_burst -= dt;
+}
+
+/* ------------------------------------------------------------- TV ---- */
+enum { CH_ART, CH_BARS, CH_PLASMA, CH_YULE, CH_GAME, CH_OFF, CH_COUNT };
+static int channel = CH_ART, next_channel = -1, nes_on = 0;
+static float static_t = 0;
+static unsigned char *tv_mask;
+static unsigned char tvpal[48];
+static float tv_level = 0.6f, tv_col[3] = {90, 120, 220};
+static unsigned char *yheat;
+static int yw, yh;
+static float game_x = 0, santa_y = 0, santa_vy = 0;
+static const char *scroll_msg = "     MERRY CHRISTMAS 2026  *  HAPPY HOLIDAYS FROM DANDY RADIO CORP  *  "
+                                "GREETINGS TO EVERYONE STILL RUNNING DOS  *  PEACE ON EARTH  *  ";
+
+static void tv_init(void)
+{
+    int x, y;
+    tv_mask = calloc(r_screen.w * r_screen.h, 1);
+    for (y = 0; y < r_screen.h; y++)
+        for (x = 0; x < r_screen.w; x++) {
+            int c = room->pix[(r_screen.y + y) * SCR_W + r_screen.x + x];
+            int r = dat_palette[c * 3], g = dat_palette[c * 3 + 1], b = dat_palette[c * 3 + 2];
+            tv_mask[y * r_screen.w + x] = b > r + 8 || (r + g + b > 560);
+        }
+    /* fill pinholes inside the glass so channel content is solid */
+    for (y = 1; y < r_screen.h - 1; y++)
+        for (x = 1; x < r_screen.w - 1; x++) {
+            unsigned char *m = tv_mask + y * r_screen.w + x;
+            if (!*m && m[-1] && m[1] && m[-r_screen.w] && m[r_screen.w]) *m = 2;
+        }
+    yw = r_screen.w / 2; yh = r_screen.h / 2;
+    yheat = calloc(yw * (yh + 1), 1);
+}
+
+static void setp(int i, int r, int g, int b) { tvpal[i * 3] = r; tvpal[i * 3 + 1] = g; tvpal[i * 3 + 2] = b; }
+
+static void tv_palette(double t)
+{
+    int i;
+    int ch = static_t > 0 ? -1 : channel;
+    switch (ch) {
+    case -1:
+        for (i = 0; i < 16; i++) setp(i, i * 16, i * 16, i * 17);
+        tv_level = 0.55f + 0.2f * frnd(); tv_col[0] = tv_col[1] = tv_col[2] = 200; break;
+    case CH_BARS: {
+        static const unsigned char bars[16][3] = {{0,0,0},{235,235,235},{235,235,16},{16,235,235},{16,235,16},
+            {235,16,235},{235,16,16},{16,16,235},{10,10,60},{255,255,255},{200,30,30},{30,160,60},{255,210,60},
+            {40,40,40},{120,120,120},{255,255,255}};
+        for (i = 0; i < 16; i++) setp(i, bars[i][0], bars[i][1], bars[i][2]);
+        tv_level = 0.9f; tv_col[0] = 200; tv_col[1] = 200; tv_col[2] = 200; break; }
+    case CH_PLASMA:
+        for (i = 0; i < 15; i++) {
+            float a = (float)(i / 15.0 * 6.2832 + t * 1.5);
+            setp(i, (int)(128 + 120 * sinf(a)), (int)(128 + 120 * sinf(a + 2.1f)), (int)(128 + 120 * sinf(a + 4.2f)));
+        }
+        setp(15, 255, 255, 255);
+        tv_level = 0.8f;
+        tv_col[0] = 128 + 120 * sinf((float)t * 1.5f); tv_col[1] = 128 + 120 * sinf((float)t * 1.5f + 2.1f);
+        tv_col[2] = 128 + 120 * sinf((float)t * 1.5f + 4.2f); break;
+    case CH_YULE:
+        for (i = 0; i < 16; i++) {
+            const unsigned char *p = dat_palette + (PAL_FIRE0 + i * 2) * 3;
+            setp(i, p[0], p[1], p[2]);
+        }
+        tv_level = 0.5f + 0.2f * frnd(); tv_col[0] = 255; tv_col[1] = 140; tv_col[2] = 40; break;
+    case CH_GAME:
+        if (!nes_on) { for (i = 0; i < 16; i++) setp(i, i * 16, i * 16, i * 17); tv_level = 0.5f + 0.2f * frnd(); break; }
+        games_palette(tvpal);
+        tv_level = 0.75f; tv_col[0] = 80; tv_col[1] = 110; tv_col[2] = 220; break;
+    case CH_OFF:
+        for (i = 0; i < 16; i++) setp(i, 0, 0, 0);
+        setp(15, 255, 255, 255);
+        tv_level = 0.0f; break;
+    default: /* CH_ART - the painted church scene */
+        for (i = 0; i < 16; i++) setp(i, i * 10, i * 12, i * 16);
+        tv_level = 0.6f + 0.04f * sinf((float)t * 7); tv_col[0] = 90; tv_col[1] = 120; tv_col[2] = 230; break;
+    }
+}
+
+static void yule_step(void)
+{
+    int x, y;
+    for (x = 0; x < yw; x++) yheat[(yh - 1) * yw + x] = frnd() < 0.6f ? 20 + rnd(12) : 0;
+    for (y = yh - 2; y >= 0; y--)
+        for (x = 0; x < yw; x++) {
+            int r = rand(), sx = x + (r % 3) - 1, v;
+            if (sx < 0) sx = 0;
+            if (sx >= yw) sx = yw - 1;
+            v = yheat[(y + 1) * yw + sx] - ((r >> 4) & 1);
+            yheat[y * yw + x] = v < 0 ? 0 : v;
+        }
+}
+
+static const char *santa_spr[10] = {
+    "..4444..", ".444444.", "..5555..", "..5055..", "..5555..", ".333333.", "44444444", "44888844", ".44..44.", ".00..00."};
+
+static int game_pixel(int x, int y, double t)
+{
+    int H = r_screen.h, W = r_screen.w;
+    int ground = H * 3 / 4;
+    int wx = x + (int)game_x;
+    int hill = ground - 10 + (int)(6 * sinf(wx * 0.05f) + 4 * sinf(wx * 0.11f + 1));
+    int sx, sy, px;
+    (void)t;
+    /* santa */
+    sx = x - W / 4; sy = y - (ground - 20 - (int)santa_y);
+    if (sx >= 0 && sx < 16 && sy >= 0 && sy < 20) {
+        char c = santa_spr[sy / 2][sx / 2];
+        if (c != '.') return c - '0';
+    }
+    /* presents every 70 px */
+    px = (wx % 70 + 70) % 70;
+    if (px >= 50 && px < 60 && y >= ground - 10 && y < ground) return (px == 54 || y == ground - 6) ? 8 : 9;
+    if (y >= ground) return (y == ground) ? 3 : ((x + y) & 3 ? 6 : 11);
+    if (y >= hill) return 3;
+    if (((wx / 3 * 7 + y * 13) % 97) == 0) return 10;
+    return y < H / 3 ? 1 : 2;
+}
+
+static void game_update(double dt)
+{
+    int W = r_screen.w;
+    int px;
+    game_x += (float)(60 * dt);
+    px = (((int)game_x + W / 4 + 16) % 70 + 70) % 70;
+    if (santa_y <= 0 && px > 30 && px < 50) santa_vy = 120;
+    santa_vy -= (float)(380 * dt);
+    santa_y += (float)(santa_vy * dt);
+    if (santa_y < 0) { santa_y = 0; santa_vy = 0; }
+}
+
+static void tv_draw(double t, const Rect *clip)
+{
+    int x, y, x0, x1, y0, y1;
+    int W = r_screen.w, H = r_screen.h;
+    int ti = (int)(t * 60);
+    int ch = static_t > 0 ? -1 : channel;
+    int textx = W - (int)(t * 40) % (gfx_text_w(scroll_msg) + W);
+    if (ch == CH_ART) return;
+    x0 = clip->x - r_screen.x; if (x0 < 0) x0 = 0;
+    y0 = clip->y - r_screen.y; if (y0 < 0) y0 = 0;
+    x1 = clip->x + clip->w - r_screen.x; if (x1 > W) x1 = W;
+    y1 = clip->y + clip->h - r_screen.y; if (y1 > H) y1 = H;
+    for (y = y0; y < y1; y++) {
+        unsigned char *d = back + (r_screen.y + y) * SCR_W + r_screen.x;
+        const unsigned char *m = tv_mask + y * W;
+        for (x = x0; x < x1; x++) {
+            int v = 0;
+            if (!m[x]) continue;
+            switch (ch) {
+            case -1: v = rand() & 15; break;
+            case CH_BARS:
+                if (y < H * 2 / 3) v = 1 + x * 7 / W + 1;
+                else if (y < H * 3 / 4) v = 8;
+                else v = (x * 4 / W) & 1 ? 13 : 14;
+                break;
+            case CH_PLASMA: {
+                float fx = x * 0.07f, fy = y * 0.09f, ft = (float)t;
+                float s = sinf(fx + ft) + sinf(fy * 1.3f - ft * 1.1f) + sinf((fx + fy) * 0.7f + ft * 0.6f);
+                v = (int)((s + 3) * 2.5f) % 15;
+                break; }
+            case CH_YULE: v = yheat[(y / 2) * yw + x / 2] >> 1; if (v > 15) v = 15; break;
+            case CH_GAME:
+                if (!nes_on) { v = rand() & 15; break; }
+                if (games_has_frame()) { d[x] = games_tv_pixel(x, y, W, H); continue; }
+                { static const unsigned char remap[12] = {0, 1, 13, 3, 5, 10, 7, 9, 11, 14, 3, 8};
+                  v = remap[game_pixel(x, y, t)]; }
+                break;
+            case CH_OFF: v = (abs(x - W / 2) < 2 && abs(y - H / 2) < 2 && fmod(t, 1.0) < 0.5) ? 15 : 0; break;
+            }
+            if ((y & 1) && v > 1 && ch != CH_OFF) v -= ch == CH_GAME || ch == CH_BARS ? 0 : 1;
+            d[x] = (unsigned char)(PAL_TV0 + v);
+        }
+    }
+    (void)ti;
+    if (ch == CH_PLASMA) {
+        gfx_text(r_screen.x + textx + 1, r_screen.y + H / 2 - 7, scroll_msg, PAL_TV0 + 0);
+        gfx_text(r_screen.x + textx, r_screen.y + H / 2 - 8, scroll_msg, PAL_TV0 + 15);
+    } else if (ch == CH_BARS) {
+        gfx_text(r_screen.x + W / 2 - 36, r_screen.y + H * 2 / 3 - 22, "XMAS 2026", PAL_TV0 + 0);
+    } else if (ch == CH_GAME && nes_on && !games_has_frame()) {
+        gfx_text(r_screen.x + 6, r_screen.y + 4, "PUSH START", PAL_TV0 + 3);
+    }
+}
+
+/* -------------------------------------------------- sparkles & misc ---- */
+typedef struct { int x, y; float t; } Sparkle;
+#define NSPARKLE 8
+static Sparkle sparkle[NSPARKLE];
+static float zzz_t = -10, hint_t = 9.0f;
+static char toast_msg[64];
+static Rect r_toast;
+static float toast_t = 0;
+static Rect r_cat, r_hint;
+static int santa_glow = 1, snowman_glow = 1;
+static float glow = 1;
+
+static Rect sparkle_rect(const Sparkle *s) { Rect r; r.x = s->x - 12; r.y = s->y - 12; r.w = 25; r.h = 25; return r; }
+
+static void add_sparkle(Rect r)
+{
+    int i;
+    for (i = 0; i < NSPARKLE; i++)
+        if (sparkle[i].t <= 0) {
+            sparkle[i].x = r.x + r.w / 2; sparkle[i].y = r.y + r.h / 2; sparkle[i].t = 1.2f;
+            return;
+        }
+}
+
+static void sparkles_draw(void)
+{
+    int i, k;
+    for (i = 0; i < NSPARKLE; i++) {
+        const Sparkle *s = &sparkle[i];
+        int len;
+        if (s->t <= 0) continue;
+        len = (int)(11 * sinf(s->t / 1.2f * 3.14159f)) + 1;
+        for (k = -len; k <= len; k++) {
+            int c = abs(k) < len / 2 ? PAL_WHITE : PAL_YELLOW;
+            gfx_pixel(s->x + k, s->y, c);
+            gfx_pixel(s->x, s->y + k, c);
+            if (abs(k) < len / 2) { gfx_pixel(s->x + k / 2, s->y + k / 2, PAL_YELLOW); gfx_pixel(s->x + k / 2, s->y - k / 2, PAL_YELLOW); }
+        }
+    }
+}
+
+static void zzz_draw(double t)
+{
+    int i;
+    float a = (float)(t - zzz_t);
+    if (a < 0 || a > 4) return;
+    for (i = 0; i < 3; i++) {
+        float b = a - i * 0.6f;
+        if (b < 0 || b > 2.6f) continue;
+        gfx_text_shadow(r_cat.x + r_cat.w - 30 + (int)(b * 10) + i * 4, r_cat.y - 4 - (int)(b * 18), i == 1 ? "Z" : "z", PAL_WHITE);
+    }
+}
+
+static const char *hint = "Click everything! Tapes, stereo, NES + controller, gifts, cards, tree, fire.  ESC quits.";
+
+/* ------------------------------------------------------------- API ---- */
+void room_toast(Rect near, const char *msg)
+{
+    if (toast_t > 0) dirty_addr(&r_toast);
+    strncpy(toast_msg, msg, sizeof toast_msg - 1);
+    r_toast.w = gfx_text_w(toast_msg) + 12; r_toast.h = 20;
+    r_toast.x = near.x + near.w / 2 - r_toast.w / 2;
+    r_toast.y = near.y - 24;
+    if (r_toast.y < 4) r_toast.y = near.y + near.h + 4;
+    if (r_toast.x < 4) r_toast.x = 4;
+    if (r_toast.x + r_toast.w > SCR_W - 4) r_toast.x = SCR_W - 4 - r_toast.w;
+    toast_t = 2.6f;
+    dirty_addr(&r_toast);
+}
+
+int room_nes_on(void) { return nes_on; }
+void room_sparkle(Rect r) { add_sparkle(r); }
+void room_star_burst(void) { star_burst = 2.0f; }
+void room_pet(void) { zzz_t = now_seconds(); audio_sfx(SFX_PURR); }
+
+void room_init(void)
+{
+    room = dat_get("room");
+    logs = dat_get("logs");
+    r_fire = dat_hot("h_fire");
+    r_win = dat_hot("h_window");
+    r_tv = dat_hot("h_tv");
+    r_screen = dat_hot("h_tvscreen");
+    r_cat = dat_hot("h_cat");
+    r_hint.w = gfx_text_w(hint) + 4; r_hint.h = 18; r_hint.x = (SCR_W - r_hint.w) / 2; r_hint.y = SCR_H - 22;
+    fire_init();
+    snow_init();
+    tv_init();
+    nflakes = snow_counts[snow_mode];
+    props_init();
+}
+
+void room_update(double t, double dt)
+{
+    static double fire_acc = 0, tv_acc = 0, snow_acc = 0;
+    int i;
+    fire_acc += dt;
+    if (fire_acc > 1.0 / 17) {
+        fire_acc = 0;
+        fire_step();
+        dirty_add(r_fire.x, r_fire.y, r_fire.w, r_fire.h);
+    }
+    if (stoke > 0) stoke -= (float)(dt * 0.3);
+    sparks_update(dt);
+
+    snow_update(t, dt);
+    snow_acc += dt;
+    if (snow_acc > 1.0 / 30) { snow_acc = 0; dirty_addr(&r_win); }
+
+    lights_update(t, dt);
+
+    if (static_t > 0) {
+        static_t -= (float)dt;
+        if (static_t <= 0 && next_channel >= 0) { channel = next_channel; next_channel = -1; }
+        dirty_addr(&r_screen);
+    }
+    if (channel == CH_GAME) game_update(dt);
+    if (channel == CH_GAME && nes_on && games_has_frame()) dirty_addr(&r_screen);
+    tv_acc += dt;
+    if (tv_acc > 1.0 / 25) {
+        tv_acc = 0;
+        if (channel == CH_YULE) yule_step();
+        if (channel != CH_ART && channel != CH_BARS) dirty_addr(&r_screen);
+    }
+
+    for (i = 0; i < NSPARKLE; i++)
+        if (sparkle[i].t > 0) {
+            Rect r = sparkle_rect(&sparkle[i]);
+            sparkle[i].t -= (float)dt;
+            dirty_addr(&r);
+        }
+    if (t - zzz_t < 4.2) dirty_add(r_cat.x + r_cat.w - 40, r_cat.y - 80, 90, 90);
+    if (toast_t > 0) { toast_t -= (float)dt; if (toast_t <= 0) dirty_addr(&r_toast); }
+    if (hint_t > 0) {
+        hint_t -= (float)dt;
+        if (hint_t <= 0) dirty_addr(&r_hint);
+    }
+    {
+        float target = 0.85f + 0.15f * sinf((float)t * 2.2f);
+        glow += (target - glow) * 0.2f;
+    }
+    props_update(t, dt);
+}
+
+void room_draw(const Rect *clip)
+{
+    gfx_clip(clip);
+    gfx_blit_opaque(room, 0, 0);
+    props_draw(clip, 0);
+    gfx_clip(clip);
+    if (rect_overlap(clip, &r_fire)) fire_draw();
+    if (rect_overlap(clip, &r_win)) snow_draw();
+    if (rect_overlap(clip, &r_screen)) tv_draw(now_seconds(), clip);
+    props_draw(clip, 1);
+    gfx_clip(clip);
+    sparkles_draw();
+    zzz_draw(now_seconds());
+    if (hint_t > 0 && rect_overlap(clip, &r_hint)) gfx_text_shadow(r_hint.x + 2, r_hint.y + 1, hint, PAL_WHITE);
+    if (!nes_on) { const Asset *led = dat_find("nes_led_off"); if (led) gfx_blit(led, led->x, led->y); }
+    if (toast_t > 0 && rect_overlap(clip, &r_toast)) {
+        gfx_fill(r_toast.x, r_toast.y, r_toast.w, r_toast.h, PAL_BLACK);
+        gfx_fill(r_toast.x, r_toast.y, r_toast.w, 1, PAL_AMBER);
+        gfx_fill(r_toast.x, r_toast.y + r_toast.h - 1, r_toast.w, 1, PAL_AMBER);
+        gfx_text(r_toast.x + 6, r_toast.y + 2, toast_msg, PAL_WHITE);
+    }
+}
+
+static void nes_power(int on)
+{
+    const Asset *led = dat_find("nes_led_off");
+    if (nes_on == on) return;
+    nes_on = on;
+    audio_sfx(SFX_CLUNK);
+    if (led) dirty_add(led->x, led->y, led->w, led->h);
+    if (!on) { games_reset(); if (games_is_open()) games_close(); }
+    dirty_addr(&r_screen);
+}
+
+static void tv_switch(int ch)
+{
+    next_channel = ch;
+    static_t = 0.35f;
+    audio_sfx(SFX_STATIC);
+    dirty_addr(&r_screen);
+}
+
+
+int room_click(int x, int y)
+{
+    Rect r;
+    int i;
+    if (props_click(x, y)) return 1;
+    r = dat_hot("h_santa");
+    if (rect_hit(&r, x, y)) { santa_glow = !santa_glow; audio_sfx(SFX_CLICK); return 1; }
+    r = dat_hot("h_snowman");
+    if (rect_hit(&r, x, y)) { snowman_glow = !snowman_glow; audio_sfx(SFX_CLICK); return 1; }
+    r = dat_hot("h_deck");
+    if (rect_hit(&r, x, y)) { deck_open(); return 1; }
+    r = dat_hot("h_rack");
+    if (rect_hit(&r, x, y)) { rack_open(); return 1; }
+    r = dat_hot("h_pad");
+    if (rect_hit(&r, x, y)) {
+        if (!nes_on) nes_power(1);
+        if (channel != CH_GAME) tv_switch(CH_GAME);
+        games_open();
+        return 1;
+    }
+    r = dat_hot("h_nes");
+    if (rect_hit(&r, x, y)) {
+        nes_power(!nes_on);
+        if (nes_on) { tv_switch(CH_GAME); room_toast(r, "Power on. Click the controller to play."); }
+        else room_toast(r, "Power off.");
+        return 1;
+    }
+    {
+        static const struct { const char *h; int sfx; const char *msg; } items[] = {
+            {"h_stock_l", SFX_JINGLE, "Something crinkly... a candy cane!"},
+            {"h_stock_r", SFX_JINGLE, "A lump of coal. Wait, it's chocolate."},
+            {"h_bow_l", SFX_CLICK, "Velvet bows, hung slightly crooked."},
+            {"h_bow_r", SFX_CLICK, "Mom re-tied this one three times."},
+            {"h_jar", SFX_TING, "Grandma's ginger jar. Don't touch!"},
+            {"h_bowl", SFX_CHIME, "Glass ornaments. Fragile!"},
+            {"h_tools", SFX_CLUNK, "You poke the logs. Sparks fly!"},
+            {"h_gift1", SFX_RATTLE, "Heavy! Could be a game cartridge..."},
+            {"h_gift2", SFX_RATTLE, "Not until Christmas morning!"},
+            {"h_gift3", SFX_RATTLE, "The tag says: DO NOT SHAKE."},
+            {NULL, 0, NULL}};
+        for (i = 0; items[i].h; i++) {
+            r = dat_hot(items[i].h);
+            if (rect_hit(&r, x, y)) {
+                audio_sfx(items[i].sfx);
+                room_toast(r, items[i].msg);
+                if (!strcmp(items[i].h, "h_tools")) stoke = 1.2f;
+                if (items[i].sfx == SFX_JINGLE || items[i].sfx == SFX_TING) add_sparkle(r);
+                return 1;
+            }
+        }
+    }
+    if (rect_hit(&r_tv, x, y)) { tv_switch((channel + 1) % CH_COUNT); return 1; }
+    if (rect_hit(&r_fire, x, y)) { stoke = 1.5f; audio_sfx(SFX_WHOOSH); return 1; }
+    if (rect_hit(&r_win, x, y)) {
+        snow_mode = (snow_mode + 1) % 3; nflakes = snow_counts[snow_mode];
+        audio_sfx(SFX_WHOOSH); return 1;
+    }
+    r = dat_hot("h_tree");
+    if (rect_hit(&r, x, y)) { light_mode = (light_mode + 1) % LM_COUNT; audio_sfx(SFX_CLICK); return 1; }
+    return 0;
+}
+
+int room_hover(int x, int y)
+{
+    static const char *hs[] = {"h_orn_red", "h_orn_appl", "h_orn_slvr", "h_orn_plad", "h_orn_lamp", "h_orn_fu",
+        "h_star1", "h_santa", "h_snowman", "h_cat", "h_deck", "h_rack", "h_nes", "h_pad", "h_tv", "h_fire", "h_window",
+        "h_stock_l", "h_stock_r", "h_frame", "h_bow_l", "h_bow_r", "h_card0", "h_card1", "h_card2", "h_card3",
+        "h_card4", "h_card5", "h_jar", "h_bowl", "h_tools", "h_gift0", "h_gift1", "h_gift2", "h_gift3",
+        "h_tree", NULL};
+    int i;
+    if (props_hover(x, y)) return 1;
+    for (i = 0; hs[i]; i++) {
+        Rect r = dat_hot(hs[i]);
+        if (rect_hit(&r, x, y)) return 1;
+    }
+    return 0;
+}
+
+/* --------------------------------------------------------- palette ---- */
+static unsigned char clamp8(float v) { return v < 0 ? 0 : v > 255 ? 255 : (unsigned char)v; }
+
+void room_palette(unsigned char *pal, double t)
+{
+    int i, g, c;
+    float tree_lvl = 0, tree_col[3] = {0, 0, 0};
+    float fl = fire_level + stoke * 0.15f;
+    float sg = santa_glow ? glow : 0.55f, wg = snowman_glow ? glow : 0.55f;
+    float glowv = (sg + wg) * 0.5f;
+    float br = room_brightness;
+    memcpy(pal, dat_palette, 768);
+
+    tv_palette(t);
+    if (games_is_open()) games_palette(tvpal);
+    memcpy(pal + PAL_TV0 * 3, tvpal, 48);
+
+    for (g = 0; g < 4; g++)
+        for (c = 0; c < 6; c++) {
+            unsigned char *p = pal + (PAL_BULB0 + g * 6 + c) * 3;
+            float k = 0.12f + 0.88f * bulb[g];
+            p[0] = clamp8(bulb_rgb[c][0] * k); p[1] = clamp8(bulb_rgb[c][1] * k); p[2] = clamp8(bulb_rgb[c][2] * k);
+            tree_lvl += bulb[g] / 4;
+            tree_col[0] += bulb_rgb[c][0] * bulb[g] / 24; tree_col[1] += bulb_rgb[c][1] * bulb[g] / 24;
+            tree_col[2] += bulb_rgb[c][2] * bulb[g] / 24;
+        }
+    for (i = 0; i < 16; i++) {
+        unsigned char *p = pal + (PAL_EMBER0 + i) * 3;
+        float k = 0.75f + 0.25f * sinf((float)t * (2.0f + i * 0.37f) + i) + stoke * 0.2f;
+        p[0] = clamp8(p[0] * k); p[1] = clamp8(p[1] * k); p[2] = clamp8(p[2] * k);
+    }
+    for (i = PAL_GEN0; i < 256; i++) {
+        unsigned char *p = pal + i * 3;
+        float wf = dat_lite[i][0] / 255.0f, wt = dat_lite[i][1] / 255.0f;
+        float wv = dat_lite[i][2] / 255.0f, ww = dat_lite[i][3] / 255.0f;
+        float m = 1 + wf * 0.5f * (fl - 0.6f) + ww * 0.9f * (glowv - 0.85f);
+        float r = p[0] * m * (1 + wf * 0.06f * (fl - 0.5f)) + wv * tv_level * tv_col[0] * 0.12f + wt * tree_col[0] * 0.12f;
+        float gg = p[1] * m + wv * tv_level * tv_col[1] * 0.12f + wt * tree_col[1] * 0.12f;
+        float b = p[2] * m * (1 - wf * 0.05f * (fl - 0.5f)) + wv * tv_level * tv_col[2] * 0.12f + wt * tree_col[2] * 0.12f;
+        p[0] = clamp8(r); p[1] = clamp8(gg); p[2] = clamp8(b);
+    }
+    (void)tree_lvl;
+    if (br < 1) for (i = 3; i < 768; i++) pal[i] = (unsigned char)(pal[i] * br);
+}
