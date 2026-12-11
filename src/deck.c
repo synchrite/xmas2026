@@ -228,7 +228,7 @@ void deck_update(double t, double dt)
         }
     }
     if (power && tape >= 0 && !door_open) {
-        if (transport == T_PLAY && !paused) speed = 1;
+        if (transport == T_PLAY && !paused) speed = (float)music_tempo_ratio();
         else if (transport == T_FFWD) speed = 14;
         else if (transport == T_REW) speed = -14;
     }

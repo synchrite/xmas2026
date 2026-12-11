@@ -160,6 +160,7 @@ static void snow_draw(void)
 enum { LM_CHASE, LM_TWINKLE, LM_STEADY, LM_FADE, LM_OFF, LM_COUNT };
 static int light_mode = LM_CHASE;
 static float bulb[4], bulb_target[4], star_burst = 0;
+static int star_hold = 0;
 static const unsigned char bulb_rgb[6][3] = {{255,50,40},{60,230,70},{60,110,255},{255,200,40},{255,70,200},{255,140,30}};
 
 static void lights_update(double t, double dt)
@@ -179,7 +180,8 @@ static void lights_update(double t, double dt)
         if (star_burst > 0) v = ((int)(t * 16) + g) & 1 ? 1.0f : 0.3f;
         bulb[g] += (v - bulb[g]) * (float)(dt * 12 > 1 ? 1 : dt * 12);
     }
-    if (star_burst > 0) star_burst -= dt;
+    if (star_hold) star_burst = 0.5f;
+    else if (star_burst > 0) star_burst -= dt;
 }
 
 /* ------------------------------------------------------------- TV ---- */
@@ -439,6 +441,7 @@ void room_toast(Rect near, const char *msg)
 int room_nes_on(void) { return nes_on; }
 void room_sparkle(Rect r) { add_sparkle(r); }
 void room_star_burst(void) { star_burst = 2.0f; }
+void room_star_mode(int on) { star_hold = on; }
 void room_pet(void) { zzz_t = now_seconds(); audio_sfx(SFX_PURR); }
 
 void room_init(void)

@@ -595,9 +595,10 @@ static void on_tick(int tk)
     }
 }
 
+static int tempo_override = 0;
 static void compute_tick_len(void)
 {
-    float beat = rate_hz * 60.0f / S->bpm;
+    float beat = rate_hz * 60.0f / (tempo_override ? tempo_override : S->bpm);
     float f = 0.5f + S->swing / 6.0f;
     tick_len[0] = tick_len[1] = beat * f / 2;
     tick_len[2] = tick_len[3] = beat * (1 - f) / 2;
@@ -743,6 +744,8 @@ void music_load_side(int tp, int side)
 }
 
 void music_load(int tp) { music_load_side(tp, 0); }
+void music_set_tempo(int bpm) { tempo_override = bpm; if (cur >= 0) compute_tick_len(); }
+double music_tempo_ratio(void) { return tempo_override && cur >= 0 && !ended ? (double)tempo_override / ent_[cur_ent].bpm : 1.0; }
 
 void music_play(int on) { playing = on && cur >= 0 && !ended; if (!playing) { int i; for (i = 0; i < NV; i++) v[i].released = 1; } }
 int music_playing(void) { return playing; }

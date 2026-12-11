@@ -100,5 +100,5 @@ void menu_draw(const Rect *clip)
         else strcpy(line, names[i]);
         gfx_text(r.x + 8, r.y + 2, line, i == sel ? PAL_WHITE : PAL_LGRAY);
     }
-    gfx_text(r_panel.x + 14, r_panel.y + r_panel.h - 26, status[0] ? status : "Arrows/Enter or mouse.  Esc resumes.", PAL_GRAY);
+    gfx_text(r_panel.x + 14, r_panel.y + r_panel.h - 26, status[0] ? status : "Arrows/Enter or mouse.  Esc/F10 resumes.", PAL_GRAY);
 }

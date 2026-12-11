@@ -17,6 +17,7 @@ $CC $CFLAGS -o build/xmas.exe src/*.c -lm
 $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
 # replace the go32 stub with CWSDSTUB so no separate DPMI host is needed
 rm -f build/xmas; "$EXE2COFF" build/xmas.exe
-cat tools/CWSDSTUB.EXE build/xmas > dist/XMAS.EXE
+cat tools/CWSDSTNS.EXE build/xmas > dist/XMAS.EXE   # CWSDSTUB with paging disabled (floppy-only machines have no C:)
 cp assets/build/XMAS.DAT dist/XMAS.DAT
 ls -l dist
+python tools/package.py

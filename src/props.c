@@ -135,17 +135,22 @@ static void orn_draw(int i, double now)
 enum { W_WALL, W_FALL, W_FLOOR, W_BACK, W_CARRIED };
 #define NWALL 7
 static const char *wall_names[NWALL] = {"card0", "card1", "card2", "card3", "card4", "card5", "frame"};
-static const char *wall_msgs[NWALL] = {
-    "\"Season's Greetings - the Hendersons\"", "\"Merry Christmas from Aunt Lil\"", "\"Ho Ho Ho! Love, the Kowalskis\"",
-    "\"Peace on Earth - Dr. & Mrs. Chen\"", "\"Happy Holidays from Dandy Radio\"", "\"Joyeux Noel! - Pierre\"",
-    "Grandpa's painting comes down with a crash!"};
+#define NIMG 8
+static const char *img_msgs[NIMG] = {
+    "\"Season's Greetings!\"", "\"Merry Christmas!\"", "\"Ho Ho Ho!\"", "\"Peace on Earth\"",
+    "\"Happy Holidays from Dandy Radio\"", "\"Joyeux Noel!\"", "The lake painting comes down with a crash!",
+    "Her kitten picture! Where did she find that?"};
+static const char *photo_msgs[NWALL] = {NULL, "Mrs. Claus and her famous cookies", "Santa by the fire, 1987", NULL,
+    "One of the workshop elves", NULL, NULL};
 static const int floor_spot[NWALL][2] = {{292, 562}, {612, 566}, {356, 594}, {520, 580}, {680, 530}, {250, 590}, {440, 572}};
 static const float floor_ang[NWALL] = {0.4f, -0.3f, 0.9f, -0.7f, 0.2f, 1.3f, -0.12f};
-static const Asset *wall_spr[NWALL], *wall_bg[NWALL];
+static const Asset *wall_spr[NWALL], *wall_bg[NWALL], *img_spr[NIMG];
+static int slot_img[NWALL], repl[NWALL], stash_img = -1, carried_img = -1;
 static int wall_state[NWALL];
 static float wall_t[NWALL];
 static float wx_[NWALL], wy_[NWALL], wa_[NWALL], wsy_[NWALL];   /* current pose (centre) */
 static int guarded = -1, carried = -1, content = 0;
+#define SPR(i) img_spr[slot_img[i]]
 
 static void wall_pose(int i, double now)
 {
@@ -175,7 +180,7 @@ static void wall_pose(int i, double now)
 
 static Rect wall_rect(int i)
 {
-    const Asset *a = wall_spr[i];
+    const Asset *a = SPR(i);
     int r = (a->w > a->h ? a->w : a->h) * 3 / 4 + 4;
     Rect rc; rc.x = (int)wx_[i] - r; rc.y = (int)wy_[i] - r; rc.w = 2 * r; rc.h = 2 * r;
     return rc;
@@ -189,9 +194,9 @@ static int floor_count(void)
 }
 
 /* ================================================================= cat ==== */
-enum { CS_SLEEP, CS_STAND, CS_TO_CARD, CS_PICK, CS_EXIT, CS_AWAY, CS_RETURN, CS_LIEDOWN, CS_GUARD };
+enum { CS_SLEEP, CS_RISE, CS_TO_CARD, CS_PICK, CS_EXIT, CS_AWAY, CS_RETURN, CS_CIRCLE, CS_LIEDOWN, CS_GUARD };
 static int cat_state = CS_SLEEP;
-static float cat_t0 = 0, walk_x = 0, walk_target = 0, hearts_t = -10;
+static float cat_t0 = 0, walk_x = 0, walk_y = 0, walk_tx = 0, walk_ty = 0, walk_v = 0, walk_dist = 0, walk_dx = 1, walk_dy = 0, hearts_t = -10;
 static int walk_face = 1;
 static const Asset *cat_frame[4], *cat_bg;
 static Rect cat_box, cat_eye[2], cat_paw;
@@ -223,19 +228,24 @@ static void draw_paw(int x, int y)
 }
 
 /* original procedural tabby, standing/walking; x = body centre, y = feet line */
-static const Asset *cw_art[8], *cc_art[8], *stand_art, *eyes_art, *head_art, *present_art, *bag_art;
-static int ncw = 0, ncc = 0;
+static const Asset *cw_art[8], *cc_art[8], *cr_art[8], *cl_art[8], *cf_art[8], *cb_art[8], *stand_art, *eyes_art, *head_art, *present_art, *bag_art;
+static int ncw = 0, ncc = 0, ncr = 0, ncl = 0, ncf = 0, ncb = 0;
 
 static void draw_walk_cat_proc(int x, int y, int face, float ph, int carrying);
 static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
 {
     const Asset **set = carrying >= 0 && ncc ? cc_art : cw_art;
     int n = carrying >= 0 && ncc ? ncc : ncw;
+    /* walking toward or away from the viewer */
+    if (fabsf(walk_dy) > fabsf(walk_dx) * 1.2f && ph != 0) {
+        if (walk_dy > 0 && ncf) { set = cf_art; n = ncf; }
+        else if (walk_dy < 0 && ncb) { set = cb_art; n = ncb; }
+    }
     if (n) {
-        const Asset *a = (ph == 0 && stand_art && carrying < 0) ? stand_art : set[((int)(ph / 1.2f) % n + n) % n];
+        const Asset *a = (ph == 0 && stand_art && carrying < 0) ? stand_art : set[((int)(walk_dist / 7.0f) % n + n) % n];
         gfx_blit_xform(a, x, y, 0, (float)face, 1);
         if (carrying >= 0 && !ncc) {
-            const Asset *c = wall_spr[carrying];
+            const Asset *c = img_spr[carrying];
             gfx_blit_xform(c, x + face * (a->w / 2 - 6), y - a->h * 6 / 10, face * 0.5f, 0.45f, 0.45f);
         }
         return;
@@ -272,14 +282,52 @@ static void draw_walk_cat_proc(int x, int y, int face, float ph, int carrying)
     gfx_fill(hx - 5 + face * 2, hy - 2, 3, 2, c_eye); gfx_fill(hx + 3 + face * 2, hy - 2, 3, 2, c_eye);
     gfx_pixel(hx - 4 + face * 2, hy - 2, c_pupil); gfx_pixel(hx + 4 + face * 2, hy - 2, c_pupil);
     if (carrying >= 0) {
-        const Asset *a = wall_spr[carrying];
+        const Asset *a = img_spr[carrying];
         gfx_blit_xform(a, hx + face * 12, hy + 10, face * 0.5f, 0.45f, 0.45f);
     }
 }
 
-static Rect walk_rect(void) { Rect r; r.x = (int)walk_x - 75; r.y = cat_box.y + cat_box.h - 75; r.w = 150; r.h = 80; return r; }
+static Rect walk_rect(void) { Rect r; r.x = (int)walk_x - 90; r.y = (int)walk_y - 110; r.w = 180; r.h = 116; return r; }
 
 static void cat_dirty(void) { Rect r = cat_box; r.x -= 6; r.y -= 8; r.w += 12; r.h += 14; dirty_addr(&r); }
+
+/* ====================================================== rainbow star ==== */
+#define FMIN255(v) ((v) > 255 ? 255 : (v))
+static unsigned char tint[6][256];
+static int star_step = -1, star_mode = 0;      /* 0 off, 1 lights, 2 lights + fast music */
+static int star_idx = -1;
+static void star_tint_init(void)
+{
+    static const float hue[6][3] = {{1, 0.25f, 0.2f}, {1, 0.8f, 0.15f}, {0.3f, 1, 0.3f}, {0.25f, 0.9f, 1}, {0.4f, 0.4f, 1}, {1, 0.4f, 1}};
+    int h, i;
+    for (h = 0; h < 6; h++)
+        for (i = 0; i < 256; i++) {
+            const unsigned char *p = dat_palette + i * 3;
+            float l = (p[0] * 0.3f + p[1] * 0.59f + p[2] * 0.11f) / 255.0f * 1.5f + 0.15f;
+            if (l > 1.3f) l = 1.3f;
+            tint[h][i] = (unsigned char)(i ? pal_nearest((int)FMIN255(255 * hue[h][0] * l), (int)FMIN255(255 * hue[h][1] * l), (int)FMIN255(255 * hue[h][2] * l)) : 0);
+        }
+}
+
+static float spot_x(void) { return cat_box.x + cat_box.w / 2.0f; }
+static float spot_y(void) { return (float)(cat_box.y + cat_box.h - 2); }
+
+/* move the walking cat toward (walk_tx, walk_ty); returns 1 on arrival */
+static int walk_step(double dt)
+{
+    float dx = walk_tx - walk_x, dy = walk_ty - walk_y, d = sqrtf(dx * dx + dy * dy), vmax = 75;
+    if (d < 1.0f) { walk_x = walk_tx; walk_y = walk_ty; walk_v = 0; return 1; }
+    walk_v += (float)dt * 160; if (walk_v > vmax) walk_v = vmax;
+    if (walk_v > d * 3 + 18) walk_v = d * 3 + 18;
+    {
+        float st = walk_v * (float)dt;
+        if (st > d) st = d;
+        walk_dx = dx / d; walk_dy = dy / d;
+        walk_x += walk_dx * st; walk_y += walk_dy * st; walk_dist += st;
+    }
+    return 0;
+}
+
 
 /* ================================================================ init ==== */
 void props_init(void)
@@ -309,7 +357,19 @@ void props_init(void)
     for (i = 0; i < 8; i++) {
         sprintf(nm, "cw_%d", i); if ((cw_art[ncw] = dat_find(nm)) != NULL) ncw++;
         sprintf(nm, "cc_%d", i); if ((cc_art[ncc] = dat_find(nm)) != NULL) ncc++;
+        sprintf(nm, "cr_%d", i); if ((cr_art[ncr] = dat_find(nm)) != NULL) ncr++;
+        sprintf(nm, "cl_%d", i); if ((cl_art[ncl] = dat_find(nm)) != NULL) ncl++;
+        sprintf(nm, "cf_%d", i); if ((cf_art[ncf] = dat_find(nm)) != NULL) ncf++;
+        sprintf(nm, "cb_%d", i); if ((cb_art[ncb] = dat_find(nm)) != NULL) ncb++;
     }
+    for (i = 0; i < NWALL; i++) {
+        img_spr[i] = wall_spr[i]; slot_img[i] = i;
+        sprintf(nm, "repl_%s", wall_names[i]); repl[i] = dat_find(nm) != NULL;
+    }
+    img_spr[7] = dat_find("w_kitten");
+    stash_img = img_spr[7] ? 7 : -1;
+    star_tint_init();
+    for (i = 0; i < NORN; i++) if (!strcmp(orn_def[i].name, "star1")) star_idx = i;
     stand_art = dat_find("cat_standp"); eyes_art = dat_find("cat_eyes"); head_art = dat_find("cat_head");
     present_art = dat_find("present_open"); bag_art = dat_find("snackbag");
     r_bag.w = 22; r_bag.h = 26; r_bag.x = r_present.x + r_present.w / 2 - 11; r_bag.y = r_present.y - 18;
@@ -346,6 +406,7 @@ void props_update(double t, double dt)
         int want_eyes = 0, frame;
         float period = n >= 1 && !content ? 2.0f : 3.2f;
         int overlay = deck_is_open() || rack_is_open() || games_is_open();
+        if (cat_state != CS_SLEEP && cat_state != CS_GUARD) { Rect wr = walk_rect(); dirty_addr(&wr); cat_dirty(); }
         switch (cat_state) {
         case CS_SLEEP:
             if (!overlay && rect_hit(&r_present, mouse.x, mouse.y) && !present_open) want_eyes = 1;
@@ -353,7 +414,7 @@ void props_update(double t, double dt)
             if (!content && n >= 3) want_eyes = ((int)(t * 0.7) % 4) ? 1 : 0;
             if (!content && n >= 5) want_eyes = 1;
             if (n == NWALL && !content) {
-                cat_state = CS_STAND; cat_t0 = (float)t; walk_x = cat_box.x + cat_box.w / 2; walk_face = 1;
+                cat_state = CS_RISE; cat_t0 = (float)t; walk_x = spot_x(); walk_y = spot_y(); walk_dx = 1; walk_dy = 0;
                 audio_sfx(SFX_PURR); room_toast(cat_box, "Mrrrp?");
                 cat_dirty();
             }
@@ -362,46 +423,60 @@ void props_update(double t, double dt)
             if (!content && n >= 1 && n < 3 && fmod(t, 5.0) < 0.15) frame = 3;
             if (frame != last_breath || want_eyes != eyes_mode) { last_breath = frame; eyes_mode = want_eyes; cat_dirty(); }
             break;
-        case CS_STAND:
-            if (t - cat_t0 > 0.8) {
+        case CS_RISE:
+            if (t - cat_t0 > (ncr ? ncr * 0.28 : 0.6)) {
                 int best = -1; float bd = 1e9f;
                 for (i = 0; i < 6; i++) if (wall_state[i] == W_FLOOR) {
-                    float d = fabsf(floor_spot[i][0] - walk_x);
+                    float d = fabsf(floor_spot[i][0] - walk_x) + fabsf(floor_spot[i][1] - walk_y);
                     if (d < bd) { bd = d; best = i; }
                 }
                 carried = best < 0 ? 0 : best;
-                walk_target = floor_spot[carried][0] - 40.0f * (floor_spot[carried][0] > walk_x ? 1 : -1);
-                walk_face = walk_target > walk_x ? 1 : -1;
+                walk_tx = floor_spot[carried][0] - 38.0f * (floor_spot[carried][0] > walk_x ? 1 : -1);
+                walk_ty = floor_spot[carried][1] + 2.0f;
+                walk_face = walk_tx > walk_x ? 1 : -1; walk_v = 0;
                 cat_state = CS_TO_CARD;
             }
             break;
-        case CS_TO_CARD: case CS_EXIT: case CS_RETURN: {
-            Rect a = walk_rect(), b;
-            float sp = 70.0f * (float)dt;
-            if (fabsf(walk_target - walk_x) <= sp) walk_x = walk_target;
-            else walk_x += walk_face * sp;
-            b = walk_rect(); dirty_addr(&a); dirty_addr(&b);
-            if (walk_x == walk_target) {
-                if (cat_state == CS_TO_CARD) { cat_state = CS_PICK; cat_t0 = (float)t; }
+        case CS_TO_CARD: case CS_EXIT: case CS_RETURN:
+            if (fabsf(walk_dx) > 0.2f) walk_face = walk_dx > 0 ? 1 : -1;
+            if (walk_step(dt)) {
+                if (cat_state == CS_TO_CARD) { cat_state = CS_PICK; cat_t0 = (float)t; walk_face = floor_spot[carried][0] > walk_x ? 1 : -1; }
                 else if (cat_state == CS_EXIT) { cat_state = CS_AWAY; cat_t0 = (float)t; }
-                else { cat_state = CS_LIEDOWN; cat_t0 = (float)t; dirty_addr(&b); }
+                else { cat_state = CS_CIRCLE; cat_t0 = (float)t; walk_dist = 0; }
             }
-            break; }
+            break;
         case CS_PICK:
-            if (t - cat_t0 > 0.7) {
+            if (t - cat_t0 > 0.6) {
                 Rect r = wall_rect(carried);
+                carried_img = slot_img[carried];
                 wall_state[carried] = W_CARRIED; dirty_addr(&r);
                 audio_sfx(SFX_CLICK);
-                walk_target = SCR_W + 90; walk_face = 1; cat_state = CS_EXIT;
+                walk_tx = SCR_W + 110; walk_ty = spot_y() + 6; walk_face = 1; walk_v = 0; cat_state = CS_EXIT;
             }
             break;
         case CS_AWAY:
-            if (t - cat_t0 > 3.0) { cat_state = CS_RETURN; walk_face = -1; walk_target = cat_box.x + cat_box.w / 2.0f; }
+            if (t - cat_t0 > 2.8) {
+                cat_state = CS_RETURN; walk_face = -1; walk_v = 0;
+                walk_x = SCR_W + 110; walk_y = spot_y() + 6;
+                walk_tx = spot_x() + 34; walk_ty = spot_y();
+            }
             break;
+        case CS_CIRCLE: {
+            /* one lap round her spot before settling, ending facing right */
+            float u = (float)((t - cat_t0) / 2.6), a, nx, ny, R = 34, Ry = 11;
+            if (u >= 1) { cat_state = CS_LIEDOWN; cat_t0 = (float)t; walk_x = spot_x(); walk_y = spot_y(); walk_dx = 1; walk_dy = 0; walk_face = 1; break; }
+            a = u * 6.2832f;
+            nx = spot_x() + R * cosf(a); ny = spot_y() + Ry * sinf(a);
+            walk_dx = nx - walk_x; walk_dy = ny - walk_y;
+            { float l = sqrtf(walk_dx * walk_dx + walk_dy * walk_dy) + 1e-3f; walk_dist += l; walk_dx /= l; walk_dy /= l; }
+            walk_x = nx; walk_y = ny;
+            if (fabsf(walk_dx) > 0.2f) walk_face = walk_dx > 0 ? 1 : -1;
+            break; }
         case CS_LIEDOWN:
-            if (t - cat_t0 > 0.5) {
+            if (t - cat_t0 > (ncl ? ncl * 0.3 : 0.5)) {
                 Rect r = walk_rect();
                 guarded = carried; carried = -1;
+                if (stash_img >= 0) { slot_img[guarded] = stash_img; stash_img = carried_img; }
                 wall_state[guarded] = W_FLOOR; wall_pose(guarded, t);
                 cat_state = CS_GUARD; eyes_mode = 1;
                 dirty_addr(&r); cat_dirty(); r = wall_rect(guarded); dirty_addr(&r);
@@ -415,6 +490,7 @@ void props_update(double t, double dt)
         }
     }
     if (t - hearts_t < 2.6) { Rect r = cat_box; r.y -= 60; r.h = 70; dirty_addr(&r); }
+    if (star_mode && star_idx >= 0) { Rect r = orn_r[star_idx]; r.x -= 4; r.y -= 4; r.w += 8; r.h += 8; dirty_addr(&r); }
 }
 
 /* ================================================================ draw ==== */
@@ -424,9 +500,17 @@ void props_draw(const Rect *clip, int layer)
     int i;
     gfx_clip(clip);
     if (layer == 0) {
-        for (i = 0; i < NWALL; i++)
-            if (wall_state[i] != W_WALL) gfx_blit_opaque(wall_bg[i], wall_bg[i]->x, wall_bg[i]->y);
-        for (i = 0; i < NORN; i++) orn_draw(i, now);
+        for (i = 0; i < NWALL; i++) {
+            if (wall_state[i] != W_WALL || slot_img[i] != i || repl[i]) gfx_blit_opaque(wall_bg[i], wall_bg[i]->x, wall_bg[i]->y);
+            if (wall_state[i] == W_WALL && (slot_img[i] != i || repl[i]))
+                gfx_blit_xform(SPR(i), (int)wx_[i], (int)wy_[i], 0, 1, 1);
+        }
+        for (i = 0; i < NORN; i++) if (i != star_idx || !star_mode) orn_draw(i, now);
+        if (star_mode && star_idx >= 0) {
+            const Asset *a = orn_spr[star_idx];
+            gfx_blit_opaque(orn_bg[star_idx], orn_bg[star_idx]->x, orn_bg[star_idx]->y);
+            gfx_blit_remap(a, a->x, a->y, tint[(int)(now / 0.07) % 6]);
+        }
         /* snack present */
         if (present_open && present_art) {
             gfx_blit(present_art, present_art->x, present_art->y);
@@ -444,7 +528,7 @@ void props_draw(const Rect *clip, int layer)
         for (i = 0; i < NWALL; i++)
             if (wall_state[i] == W_FLOOR) {
                 Rect r = wall_rect(i);
-                if (rect_overlap(clip, &r)) gfx_blit_xform(wall_spr[i], (int)wx_[i], (int)wy_[i], wa_[i], 1, wsy_[i]);
+                if (rect_overlap(clip, &r)) gfx_blit_xform(SPR(i), (int)wx_[i], (int)wy_[i], wa_[i], 1, wsy_[i]);
             }
         /* the cat in her spot */
         {
@@ -465,17 +549,25 @@ void props_draw(const Rect *clip, int layer)
         if (cat_state == CS_GUARD && guarded >= 0) {
             Rect r = wall_rect(guarded);
             if (rect_overlap(clip, &r)) {
-                gfx_blit_xform(wall_spr[guarded], (int)wx_[guarded], (int)wy_[guarded], wa_[guarded], 1, wsy_[guarded]);
+                gfx_blit_xform(SPR(guarded), (int)wx_[guarded], (int)wy_[guarded], wa_[guarded], 1, wsy_[guarded]);
                 draw_paw(cat_paw.x + 12, cat_paw.y + 6);
             }
         }
     } else {
         for (i = 0; i < NWALL; i++)
-            if (wall_state[i] == W_FALL || wall_state[i] == W_BACK) gfx_blit_xform(wall_spr[i], (int)wx_[i], (int)wy_[i], wa_[i], 1, wsy_[i]);
-        if (cat_state >= CS_STAND && cat_state <= CS_RETURN && cat_state != CS_AWAY) {
-            float ph = cat_state == CS_STAND || cat_state == CS_PICK ? 0 : (float)(walk_x * 0.25f);
-            draw_walk_cat((int)walk_x, cat_box.y + cat_box.h - 2, walk_face, ph,
-                          (cat_state == CS_EXIT || cat_state == CS_RETURN) ? carried : -1);
+            if (wall_state[i] == W_FALL || wall_state[i] == W_BACK) gfx_blit_xform(SPR(i), (int)wx_[i], (int)wy_[i], wa_[i], 1, wsy_[i]);
+        if (cat_state == CS_RISE || cat_state == CS_LIEDOWN) {
+            const Asset **set = cat_state == CS_RISE ? cr_art : cl_art;
+            int n = cat_state == CS_RISE ? ncr : ncl;
+            float per = cat_state == CS_RISE ? 0.28f : 0.3f;
+            if (n) {
+                int k = (int)((now - cat_t0) / per); if (k >= n) k = n - 1;
+                gfx_blit_xform(set[k], (int)spot_x(), (int)spot_y(), 0, 1, 1);
+            } else draw_walk_cat((int)walk_x, (int)walk_y, 1, 0, -1);
+        } else if (cat_state >= CS_TO_CARD && cat_state <= CS_CIRCLE && cat_state != CS_AWAY) {
+            float ph = cat_state == CS_PICK ? 0 : 1;
+            int carry = (cat_state == CS_EXIT) ? carried_img : (cat_state == CS_RETURN || cat_state == CS_CIRCLE) ? (stash_img >= 0 ? stash_img : carried_img) : -1;
+            draw_walk_cat((int)walk_x, (int)walk_y, walk_face, ph, carry);
         }
         if (now - hearts_t < 2.6) {
             int k;
@@ -498,7 +590,7 @@ int props_click(int x, int y)
     /* items on the floor go back up */
     for (i = 0; i < NWALL; i++)
         if (wall_state[i] == W_FLOOR) {
-            const Asset *a = wall_spr[i];
+            const Asset *a = SPR(i);
             Rect r; r.w = a->w; r.h = a->h / 2 + 6; r.x = (int)wx_[i] - r.w / 2; r.y = (int)wy_[i] - r.h / 2;
             if (rect_hit(&r, x, y)) {
                 wall_state[i] = W_BACK; wall_t[i] = (float)now; audio_sfx(SFX_WHOOSH);
@@ -516,7 +608,7 @@ int props_click(int x, int y)
                 if (cat_state != CS_SLEEP && cat_state != CS_GUARD) return 1;
                 wall_state[i] = W_FALL; wall_t[i] = (float)now; content = 0;
                 audio_sfx(i == 6 ? SFX_RATTLE : SFX_WHOOSH);
-                room_toast(r, wall_msgs[i]);
+                room_toast(r, photo_msgs[i] && slot_img[i] == i ? photo_msgs[i] : img_msgs[slot_img[i]]);
                 dirty_add(wall_bg[i]->x, wall_bg[i]->y, wall_bg[i]->w, wall_bg[i]->h);
                 return 1;
             }
@@ -526,7 +618,17 @@ int props_click(int x, int y)
             if (orn_t[i] > -50) return 1;
             orn_t[i] = (float)now;
             audio_sfx(orn_def[i].sfx);
-            if (!strcmp(orn_def[i].name, "star1")) room_star_burst();
+            if (i == star_idx) {
+                static const int seq[4] = {1, 0, 2, 0};     /* A, B, C, B */
+                orn_t[i] = -100;
+                star_step = (star_step + 1) % 4;
+                star_mode = seq[star_step];
+                room_star_mode(star_mode);
+                music_set_tempo(star_mode == 2 ? 150 : 0);
+                room_toast(orn_r[i], star_mode == 0 ? "Star off." : star_mode == 1 ? "Star power: lights!" : "Star power: lights and music!");
+                { Rect rr = orn_r[i]; rr.x -= 4; rr.y -= 4; rr.w += 8; rr.h += 8; dirty_addr(&rr); }
+                return 1;
+            }
             if (orn_def[i].fx == FX_GLOW || orn_def[i].fx == FX_SPIN) room_sparkle(orn_r[i]);
             return 1;
         }
@@ -557,7 +659,7 @@ int props_hover(int x, int y)
     for (i = 0; i < NORN; i++) if (rect_hit(&orn_r[i], x, y)) return 1;
     for (i = 0; i < NWALL; i++)
         if (wall_state[i] == W_FLOOR) {
-            const Asset *a = wall_spr[i];
+            const Asset *a = SPR(i);
             Rect r; r.w = a->w; r.h = a->h / 2 + 6; r.x = (int)wx_[i] - r.w / 2; r.y = (int)wy_[i] - r.h / 2;
             if (rect_hit(&r, x, y)) return 1;
         }

@@ -1,0 +1,150 @@
+"""Package XMAS 2026 for distribution.
+
+  dist/XMAS2026.IMG   1.44 MB FAT12 floppy image (native DOS / real hardware / emulators)
+  docs/xmas.jsdos     js-dos bundle used by the GitHub Pages web version (docs/index.html)
+  docs/XMAS2026.IMG   copy of the floppy image for download from the page
+"""
+import os, sys, struct, zipfile, shutil, time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DIST = os.path.join(ROOT, 'dist')
+DOCS = os.path.join(ROOT, 'docs')
+
+README = b"""XMAS 2026 - an interactive Merry Christmas for DOS
+=================================================
+
+Requirements: 386+ (Pentium recommended), VESA SVGA with mode 103h for the
+full 800x600 picture (VGA/EGA/CGA/text modes also available), a mouse driver
+(or use arrow keys), Sound Blaster 16 / Pro / 2.0 for sound.
+
+Run XMAS.BAT (or XMAS.EXE). The first run shows the setup screen; your
+choices are saved to XMAS.CFG. Run XMAS /SETUP to change them later, or press
+Esc in the demo for the menu.
+
+If you start from the floppy, the program writes XMAS.CFG and screenshots to
+the disk, so leave it write-enabled (or copy the files to your hard disk).
+
+(C) 2026 - made with love, DJGPP and CWSDPMI.
+"""
+
+BAT = b"@ECHO OFF\r\nXMAS.EXE %1 %2\r\n"
+
+
+def fat12_image(files, label=b'XMAS 2026  '):
+    """Build a 1.44 MB FAT12 floppy image containing files (name -> bytes)."""
+    bps, spc, res, nfat, nroot, total, media, spf, spt, heads = 512, 1, 1, 2, 224, 2880, 0xF0, 9, 18, 2
+    img = bytearray(total * bps)
+    boot = bytearray(512)
+    boot[0:3] = b'\xEB\x3C\x90'
+    boot[3:11] = b'XMAS2026'
+    struct.pack_into('<HBHBHHBHHHIIBBBI11s8s', boot, 11, bps, spc, res, nfat, nroot, total, media, spf, spt, heads,
+                     0, 0, 0, 0, 0x29, 0x20261225, label, b'FAT12   ')
+    # tiny boot code: print a message and wait for a key, then reboot
+    msg = b'XMAS 2026 is not a boot disk. Boot DOS, then run XMAS.BAT from this disk.\r\nPress a key...\r\n\0'
+    code = bytes([0xFA, 0x31, 0xC0, 0x8E, 0xD8, 0x8E, 0xD0, 0xBC, 0x00, 0x7C, 0xFB,   # cli; xor ax,ax; ds=ss=0; sp=7C00; sti
+                  0xBE, 0x00, 0x00,                                               # mov si, msg (patched)
+                  0xAC, 0x08, 0xC0, 0x74, 0x06, 0xB4, 0x0E, 0xCD, 0x10, 0xEB, 0xF5,  # print loop
+                  0x31, 0xC0, 0xCD, 0x16, 0xCD, 0x19])                            # wait key; int 19h
+    start = 0x3E
+    boot[start:start + len(code)] = code
+    msg_off = start + len(code)
+    boot[msg_off:msg_off + len(msg)] = msg
+    struct.pack_into('<H', boot, start + 12, 0x7C00 + msg_off)
+    boot[510:512] = b'\x55\xAA'
+    img[0:512] = boot
+
+    fat = bytearray(spf * bps)
+    def set_fat(n, v):
+        o = n * 3 // 2
+        if n & 1:
+            fat[o] = (fat[o] & 0x0F) | ((v << 4) & 0xF0); fat[o + 1] = (v >> 4) & 0xFF
+        else:
+            fat[o] = v & 0xFF; fat[o + 1] = (fat[o + 1] & 0xF0) | ((v >> 8) & 0x0F)
+    set_fat(0, 0xF00 | media); set_fat(1, 0xFFF)
+    root = bytearray(nroot * 32)
+    data0 = res + nfat * spf + nroot * 32 // bps
+    clusters = total - data0
+    nextc = 2
+    t = time.localtime()
+    dtime = (t.tm_hour << 11) | (t.tm_min << 5) | (t.tm_sec // 2)
+    ddate = ((t.tm_year - 1980) << 9) | (t.tm_mon << 5) | t.tm_mday
+    entries = [(label, 0x08, 0, 0)]
+    for name, data in files:
+        n = (len(data) + bps - 1) // bps
+        if nextc - 2 + n > clusters:
+            raise SystemExit('floppy full: %s does not fit (%d bytes free)' % (name, (clusters - (nextc - 2)) * bps))
+        first = nextc if n else 0
+        for k in range(n):
+            set_fat(nextc + k, nextc + k + 1 if k < n - 1 else 0xFFF)
+            o = (data0 + nextc + k - 2) * bps
+            img[o:o + bps] = data[k * bps:(k + 1) * bps].ljust(bps, b'\0')
+        nextc += n
+        base, ext = (name.split('.') + [''])[:2]
+        entries.append((base.upper().ljust(8).encode() + ext.upper().ljust(3).encode(), 0x20, first, len(data)))
+    for i, (nm, attr, first, size) in enumerate(entries):
+        struct.pack_into('<11sB10xHHHI', root, i * 32, nm, attr, dtime, ddate, first, size)
+    for f in range(nfat):
+        o = (res + f * spf) * bps
+        img[o:o + len(fat)] = fat
+    o = (res + nfat * spf) * bps
+    img[o:o + len(root)] = root
+    free = (clusters - (nextc - 2)) * bps
+    return bytes(img), free
+
+
+def main():
+    exe = open(os.path.join(DIST, 'XMAS.EXE'), 'rb').read()
+    dat = open(os.path.join(DIST, 'XMAS.DAT'), 'rb').read()
+    files = [('XMAS.EXE', exe), ('XMAS.DAT', dat), ('XMAS.BAT', BAT), ('README.TXT', README.replace(b'\n', b'\r\n'))]
+    ctm = os.path.join(DIST, 'CTMOUSE.EXE')
+    if os.path.exists(ctm):
+        files.append(('CTMOUSE.EXE', open(ctm, 'rb').read()))
+    img, free = fat12_image(files)
+    open(os.path.join(DIST, 'XMAS2026.IMG'), 'wb').write(img)
+    print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk)' % free)
+
+    # js-dos bundle for the browser: preset config so it goes straight in (SVGA + SB16)
+    cfg = b"graphics=4\r\nsound=1\r\nport=220\r\nirq=7\r\ndma=1\r\nhdma=5\r\nmouse=0\r\n"
+    conf = b"""[sdl]
+autolock=true
+
+[dosbox]
+machine=svga_s3
+memsize=32
+
+[cpu]
+core=auto
+cputype=pentium
+cycles=max
+
+[render]
+aspect=false
+
+[sblaster]
+sbtype=sb16
+sbbase=220
+irq=7
+dma=1
+hdma=5
+
+[autoexec]
+@echo off
+mount c .
+c:
+set BLASTER=A220 I7 D1 H5 T6
+XMAS.EXE
+"""
+    os.makedirs(DOCS, exist_ok=True)
+    bundle = os.path.join(DOCS, 'xmas.jsdos')
+    with zipfile.ZipFile(bundle, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('.jsdos/dosbox.conf', conf)
+        z.writestr('XMAS.EXE', exe)
+        z.writestr('XMAS.DAT', dat)
+        z.writestr('XMAS.CFG', cfg)
+    shutil.copy(os.path.join(DIST, 'XMAS2026.IMG'), os.path.join(DOCS, 'XMAS2026.IMG'))
+    open(os.path.join(DOCS, '.nojekyll'), 'w').close()
+    print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))
+
+
+if __name__ == '__main__':
+    main()

@@ -210,8 +210,9 @@ int main(int argc, char **argv)
 
         while (kbhit()) {
             int k = getkey();
-            if (menu_is_open()) { menu_key(k); continue; }
+            if (menu_is_open()) { menu_key(k == K_F10 || k == K_F1 ? K_Escape : k); continue; }
             if (games_is_open()) { games_key(k == K_Escape ? 27 : (k == K_Return || k == 13) ? 13 : k); continue; }
+            if (k == K_F10 || k == K_F1) { menu_open(); continue; }
             if (k == K_Escape) {
                 if (rack_is_open()) rack_close();
                 else if (deck_is_open()) deck_close();

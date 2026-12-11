@@ -72,6 +72,7 @@ void gfx_text_shadow(int x, int y, const char *s, int c);
 void gfx_text8(int x, int y, const char *s, int c);
 void gfx_blit_xform(const Asset *a, int dx, int dy, float ang, float sx, float sy);
 void gfx_blit_burst(const Asset *a, int x, int y, float k);
+void gfx_blit_remap(const Asset *a, int x, int y, const unsigned char *map);
 int  pal_nearest(int r, int g, int b);
 int  gfx_text_w(const char *s);
 void gfx_load_font(void);
@@ -137,6 +138,8 @@ void music_load_side(int tape, int side);
 int  music_ended(void);
 const char *music_song_title(void);
 int  music_track(void);
+void music_set_tempo(int bpm);
+double music_tempo_ratio(void);
 void music_play(int on);
 void music_seek(double seconds);
 double music_pos(void);
@@ -196,6 +199,7 @@ void deck_insert(int tape);
 int  room_nes_on(void);
 void room_sparkle(Rect r);
 void room_star_burst(void);
+void room_star_mode(int on);
 void room_pet(void);
 
 /* ---- animated props: cat, wall cards, ornaments, snack present ---- */

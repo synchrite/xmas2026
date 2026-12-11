@@ -841,29 +841,76 @@ def main():
         assets.append(Asset(name, quantize(im.convert('RGB'), pal_img, al), x, y, px=px, py=py))
     cbx, cby, cbw, cbh = [h_[1] for h_ in hot if h_[0] == 'cat_box'][0]
     if os.path.isdir(room_dir):
-        walk = sorted(f for f in os.listdir(room_dir) if f.startswith('cat_walk_') and f.endswith('.png'))
-        carry = sorted(f for f in os.listdir(room_dir) if f.startswith('cat_carry_') and f.endswith('.png'))
-        for tag, files in (('cw', walk), ('cc', carry)):
-            ims = [load_rgba(os.path.join(room_dir, f)) for f in files]
+        # fur statistics of the sleeping cat: every painted frame is colour-matched to her
+        fur_px = reg_l[m_reg]
+        fur_mean, fur_std = fur_px.mean(0), fur_px.std(0) + 1
+        def frame_set(prefix):
+            files = sorted((f for f in os.listdir(room_dir) if f.startswith(prefix) and f[len(prefix):-4].isdigit()),
+                           key=lambda f: int(f[len(prefix):-4]))
+            return [Image.open(os.path.join(room_dir, f)).convert('RGBA') for f in files]
+        def match_colours(ims):
+            arrs = [np.asarray(i).astype(np.float32) for i in ims]
+            px = np.concatenate([a_[a_[..., 3] > 128][:, :3] for a_ in arrs])
+            if len(px) < 50: return ims
+            m_, s_ = px.mean(0), px.std(0) + 1
+            out = []
+            for a_ in arrs:
+                rgbp = (a_[..., :3] - m_) / s_ * fur_std + fur_mean
+                a_[..., :3] = np.clip(rgbp * 0.7 + a_[..., :3] * 0.3, 0, 255)
+                out.append(Image.fromarray(a_.astype(np.uint8), 'RGBA'))
+            return out
+        for tag, prefix in (('cw', 'cat_walk_'), ('cc', 'cat_carry_'), ('cr', 'cat_rise_'), ('cl', 'cat_liedown_'),
+                            ('cf', 'cat_walkfront_'), ('cb', 'cat_walkback_')):
+            ims = frame_set(prefix)
             if not ims: continue
-            hmax = max(i.size[1] for i in ims)
-            sc = (cbh * 1.45) / hmax                      # a standing cat is a bit taller than the curl
+            ims = match_colours(ims)
+            bb = None
+            for im in ims:      # one crop for the whole set so frames never jump
+                b_ = im.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox()
+                if b_: bb = b_ if bb is None else (min(bb[0], b_[0]), min(bb[1], b_[1]), max(bb[2], b_[2]), max(bb[3], b_[3]))
             for k, im in enumerate(ims):
-                im = im.resize((max(1, int(im.size[0] * sc)), max(1, int(im.size[1] * sc))), Image.LANCZOS)
+                im = im.crop(bb)
+                im = im.resize((max(1, int(im.size[0] * SCALE)), max(1, int(im.size[1] * SCALE))), Image.LANCZOS)
                 add_rgba('%s_%d' % (tag, k), im, px=im.size[0] // 2, py=im.size[1] - 1)
-            print('room art:', tag, len(ims), 'frames')
+            print('room art:', prefix, len(ims), 'frames')
         for fn, nm in (('cat_stand.png', 'cat_standp'), ('cat_eyesopen.png', 'cat_eyes'), ('cat_headturn.png', 'cat_head')):
             fp = os.path.join(room_dir, fn)
             if not os.path.exists(fp): continue
-            im = load_rgba(fp)
+            im = match_colours([load_rgba(fp)])[0]
             if nm == 'cat_standp':
-                sc = (cbh * 1.45) / im.size[1]
-                im = im.resize((int(im.size[0] * sc), int(im.size[1] * sc)), Image.LANCZOS)
+                im = im.resize((int(im.size[0] * SCALE), int(im.size[1] * SCALE)), Image.LANCZOS)
                 add_rgba(nm, im, px=im.size[0] // 2, py=im.size[1] - 1)
             else:   # curled poses: same footprint as the sleeping cat
                 im = im.resize((cbw, int(im.size[1] * cbw / im.size[0])), Image.LANCZOS)
                 add_rgba(nm, im, cbx, cby + cbh - im.size[1])
             print('room art:', fn)
+        # photos: fitted onto garland cards (tilt from the card's own shape), plus the kitten photo
+        def card_fit(k, photo):
+            a_ = next(x for x in assets if x.name == 'w_' + k)
+            m = a_.img != 0
+            ys_, xs_ = np.nonzero(m)
+            cy_, cx_ = ys_.mean(), xs_.mean()
+            cov = np.cov(np.vstack([xs_ - cx_, ys_ - cy_]))
+            ang = 0.5 * math.atan2(2 * cov[0, 1], cov[0, 0] - cov[1, 1])
+            if abs(ang) > math.pi / 4: ang -= math.copysign(math.pi / 2, ang)
+            ca_, sa_ = math.cos(ang), math.sin(ang)
+            u = (xs_ - cx_) * ca_ + (ys_ - cy_) * sa_; v = -(xs_ - cx_) * sa_ + (ys_ - cy_) * ca_
+            w_, h_ = int(u.max() - u.min()) + 1, int(v.max() - v.min()) + 1
+            ph = photo.resize((max(2, w_), max(2, h_)), Image.LANCZOS).rotate(-math.degrees(ang), expand=True, resample=Image.BICUBIC)
+            canvas = Image.new('RGBA', (a_.img.shape[1], a_.img.shape[0]), (0, 0, 0, 0))
+            canvas.paste(ph, (int(cx_ - ph.size[0] / 2), int(cy_ - ph.size[1] / 2)), ph)
+            al = np.asarray(canvas.split()[-1]).copy()
+            a_.img = quantize(canvas.convert('RGB'), pal_img, al)
+            hot.append(('repl_' + k, (0, 0, 1, 1)))
+            print('photo on', k)
+        for fn, k in (('photo_santa.png', 'card2'), ('photo_mrsclaus.png', 'card1'), ('photo_elf.png', 'card4')):
+            fp = os.path.join(room_dir, fn)
+            if os.path.exists(fp): card_fit(k, Image.open(fp).convert('RGBA'))
+        fp = os.path.join(room_dir, 'photo_kitten.png')
+        if os.path.exists(fp):
+            im = Image.open(fp).convert('RGBA').resize((40, 50), Image.LANCZOS)
+            add_rgba('w_kitten', im, px=20, py=25)
+            print('room art: photo_kitten.png')
         gx, gy, gw, gh = sbox(ROOM_HOT['gift0'])
         for fn, nm in (('present_open.png', 'present_open'), ('snackbag.png', 'snackbag')):
             fp = os.path.join(room_dir, fn)

@@ -124,6 +124,17 @@ void gfx_blit_burst(const Asset *a, int x, int y, float k)
         }
 }
 
+void gfx_blit_remap(const Asset *a, int x, int y, const unsigned char *map)
+{
+    int w = a->w, h = a->h, sx, sy, row, col;
+    if (!cliprect(&x, &y, &w, &h, &sx, &sy)) return;
+    for (row = 0; row < h; row++) {
+        unsigned char *d = back + (y + row) * SCR_W + x;
+        const unsigned char *s = a->pix + (sy + row) * a->w + sx;
+        for (col = 0; col < w; col++) if (s[col]) d[col] = map[s[col]];
+    }
+}
+
 void gfx_fill(int x, int y, int w, int h, int c)
 {
     int sx, sy, row;
