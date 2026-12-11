@@ -117,7 +117,8 @@ double now_seconds(void);
 /* ---- audio ---- */
 int  sb_init(void);
 void sb_shutdown(void);
-void sb_update(void);                   /* call often: mixes finished halves */
+void sb_update(void);
+void sb_prefill(void);                   /* call often: mixes finished halves */
 int  sb_present(void);
 
 typedef struct {

@@ -512,6 +512,12 @@ static void tv_draw(double t, const Rect *clip)
         }
     }
     (void)ti;
+    {   /* text on the screen must stay on the screen, whatever is being redrawn around it */
+        Rect tc;
+        tc.x = r_screen.x + x0; tc.y = r_screen.y + y0; tc.w = x1 - x0; tc.h = y1 - y0;
+        if (tc.w <= 0 || tc.h <= 0) return;
+        gfx_clip(&tc);
+    }
     if (ch == CH_PLASMA) {
         gfx_text(r_screen.x + textx + 1, r_screen.y + H / 2 - 7, scroll_msg, PAL_TV0 + 0);
         gfx_text(r_screen.x + textx, r_screen.y + H / 2 - 8, scroll_msg, PAL_TV0 + 15);
@@ -520,6 +526,7 @@ static void tv_draw(double t, const Rect *clip)
     } else if (ch == CH_GAME && nes_on && !games_has_frame()) {
         gfx_text(r_screen.x + 6, r_screen.y + 4, "PUSH START", PAL_TV0 + 3);
     }
+    gfx_clip(clip);
 }
 
 /* -------------------------------------------------- sparkles & misc ---- */

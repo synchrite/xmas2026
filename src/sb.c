@@ -11,7 +11,14 @@
 #include "xmas.h"
 
 #define RATE 22050
-#define FRAMES 2048                 /* frames per half buffer (~93 ms): rides over speech synthesis */
+/* The DMA buffer is a ring of small blocks.  Normally the mixer stays only a few
+ * blocks ahead of the card (low latency); before something that stalls the main
+ * loop (speech synthesis) sb_prefill() mixes the whole ring ahead, about half a
+ * second, so the sound carries on instead of stuttering. */
+#define FRAMES 512                  /* frames per block (~23 ms) */
+#define MAXBLOCKS 24
+#define LEAD 4                      /* blocks kept mixed ahead in normal running */
+static int nblocks = MAXBLOCKS;
 
 static int sb_base = 0x220, sb_irq = 7, sb_dma8 = 1, sb_dma16 = 5;
 static int bits16 = 0, stereo = 1, ok = 0, dspver = 0;
@@ -78,7 +85,7 @@ static void parse_blaster(void)
 
 static void program_dma(void)
 {
-    unsigned long len = half_bytes * 2;
+    unsigned long len = (unsigned long)half_bytes * nblocks;
     if (bits16) {
         int ch = sb_dma16 & 3;
         static const int page16[4] = {0x8F, 0x8B, 0x89, 0x8A};
@@ -110,7 +117,7 @@ static void program_dma(void)
 static void fill_half(int half)
 {
     int i;
-    unsigned char *dst = dma_buf + half * half_bytes;
+    unsigned char *dst = dma_buf + half * half_bytes;      /* one block of the ring */
     audio_mix(mixbuf, FRAMES);
     if (bits16) {
         if (stereo) memcpy(dst, mixbuf, FRAMES * 4);
@@ -142,9 +149,12 @@ int sb_init(void)
 
     half_bytes = FRAMES * (stereo ? 2 : 1) * (bits16 ? 2 : 1);
     /* DOS memory for the DMA ring; must not cross a 64K (8-bit) / 128K (16-bit) page */
-    need = half_bytes * 2;
-    seg = __dpmi_allocate_dos_memory((need * 2 + 15) / 16, &dos_sel);
-    if (seg < 0) return 0;
+    for (nblocks = MAXBLOCKS; ; nblocks /= 2) {       /* a shorter ring if conventional memory is tight */
+        need = half_bytes * nblocks;
+        seg = __dpmi_allocate_dos_memory((need * 2 + 15) / 16, &dos_sel);
+        if (seg >= 0) break;
+        if (nblocks <= LEAD + 2) return 0;
+    }
     dma_phys = (unsigned long)seg * 16;
     {
         unsigned long pagesz = bits16 ? 0x20000 : 0x10000;
@@ -153,7 +163,7 @@ int sb_init(void)
     }
     dma_buf = (unsigned char *)(dma_phys + __djgpp_conventional_base);
 
-    for (i = 0; i < 2; i++) fill_half(i);
+    for (i = 0; i < LEAD; i++) fill_half(i);
 
     /* interrupt */
     irq_num = sb_irq;
@@ -192,22 +202,32 @@ int sb_init(void)
         dsp_write(0x48); dsp_write((bytes - 1) & 0xFF); dsp_write(((bytes - 1) >> 8) & 0xFF);
         dsp_write(dspver >= 0x201 ? 0x90 : 0x1C); /* high-speed or normal auto-init 8-bit */
     }
-    mixed = 0;
+    mixed = LEAD;
     irq_count = 0;
     ok = 1;
     return 1;
 }
 
+static unsigned long sb_lead = LEAD;
 void sb_update(void)
 {
     unsigned long done;
     if (!ok) return;
-    done = irq_count;
-    if (done > mixed + 1) mixed = done - 1;      /* fell behind: skip ahead */
-    while (mixed < done) {
-        fill_half((int)(mixed & 1));
+    done = irq_count;                            /* blocks the card has finished */
+    if (mixed <= done) mixed = done + 1;         /* fell behind: skip ahead of the block now playing */
+    while (mixed < done + sb_lead && mixed - done < (unsigned long)nblocks - 1) {
+        fill_half((int)(mixed % nblocks));
         mixed++;
     }
+    sb_lead = LEAD;
+}
+
+/* call before blocking the main loop for a while: fills the whole ring ahead */
+void sb_prefill(void)
+{
+    if (!ok) return;
+    sb_lead = nblocks - 1;
+    sb_update();
 }
 
 void sb_shutdown(void)

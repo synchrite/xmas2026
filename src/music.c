@@ -1072,6 +1072,7 @@ void music_talk_service(void)
         short *pcm;
         talk_now = talk_sent[talk_cur][talk_idx];
         talk_now_aside = talk_aside[talk_cur][talk_idx];
+        sb_prefill();              /* synthesis blocks for a moment: keep the sound going meanwhile */
         pcm = talker_say(talk_sent[talk_cur][talk_idx++], rate_hz, &len);
         talk_now_len = len;
         talk_buf ^= 1;
