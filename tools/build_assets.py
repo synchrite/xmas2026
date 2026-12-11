@@ -85,12 +85,17 @@ def build_room():
     lb = blur_norm(lit, w, rad)
     eb = blur_norm(empty, w, rad)
     ratio = np.clip((lb + 4) / (eb + 4), 0.4, 3.5)
-    out = np.clip(empty * ratio, 0, 255)
-    # window keeps the clear cool night sky; TV screen, rack and stereo come from the lit render
-    for box, f, srcimg in (((104, 58, 410, 378), 2, empty), ((170, 530, 410, 752), 2, lit),
-                           (RACK_SRC_BOX, 3, lit), (DECKTV_SRC_BOX, 3, lit)):
-        m = feather_mask(lit.shape, box, f)
-        out = out * (1 - m) + srcimg * m
+    relit = np.clip(empty * ratio, 0, 255)
+    # The fire-lit render is the base: it is much cleaner than the relit empty room.
+    # The relit empty room is used only under the cat (seen when she gets up).
+    out = lit.copy()
+    cm2 = Image.new('L', (w_, h_), 0)
+    ImageDraw.Draw(cm2).polygon(CAT_POLY, fill=255)
+    cmask = np.asarray(cm2.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(3))).astype(np.float32)[..., None] / 255
+    out = out * (1 - cmask) + relit * cmask
+    # window keeps the clear cool night sky (snow is coded)
+    m = feather_mask(lit.shape, (104, 58, 410, 378), 2)
+    out = out * (1 - m) + empty * m
     # firebox: empty interior with a little warm cast so it reads as lit by the coded flames
     m = feather_mask(lit.shape, (642, 528, 928, 742), 3)
     out = out * (1 - m) + np.clip(empty * np.array([1.25, 1.0, 0.85], np.float32), 0, 255) * m

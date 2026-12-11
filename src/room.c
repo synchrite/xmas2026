@@ -678,7 +678,7 @@ void room_palette(unsigned char *pal, double t)
          * pulse plus a faint TV / tree tint. Per-colour lighting made scattered
          * dithered dots flicker on every image, so it is not used. */
         int steady = deck_is_open() || rack_is_open() || games_is_open() || menu_is_open();
-        float m = steady ? 1.0f : 1.0f + 0.05f * (fl - 0.6f);
+        float m = steady ? 1.05f : 1.05f + 0.05f * (fl - 0.6f);     /* matches the old lighting's average brightness */
         float warm = steady ? 0 : 0.03f * (fl - 0.5f);
         float tr = steady ? 0 : (tv_level * tv_col[0] + tree_col[0]) * 0.012f;
         float tg = steady ? 0 : (tv_level * tv_col[1] + tree_col[1]) * 0.012f;

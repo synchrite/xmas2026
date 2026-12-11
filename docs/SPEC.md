@@ -36,8 +36,8 @@ Running record of what the program must do, collected from the project brief
   steady while a close-up is open; per-colour lighting made dithered dots flicker. **done**
 - No sparkle: multi-frame sprites (the cat's breathing) are quantized once and
   animated in index space, so dithering never changes between frames. **done**
-- Base image is the empty room render, relit to match the firelit render; cat, rack
-  and stereo are layered on top. **done**
+- Base image is the fire-lit room render (it looks clearly better than the relit
+  empty room, which is now only used under the cat for when she gets up). **done**
 - Fireplace: static logs and embers, procedural flames (slowed down). **done**
 - Snow only inside the window panes; click window for heavier snow. **done**
 - Tree lights cycle by palette; click tree for light modes. **done**
