@@ -19,6 +19,7 @@ Palette layout (must match src/pal.h):
 """
 import os, sys, struct, zlib, math, lzma
 import numpy as np
+import cv2
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -386,11 +387,101 @@ def inpaint(region, mask, iters=300):
         out[m] = avg[m]
     return out
 
+PAL_WHITE_IDX = 5
+
+# ---------------------------------------------------------------- room window
+# Opening (both casement sashes) in screen pixels, and the edges of the painted
+# curtains where they overlap it (the window's runtime drawing never covers them).
+WIN_OPEN = (88, 30, 229, 213)
+WIN_SASH_SPLIT = 157
+CURTAIN_L = [(99, 20), (93, 40), (88, 60), (84, 70), (60, 120)]       # curtain is left of this line
+CURTAIN_R = [(204, 20), (208, 30), (210, 40), (212, 50), (215, 60), (218, 70),
+             (222, 80), (225, 90), (228, 100), (232, 110), (240, 130)]  # curtain is right of this line
+SNOWMAN_AT = (177, 204)            # screen x centre, y of the snow line under him
+
+def _edge_x(pts, y):
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if y0 <= y <= y1:
+            return x0 + (x1 - x0) * (y - y0) / max(1, y1 - y0)
+    return pts[0][0] if y < pts[0][1] else pts[-1][0]
+
+def draw_snowman(ss=6, scale=1.35):
+    """An original little snowman in moonlight, drawn at ss x and reduced."""
+    W, H = 22, 32
+    im = Image.new('RGBA', (W * ss, H * ss), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    def ball(cx, cy, r):
+        # moonlit from the upper left: bright rim, blue shadow on the lower right
+        for k in range(int(r * ss), 0, -1):
+            t = k / (r * ss)
+            ox, oy = -(1 - t) * r * ss * 0.35, -(1 - t) * r * ss * 0.35
+            c = (int(120 + 110 * (1 - t) ** 0.7), int(140 + 100 * (1 - t) ** 0.7), int(200 + 55 * (1 - t) ** 0.5), 255)
+            d.ellipse([cx * ss + ox - k, cy * ss + oy - k, cx * ss + ox + k, cy * ss + oy + k], fill=c)
+    d.ellipse([2 * ss, 28.5 * ss, 20 * ss, 31.5 * ss], fill=(40, 60, 120, 150))       # shadow on the snow
+    d.line([(4 * ss, 14 * ss), (0.5 * ss, 10 * ss)], fill=(70, 45, 35, 255), width=ss)  # stick arms
+    d.line([(1.5 * ss, 11.2 * ss), (0.5 * ss, 12.5 * ss)], fill=(70, 45, 35, 255), width=ss // 2 + 1)
+    d.line([(18 * ss, 14 * ss), (21.5 * ss, 9.5 * ss)], fill=(70, 45, 35, 255), width=ss)
+    ball(11, 24, 6.2); ball(11, 15, 4.6); ball(11, 8, 3.4)
+    for by in (13.2, 15.6, 18.0):                                                       # coal buttons
+        d.ellipse([10.3 * ss, by * ss, 11.7 * ss, (by + 1.3) * ss], fill=(20, 20, 30, 255))
+    d.ellipse([9.0 * ss, 6.9 * ss, 10.2 * ss, 8.1 * ss], fill=(20, 20, 30, 255))        # eyes
+    d.ellipse([11.8 * ss, 6.9 * ss, 13.0 * ss, 8.1 * ss], fill=(20, 20, 30, 255))
+    d.polygon([(11.2 * ss, 8.6 * ss), (15.5 * ss, 9.4 * ss), (11.2 * ss, 9.8 * ss)], fill=(210, 110, 45, 255))  # carrot
+    d.rectangle([7.2 * ss, 10.6 * ss, 14.8 * ss, 12.2 * ss], fill=(150, 30, 45, 255))  # scarf
+    d.polygon([(12.5 * ss, 11.5 * ss), (14.6 * ss, 11.5 * ss), (15.4 * ss, 16 * ss), (13.4 * ss, 16 * ss)], fill=(130, 25, 40, 255))
+    d.rectangle([7.6 * ss, 4.2 * ss, 14.4 * ss, 5.0 * ss], fill=(25, 25, 35, 255))     # hat brim
+    d.rectangle([8.8 * ss, 0.5 * ss, 13.2 * ss, 4.4 * ss], fill=(30, 30, 42, 255))     # hat
+    d.rectangle([8.8 * ss, 3.2 * ss, 13.2 * ss, 3.9 * ss], fill=(120, 30, 40, 255))   # hat band
+    return im.resize((int(W * scale), int(H * scale)), Image.LANCZOS)
+
+def build_room_window(room):
+    """Bake the snowman into the window glass and build what the opening window needs:
+    the view outside with the sash bars removed, a mask of where drawing is allowed,
+    and small sleigh frames for Santa's fly-by."""
+    a = np.asarray(room).astype(np.int32).copy()
+    r_, g_, b_ = a[..., 0], a[..., 1], a[..., 2]
+    glass = ((b_ > r_ + 12) & (b_ >= g_)) | ((r_ > 150) & (g_ > 165) & (b_ > 200) & (b_ >= r_))
+    x0, y0, x1, y1 = WIN_OPEN
+    ow, oh = x1 - x0, y1 - y0
+    # where the window may draw: the opening minus the painted curtains
+    m = np.zeros((oh, ow), np.uint8)
+    for yy in range(oh):
+        y = yy + y0
+        lx, rx = _edge_x(CURTAIN_L, y), _edge_x(CURTAIN_R, y)
+        for xx in range(ow):
+            x = xx + x0
+            m[yy, xx] = 255 if lx + 0.5 <= x < rx - 0.5 else 0
+    # outside view: the glass as painted, with the sash bars, handle and curtains filled in
+    crop = a[y0:y1, x0:x1].astype(np.uint8)
+    hole = ((~glass[y0:y1, x0:x1]) | (m == 0)).astype(np.uint8) * 255
+    hole = cv2.dilate(hole, np.ones((3, 3), np.uint8))
+    outside = cv2.inpaint(np.ascontiguousarray(crop), hole, 6, cv2.INPAINT_TELEA)
+    sm = draw_snowman()
+    sx, sy = SNOWMAN_AT[0] - sm.size[0] // 2, SNOWMAN_AT[1] - sm.size[1] + 3
+    out_im = Image.fromarray(outside); out_im.paste(sm, (sx - x0, sy - y0), sm)
+    # in the closed window the snowman is only seen through the glass
+    lay = Image.new('RGBA', room.size, (0, 0, 0, 0)); lay.paste(sm, (sx, sy), sm)
+    la = np.asarray(lay).astype(np.float32)
+    al = la[..., 3:4] / 255 * glass[..., None]
+    room = Image.fromarray(np.clip(a * (1 - al) + la[..., :3] * al, 0, 255).astype(np.uint8))
+    mask = Image.fromarray(np.dstack([np.full((oh, ow, 3), 200, np.uint8), m]), 'RGBA')
+    assets = [Asset('w_outside', out_im, x0, y0), Asset('w_mask', mask, x0, y0)]
+    # Santa's sleigh: the atlas silhouette, lifted to a moonlit blue-grey so it reads against the night sky
+    for i, f in enumerate(atlas_frames(EVE_ATLAS, 0, 0.18)):
+        fa = np.asarray(f).astype(np.float32)
+        lum = fa[..., :3].mean(2, keepdims=True) / 255
+        rgb_ = np.array([150, 160, 225], np.float32) * (0.55 + 0.9 * lum)
+        assets.append(Asset(f's_sleigh{i}', Image.fromarray(np.dstack([np.clip(rgb_, 0, 255), fa[..., 3:]]).astype(np.uint8), 'RGBA'), 0, 0))
+    hot = [('w_open', (x0, y0, ow, oh)), ('w_sashl', (x0, y0, WIN_SASH_SPLIT - x0, oh)),
+           ('w_sashr', (WIN_SASH_SPLIT, y0, x1 - WIN_SASH_SPLIT, oh))]
+    return room, assets, hot
+
 def main():
     ROOM_HOT.update(ROOM_HOT_EXTRA)
     assets = []
     hot = []
     room = build_room()
+    room, win_assets, win_hot = build_room_window(room)
+    hot += win_hot
     room_arr = np.asarray(room).astype(np.float32)
 
     # ---- deck renders, cropped and scaled to overlay size
@@ -601,6 +692,13 @@ def main():
         nb += 1
     print('tree bulbs found:', nb)
     assets.append(Asset('room', room_idx, 0, 0))
+    for wa in win_assets:          # window pieces, quantized to the shared palette
+        im = wa.img.convert('RGBA')
+        al_w = np.asarray(im.split()[-1])
+        if wa.name == 'w_mask':
+            assets.append(Asset(wa.name, (al_w > 127).astype(np.uint8) * PAL_WHITE_IDX, wa.x, wa.y))
+        else:
+            assets.append(Asset(wa.name, quantize(im.convert('RGB'), pal_img, al_w if wa.name != 'w_outside' else None), wa.x, wa.y))
 
     # NES power LED: bright red pixels on the console front -> dark 'off' overlay
     nx, ny, nw, nh = sbox(ROOM_HOT['nes'])
@@ -943,7 +1041,7 @@ def main():
             # still cut from the original render; only its window opening is taken from it
             print('deck art: door_window_closed.png (window size only)')
 
-    eye = build_window_dat()
+    eye = eye_cursor()
     al_ = np.asarray(eye.split()[-1])
     assets.append(Asset('c_eye', quantize(eye, pal_img, al_), 0, 0, px=eye.size[0] // 2, py=eye.size[1] // 2))
     validate(assets, hot)
@@ -952,8 +1050,6 @@ def main():
 
 
 # ---------------------------------------------------------- window view ----
-WIN_PLATE = 'Snowy village window clean plate.png'
-WIN_ATLAS = 'Winter village pixel-art sprite atlas.png'     # scarf, smoke, clouds, snow, lights
 EVE_ATLAS = 'Christmas Eve pixel art sprite atlas.png'      # sleigh, skier (other rows not used)
 
 def atlas_frames(path, row, scale):
@@ -989,86 +1085,15 @@ def atlas_frames(path, row, scale):
         c = Image.new('RGBA', (w, h), (0, 0, 0, 0)); c.paste(f, ((w - f.size[0]) // 2, h - f.size[1]), f); out.append(c)
     return out
 
-def build_window_dat():
-    plate = Image.open(os.path.join(SRC, WIN_PLATE)).convert('RGB').resize((SCREEN_W, SCREEN_H), Image.LANCZOS)
-    pa = np.asarray(plate).astype(np.int32)
-    sets = {
-        'wv_scarf': atlas_frames(WIN_ATLAS, 0, 0.36), 'wv_smoke': atlas_frames(WIN_ATLAS, 1, 0.42),
-        'wv_cloud': atlas_frames(WIN_ATLAS, 2, 0.62),
-        'wv_light': atlas_frames(WIN_ATLAS, 4, 0.62), 'wv_sleigh': atlas_frames(EVE_ATLAS, 0, 0.34),
-        'wv_skier': atlas_frames(EVE_ATLAS, 1, 0.36),
-    }
+def eye_cursor():
+    """The eye cursor shown over the room window, cut from the cursor sheet."""
     cur = Image.open(os.path.join(SRC, 'Retro DOS arrow and eye cursors.png')).convert('RGBA')
-    ca = np.asarray(cur)
-    al = ca[..., 3] > 100
+    al = np.asarray(cur)[..., 3] > 100
     xs = np.nonzero(al.any(0))[0]
     mid = (xs.min() + xs.max()) // 2
-    def crop_cursor(x0, x1, w):
-        sub = cur.crop((x0, 0, x1, cur.size[1]))
-        bb = sub.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox()
-        sub = sub.crop(bb)
-        return sub.resize((w, max(1, int(sub.size[1] * w / sub.size[0]))), Image.NEAREST)
-    back_cur = crop_cursor(0, mid, 30)
-    eye_cur = crop_cursor(mid, cur.size[0], 30)
-    # window palette: UI colours + 240 from the plate and sprites
-    rng = np.random.default_rng(3)
-    smp = [pa.reshape(-1, 3)[rng.integers(0, SCREEN_W * SCREEN_H, 90000)].astype(np.float32)]
-    for fr in sets.values():
-        for f in fr:
-            q = np.asarray(f)
-            px = q[q[..., 3] > 128][:, :3].astype(np.float32)
-            if len(px): smp.append(px[rng.integers(0, len(px), min(len(px), 3000))])
-    q = np.asarray(back_cur); smp.append(q[q[..., 3] > 128][:, :3].astype(np.float32))
-    samples = np.concatenate(smp)
-    cent = kmeans(samples, 240)
-    cent = cent[np.argsort(cent @ np.array([0.3, 0.59, 0.11], np.float32))]
-    gen = [tuple(int(round(c)) for c in v) for v in np.clip(cent, 0, 255)]
-    pimg = Image.new('P', (1, 1))
-    pimg.putpalette([v for c in gen for v in c] + [0] * (768 - 720))
-    def qz(im, alpha=None):
-        idx = np.asarray(im.convert('RGB').quantize(palette=pimg, dither=Image.Dither.FLOYDSTEINBERG)).astype(np.int32) + 16
-        if alpha is not None: idx[alpha < 128] = 0
-        return idx.astype(np.uint8)
-    # take the painted wooden bars out of the view; the frame is drawn at runtime from a tiled wood sprite
-    wood = (pa[..., 0] > pa[..., 2] + 25) & (pa[..., 0] > 90) & (pa[..., 1] < pa[..., 0])
-    colfrac, rowfrac = wood.mean(0), wood.mean(1)
-    bars = np.zeros(wood.shape, bool)
-    bars[:, colfrac > 0.35] = True; bars[rowfrac > 0.35, :] = True
-    bars = np.asarray(Image.fromarray((bars * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 128
-    # wood tile: a 16x16 patch from the middle of the widest vertical bar
-    cols = np.nonzero(colfrac > 0.35)[0]
-    if len(cols):
-        groups = np.split(cols, np.nonzero(np.diff(cols) > 1)[0] + 1)
-        g = max(groups, key=len)
-        cx = int(g.mean())
-        tile = plate.crop((cx - 8, 280, cx + 8, 296))
-    else:
-        tile = Image.new('RGB', (16, 16), (120, 60, 25))
-    clean = inpaint(pa.astype(np.float32), bars, 600)
-    plate_full = Image.fromarray(np.clip(clean, 0, 255).astype(np.uint8))
-    assets = [Asset('wv_plate', qz(plate_full), 0, 0)]
-    assets.append(Asset('wv_wood', qz(tile), 0, 0))
-    assets.append(Asset('wv_woodh', qz(tile.transpose(Image.ROTATE_90)), 0, 0))
-    ta = np.asarray(tile).astype(np.float32)
-    lum = ta @ np.array([0.3, 0.59, 0.11], np.float32)
-    lite = tuple(int(v) for v in ta.reshape(-1, 3)[lum.argmax()])
-    dark = tuple(int(v * 0.45) for v in ta.reshape(-1, 3)[lum.argmin()])
-    def nearest(c):
-        return int(np.argmin(((np.array(gen) - np.array(c)) ** 2).sum(1))) + 16
-    frame_hot = [('wv_lite', (nearest(lite), 0, 1, 1)), ('wv_dark', (nearest(dark), 0, 1, 1))]
-    for name, fr in sets.items():
-        for k, f in enumerate(fr):
-            assets.append(Asset('%s_%d' % (name, k), qz(f, np.asarray(f.split()[-1])), 0, 0, px=f.size[0] // 2, py=f.size[1] - 1))
-    assets.append(Asset('c_back', qz(back_cur, np.asarray(back_cur.split()[-1])), 0, 0, px=0, py=back_cur.size[1] // 2))
-    hot = frame_hot + [('wv_chimney', (s(1272), s(372), 1, 1)), ('wv_neck', (s(888), s(806), 1, 1)), ('wv_village', (s(765), s(478), 1, 1)),
-           ('wv_snowman', (s(790), s(700), s(1000) - s(790), s(950) - s(700))),
-           ('wv_cottage', (s(1080), s(380), s(1410) - s(1080), s(610) - s(380))),
-           ('wv_moon', (s(455), s(60), s(555) - s(455), s(160) - s(60))),
-           ('wv_villagebox', (s(430), s(400), s(940) - s(430), s(510) - s(400)))]
-    palette = ui_palette() + gen
-    write_dat(assets, hot, palette, np.zeros((256, 4), np.uint8), os.path.join(OUT, 'WINDOW.DAT'))
-    write_previews(assets, palette, prefix='win_')
-    return eye_cur
+    sub = cur.crop((mid, 0, cur.size[0], cur.size[1]))
+    sub = sub.crop(sub.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox())
+    return sub.resize((30, max(1, int(sub.size[1] * 30 / sub.size[0]))), Image.NEAREST)
 
 def validate(assets, hot):
     names = set()

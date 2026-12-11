@@ -1,4 +1,5 @@
 /* The living room: fire, window snow, tree lights, TV, lighting, hotspots. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -100,6 +101,8 @@ static void sparks_update(double dt)
 }
 
 /* ------------------------------------------------------------ snow ---- */
+static float win_ang = 0;          /* 0 = window shut, 1 = sashes swung fully open */
+static int win_visible(int x, int y);
 typedef struct { float x, y, vy, ph; unsigned char size, col; } Flake;
 #define MAXFLAKE 420
 static Flake flakes[MAXFLAKE];
@@ -133,7 +136,7 @@ static void snow_init(void)
 static void snow_update(double t, double dt)
 {
     int i;
-    float wind = 6 * sinf((float)t * 0.3f) + (snow_mode == 2 ? 25 : 0);
+    float wind = 6 * sinf((float)t * 0.3f) + (snow_mode == 2 ? 25 : 0) + win_ang * 55;
     for (i = 0; i < nflakes; i++) {
         Flake *f = &flakes[i];
         f->y += f->vy * dt * (snow_mode == 2 ? 1.8f : 1.0f);
@@ -151,8 +154,169 @@ static void snow_draw(void)
             for (dx = 0; dx < f->size; dx++) {
                 int x = (int)f->x + dx - r_win.x, y = (int)f->y + dy - r_win.y;
                 if (x < 0 || y < 0 || x >= r_win.w || y >= r_win.h) continue;
-                if (win_mask[y * r_win.w + x]) gfx_pixel(x + r_win.x, y + r_win.y, f->col);
+                if (win_visible(x + r_win.x, y + r_win.y)) gfx_pixel(x + r_win.x, y + r_win.y, f->col);
             }
+    }
+}
+
+/* ----------------------------------------------------- the room window ---- */
+/* The casement sashes swing outwards on their outer hinges, letting a gust of
+   snow into the room; a snowman stands outside (baked into the room picture and
+   into w_outside) and now and then Santa's sleigh crosses the sky. */
+static const Asset *w_out, *w_msk, *sleigh[8];
+static int nsleigh;
+static Rect r_open, r_sashl, r_sashr;
+static float win_target = 0, win_hold = 0;
+static float sl_x = -999, sl_y;
+static double next_sleigh = 14;
+
+#define NGUST 420
+typedef struct { float x, y, vx, vy, life, age; unsigned char col; } Gust;
+static Gust gust[NGUST];
+static float gust_acc;
+static Rect gust_box = {0, 0, 0, 0};
+
+static int win_visible(int x, int y)
+{
+    if (win_ang > 0 && rect_hit(&r_open, x, y))
+        return w_msk->pix[(y - r_open.y) * w_msk->w + (x - r_open.x)] != 0;
+    if (!rect_hit(&r_win, x, y)) return 0;
+    return win_mask[(y - r_win.y) * r_win.w + (x - r_win.x)];
+}
+
+static void window_init(void)
+{
+    char nm[24];
+    w_out = dat_get("w_outside");
+    w_msk = dat_get("w_mask");
+    r_open = dat_hot("w_open"); r_sashl = dat_hot("w_sashl"); r_sashr = dat_hot("w_sashr");
+    for (nsleigh = 0; nsleigh < 8; nsleigh++) {
+        sprintf(nm, "s_sleigh%d", nsleigh);
+        if (!(sleigh[nsleigh] = dat_find(nm))) break;
+    }
+}
+
+void window_click(void)
+{
+    if (win_target > 0) { win_target = 0; audio_sfx(SFX_CLICK); return; }
+    win_target = 1; win_hold = 7;
+    audio_sfx(SFX_WHOOSH);
+}
+
+void window_santa(void) { if (sl_x < -900 && nsleigh) next_sleigh = 0; }
+
+static void window_update(double t, double dt)
+{
+    int i;
+    float old = win_ang;
+    /* sashes: eased swing */
+    if (win_target > 0 && win_ang >= 1 && (win_hold -= (float)dt) <= 0) { win_target = 0; audio_sfx(SFX_CLICK); }
+    if (win_ang < win_target) { win_ang += (float)dt * 1.4f; if (win_ang > 1) win_ang = 1; }
+    if (win_ang > win_target) { win_ang -= (float)dt * 1.1f; if (win_ang < 0) win_ang = 0; }
+    if (win_ang != old || win_ang > 0) dirty_addr(&r_open);
+    if (old > 0 && win_ang == 0) dirty_addr(&r_win);
+
+    /* snow blustering in through the open window */
+    if (win_ang > 0.3f) {
+        gust_acc += (float)dt * 230 * win_ang * (0.6f + 0.4f * sinf((float)t * 3.1f));
+        for (i = 0; i < NGUST && gust_acc >= 1; i++)
+            if (gust[i].life <= 0) {
+                Gust *g = &gust[i];
+                float cx = r_open.x + r_open.w * 0.5f;
+                g->x = r_open.x + 10 + frnd() * (r_open.w - 20);
+                g->y = r_open.y + 10 + frnd() * (r_open.h - 20);
+                g->vx = 50 + frnd() * 150 + (g->x - cx) * 1.2f;
+                g->vy = -25 + frnd() * 70;
+                g->life = 1.2f + frnd() * 1.6f; g->age = 0;
+                g->col = frnd() < 0.6f ? PAL_WHITE : PAL_SNOW;
+                gust_acc -= 1;
+            }
+        if (gust_acc > 4) gust_acc = 4;
+    }
+    {
+        int bx0 = 9999, by0 = 9999, bx1 = -1, by1 = -1;
+        for (i = 0; i < NGUST; i++) {
+            Gust *g = &gust[i];
+            if (g->life <= 0) continue;
+            g->age += (float)dt; g->life -= (float)dt;
+            g->vy += 30 * (float)dt; g->vx *= 1 - 0.4f * (float)dt;
+            g->x += g->vx * (float)dt + 12 * sinf(g->age * 5 + i) * (float)dt;
+            g->y += g->vy * (float)dt;
+            if (g->x < 0 || g->x > SCR_W - 3 || g->y < 0 || g->y > SCR_H - 3) { g->life = 0; continue; }
+            if ((int)g->x < bx0) bx0 = (int)g->x;
+            if ((int)g->y < by0) by0 = (int)g->y;
+            if ((int)g->x + 3 > bx1) bx1 = (int)g->x + 3;
+            if ((int)g->y + 3 > by1) by1 = (int)g->y + 3;
+        }
+        if (gust_box.w) dirty_addr(&gust_box);
+        if (bx1 >= 0) { gust_box.x = bx0; gust_box.y = by0; gust_box.w = bx1 - bx0; gust_box.h = by1 - by0; dirty_addr(&gust_box); }
+        else gust_box.w = 0;
+    }
+
+    /* Santa's fly-by */
+    if (nsleigh && sl_x < -900 && t >= next_sleigh) { sl_x = (float)(r_win.x - sleigh[0]->w); sl_y = (float)(r_win.y + 26); }
+    if (sl_x > -900) {
+        sl_x += (float)dt * 30;
+        sl_y = r_win.y + 26 - 8 * sinf((sl_x - r_win.x) / r_win.w * 3.14159f);
+        if (sl_x > r_win.x + r_win.w) { sl_x = -999; next_sleigh = t + 40 + frnd() * 40; }
+    }
+}
+
+static void blit_visible(const Asset *a, int x0, int y0)
+{
+    int x, y;
+    for (y = 0; y < a->h; y++)
+        for (x = 0; x < a->w; x++) {
+            int c = a->pix[y * a->w + x];
+            if (c && win_visible(x0 + x, y0 + y)) gfx_pixel(x0 + x, y0 + y, c);
+        }
+}
+
+/* one sash, swung out on its hinge and seen at an angle */
+static void draw_sash(const Rect *s, int hinge_left)
+{
+    float ang = win_ang * 1.35f;                     /* up to ~77 degrees */
+    int w = s->w, h = s->h, wv = (int)(w * cosf(ang) + 0.5f), dx, dy;
+    float sn = sinf(ang);
+    if (wv < 1) return;
+    for (dx = 0; dx < wv; dx++) {
+        float k = 1 - 0.16f * sn * dx / wv;         /* the free edge is further away */
+        int hv = (int)(h * k), top = s->y + (h - hv) / 2;
+        int sx = hinge_left ? dx * w / wv : w - 1 - dx * w / wv;
+        int x = hinge_left ? s->x + dx : s->x + w - 1 - dx;
+        for (dy = 0; dy < hv; dy++) {
+            int sy = dy * h / hv, y = top + dy;
+            if (!w_msk->pix[(y - r_open.y) * w_msk->w + (x - r_open.x)]) continue;
+            gfx_pixel(x, y, room->pix[(s->y + sy) * SCR_W + s->x + sx]);
+        }
+    }
+}
+
+static void window_draw(const Rect *clip)
+{
+    if (win_ang > 0 && rect_overlap(clip, &r_open)) {
+        int x, y;
+        for (y = 0; y < r_open.h; y++)
+            for (x = 0; x < r_open.w; x++)
+                if (w_msk->pix[y * w_msk->w + x]) gfx_pixel(r_open.x + x, r_open.y + y, w_out->pix[y * w_out->w + x]);
+    }
+    if (sl_x > -900) blit_visible(sleigh[((int)(now_seconds() * 8)) % nsleigh], (int)sl_x, (int)sl_y);
+    snow_draw();
+    if (win_ang > 0) { draw_sash(&r_sashl, 1); draw_sash(&r_sashr, 0); }
+}
+
+static void gust_draw(void)
+{
+    int i;
+    for (i = 0; i < NGUST; i++) {
+        const Gust *g = &gust[i];
+        if (g->life <= 0) continue;
+        gfx_pixel((int)g->x, (int)g->y, g->col);
+        if (g->age > 0.25f && g->life > 0.3f) {     /* nearer flakes look bigger */
+            gfx_pixel((int)g->x + 1, (int)g->y, g->col);
+            gfx_pixel((int)g->x, (int)g->y + 1, g->col);
+            gfx_pixel((int)g->x + 1, (int)g->y + 1, g->col);
+        }
     }
 }
 
@@ -439,7 +603,7 @@ void room_toast(Rect near, const char *msg)
 }
 
 int room_nes_on(void) { return nes_on; }
-int room_over_window(int x, int y) { return dat_has_window && rect_hit(&r_win, x, y); }
+int room_over_window(int x, int y) { return rect_hit(&r_win, x, y); }
 void room_sparkle(Rect r) { add_sparkle(r); }
 void room_star_burst(void) { star_burst = 2.0f; }
 void room_star_mode(int on) { star_hold = on; }
@@ -457,6 +621,7 @@ void room_init(void)
     r_hint.w = gfx_text_w(hint) + 4; r_hint.h = 18; r_hint.x = (SCR_W - r_hint.w) / 2; r_hint.y = SCR_H - 22;
     fire_init();
     snow_init();
+    window_init();
     tv_init();
     nflakes = snow_counts[snow_mode];
     props_init();
@@ -476,6 +641,7 @@ void room_update(double t, double dt)
     sparks_update(dt);
 
     snow_update(t, dt);
+    window_update(t, dt);
     snow_acc += dt;
     if (snow_acc > 1.0 / 30) { snow_acc = 0; dirty_addr(&r_win); }
 
@@ -521,11 +687,12 @@ void room_draw(const Rect *clip)
     props_draw(clip, 0);
     gfx_clip(clip);
     if (rect_overlap(clip, &r_fire)) fire_draw();
-    if (rect_overlap(clip, &r_win)) snow_draw();
+    if (rect_overlap(clip, &r_win)) window_draw(clip);
     if (rect_overlap(clip, &r_screen)) tv_draw(now_seconds(), clip);
     props_draw(clip, 1);
     gfx_clip(clip);
     sparkles_draw();
+    gust_draw();
     zzz_draw(now_seconds());
     if (hint_t > 0 && rect_overlap(clip, &r_hint)) gfx_text_shadow(r_hint.x + 2, r_hint.y + 1, hint, PAL_WHITE);
     if (!nes_on) { const Asset *led = dat_find("nes_led_off"); if (led) gfx_blit(led, led->x, led->y); }
@@ -611,9 +778,7 @@ int room_click(int x, int y)
     if (rect_hit(&r_tv, x, y)) { tv_switch((channel + 1) % CH_COUNT); return 1; }
     if (rect_hit(&r_fire, x, y)) { stoke = 1.5f; audio_sfx(SFX_WHOOSH); return 1; }
     if (rect_hit(&r_win, x, y)) {
-        if (dat_has_window) { view_open(); return 1; }
-        snow_mode = (snow_mode + 1) % 3; nflakes = snow_counts[snow_mode];
-        audio_sfx(SFX_WHOOSH); return 1;
+        window_click(); return 1;
     }
     r = dat_hot("h_tree");
     if (rect_hit(&r, x, y)) { light_mode = (light_mode + 1) % LM_COUNT; audio_sfx(SFX_CLICK); return 1; }
@@ -652,11 +817,6 @@ void room_palette(unsigned char *pal, double t)
     tv_palette(t);
     crt_palette(pal);
     if (games_is_open()) games_palette(tvpal);
-    if (view_is_open()) {
-        view_palette(pal);
-        if (br < 1) for (i = 3; i < 768; i++) pal[i] = (unsigned char)(pal[i] * br);
-        return;
-    }
     memcpy(pal + PAL_TV0 * 3, tvpal, 48);
 
     for (g = 0; g < 4; g++)

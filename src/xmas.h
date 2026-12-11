@@ -178,19 +178,9 @@ void cfg_cycle(int item, int dir);
 const char *cfg_value(int item);
 const char *cfg_label(int item);
 
-/* ---- looking out of the window ---- */
-void view_init(void);
-void view_open(void);
-void view_close(void);
-int  view_is_open(void);
-void view_update(double t, double dt);
-void view_draw(const Rect *clip);
-int  view_mouse(void);
-int  view_hover(int x, int y);
-void view_palette(unsigned char *pal);
-const Asset *view_cursor(void);
-int  view_hover_glass(int x, int y);
 int  room_over_window(int x, int y);
+void window_click(void);
+void window_santa(void);
 
 /* ---- Esc menu ---- */
 enum { MENU_NONE, MENU_GFX, MENU_SOUND, MENU_MOUSE, MENU_SHOT, MENU_RESET, MENU_QUIT };

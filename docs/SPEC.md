@@ -153,3 +153,12 @@ Running record of what the program must do, collected from the project brief
 - Distribution: SBTALKER.EXE/REMOVE.EXE (Creative's files, from the owner's Dr. Sbaitso
   disk) ship on the floppy image and in the web bundle, at the owner's decision. **done**
 - A second public-domain story (e.g. The Gift of the Magi, 1905) to add. **todo**
+
+### Room window (replaces the close-up window view)
+- No separate full-screen window view any more; WINDOW.DAT is gone. **done**
+- A small original snowman stands outside, seen through the glass. **done**
+- Santa's sleigh (moonlit silhouette from the Christmas Eve atlas) crosses the
+  sky every 40-80 seconds. **done**
+- Clicking the window swings both casement sashes outward on their hinges for
+  about 7 seconds (click again to shut early); snow blusters in and drifts across
+  the room. Curtains always stay in front. **done**
