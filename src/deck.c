@@ -316,8 +316,7 @@ void deck_draw(const Rect *clip)
             const Asset *l = a_wlabel[tape];
             gfx_fill(r_window.x, r_window.y, r_window.w, r_window.h, PAL_BLACK);
             gfx_blit_opaque(c, c->x, c->y);
-            gfx_text8(r_label.x + 4, r_label.y + 3, side ? "SIDE B" : "SIDE A", PAL_BLACK);
-            gfx_text8(r_label.x + r_label.w - 8 * 5 - 4, r_label.y + 3, "C-60", PAL_BLACK);
+            gfx_text8(r_label.x + 4, r_label.y + r_label.h - 30, side ? "B" : "A", PAL_BLACK);
             gfx_blit_opaque(l, r_label.x + (r_label.w - l->w) / 2, r_label.y + r_label.h - l->h - 1);
             for (i = 0; i < 2; i++) gfx_blit(a_reel[f], r_reel[i].x, r_reel[i].y);
         } else {

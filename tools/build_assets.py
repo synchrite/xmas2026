@@ -462,10 +462,13 @@ def main():
     lab = np.median(lab[lab.sum(1) > 480], 0)
     for b in CASS_CLEAN:
         ca[b[1]:b[3], b[0]:b[2]] = lab
-    cw_ = hole[2] - 4
-    cscale = min(cw_ / cass.size[0], (hole[3] - 4) / cass.size[1])
+    # the cassette fills the bay behind the door; the window shows only its middle
+    # (label strip and both reels), the rest of the shell is hidden by the door
+    door_w = int(round((door_box[2] - door_box[0]) * DSCALE))
+    cscale = door_w * 0.92 / cass.size[0]
     csz = (int(round(cass.size[0] * cscale)), int(round(cass.size[1] * cscale)))
-    cx_, cy_ = hole[0] + (hole[2] - csz[0]) // 2, hole[1] + (hole[3] - csz[1]) // 2
+    cx_ = hole[0] + (hole[2] - csz[0]) // 2
+    cy_ = hole[1] - int(round(46 * cscale))          # window top sits just above the label strip
     cass_on = Image.fromarray(np.clip(ca * np.array([1.08, 1.0, 0.86]), 0, 255).astype(np.uint8)).resize(csz, Image.LANCZOS)
     cass_off = Image.fromarray(np.clip(ca * 0.5, 0, 255).astype(np.uint8)).resize(csz, Image.LANCZOS)
     deck_parts.append(('d_cass_on', cass_on, cx_, cy_))
