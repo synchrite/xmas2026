@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 DJ=${DJGPP_PREFIX:-/c/djgpp}
 CC="$DJ/bin/i586-pc-msdosdjgpp-gcc"
 EXE2COFF="$DJ/i586-pc-msdosdjgpp/bin/exe2coff.exe"
-CFLAGS="-O2 -march=i586 -ffast-math -fomit-frame-pointer -Wall -Wno-unused-result"
+CFLAGS="-Os -march=i586 -ffast-math -fomit-frame-pointer -Wall -Wno-unused-result"
 
 if [ "$1" != "--no-assets" ]; then
     python tools/build_assets.py

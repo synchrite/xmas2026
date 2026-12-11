@@ -17,7 +17,7 @@ Palette layout (must match src/pal.h):
     96..111   TV screen (rewritten per channel)
     112..255  shared scene colours (144), with per-index lighting weights
 """
-import os, sys, struct, zlib, math
+import os, sys, struct, zlib, math, lzma
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -308,6 +308,8 @@ def kmeans(samples, k, iters=14, seed=1):
 
 def quantize(img, pal_img, alpha=None, dither=True):
     """Map RGB image to general palette indices 112..255 (0 where transparent)."""
+    if img.size[0] * img.size[1] > 30000:
+        dither = False          # big images: undithered compresses much better
     q = img.convert('RGB').quantize(palette=pal_img,
                                     dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
     idx = np.asarray(q).astype(np.int32) + GEN0
@@ -977,6 +979,7 @@ def atlas_frames(path, row, scale):
 def build_window_dat():
     plate = Image.open(os.path.join(SRC, WIN_PLATE)).convert('RGB').resize((SCREEN_W, SCREEN_H), Image.LANCZOS)
     pa = np.asarray(plate).astype(np.int32)
+    plate_half = plate.resize((SCREEN_W // 2, SCREEN_H // 2), Image.LANCZOS)     # stored half size, drawn 2x
     sets = {
         'wv_scarf': atlas_frames(WIN_ATLAS, 0, 0.36), 'wv_smoke': atlas_frames(WIN_ATLAS, 1, 0.42),
         'wv_cloud': atlas_frames(WIN_ATLAS, 2, 0.62),
@@ -1014,24 +1017,38 @@ def build_window_dat():
         idx = np.asarray(im.convert('RGB').quantize(palette=pimg, dither=Image.Dither.FLOYDSTEINBERG)).astype(np.int32) + 16
         if alpha is not None: idx[alpha < 128] = 0
         return idx.astype(np.uint8)
-    assets = [Asset('wv_plate', qz(plate), 0, 0)]
-    # glass mask: wooden frame bars are warm orange, the night outside is blue
+    # take the painted wooden bars out of the view; the frame is drawn at runtime from a tiled wood sprite
     wood = (pa[..., 0] > pa[..., 2] + 25) & (pa[..., 0] > 90) & (pa[..., 1] < pa[..., 0])
-    wood = np.asarray(Image.fromarray((wood * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 128
-    for k, b in (('x', (0, 0, 800, 12)), ('y', (0, 588, 800, 600))):
-        pass
-    glass = (~wood).astype(np.uint8)
-    # bars are thin vertical/horizontal strips: keep only long runs as frame
-    colfrac = (~glass.astype(bool)).mean(0); rowfrac = (~glass.astype(bool)).mean(1)
-    frame = np.zeros_like(glass, bool)
-    frame[:, colfrac > 0.5] = True; frame[rowfrac > 0.5, :] = True
-    mask = (~frame).astype(np.uint8)
-    assets.append(Asset('wv_mask', mask, 0, 0))
+    colfrac, rowfrac = wood.mean(0), wood.mean(1)
+    bars = np.zeros(wood.shape, bool)
+    bars[:, colfrac > 0.35] = True; bars[rowfrac > 0.35, :] = True
+    bars = np.asarray(Image.fromarray((bars * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 128
+    # wood tile: a 16x16 patch from the middle of the widest vertical bar
+    cols = np.nonzero(colfrac > 0.35)[0]
+    if len(cols):
+        groups = np.split(cols, np.nonzero(np.diff(cols) > 1)[0] + 1)
+        g = max(groups, key=len)
+        cx = int(g.mean())
+        tile = plate.crop((cx - 8, 280, cx + 8, 296))
+    else:
+        tile = Image.new('RGB', (16, 16), (120, 60, 25))
+    clean = inpaint(pa.astype(np.float32), bars, 600)
+    plate_half = Image.fromarray(np.clip(clean, 0, 255).astype(np.uint8)).resize((SCREEN_W // 2, SCREEN_H // 2), Image.LANCZOS)
+    assets = [Asset('wv_plate', qz(plate_half), 0, 0)]
+    assets.append(Asset('wv_wood', qz(tile), 0, 0))
+    assets.append(Asset('wv_woodh', qz(tile.transpose(Image.ROTATE_90)), 0, 0))
+    ta = np.asarray(tile).astype(np.float32)
+    lum = ta @ np.array([0.3, 0.59, 0.11], np.float32)
+    lite = tuple(int(v) for v in ta.reshape(-1, 3)[lum.argmax()])
+    dark = tuple(int(v * 0.45) for v in ta.reshape(-1, 3)[lum.argmin()])
+    def nearest(c):
+        return int(np.argmin(((np.array(gen) - np.array(c)) ** 2).sum(1))) + 16
+    frame_hot = [('wv_lite', (nearest(lite), 0, 1, 1)), ('wv_dark', (nearest(dark), 0, 1, 1))]
     for name, fr in sets.items():
         for k, f in enumerate(fr):
             assets.append(Asset('%s_%d' % (name, k), qz(f, np.asarray(f.split()[-1])), 0, 0, px=f.size[0] // 2, py=f.size[1] - 1))
     assets.append(Asset('c_back', qz(back_cur, np.asarray(back_cur.split()[-1])), 0, 0, px=0, py=back_cur.size[1] // 2))
-    hot = [('wv_chimney', (s(1272), s(372), 1, 1)), ('wv_neck', (s(888), s(806), 1, 1)), ('wv_village', (s(765), s(478), 1, 1)),
+    hot = frame_hot + [('wv_chimney', (s(1272), s(372), 1, 1)), ('wv_neck', (s(888), s(806), 1, 1)), ('wv_village', (s(765), s(478), 1, 1)),
            ('wv_snowman', (s(790), s(700), s(1000) - s(790), s(950) - s(700))),
            ('wv_cottage', (s(1080), s(380), s(1410) - s(1080), s(610) - s(380))),
            ('wv_moon', (s(455), s(60), s(555) - s(455), s(160) - s(60))),
@@ -1067,8 +1084,8 @@ def write_dat(assets, hot, palette, lite, path=None):
     raw_total = comp_total = 0
     for a in assets:
         raw = np.ascontiguousarray(a.img, np.uint8).tobytes()
-        c = zlib.compressobj(9, zlib.DEFLATED, -15)
-        comp = c.compress(raw) + c.flush()
+        comp = lzma.compress(raw, format=lzma.FORMAT_RAW, filters=[{'id': lzma.FILTER_LZMA1, 'preset': 9 | lzma.PRESET_EXTREME,
+                                                                     'lc': 3, 'lp': 0, 'pb': 0, 'dict_size': 1 << 20}])
         h, w = a.img.shape
         entries.append(struct.pack('<16sHhhHHhhII', a.name.encode(), 0, a.x, a.y, w, h, a.px, a.py,
                                    len(raw), len(comp)) + comp)
@@ -1076,10 +1093,10 @@ def write_dat(assets, hot, palette, lite, path=None):
     for n, (x, y, w, h) in hot:
         entries.append(struct.pack('<16sHhhHHhhII', n.encode(), 1, x, y, w, h, 0, 0, 0, 0))
     pal = bytes(v for c in palette for v in c)
-    data = b'XM26' + struct.pack('<HH', 1, len(entries)) + pal + lite.tobytes() + b''.join(entries)
+    data = b'XM26' + struct.pack('<HH', 2, len(entries)) + pal + lite.tobytes() + b''.join(entries)
     path = path or os.path.join(OUT, 'XMAS.DAT')
     open(path, 'wb').write(data)
-    print(f'{os.path.basename(path)} {len(data)} bytes (images {raw_total} raw -> {comp_total} deflated)')
+    print(f'{os.path.basename(path)} {len(data)} bytes (images {raw_total} raw -> {comp_total} lzma)')
 
 def write_previews(assets, palette, prefix=''):
     flat = [v for c in palette for v in c]

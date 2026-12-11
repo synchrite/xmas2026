@@ -12,7 +12,8 @@
 Config cfg;
 static char cfg_path[256] = "XMAS.CFG";
 
-const char *gfx_names[MODE_COUNT] = {"ASCII art 80x50", "CGA 320x200 4c", "EGA 640x350 16c", "VGA 320x200 256c", "SVGA 800x600 256c"};
+const char *gfx_names[MODE_COUNT] = {"EGA 640x350 16c", "VGA 320x200 256c", "SVGA 800x600 256c"};
+static const char *gfx_keys[MODE_COUNT] = {"ega", "vga", "svga"};
 const int sb_ports[4] = {0x220, 0x240, 0x260, 0x280};
 const int sb_irqs[5] = {2, 3, 5, 7, 10};
 const int sb_dmas[3] = {0, 1, 3};
@@ -53,7 +54,11 @@ int cfg_load(void)
     while (fgets(line, sizeof line, f)) {
         char key[32]; char val[48];
         if (sscanf(line, " %31[^=]=%47s", key, val) != 2) continue;
-        if (!strcmp(key, "graphics")) cfg.gfx = atoi(val);
+        if (!strcmp(key, "graphics")) {
+            int m;
+            cfg.gfx = MODE_SVGA;
+            for (m = 0; m < MODE_COUNT; m++) if (!stricmp(val, gfx_keys[m])) cfg.gfx = m;
+        }
         else if (!strcmp(key, "sound")) cfg.sound = atoi(val);
         else if (!strcmp(key, "port")) cfg.port = (int)strtol(val, NULL, 16);
         else if (!strcmp(key, "irq")) cfg.irq = atoi(val);
@@ -71,7 +76,7 @@ void cfg_save(void)
     FILE *f = fopen(cfg_path, "w");
     if (!f) return;
     fprintf(f, "; XMAS 2026 settings - edit here or run XMAS /SETUP\n");
-    fprintf(f, "graphics=%d\n; 0 ascii, 1 cga, 2 ega, 3 vga, 4 svga\n", cfg.gfx);
+    fprintf(f, "graphics=%s\n; svga, vga or ega\n", gfx_keys[cfg.gfx]);
     fprintf(f, "sound=%d\nport=%X\nirq=%d\ndma=%d\nhdma=%d\n", cfg.sound, cfg.port, cfg.irq, cfg.dma, cfg.hdma);
     fprintf(f, "mouse=%d\n; 0 mouse driver (CuteMouse if none), 1 arrow-key cursor\n", cfg.mouse);
     fclose(f);

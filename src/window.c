@@ -10,7 +10,21 @@
 #include "xmas.h"
 
 static int is_open = 0;
-static const Asset *plate, *mask, *back_cur;
+static const Asset *plate, *wood, *woodh, *back_cur;
+static int c_lite = PAL_LGRAY, c_dark = PAL_BLACK;
+
+/* window frame drawn from a tiled wood sprite: border + two mullions */
+#define FB 16
+#define FM 10
+static const int mull_x[2] = {262, 528};
+static int on_frame(int x, int y)
+{
+    int i;
+    if (x < FB || y < FB || x >= SCR_W - FB || y >= SCR_H - FB) return 1;
+    for (i = 0; i < 2; i++) if (x >= mull_x[i] && x < mull_x[i] + FM) return 1;
+    return 0;
+}
+#define GLASS(x, y) (!on_frame((x), (y)))
 static const Asset *scarf[4], *smoke[4], *cloud[4], *light[4], *sleigh[4], *skier[4];
 static int nscarf, nsmoke, ncloud, nlight, nsleigh, nskier;
 static Rect r_snowman, r_cottage, r_moon, r_village;
@@ -37,7 +51,8 @@ void view_init(void)
     int i;
     Rect h;
     if (!dat_has_window) return;
-    plate = dat_get("wv_plate"); mask = dat_get("wv_mask"); back_cur = dat_find("c_back");
+    plate = dat_get("wv_plate"); wood = dat_get("wv_wood"); woodh = dat_get("wv_woodh"); back_cur = dat_find("c_back");
+    c_lite = dat_hot("wv_lite").x; c_dark = dat_hot("wv_dark").x;
     nscarf = load_set("wv_scarf", scarf); nsmoke = load_set("wv_smoke", smoke); ncloud = load_set("wv_cloud", cloud);
     nlight = load_set("wv_light", light); nsleigh = load_set("wv_sleigh", sleigh); nskier = load_set("wv_skier", skier);
     h = dat_hot("wv_chimney"); chim_x = h.x; chim_y = h.y;
@@ -78,7 +93,7 @@ static void glass_blit(const Asset *a, int x, int y, int flip)
         for (j = 0; j < a->w; j++) {
             int xx = x + j;
             unsigned char c;
-            if (xx < 0 || xx >= SCR_W || !mask->pix[yy * SCR_W + xx]) continue;
+            if (xx < 0 || xx >= SCR_W || !GLASS(xx, yy)) continue;
             c = a->pix[i * a->w + (flip ? a->w - 1 - j : j)];
             if (c) gfx_pixel(xx, yy, c);
         }
@@ -110,12 +125,55 @@ void view_update(double t, double dt)
     dirty_all();
 }
 
+static void tile_rect(const Asset *t, int x, int y, int w, int h)
+{
+    int i, j;
+    for (j = 0; j < h; j += t->h)
+        for (i = 0; i < w; i += t->w) {
+            Rect sub; sub.x = 0; sub.y = 0; sub.w = w - i < t->w ? w - i : t->w; sub.h = h - j < t->h ? h - j : t->h;
+            gfx_blit_region(t, x + i, y + j, &sub);
+        }
+}
+
+static void bevel(int x, int y, int w, int h)
+{
+    gfx_fill(x, y, w, 1, c_lite); gfx_fill(x, y, 1, h, c_lite);
+    gfx_fill(x, y + h - 1, w, 1, c_dark); gfx_fill(x + w - 1, y, 1, h, c_dark);
+}
+
+static void draw_frame(void)
+{
+    int i;
+    tile_rect(woodh, 0, 0, SCR_W, FB);
+    tile_rect(woodh, 0, SCR_H - FB, SCR_W, FB);
+    tile_rect(wood, 0, FB, FB, SCR_H - 2 * FB);
+    tile_rect(wood, SCR_W - FB, FB, FB, SCR_H - 2 * FB);
+    for (i = 0; i < 2; i++) tile_rect(wood, mull_x[i], FB, FM, SCR_H - 2 * FB);
+    bevel(0, 0, SCR_W, SCR_H);
+    bevel(FB - 1, FB - 1, SCR_W - 2 * FB + 2, SCR_H - 2 * FB + 2);
+    for (i = 0; i < 2; i++) bevel(mull_x[i], FB, FM, SCR_H - 2 * FB);
+    /* brass latch on the middle mullion pair */
+    gfx_fill(mull_x[1] + 2, SCR_H / 2 - 12, FM - 4, 24, PAL_AMBER);
+    gfx_fill(mull_x[1] + 3, SCR_H / 2 - 11, 1, 22, PAL_YELLOW);
+}
+
 void view_draw(const Rect *clip)
 {
     int i, f, n;
     if (!is_open) return;
     gfx_clip(clip);
-    gfx_blit_opaque(plate, 0, 0);
+    {   /* background stored at half size: double every pixel */
+        int y, x, y0 = clip->y, y1 = clip->y + clip->h, x0 = clip->x, x1 = clip->x + clip->w;
+        if (x0 < 0) x0 = 0;
+        if (y0 < 0) y0 = 0;
+        if (x1 > SCR_W) x1 = SCR_W;
+        if (y1 > SCR_H) y1 = SCR_H;
+        for (y = y0; y < y1; y++) {
+            const unsigned char *src = plate->pix + (y >> 1) * plate->w;
+            unsigned char *d = back + y * SCR_W;
+            for (x = x0; x < x1; x++) d[x] = src[x >> 1];
+        }
+    }
     /* clouds high in the sky */
     for (i = 0; i < 3 && ncloud; i++) {
         const Asset *c = cloud[clouds[i].k];
@@ -153,18 +211,19 @@ void view_draw(const Rect *clip)
             int x = (int)fl[i].x, y = (int)fl[i].y, dx, dy;
             for (dy = 0; dy < fl[i].sz; dy++)
                 for (dx = 0; dx < fl[i].sz; dx++)
-                    if (x + dx >= 0 && x + dx < SCR_W && y + dy >= 0 && y + dy < SCR_H && mask->pix[(y + dy) * SCR_W + x + dx])
+                    if (x + dx >= 0 && x + dx < SCR_W && y + dy >= 0 && y + dy < SCR_H && GLASS(x + dx, y + dy))
                         gfx_pixel(x + dx, y + dy, PAL_SNOW);
         }
     }
-    gfx_text_shadow(12, SCR_H - 22, "Click the snowman, the cottage, the moon or the sky.  Click the frame or press Esc to step back.", PAL_WHITE);
+    draw_frame();
+    gfx_text_shadow(22, SCR_H - 40, "Click the snowman, the cottage, the moon or the sky.  Click the frame or press Esc to step back.", PAL_WHITE);
 }
 
-int view_hover_glass(int x, int y) { return mask->pix[y * SCR_W + x]; }
+int view_hover_glass(int x, int y) { return GLASS(x, y); }
 
 int view_hover(int x, int y)
 {
-    return !mask->pix[y * SCR_W + x] || rect_hit(&r_snowman, x, y) || rect_hit(&r_cottage, x, y) || rect_hit(&r_moon, x, y) || rect_hit(&r_village, x, y);
+    return !GLASS(x, y) || rect_hit(&r_snowman, x, y) || rect_hit(&r_cottage, x, y) || rect_hit(&r_moon, x, y) || rect_hit(&r_village, x, y);
 }
 
 int view_mouse(void)
@@ -172,7 +231,7 @@ int view_mouse(void)
     int x = mouse.x, y = mouse.y;
     if (!is_open) return 0;
     if (!(mouse.pressed & 1)) return 1;
-    if (!mask->pix[y * SCR_W + x]) { view_close(); return 1; }
+    if (!GLASS(x, y)) { view_close(); return 1; }
     if (rect_hit(&r_snowman, x, y)) { scarf_boost = 1.5f; audio_sfx(SFX_WHOOSH); return 1; }
     if (rect_hit(&r_cottage, x, y)) { cottage_glow = 1.0f; audio_sfx(SFX_JINGLE); return 1; }
     if (rect_hit(&r_moon, x, y)) { if (sleigh_t < 0) sleigh_t = t_now; audio_sfx(SFX_JINGLE); return 1; }

@@ -51,7 +51,7 @@ void fatal(const char *fmt, ...);
 
 /* ---- video ---- */
 extern unsigned char *back;                   /* SCR_W*SCR_H back buffer */
-enum { MODE_ASCII, MODE_CGA, MODE_EGA, MODE_VGA, MODE_SVGA, MODE_COUNT };
+enum { MODE_EGA, MODE_VGA, MODE_SVGA, MODE_COUNT };
 int  vid_init(int mode);
 int  vid_mode(void);
 void vid_leave(void);

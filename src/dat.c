@@ -5,11 +5,17 @@
 #include <stdarg.h>
 #include "xmas.h"
 #include "inflate.h"
+#include "lzma.h"
 
 unsigned char dat_palette[768];
 unsigned char dat_lite[256][4];
 
 static Asset *assets;
+static int dat_ver = 1;
+static int unpack(const unsigned char *in, unsigned comp, unsigned char *out, unsigned raw, int ver)
+{
+    return ver == 2 ? lzma_decode(in, comp, out, raw, 3, 0, 0) : inflate_raw(in, comp, out, raw);
+}
 static int nassets;
 
 static unsigned rd16(const unsigned char *p) { return p[0] | (p[1] << 8); }
@@ -85,7 +91,7 @@ int dat_load_extra(const char *path)
     if (!buf || fread(buf, 1, size, fp) != (size_t)size) { fclose(fp); free(buf); return 0; }
     fclose(fp);
     if (memcmp(buf, "XM26", 4)) { free(buf); return 0; }
-    n = rd16(buf + 6);
+    { int ver = rd16(buf + 4); n = rd16(buf + 6);
     memcpy(dat_palette2, buf + 8, 768);
     p = buf + 8 + 768 + 1024;
     assets = realloc(assets, (nassets + n) * sizeof(Asset));
@@ -101,9 +107,10 @@ int dat_load_extra(const char *path)
         p += 38;
         if (type == 0) {
             a->pix = malloc(raw);
-            if (!a->pix || inflate_raw(p, comp, a->pix, raw) != (int)raw) fatal("%s: corrupt %s", path, a->name);
+            if (!a->pix || unpack(p, comp, a->pix, raw, ver) != (int)raw) fatal("%s: corrupt %s", path, a->name);
             p += comp;
         }
+    }
     }
     nassets += n;
     free(buf);
@@ -122,7 +129,8 @@ int dat_load(const char *path)
     buf = malloc(size);
     if (!buf || fread(buf, 1, size, fp) != (size_t)size) fatal("cannot read %s", path);
     fclose(fp);
-    if (memcmp(buf, "XM26", 4) || rd16(buf + 4) != 1) fatal("%s: bad header", path);
+    if (memcmp(buf, "XM26", 4) || (rd16(buf + 4) != 1 && rd16(buf + 4) != 2)) fatal("%s: bad header", path);
+    dat_ver = rd16(buf + 4);
     nassets = rd16(buf + 6);
     memcpy(dat_palette, buf + 8, 768);
     memcpy(dat_lite, buf + 8 + 768, 1024);
@@ -142,7 +150,7 @@ int dat_load(const char *path)
             if (raw != (unsigned)(a->w * a->h)) fatal("asset %s: size mismatch", a->name);
             a->pix = malloc(raw);
             if (!a->pix) fatal("out of memory for %s", a->name);
-            if (inflate_raw(p, comp, a->pix, raw) != (int)raw) fatal("asset %s: corrupt data", a->name);
+            if (unpack(p, comp, a->pix, raw, dat_ver) != (int)raw) fatal("asset %s: corrupt data", a->name);
             p += comp;
         }
     }

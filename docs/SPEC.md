@@ -20,9 +20,9 @@ Running record of what the program must do, collected from the project brief
   are saved immediately. **done**
 - Print screen saves `XMASnnnn.BMP` (800×600, 256 colours) next to the EXE.
   Sending to a printer: **todo** (decide: LPT dot-matrix dump or file only).
-- Graphics modes: SVGA 800×600×256, VGA 320×200×256, EGA 640×350×16 (dithered),
-  CGA 320×200×4 (dithered, cyan/magenta palette), ASCII art 80×50 text. The scene is
-  always drawn at 800×600 and converted when shown. Switchable live. **done**
+- Graphics modes: SVGA 800×600×256, VGA 320×200×256, EGA 640×350×16 (dithered).
+  CGA and ASCII modes were dropped. The scene is always drawn at 800×600 and
+  converted when shown. Switchable live; saved by name in XMAS.CFG. **done**
 - Menus work with arrow keys + Enter and with the mouse. **done**
 - Without a mouse (or when chosen), arrow keys move the pointer and Enter/Space
   click. **done**
@@ -59,8 +59,9 @@ Running record of what the program must do, collected from the project brief
 - Not used: the polar bear on a cola can (too close to a soft-drink brand's ads)
   and the burglar pair with the van (too close to a famous film duo) from the
   Christmas Eve atlas, until redrawn as generic. **open**
-- `WINDOW.DAT` is 381 KB and does not fit on the floppy with SBTALKER; it ships in
-  the web version, and the floppy falls back to the old window-snow click. **open**
+- The view background is the clean plate with its painted bars removed, stored at
+  half size and drawn 2x; the window frame (border + two mullions) is tiled at runtime
+  from a 16×16 wood sprite with bevelled edges. **done**
 
 ## The cat
 - Sleeping cat breathes. **done**
@@ -83,6 +84,10 @@ Running record of what the program must do, collected from the project brief
   characters); captions carry no personal names. **done**
 
 ## Delivery
+- Everything fits on ONE 1.44 MB floppy (76 KB free): images are LZMA-compressed
+  (own decoder, src/lzma.c), large images are undithered, the window plate is half
+  size, the knobs are one image each, and the EXE is built with -Os.
+- Unused window scenes are archived in `assets/source/archive/window_scenes/`.
 - `dist/XMAS2026.IMG`: 1.44 MB FAT12 floppy (not bootable; boot DOS, run XMAS.BAT).
   CWSDPMI paging disabled so it runs without a C: drive. **done**
 - Web: `docs/index.html` + `docs/xmas.jsdos` (js-dos), published with GitHub Pages

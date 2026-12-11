@@ -113,7 +113,7 @@ def main():
     print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk)' % free)
 
     # js-dos bundle for the browser: preset config so it goes straight in (SVGA + SB16)
-    cfg = b"graphics=4\r\nsound=1\r\nport=220\r\nirq=7\r\ndma=1\r\nhdma=5\r\nmouse=0\r\n"
+    cfg = b"graphics=svga\r\nsound=1\r\nport=220\r\nirq=7\r\ndma=1\r\nhdma=5\r\nmouse=0\r\n"
     conf = b"""[sdl]
 autolock=true
 
