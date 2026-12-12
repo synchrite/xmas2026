@@ -20,10 +20,10 @@
 <body>
 <h1>XMAS 2026</h1>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
-Click the screen to start and give it the mouse.</p>
+Click the screen to start.</p>
 <div id="dos"></div>
-<p class="keys">Click everything. F10 opens the menu (graphics modes, sound, screenshot) - Esc frees the mouse in the browser. C = the Dandy PC, D = stereo, T = tapes. The slider at the left edge is js-dos's mouse sensitivity.
-On the NES: arrows, Z, X, Enter.</p>
+<p class="keys">Click everything: the pointer follows your mouse. Esc or F10 opens the menu (graphics modes, sound, screenshot).
+C = the Dandy PC, D = stereo, T = tapes. On the NES: arrows, Z, X, Enter.</p>
 <p><a href="player.html">Song player</a>: preview every tape in your browser.</p>
 <p>Want the real thing? <a href="XMAS2026.IMG">Download the 1.44 MB floppy image</a> and run XMAS.BAT
 from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
@@ -73,10 +73,10 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     } finally { watching = false; }
   }
   btn.onclick = async () => { const t = await readLetter(); if (t) printLetter(t); else msg.textContent = "No letter yet: write one on the Dandy PC and choose Print."; };
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=90907b89", autoStart: true, kiosk: true,
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=37d6217c", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "ci-ready") {
-        ci = arg; window.xmasDos = ci;
+        ci = arg;
         readLetter().then((t) => { lastLetter = t; if (t) btn.disabled = false; setInterval(watch, 2000); });
       }
     } });

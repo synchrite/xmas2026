@@ -170,6 +170,9 @@ sound has only been checked by meters and measurement, never by ear.
   `/musbench` switches are gone; scripts replace them.)
 - `tools/dosbox-xmas.conf` (the desktop shortcut) sends LPT1 to the Windows printer
   "Microsoft Print to PDF".
+- Web version: the pointer follows the browser's mouse (no pointer lock, no
+  sensitivity slider); Esc reaches the program. Clicks shorter than one frame are
+  counted by the mouse driver, so they are not lost. **done, checked on a local copy**
 - Web version: the page watches `LETTER.TXT` inside the emulator; when the Letter to
   Santa is printed it opens the browser's print window (Save as PDF), and a button
   prints the last letter again. **done; checked end to end on a local copy of the

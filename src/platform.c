@@ -447,6 +447,15 @@ void mouse_poll(void)
     if (mouse.y >= SCR_H) mouse.y = SCR_H - 1;
     mouse.pressed = mouse.buttons & ~old;
     mouse.released = old & ~mouse.buttons;
+    {   /* the driver also counts presses and releases, so a click shorter than one frame is not lost */
+        int b;
+        for (b = 0; b < 2; b++) {
+            memset(&r, 0, sizeof r); r.x.ax = 5; r.x.bx = b; __dpmi_int(0x33, &r);
+            if (r.x.bx) mouse.pressed |= 1 << b;
+            memset(&r, 0, sizeof r); r.x.ax = 6; r.x.bx = b; __dpmi_int(0x33, &r);
+            if (r.x.bx) mouse.released |= 1 << b;
+        }
+    }
 }
 
 /* ---------------------------------------------------------- time ---- */
