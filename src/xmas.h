@@ -181,9 +181,10 @@ void talker_params(int *v, int set);
 int  speech_say(const char *phonemes, short **out_samples, int rate);
 
 /* ---- settings ---- */
-typedef struct { int gfx, sound, port, irq, dma, hdma, mouse; } Config;
+typedef struct { int gfx, sound, port, irq, dma, hdma, mouse, music, mpu; } Config;
+enum { MUSIC_FM, MUSIC_GM, MUSIC_MT32, MUSIC_SYNTH, MUSIC_COUNT };   /* what plays the tape tunes; mpu = MPU-401 port */
 extern Config cfg;
-enum { CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MOUSE, CFG_ITEMS };
+enum { CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, CFG_MPU, CFG_MOUSE, CFG_ITEMS };
 void cfg_set_path(const char *exe_path);
 int  cfg_load(void);
 int  cfg_save(void);                 /* 0 if the file could not be written */

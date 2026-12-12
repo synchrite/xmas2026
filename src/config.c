@@ -18,11 +18,14 @@ const int sb_ports[4] = {0x220, 0x240, 0x260, 0x280};
 const int sb_irqs[5] = {2, 3, 5, 7, 10};
 const int sb_dmas[3] = {0, 1, 3};
 const int sb_hdmas[4] = {0, 5, 6, 7};
+static const int mpu_ports[4] = {0x330, 0x300, 0x320, 0x332};
+static const char *music_keys[MUSIC_COUNT] = {"fm", "gm", "mt32", "synth"};
 
 static void defaults(void)
 {
     const char *e = getenv("BLASTER");
     cfg.gfx = MODE_SVGA; cfg.sound = e ? 1 : 0; cfg.port = 0x220; cfg.irq = 7; cfg.dma = 1; cfg.hdma = 5; cfg.mouse = 0;
+    cfg.music = MUSIC_FM; cfg.mpu = 0x330;
     while (e && *e) {
         while (*e == ' ') e++;
         switch (*e) {
@@ -30,6 +33,7 @@ static void defaults(void)
         case 'I': case 'i': cfg.irq = atoi(e + 1); break;
         case 'D': case 'd': cfg.dma = atoi(e + 1); break;
         case 'H': case 'h': cfg.hdma = atoi(e + 1); break;
+        case 'P': case 'p': cfg.mpu = (int)strtol(e + 1, NULL, 16); break;
         }
         while (*e && *e != ' ') e++;
     }
@@ -77,6 +81,12 @@ int cfg_load(void)
         else if (!strcmp(key, "dma")) cfg.dma = atoi(val);
         else if (!strcmp(key, "hdma")) cfg.hdma = atoi(val);
         else if (!strcmp(key, "mouse")) cfg.mouse = atoi(val);
+        else if (!strcmp(key, "mpu")) cfg.mpu = (int)strtol(val, NULL, 16);
+        else if (!strcmp(key, "music")) {
+            int m;
+            cfg.music = MUSIC_FM;
+            for (m = 0; m < MUSIC_COUNT; m++) if (!stricmp(val, music_keys[m])) cfg.music = m;
+        }
     }
     fclose(f);
     if (cfg.gfx < 0 || cfg.gfx >= MODE_COUNT) cfg.gfx = MODE_SVGA;
@@ -84,6 +94,7 @@ int cfg_load(void)
     cfg.irq = sb_irqs[idx_of(sb_irqs, 5, cfg.irq)];
     cfg.dma = sb_dmas[idx_of(sb_dmas, 3, cfg.dma)];
     cfg.hdma = sb_hdmas[idx_of(sb_hdmas, 4, cfg.hdma)];
+    cfg.mpu = mpu_ports[idx_of(mpu_ports, 4, cfg.mpu)];
     return 1;
 }
 
@@ -95,6 +106,9 @@ int cfg_save(void)
     fprintf(f, "graphics=%s\n; svga, vga or ega\n", gfx_keys[cfg.gfx]);
     fprintf(f, "sound=%d\nport=%X\nirq=%d\ndma=%d\nhdma=%d\n", cfg.sound, cfg.port, cfg.irq, cfg.dma, cfg.hdma);
     fprintf(f, "mouse=%d\n; 0 mouse driver (CuteMouse if none), 1 arrow-key cursor\n", cfg.mouse);
+    fprintf(f, "music=%s\n; tape tunes on: fm (AdLib / Sound Blaster FM chip), gm (General MIDI, Roland SC-55),\n"
+               "; mt32 (Roland MT-32), synth (the built-in synthesizer only)\nmpu=%X\n; MPU-401 port for gm and mt32\n",
+            music_keys[cfg.music], cfg.mpu);
     return fclose(f) == 0;
 }
 
@@ -111,6 +125,8 @@ void cfg_cycle(int item, int dir)
     case CFG_DMA: i = idx_of(sb_dmas, 3, cfg.dma); cfg.dma = sb_dmas[(i + dir + 3) % 3]; break;
     case CFG_HDMA: i = idx_of(sb_hdmas, 4, cfg.hdma); cfg.hdma = sb_hdmas[(i + dir + 4) % 4]; break;
     case CFG_MOUSE: cfg.mouse = !cfg.mouse; break;
+    case CFG_MUSIC: cfg.music = (cfg.music + dir + MUSIC_COUNT) % MUSIC_COUNT; break;
+    case CFG_MPU: i = idx_of(mpu_ports, 4, cfg.mpu); cfg.mpu = mpu_ports[(i + dir + 4) % 4]; break;
     }
 }
 
@@ -125,13 +141,18 @@ const char *cfg_value(int item)
     case CFG_DMA: sprintf(b, "%d", cfg.dma); return b;
     case CFG_HDMA: if (!cfg.hdma) return "none (8-bit)"; sprintf(b, "%d", cfg.hdma); return b;
     case CFG_MOUSE: return cfg.mouse ? "Arrow-key cursor" : "Mouse driver";
+    case CFG_MUSIC: {
+        static const char *n[MUSIC_COUNT] = {"FM chip (AdLib/SB)", "General MIDI/SC-55", "Roland MT-32", "Built-in synth"};
+        return n[cfg.music];
+    }
+    case CFG_MPU: sprintf(b, "%Xh", cfg.mpu); return b;
     }
     return "";
 }
 
 const char *cfg_label(int item)
 {
-    static const char *l[] = {"Graphics mode", "Sound", "SB port", "SB IRQ", "SB DMA (8-bit)", "SB high DMA", "Mouse"};
+    static const char *l[] = {"Graphics mode", "Sound", "SB port", "SB IRQ", "SB DMA (8-bit)", "SB high DMA", "Tape music", "MIDI port", "Mouse"};
     return item >= 0 && item < CFG_ITEMS ? l[item] : "";
 }
 
@@ -160,10 +181,10 @@ int cfg_setup_screen(void)
         tfill(0, 0, 80, 1, ' ', 0x70);
         tput(2, 0, "XMAS 2026 SETUP", 0x70);
         tput(54, 0, "Dandy Radio Corp  1977", 0x70);
-        tfill(13, 2, 54, n * 2 + 4, ' ', 0x1F);
+        tfill(13, 2, 54, n + 7, ' ', 0x1F);
         tput(15, 3, "Choose your hardware.  Settings are saved to XMAS.CFG", 0x1E);
         for (i = 0; i < n; i++) {
-            int y = 5 + i * 2, a = i == sel ? 0x4F : 0x1F;
+            int y = 5 + i + (i >= CFG_ITEMS ? 1 + (i - CFG_ITEMS) : 0), a = i == sel ? 0x4F : 0x1F;    /* nine settings, a gap, two actions */
             if (i < CFG_ITEMS) {
                 sprintf(line, " %-16s  < %-20s > ", cfg_label(i), cfg_value(i));
             } else sprintf(line, i == CFG_ITEMS ? " %-44s " : " %-44s ", i == CFG_ITEMS ? "Save and start the demo" : "Quit to DOS");

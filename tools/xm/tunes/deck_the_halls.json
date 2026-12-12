@@ -3,6 +3,6 @@
   "source": "assets/source/music/midi/src/deck.mid",
   "style": "chip",
   "tape": 1, "side": "A", "slot": 2,
-  "approved": false,
+  "approved": true,
   "lead_octave": 1
 }

@@ -1,4 +1,6 @@
-/* FM music: MIDI files from XMAS.DAT played on the sound card's OPL2/OPL3 chip.
+/* Tape tunes: MIDI files from XMAS.DAT played on the device chosen in the settings: the sound
+ * card's OPL2/OPL3 FM chip, or a General MIDI synth (Roland SC-55) or a Roland MT-32 on the
+ * MPU-401 port.  Each tune file carries the instrumentation for all of them (see midiplay.c).
  *
  * The tape engine (music.c) keeps the clock: each FM tune is a silent entry on a
  * tape, and each frame music.c tells us which tune it is (fm_select), whether it
@@ -16,6 +18,8 @@ static int ready = 0, on = 0, loaded = 0;
 static char cur_asset[17];
 static double fm_pos = 0, fm_off = 0, last_t = 0;
 static float level = 0;
+static int master_v = -1, master_p = -1;
+static double master_t = 0;
 
 int fm_ready(void) { return ready; }
 
@@ -24,9 +28,11 @@ void fm_init(void)
     int d;
     ready = on = loaded = 0;
     cur_asset[0] = 0;
-    if (!cfg.sound) return;
-    d = mid_detect_opl();
-    if (!d || !mid_open(d, 0)) return;
+    if (!cfg.sound || cfg.music == MUSIC_SYNTH) return;
+    if (cfg.music == MUSIC_FM) d = mid_detect_opl();
+    else d = mid_detect_mpu(cfg.mpu) ? (cfg.music == MUSIC_MT32 ? MID_MT32 : MID_MPU) : 0;
+    if (!d || !mid_open(d, cfg.mpu)) return;
+    master_v = master_p = -1;
     ready = 1;
 }
 
@@ -81,7 +87,17 @@ void fm_service(int want, double pos, double ratio)
         float v = actl.volume * actl.volume * 1.3f, l, r, p;
         l = actl.balance < 0.5f ? v : v * (1 - actl.balance) * 2;
         r = actl.balance > 0.5f ? v : v * actl.balance * 2;
-        sb_fm_volume(l, r);
+        if (mid_device() == MID_OPL2 || mid_device() == MID_OPL3) sb_fm_volume(l, r);
+        else {
+            /* a MIDI synth is not in the card's mixer: the VOLUME and BALANCE knobs go to the synth
+               itself, at most ten times a second (an SC-55 takes both, an MT-32 volume only) */
+            int mv = (int)(actl.volume * 127), mp = (int)(actl.balance * 127);
+            if (mv > 127) mv = 127;
+            if ((mv != master_v || mp != master_p) && (t - master_t > 0.1 || t < master_t)) {
+                mid_master(mv, mp);
+                master_v = mv; master_p = mp; master_t = t;
+            }
+        }
         p = mid_pulse() / 260.0f;
         if (p > 1) p = 1;
         level = p > level ? p : level * 0.90f + 0.035f * (level > 0.3f);

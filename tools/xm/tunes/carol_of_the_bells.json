@@ -2,6 +2,6 @@
   "title": "CAROL OF THE BELLS",
   "source": "assets/source/music/midi/src/bells.mid",
   "style": "16bit",
-  "tape": 2, "side": "A", "slot": 2,
-  "approved": false
+  "tape": 2, "side": "B", "slot": 1,
+  "approved": true
 }

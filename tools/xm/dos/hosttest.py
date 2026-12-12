@@ -26,9 +26,10 @@ OUT = os.path.join(ROOT, "build", "dos")
 def run(mid, mode, full=False):
     os.makedirs(OUT, exist_ok=True)
     exe = os.path.join(OUT, "hosttest_gm.exe" if full else "hosttest.exe")
-    subprocess.run(["zig", "cc", "-O1"] + (["-DMID_FULL_GM"] if full else []) +
-                   ["-I", os.path.join(HERE, "mock"), "-I", HERE,
-                    os.path.join(HERE, "hosttest.c"), os.path.join(HERE, "midiplay.c"), "-o", exe], check=True)
+    cmd = ["zig", "cc", "-O1"] + (["-DMID_FULL_GM"] if full else []) + \
+          ["-I", os.path.join(HERE, "mock"), "-I", HERE, os.path.join(HERE, "hosttest.c"), os.path.join(HERE, "midiplay.c"), "-o", exe]
+    if subprocess.run(cmd).returncode:           # zig's cache sometimes trips over itself: once more
+        subprocess.run(cmd, check=True)
     log = os.path.join(OUT, "host_%s.log" % mode)
     subprocess.run([exe, mid, mode, log], check=True)
     raw = open(log, "rb").read()
@@ -134,7 +135,7 @@ def general_midi_checks():
     recs = run(path, "gm")
     # the driver's own "all notes off / reset controllers" at start and stop are not part of the file
     got = [(st, a, b) for us, st, a, b in parse_stream(recs)
-           if not (st & 0xF0 == 0xB0 and a in (121, 123))]
+           if st != 0xF0 and not (st & 0xF0 == 0xB0 and a in (121, 123))]     # nor are its device resets
     want = [(d[0], d[1], d[2] if len(d) > 2 else 0) for _, d in ev]
     print("gm   MIDI port: %d of %d channel messages (program, controllers, pitch bend, notes) passed through unchanged"
           % (sum(1 for g, x in zip(got, want) if g == x), len(want)))
@@ -166,9 +167,10 @@ def main(mid):
             ", ".join("%d: %d" % (c + 1, p + 1) for c, p in sorted(progs.items())), len(sysex)))
         ok &= same and offs == len(exp) and -2000 <= early and late <= 2000
         if mode == "mpu":
-            ok &= len(sysex) == raw_sysex(mid)       # every reset message in the file reaches the synth
+            # the file's own system messages, plus the driver's General MIDI and GS resets at open and close
+            ok &= len(sysex) == raw_sysex(mid) + 4
         else:
-            ok &= len(sysex) == 0 and 0 not in set(c for _, c, _, _ in ons)
+            ok &= len(sysex) == 2 and 0 not in set(c for _, c, _, _ in ons)     # only the MT-32 reset at open and close
     for mode in ("opl3", "opl2"):
         recs = run(mid, mode)
         w = [(us, reg, val) for us, reg, val, k in recs if k == 2]

@@ -22,6 +22,8 @@ void mid_update(unsigned long usec);       /* call often with the time since the
 int  mid_playing(void);
 void mid_seek(unsigned long ms);           /* after mid_play: jump, silently             */
 unsigned mid_pulse(void);                  /* note-on velocities since the last call     */
+void mid_master(int vol, int pan);         /* MIDI port: overall level 0..127, balance 0..127 (64 centre) */
+int  mid_device(void);                     /* the open device, MID_NONE if none          */
 
 #define MID_GM MID_MPU     /* General MIDI is the plain MPU-401 device */
 

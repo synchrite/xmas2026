@@ -4,13 +4,13 @@
 #include <keys.h>
 #include "xmas.h"
 
-enum { M_RESUME, M_GFX, M_SOUND, M_PORT, M_IRQ, M_DMA, M_HDMA, M_APPLY, M_MOUSE, M_SHOT, M_RESET, M_QUIT, M_COUNT };
-static const int item_cfg[M_COUNT] = {-1, CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, -1, CFG_MOUSE, -1, -1, -1};
+enum { M_RESUME, M_GFX, M_SOUND, M_PORT, M_IRQ, M_DMA, M_HDMA, M_MUSIC, M_MPU, M_APPLY, M_MOUSE, M_SHOT, M_RESET, M_QUIT, M_COUNT };
+static const int item_cfg[M_COUNT] = {-1, CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, CFG_MPU, -1, CFG_MOUSE, -1, -1, -1};
 static int is_open = 0, sel = 0, action = MENU_NONE;
 static char status[64];
 static Rect r_panel;
 
-#define ROW_H 18        /* the whole panel fits the 480x300 window VGA 320x200 zooms to */
+#define ROW_H 16        /* the whole panel (14 rows) fits the 480x300 window VGA 320x200 zooms to */
 static Rect row_rect(int i) { Rect r; r.x = r_panel.x + 12; r.y = r_panel.y + 32 + i * ROW_H; r.w = r_panel.w - 24; r.h = ROW_H - 1; return r; }
 
 void menu_init(void)
@@ -96,12 +96,12 @@ void menu_draw(const Rect *clip)
     gfx_text(r_panel.x + 14, r_panel.y + 8, "XMAS 2026  -  MENU", PAL_AMBER);
     for (i = 0; i < M_COUNT; i++) {
         Rect r = row_rect(i);
-        static const char *names[M_COUNT] = {"Resume", "", "", "", "", "", "", "Apply sound settings", "",
+        static const char *names[M_COUNT] = {"Resume", "", "", "", "", "", "", "", "", "Apply sound settings", "",
                                              "Save screenshot (XMASnnnn.BMP)", "Reset", "Quit to DOS"};
         if (i == sel) gfx_fill(r.x, r.y, r.w, r.h, PAL_DGRAY);
         if (item_cfg[i] >= 0) sprintf(line, "%-15s < %s >", cfg_label(item_cfg[i]), cfg_value(item_cfg[i]));
         else strcpy(line, names[i]);
-        gfx_text(r.x + 8, r.y + 1, line, i == sel ? PAL_WHITE : PAL_LGRAY);
+        gfx_text(r.x + 8, r.y, line, i == sel ? PAL_WHITE : PAL_LGRAY);
     }
     gfx_text(r_panel.x + 14, r_panel.y + r_panel.h - 22, status[0] ? status : "Arrows/Enter or mouse.  Esc/F10 resumes.", PAL_GRAY);
 }

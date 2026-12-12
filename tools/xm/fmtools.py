@@ -61,14 +61,17 @@ def mp3(y, path, gain_db=0.0):
 
 def loudness(y):
     """A simple loudness figure in dB: RMS of the loudest 95 % of 400 ms blocks (quiet
-    passages and silence do not pull it down), after a gentle 100 Hz high-pass."""
-    m = y.mean(axis=1)
-    m = m - np.convolve(m, np.ones(441) / 441.0, mode="same")
+    passages and silence do not pull it down), after a gentle 100 Hz high-pass.  The two
+    speakers are averaged by power, so a sound in one speaker counts 3 dB less than the
+    same sound in both."""
     n = int(0.4 * RATE)
-    if len(m) < n:
+    if len(y) < n:
         return -120.0
-    blocks = np.sqrt(np.mean(m[:len(m) // n * n].reshape(-1, n) ** 2, axis=1))
-    blocks = np.sort(blocks)[::-1]
+    power = 0
+    for c in range(y.shape[1]):
+        m = y[:, c] - np.convolve(y[:, c], np.ones(441) / 441.0, mode="same")
+        power = power + np.mean(m[:len(m) // n * n].reshape(-1, n) ** 2, axis=1) / y.shape[1]
+    blocks = np.sort(np.sqrt(power))[::-1]
     top = blocks[:max(1, int(len(blocks) * 0.95))]
     top = top[top > top[0] * 0.1] if top[0] > 0 else top
     return 20 * np.log10(np.sqrt(np.mean(top ** 2)) + 1e-12)

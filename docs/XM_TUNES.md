@@ -53,8 +53,10 @@ What the pipeline does, in order:
 6. **Levels.** Each part is rendered alone through the driver and emulator on both chips and set
    to the style's mix (dB below the melody), then the whole tune is brought to the same loudness
    as every other tune (-28.8 on `fmtools.loudness`, Winter Harvest's level) with the peak at
-   least 6 dB under full scale on both chips.
-7. **Checks** (in the report and in `fm_check.py`): see "Checks" below.
+   least 6 dB under full scale, on each chip separately (each chip's block has its own volumes).
+7. **Devices.** A set-up block for each of the four output devices is written at the start of
+   the file (see "Four output devices").
+8. **Checks** (in the report and in `fm_check.py`): see "Checks" below.
 
 ### Settings file
 
@@ -71,7 +73,8 @@ What the pipeline does, in order:
 
 | Key | Meaning | Default |
 | --- | --- | --- |
-| `title` | Shown on the deck (at most 39 characters) | required |
+| `title` | Shown on the deck and written on the liner-notes card (at most 34 characters) | required |
+| `targets` | Per-device instrument, level, place, effects, muting and drum substitutions (see "Four output devices") | the style's choices |
 | `source` | The supplied MIDI file | required |
 | `style` | The tape's character: `classic`, `chip`, `16bit`, `80s`, `cny`, `jazz`, `rock` (table below) | `classic` |
 | `tape`, `side`, `slot` | Where it goes: tape 0-7 (0 Christmas 2026, 1 8-bit, 2 16-bit, 3 80s, 4 Chinese New Year, 5 Restaurant, 6 Jazz, 7 Rock), side A or B, place 1-5. It replaces the synth song in that place when the card has FM | not on a tape |
@@ -103,6 +106,205 @@ Styles (programs are General MIDI numbers, 1-based as in the reports):
 | `rock` | XMAS Rock | distortion guitar 31 | picked bass 35 in eighths | power chords (root and fifth) in eighths | rock kit with crashes and fills | glockenspiel |
 
 The Restaurant tape has no style: it stays on the synth as it is.
+
+### Four output devices
+
+Every tune is specified for four devices, each with its own instrumentation:
+
+| Device | Limits | What it is good at, and how the tunes use it |
+| --- | --- | --- |
+| AdLib and other OPL2 cards | 9 two-operator FM voices, mono | The essential parts only need 9 notes; pad and extras play when a voice is free. Each instrument's single voice is made up in level (see Instruments) |
+| Sound Blaster 16 and other OPL3 cards | 18 voices, left / both / right | Everything plays. Instruments get their second, detuned voice, and for accompaniment, doubling, bells and pad the two voices go one to each speaker, which gives width without moving a part to one side. Melody and bass stay in the middle |
+| Roland SC-55 (or any General MIDI synth) on the MPU-401 port | 24 voices, 16 parts, reverb and chorus | Sampled celesta, glockenspiel, tubular bells, harp, strings and the real jingle bell (drum 83); a reverb and chorus send per part; variation tones (Orchestra strings, Square, Saw, Synth Bass 101); a drum kit per style (Standard, Power, Electronic, Brush) |
+| Roland MT-32 on the MPU-401 port | 8 parts on channels 2-9 plus rhythm on 10, 32 partials, one reverb | Its own presets by number (Fantasy, Soundtrack, Syn Brass 1, Celesta 1, Tube Bell, Glock, Harp 1, Koto, Sho, SquareWave), the unit's reverb set per style (room, hall or plate). It has no jingle bell, wood block, Chinese cymbal or pedal hat: tambourine, claves and rim shot, crash and closed hat stand in |
+
+**One file per tune, not four.** The notes are shared; what differs between devices is small
+(instrument, level, place, effects, which parts play, drum substitutions), so each tune file
+opens with one set-up block per device and the driver applies the block for the device that is
+open. Measured on the floppy: the four blocks add about 350 bytes of MIDI and about 150 bytes
+packed per tune. Four separate files per tune would cost three more packed copies of the notes
+(about 1-6 KB each) and four entries per tune in `XMAS.DAT`. The price of one file is that a
+device cannot have different notes for the same part; it can have a part of its own (a channel
+only its block plays) or leave a part out.
+
+The block is a sequencer-specific meta event (`FF 7F`) at the start of the file; a player that
+does not know it ignores it and plays the plain General MIDI set-up that follows. Layout:
+`'X' 'M' device kit reverb-mode reverb-time reverb-level`, then 10 bytes per part
+(`channel, device channel or 7F for "not played", flags, program, variation, volume, pan, reverb
+send, chorus send, transpose + 64`), `FF`, then pairs `drum note, replacement` (0 = leave out).
+Device numbers: 1 OPL2, 2 OPL3, 3 General MIDI / SC-55, 4 MT-32. Once a block is applied the
+driver ignores program, bank, volume, pan and effect messages in the file.
+
+Where the instrumentation comes from:
+
+- A full restyle uses the style's choice for each role on each device (`tools/xm/devices.py`,
+  table below).
+- A supplied arrangement keeps its General MIDI programs on FM and SC-55 and goes through the
+  General MIDI to MT-32 table for the MT-32.
+- The settings file overrides any of it per device and part:
+
+```json
+"targets": {
+  "sc55": {"kit": 17, "parts": {"lead": {"program": 81, "bank": 1, "reverb": 70, "chorus": 0, "pan": 64, "volume": 100}}},
+  "mt32": {"reverb": [1, 5, 4], "drums": {"83": 54}, "parts": {"pad": {"program": 33}, "comp": {"mute": true}}},
+  "opl2": {"parts": {"pad": {"mute": true}}},
+  "opl3": {"parts": {"comp": {"wide": 0, "pan": 20}}}
+}
+```
+
+  Programs are 1-based as in the instrument lists (`"kit"` too); `transpose` is in semitones;
+  part names are the ones in the tune's report. MT-32 `reverb` is mode (0 room, 1 hall, 2 plate,
+  3 tap delay), time 0-7, level 0-7.
+
+Levels: on the two FM chips every part is measured and the whole tune is matched to the common
+loudness on each chip separately (each block has its own volumes). On the SC-55 and MT-32
+nothing can be measured here, so each part gets the same level relative to the melody that was
+decided for FM, as a channel volume on the General MIDI volume curve, loudest part 112.
+
+In the program the VOLUME and BALANCE knobs act on an FM chip through the card's mixer, on an
+SC-55 through GS master volume and master pan, and on an MT-32 through its master volume (it has
+no balance). BASS and TREBLE do not reach any of the four. The driver resets the synth when the
+device is opened and when it is closed (General MIDI System On and GS reset, or the MT-32
+reset), and on every stop, pause or jump sends all-notes-off and reset-controllers on all 16
+channels, then applies the block again when playing resumes.
+
+**Not verified for SC-55 and MT-32:** no such synth and no emulator of either is on the build
+machine. The byte streams are checked (see Checks); the instrument choices come from the units'
+documentation and memory of their sound sets, the SC-55 voice counts and MT-32 partial counts
+per note are estimates, and nobody has heard a note of it. The MT-32 preset numbers and the
+SC-55 variation numbers used are listed in `devices.py` so they can be checked against a manual.
+Four-operator OPL3 voices are not implemented: the driver plays two two-operator voices per
+note instead, and there is no four-operator instrument data to use.
+
+Style choices per device (`classic` to `rock`, roles lead / bass / accompaniment / pad /
+doubling / bells; FM columns are in the Styles table above):
+
+| Style | Roland SC-55 | Roland MT-32 | Why |
+| --- | --- | --- | --- |
+| `classic` | lead Flute (74), bass Acoustic Bass (33), comp Harp (47), pad Orchestra (49 var 8), double Celesta (9), bell Tubular Bells (15); Standard kit | lead Flute 1 (73), bass Acou Bass 1 (65), comp Harp 1 (58), pad Str Sect 1 (49), double Celesta 1 (23), bell Tube Bell (103); reverb hall, time 5, level 4 | SC-55: sampled flute, harp, celesta and tubular bells over the Orchestra strings, long hall reverb. MT-32: its Flute, Harp, Celesta and Tube Bell presets over Str Sect 1, hall reverb. |
+| `chip` | lead Square (81 var 1), bass Synth Bass 101 (39 var 1), comp Square Wave (81), double Square (81 var 1), bell Tubular Bells (15), glock Glockenspiel (10); Electronic kit | lead SquareWave (48), bass Syn Bass 1 (29), comp SquareWave (48), double SquareWave (48), bell Tube Bell (103), glock Glock (102); reverb room, time 2, level 1 | Kept dry and square on every device: SC-55 Square variation and Synth Bass 101 with the Electronic kit, MT-32 SquareWave and Syn Bass 1, almost no reverb. |
+| `16bit` | lead Saw (82 var 1), bass Fingered Bass (34), comp E.Piano 1 (5), pad Synth Strings 1 (51), double Glockenspiel (10), bell Tubular Bells (15); Power kit | lead DoctorSolo (45), bass Elec Bass 1 (67), comp ElecPiano 1 (4), pad Str Sect 2 (50), double Glock (102), bell Tube Bell (103); reverb room, time 3, level 3 | SC-55: Saw lead, electric piano with chorus, fingered bass, Power kit. MT-32: DoctorSolo lead, ElecPiano 1, Elec Bass 1, Str Sect 2. |
+| `80s` | lead Synth Brass 1 (63), bass Synth Bass 1 (39), comp E.Piano 2 (6), pad Warm Pad (90), double Glockenspiel (10), bell Tubular Bells (15); Electronic kit | lead Syn Brass 1 (25), bass Syn Bass 1 (29), comp Fantasy (33), pad Soundtrack (37), double Glock (102), bell Tube Bell (103); reverb plate, time 5, level 5 | The MT-32 is the sound of this decade: Syn Brass 1 over Fantasy and Soundtrack with plate reverb. SC-55: synth brass, FM-style E.Piano 2, Warm Pad, Electronic kit. |
+| `cny` | lead Fiddle (111), bass Acoustic Bass (33), comp Koto (108), pad Strings (49), double Glockenspiel (10), bell Tubular Bells (15); Standard kit | lead Violin 1 (53), bass Acou Bass 1 (65), comp Koto (106), pad Sho (107), double Glock (102), bell Tube Bell (103); reverb hall, time 4, level 3 | SC-55 has sampled fiddle and koto, wood blocks and a Chinese cymbal. MT-32 has Koto and Sho presets; its rhythm part has no wood block (claves and rim shot stand in). FM: violin and koto patches. |
+| `jazz` | lead Vibraphone (12), bass Acoustic Bass (33), comp Jazz Guitar (27), double Celesta (9), bell Tubular Bells (15); Brush kit | lead Vibe 1 (98), bass Acou Bass 1 (65), comp ElecPiano 2 (5), double Celesta 1 (23), bell Tube Bell (103); reverb room, time 3, level 3 | SC-55: vibraphone, jazz guitar comping, acoustic bass and the Brush kit. MT-32: Vibe 1, ElecPiano 2, Acou Bass 1. |
+| `rock` | lead Overdrive Guitar (30), bass Picked Bass (35), comp Distortion Guitar (31), double Glockenspiel (10), bell Tubular Bells (15); Power kit | lead Elec Gtr 2 (63), bass Elec Bass 2 (68), comp Elec Gtr 1 (62), double Glock (102), bell Tube Bell (103); reverb plate, time 3, level 3 | SC-55: overdrive lead over distortion power chords, picked bass, Power kit. MT-32 guitars are thin: Elec Gtr 2 lead, Elec Gtr 1 chords, Elec Bass 2. |
+
+Per tune (generated by `python tools/xm/xmasify.py --table`):
+
+**CAROL OF THE BELLS** (carol_of_the_bells, style `16bit`)
+
+| Part | AdLib (OPL2) | SB16 (OPL3) | Roland SC-55 | Roland MT-32 |
+| --- | --- | --- | --- | --- |
+| lead | Saw Wave (82) | Saw Wave (82) | Saw (82 var 1), ch 1, vol 112, pan 64, reverb 56, chorus 0 | DoctorSolo (45), ch 2, vol 112, pan 64 |
+| bass | Fingered Bass (34) | Fingered Bass (34) | Fingered Bass (34), ch 2, vol 94, pan 64, reverb 16, chorus 0 | Elec Bass 1 (67), ch 3, vol 94, pan 64 |
+| double | Glockenspiel (10) | Glockenspiel (10), two voices spread left and right | Glockenspiel (10), ch 3, vol 71, pan 84, reverb 72, chorus 0 | Glock (102), ch 4, vol 71, pan 84 |
+| bell | Tubular Bells (15) | Tubular Bells (15), two voices spread left and right | Tubular Bells (15), ch 4, vol 84, pan 74, reverb 88, chorus 0 | Tube Bell (103), ch 5, vol 84, pan 74 |
+| comp | E.Piano 1 (5) | E.Piano 1 (5), two voices spread left and right | E.Piano 1 (5), ch 5, vol 71, pan 44, reverb 48, chorus 20 | ElecPiano 1 (4), ch 6, vol 71, pan 44 |
+| drums | drums | drums | drums (Power kit), ch 10, vol 89, pan 64, reverb 40, chorus 0 | drums, ch 10, vol 89, pan 64 |
+| pad | Synth Strings 1 (51) | Synth Strings 1 (51), two voices spread left and right | Synth Strings 1 (51), ch 12, vol 59, pan 64, reverb 72, chorus 50 | Str Sect 2 (50), ch 7, vol 59, pan 64 |
+| most at once | 14 of 9 notes | 14 of 18 notes | 19 of 24 voices (est.) | 28 of 32 partials (est.) |
+
+**DECK THE HALLS** (deck_the_halls, style `chip`)
+
+| Part | AdLib (OPL2) | SB16 (OPL3) | Roland SC-55 | Roland MT-32 |
+| --- | --- | --- | --- | --- |
+| lead | Square Wave (81) | Square Wave (81) | Square (81 var 1), ch 1, vol 112, pan 64, reverb 21, chorus 0 | SquareWave (48), ch 2, vol 112, pan 64 |
+| bass | Synth Bass 1 (39) | Synth Bass 1 (39) | Synth Bass 101 (39 var 1), ch 2, vol 94, pan 64, reverb 6, chorus 0 | Syn Bass 1 (29), ch 3, vol 94, pan 64 |
+| double | Square Wave (81) | Square Wave (81), two voices spread left and right | Square (81 var 1), ch 3, vol 67, pan 84, reverb 27, chorus 0 | SquareWave (48), ch 4, vol 67, pan 84 |
+| bell | Tubular Bells (15) | Tubular Bells (15), two voices spread left and right | Tubular Bells (15), ch 4, vol 79, pan 74, reverb 33, chorus 0 | Tube Bell (103), ch 5, vol 79, pan 74 |
+| comp | Square Wave (81) | Square Wave (81), two voices spread left and right | Square Wave (81), ch 5, vol 63, pan 44, reverb 18, chorus 20 | SquareWave (48), ch 6, vol 63, pan 44 |
+| drums | drums | drums | drums (Electronic kit), ch 10, vol 84, pan 64, reverb 15, chorus 0 | drums, ch 10, vol 84, pan 64 |
+| most at once | 9 of 9 notes | 9 of 18 notes | 9 of 24 voices (est.) | 17 of 32 partials (est.) |
+
+**GOD REST YE MERRY GENTLEMEN** (god_rest_ye, style `jazz`)
+
+| Part | AdLib (OPL2) | SB16 (OPL3) | Roland SC-55 | Roland MT-32 |
+| --- | --- | --- | --- | --- |
+| lead | Vibraphone (12) | Vibraphone (12) | Vibraphone (12), ch 1, vol 112, pan 64, reverb 56, chorus 0 | Vibe 1 (98), ch 2, vol 112, pan 64 |
+| bass | Acoustic Bass (33) | Acoustic Bass (33) | Acoustic Bass (33), ch 2, vol 100, pan 64, reverb 16, chorus 0 | Acou Bass 1 (65), ch 3, vol 100, pan 64 |
+| double | Celesta (9) | Celesta (9), two voices spread left and right | Celesta (9), ch 3, vol 63, pan 84, reverb 72, chorus 0 | Celesta 1 (23), ch 4, vol 63, pan 84 |
+| bell | Tubular Bells (15) | Tubular Bells (15), two voices spread left and right | Tubular Bells (15), ch 4, vol 79, pan 74, reverb 88, chorus 0 | Tube Bell (103), ch 5, vol 79, pan 74 |
+| comp | E.Piano 1 (5) | E.Piano 1 (5), two voices spread left and right | Jazz Guitar (27), ch 5, vol 67, pan 44, reverb 48, chorus 20 | ElecPiano 2 (5), ch 6, vol 67, pan 44 |
+| drums | drums | drums | drums (Brush kit), ch 10, vol 75, pan 64, reverb 40, chorus 0 | drums, ch 10, vol 75, pan 64 |
+| most at once | 9 of 9 notes | 9 of 18 notes | 9 of 24 voices (est.) | 18 of 32 partials (est.) |
+
+**HARK THE HERALD ANGELS SING** (hark_the_herald, style `80s`)
+
+| Part | AdLib (OPL2) | SB16 (OPL3) | Roland SC-55 | Roland MT-32 |
+| --- | --- | --- | --- | --- |
+| lead | Synth Brass 2 (64) | Synth Brass 2 (64) | Synth Brass 1 (63), ch 1, vol 112, pan 64, reverb 70, chorus 0 | Syn Brass 1 (25), ch 2, vol 112, pan 64 |
+| bass | Synth Bass 1 (39) | Synth Bass 1 (39) | Synth Bass 1 (39), ch 2, vol 94, pan 64, reverb 20, chorus 0 | Syn Bass 1 (29), ch 3, vol 94, pan 64 |
+| double | Glockenspiel (10) | Glockenspiel (10), two voices spread left and right | Glockenspiel (10), ch 3, vol 71, pan 84, reverb 90, chorus 0 | Glock (102), ch 4, vol 71, pan 84 |
+| bell | Tubular Bells (15) | Tubular Bells (15), two voices spread left and right | Tubular Bells (15), ch 4, vol 89, pan 74, reverb 110, chorus 0 | Tube Bell (103), ch 5, vol 89, pan 74 |
+| comp | E.Piano 2 (6) | E.Piano 2 (6), two voices spread left and right | E.Piano 2 (6), ch 5, vol 71, pan 44, reverb 60, chorus 20 | Fantasy (33), ch 6, vol 71, pan 44 |
+| drums | drums | drums | drums (Electronic kit), ch 10, vol 94, pan 64, reverb 50, chorus 0 | drums, ch 10, vol 94, pan 64 |
+| pad | Synth Strings 1 (51) | Synth Strings 1 (51), two voices spread left and right | Warm Pad (90), ch 12, vol 63, pan 64, reverb 90, chorus 50 | not played: left out to stay within 32 partials |
+| most at once | 14 of 9 notes | 14 of 18 notes | 19 of 24 voices (est.) | 23 of 32 partials (est.) |
+
+**JOY TO THE WORLD** (joy_to_the_world, style `rock`)
+
+| Part | AdLib (OPL2) | SB16 (OPL3) | Roland SC-55 | Roland MT-32 |
+| --- | --- | --- | --- | --- |
+| lead | Distortion Guitar (31) | Distortion Guitar (31) | Overdrive Guitar (30), ch 1, vol 112, pan 64, reverb 49, chorus 0 | Elec Gtr 2 (63), ch 2, vol 112, pan 64 |
+| bass | Picked Bass (35) | Picked Bass (35) | Picked Bass (35), ch 2, vol 94, pan 64, reverb 14, chorus 0 | Elec Bass 2 (68), ch 3, vol 94, pan 64 |
+| double | Glockenspiel (10) | Glockenspiel (10), two voices spread left and right | Glockenspiel (10), ch 3, vol 71, pan 84, reverb 62, chorus 0 | Glock (102), ch 4, vol 71, pan 84 |
+| bell | Tubular Bells (15) | Tubular Bells (15), two voices spread left and right | Tubular Bells (15), ch 4, vol 89, pan 74, reverb 77, chorus 0 | Tube Bell (103), ch 5, vol 89, pan 74 |
+| comp | Distortion Guitar (31) | Distortion Guitar (31), two voices spread left and right | Distortion Guitar (31), ch 5, vol 79, pan 44, reverb 42, chorus 20 | Elec Gtr 1 (62), ch 6, vol 79, pan 44 |
+| drums | drums | drums | drums (Power kit), ch 10, vol 100, pan 64, reverb 35, chorus 0 | drums, ch 10, vol 100, pan 64 |
+| most at once | 10 of 9 notes | 10 of 18 notes | 10 of 24 voices (est.) | 18 of 32 partials (est.) |
+
+**SILENT NIGHT** (silent_night, style `classic`)
+
+| Part | AdLib (OPL2) | SB16 (OPL3) | Roland SC-55 | Roland MT-32 |
+| --- | --- | --- | --- | --- |
+| lead | Flute (74) | Flute (74) | Flute (74), ch 1, vol 112, pan 64, reverb 70, chorus 0 | Flute 1 (73), ch 2, vol 112, pan 64 |
+| bass | Acoustic Bass (33) | Acoustic Bass (33) | Acoustic Bass (33), ch 2, vol 89, pan 64, reverb 20, chorus 0 | Acou Bass 1 (65), ch 3, vol 89, pan 64 |
+| double | Glockenspiel (10) | Glockenspiel (10), two voices spread left and right | Celesta (9), ch 3, vol 71, pan 84, reverb 90, chorus 0 | Celesta 1 (23), ch 4, vol 71, pan 84 |
+| bell | Tubular Bells (15) | Tubular Bells (15), two voices spread left and right | Tubular Bells (15), ch 4, vol 84, pan 74, reverb 110, chorus 0 | Tube Bell (103), ch 5, vol 84, pan 74 |
+| comp | Harp (47) | Harp (47), two voices spread left and right | Harp (47), ch 5, vol 67, pan 44, reverb 60, chorus 20 | Harp 1 (58), ch 6, vol 67, pan 44 |
+| drums / sleigh bells | drums | drums | drums (Standard kit), ch 10, vol 63, pan 52, reverb 60, chorus 10 | drums, ch 10, vol 63, pan 52 |
+| pad | Strings (49) | Strings (49), two voices spread left and right | Orchestra (49 var 8), ch 12, vol 63, pan 64, reverb 90, chorus 50 | Str Sect 1 (49), ch 7, vol 63, pan 64 |
+| most at once | 14 of 9 notes | 14 of 18 notes | 20 of 24 voices (est.) | 28 of 32 partials (est.) |
+
+**Winter Harvest** (winter_harvest, style `16bit`)
+
+| Part | AdLib (OPL2) | SB16 (OPL3) | Roland SC-55 | Roland MT-32 |
+| --- | --- | --- | --- | --- |
+| lead | Square Wave (81) | Square Wave (81) | Square (81 var 1), ch 1, vol 71, pan 64, reverb 56, chorus 0 | SquareWave (48), ch 2, vol 71, pan 64 |
+| bass | Synth Bass 1 (39) | Synth Bass 1 (39) | Synth Bass 1 (39), ch 2, vol 100, pan 64, reverb 16, chorus 0 | Syn Bass 1 (29), ch 3, vol 100, pan 64 |
+| part5 | Synth Strings 1 (51) | Synth Strings 1 (51), two voices spread left and right | Synth Strings 1 (51), ch 3, vol 89, pan 64, reverb 90, chorus 40 | Str Sect 3 (51), ch 4, vol 89, pan 64 |
+| part3 | Harp (47) | Harp (47), two voices spread left and right | Harp (47), ch 4, vol 112, pan 40, reverb 48, chorus 10 | Harp 1 (58), ch 5, vol 112, pan 40 |
+| part2 | Flute (74) | Flute (74), two voices spread left and right | Flute (74), ch 5, vol 63, pan 88, reverb 48, chorus 10 | Flute 1 (73), ch 6, vol 63, pan 88 |
+| drums | drums | drums | drums (Power kit), ch 10, vol 94, pan 64, reverb 40, chorus 0 | drums, ch 10, vol 94, pan 64 |
+| most at once | 10 of 9 notes | 10 of 18 notes | 13 of 24 voices (est.) | 20 of 32 partials (est.) |
+
+**Winter Harvest** (winter_harvest_xmas, style `16bit`)
+
+| Part | AdLib (OPL2) | SB16 (OPL3) | Roland SC-55 | Roland MT-32 |
+| --- | --- | --- | --- | --- |
+| lead | Square Wave (81) | Square Wave (81) | Square (81 var 1), ch 1, vol 71, pan 64, reverb 56, chorus 0 | SquareWave (48), ch 2, vol 71, pan 64 |
+| bass | Synth Bass 1 (39) | Synth Bass 1 (39) | Synth Bass 1 (39), ch 2, vol 100, pan 64, reverb 16, chorus 0 | Syn Bass 1 (29), ch 3, vol 100, pan 64 |
+| part5 | Synth Strings 1 (51) | Synth Strings 1 (51), two voices spread left and right | Synth Strings 1 (51), ch 3, vol 89, pan 64, reverb 90, chorus 40 | Str Sect 3 (51), ch 4, vol 89, pan 64 |
+| part3 | Harp (47) | Harp (47), two voices spread left and right | Harp (47), ch 4, vol 112, pan 40, reverb 48, chorus 10 | Harp 1 (58), ch 5, vol 112, pan 40 |
+| part2 | Flute (74) | Flute (74), two voices spread left and right | Flute (74), ch 5, vol 63, pan 88, reverb 48, chorus 10 | Flute 1 (73), ch 6, vol 63, pan 88 |
+| drums | drums | drums | drums (Power kit), ch 10, vol 94, pan 64, reverb 40, chorus 0 | drums, ch 10, vol 94, pan 64 |
+| pad | Synth Strings 1 (51) | Synth Strings 1 (51), two voices spread left and right | Synth Strings 1 (51), ch 12, vol 38, pan 64, reverb 72, chorus 50 | Str Sect 2 (50), ch 7, vol 38, pan 64 |
+| double | Glockenspiel (10) | Glockenspiel (10), two voices spread left and right | Glockenspiel (10), ch 13, vol 45, pan 84, reverb 72, chorus 0 | Glock (102), ch 8, vol 45, pan 84 |
+| bell | Tubular Bells (15) | Tubular Bells (15), two voices spread left and right | Tubular Bells (15), ch 14, vol 53, pan 74, reverb 88, chorus 0 | Tube Bell (103), ch 9, vol 53, pan 74 |
+| most at once | 14 of 9 notes | 14 of 18 notes | 20 of 24 voices (est.) | 28 of 32 partials (est.) |
+
+**XIN NIAN HAO (HAPPY NEW YEAR)** (xin_nian_hao, style `cny`)
+
+| Part | AdLib (OPL2) | SB16 (OPL3) | Roland SC-55 | Roland MT-32 |
+| --- | --- | --- | --- | --- |
+| lead | Violin (41) | Violin (41) | Fiddle (111), ch 1, vol 112, pan 64, reverb 70, chorus 0 | Violin 1 (53), ch 2, vol 112, pan 64 |
+| bass | Acoustic Bass (33) | Acoustic Bass (33) | Acoustic Bass (33), ch 2, vol 84, pan 64, reverb 20, chorus 0 | Acou Bass 1 (65), ch 3, vol 84, pan 64 |
+| double | Glockenspiel (10) | Glockenspiel (10), two voices spread left and right | Glockenspiel (10), ch 3, vol 63, pan 84, reverb 90, chorus 0 | Glock (102), ch 4, vol 63, pan 84 |
+| bell | Tubular Bells (15) | Tubular Bells (15), two voices spread left and right | Tubular Bells (15), ch 4, vol 79, pan 74, reverb 110, chorus 0 | Tube Bell (103), ch 5, vol 79, pan 74 |
+| comp | Koto (108) | Koto (108), two voices spread left and right | Koto (108), ch 5, vol 71, pan 44, reverb 60, chorus 20 | Koto (106), ch 6, vol 71, pan 44 |
+| drums | drums | drums | drums (Standard kit), ch 10, vol 75, pan 64, reverb 50, chorus 0 | drums, ch 10, vol 75, pan 64 |
+| pad | Strings (49) | Strings (49), two voices spread left and right | Strings (49), ch 12, vol 56, pan 64, reverb 90, chorus 50 | not played: left out to stay within 32 partials |
+| most at once | 14 of 9 notes | 14 of 18 notes | 20 of 24 voices (est.) | 18 of 32 partials (est.) |
 
 ### Instruments
 
@@ -169,7 +371,9 @@ Pitch was checked for every pitched instrument above: within 0.11 semitone of th
   songs on the same side lose repeats first; `fm_table.py` refuses a side whose FM tunes alone
   would not fit. Without an FM chip, with sound off, and in the browser song player, nothing
   changes: the synth song book plays.
-- `src/fm.c` plays the selected tune with the driver; `src/fm.h` declares `fm_select`.
+- `src/fm.c` plays the selected tune with the driver on the device chosen in the settings
+  (`cfg.music`, `cfg.mpu`; see `docs/SPEC.md`); `src/fm.h` declares `fm_select`.
+  `music_fm_title(tape, side, i)` gives the title of the tune in a place, for the liner notes.
 - Cost on the floppy: a tune is 5-24 KB of MIDI but packs to about 1-6 KB inside `XMAS.DAT`
   (repeated verses compress well). See `docs/SPEC.md` for bytes free.
 
@@ -181,7 +385,13 @@ and re-reads with the same notes; every program and drum has an instrument; the 
 the end at the right time, starts every note, leaves no voice keyed on, never uses more voices
 than the chip has and never clips; an OPL3 refuses or cuts no note; starting from the middle
 (what winding does) also ends cleanly and makes sound; the output is silent two seconds after the
-end. Per side: the FM tunes fit in five minutes. `python tools/xm/dos/hosttest.py FILE.mid` still
+end. The same file is then run through the driver's MPU-401 output as a General MIDI / SC-55
+device and as an MT-32 against a fake port (`tools/xm/mpucap.c`), once straight through and once
+with a stop and a jump in the middle: the device reset is the first and the last thing sent;
+Roland checksums are right; the programs on each channel are the planned ones; an MT-32 only
+gets channels 2-9 and 10 and rhythm notes it has; every note is switched off; after the stop
+every channel that played gets all-notes-off and nothing starts before the jump; notes at once
+stay within 24 voices / 32 partials as estimated. Per side: the FM tunes fit in five minutes. `python tools/xm/dos/hosttest.py FILE.mid` still
 checks the driver's MIDI-port output, MT-32 mode and the General MIDI controllers.
 
 ### What the tools need
@@ -192,23 +402,28 @@ Python with numpy, `zig cc`, ffmpeg, and one thing that is deliberately not in t
 instrument data is in the repository (`freedoom_bank.json`), so the Freedoom download described
 under "FM preview" is only needed by the older `opl_preview.py`.
 
-### Tunes built so far
+### Tunes on the tapes
 
-Only Winter Harvest is approved and packed. The carols are public domain; their melodies and
-chords come from the song book (`python tools/xm/carols.py SILENT DECK ...` writes plain source
-files to `assets/source/music/midi/src/`). Numbers from `fm_check.py --all`:
+Approved by the owner on 12 Dec 2026 (all seven carols, from the FM previews) and packed; the
+carols are public domain, their melodies and chords come from the song book
+(`python tools/xm/carols.py SILENT DECK ...` writes plain source files to
+`assets/source/music/midi/src/`). Numbers from `fm_check.py --all`:
 
-| Tune | Style | Would go on | MIDI bytes | Packed about | Length | Notes | OPL2 notes dropped |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Winter Harvest | owner's arrangement, rebalanced | 16-bit A1 (**approved, shipped**) | 15,112 | 5.2 KB | 2:34 | 1947 | 3 |
-| Winter Harvest with the Christmas layer | preview only | - | 19,888 | 6.6 KB | 2:38 | 2601 | 315 (all decoration) |
-| Silent Night | classic | Christmas 2026 A4 | 5,430 | 0.9 KB | 1:49 | 667 | 6 (pad) |
-| Deck the Halls | chip | 8-bit A2 | 23,441 | 1.1 KB | 2:07 | 3039 | 0 |
-| Carol of the Bells | 16bit | 16-bit A2 | 23,763 | 1.4 KB | 1:57 | 3218 | 233 (pad) |
-| Hark the Herald Angels Sing | 80s | 80s B4 | 18,192 | 1.4 KB | 2:16 | 2521 | 170 (pad) |
-| Xin Nian Hao | cny | Chinese New Year A1 | about 8,100 | 0.8 KB | 1:14 | 1038 | 16 (pad) |
-| God Rest Ye Merry Gentlemen | jazz | Jazz A2 | 12,044 | 1.1 KB | 1:55 | 1629 | 0 |
-| Joy to the World | rock | Rock A3 | 20,780 | 1.4 KB | 1:56 | 2872 | 2 |
+| Tune | Style | Place | MIDI bytes | Length | Notes | OPL2 notes dropped | SC-55 voices | MT-32 partials |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Winter Harvest | owner's arrangement, rebalanced | 16-bit A1 | 15,420 | 2:34 | 1947 | 3 | 13 | 20 |
+| Silent Night | classic | Christmas 2026 A4 | 5,778 | 1:49 | 667 | 6 (pad) | 20 | 28 |
+| Deck the Halls | chip | 8-bit A2 | 23,749 | 2:07 | 3039 | 0 | 9 | 17 |
+| Carol of the Bells | 16bit | 16-bit B1 | 24,111 | 1:57 | 3218 | 233 (pad) | 19 | 28 |
+| Hark the Herald Angels Sing | 80s | 80s B4 | 18,540 | 2:16 | 2521 | 170 (pad) | 19 | 23 (pad left out) |
+| Xin Nian Hao | cny | Chinese New Year A1 | 8,449 | 1:14 | 1038 | 16 (pad) | 20 | 18 (pad left out) |
+| God Rest Ye Merry Gentlemen | jazz | Jazz A2 | 12,352 | 1:55 | 1629 | 0 | 9 | 18 |
+| Joy to the World | rock | Rock A3 | 21,088 | 1:56 | 2872 | 2 | 10 | 18 |
+| Winter Harvest with the Christmas layer | preview only, not packed | - | 20,316 | 2:38 | 2601 | 315 (all decoration) | 20 | 28 |
+
+Carol of the Bells sits on side B of the 16-bit tape, not next to Winter Harvest on side A as
+first previewed: the two together (4 min 40 s) would leave no room for the side's other three
+songs within five minutes. `fm_table.py` now refuses such a side.
 
 Winter Harvest's balance: measured alone, its melody played 17 dB below the arpeggio on FM (the
 Freedoom square lead is that quiet). In the owner's stems the vocal is 8 dB below the synth
@@ -418,8 +633,9 @@ Devices (`mid_open`):
 
 **General MIDI.** The tune files are General MIDI, and the driver plays General MIDI two ways:
 
-- On the MIDI port every channel message goes through untouched (programs, controllers, pitch
-  bend, notes), so any General MIDI device plays the file as written.
+- On the MIDI port, for a file without set-up blocks, every channel message goes through
+  untouched (programs, controllers, pitch bend, notes), so any General MIDI device plays the
+  file as written. The tape tunes carry blocks; see "Four output devices".
 - On FM the driver follows program changes, volume, expression, pan (OPL3: left, both, right),
   pitch bend (+-2 semitones), the sustain pedal, all-notes-off and reset-controllers. When voices
   run out, MIDI channel number is priority (1 highest; on the drum channel kick and snare rank

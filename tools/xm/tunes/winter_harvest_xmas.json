@@ -17,5 +17,38 @@
     "drums": 5,
     "part5": 4,
     "part2": -2
+  },
+  "targets": {
+    "sc55": {
+      "parts": {
+        "lead": {
+          "bank": 1
+        },
+        "part5": {
+          "reverb": 90,
+          "chorus": 40,
+          "pan": 64
+        },
+        "part3": {
+          "pan": 40
+        },
+        "part2": {
+          "pan": 88
+        }
+      }
+    },
+    "mt32": {
+      "parts": {
+        "part3": {
+          "pan": 40
+        },
+        "part2": {
+          "pan": 88
+        },
+        "part5": {
+          "pan": 64
+        }
+      }
+    }
   }
 }

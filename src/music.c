@@ -1191,6 +1191,20 @@ static void load_entry(const Entry *e)
     compute_tick_len();
 }
 
+static void songs_init(void);
+/* The FM tune (index into fmt_) that takes place i (0-4) of a tape side when the music device is
+   there, else -1.  For the liner notes: music_side_title() should return fmt_[k].title for k >= 0. */
+static int fm_at(int tp, int side, int i)
+{
+    int k;
+    songs_init();
+    if (!fm_ready()) return -1;
+    for (k = 0; k < nfmt; k++)
+        if (fmt_[k].tape == tp && fmt_[k].side == side && fmt_[k].slot == i) return k;
+    return -1;
+}
+const char *music_fm_title(int tp, int side, int i) { int k = fm_at(tp, side, i); return k >= 0 ? fmt_[k].title : NULL; }
+
 static int single_tune = -1;        /* >= 0: the 'side' is just this one song (song-library preview) */
 static void build_side(int tp, int side)
 {
@@ -1201,9 +1215,7 @@ static void build_side(int tp, int side)
     for (i = 0; i < (single_tune >= 0 ? 1 : 5); i++) {
         Entry *e = &ent_[nent];
         int tune = single_tune >= 0 ? single_tune : tape_list[tp][side][i], total = 0, n = 0, k;
-        if (single_tune < 0 && fm_ready())
-            for (k = 0; k < nfmt; k++)
-                if (fmt_[k].tape == tp && fmt_[k].side == side && fmt_[k].slot == i) tune = FMT + k;
+        if (single_tune < 0 && fm_at(tp, side, i) >= 0) tune = FMT + fm_at(tp, side, i);
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
@@ -1281,6 +1293,7 @@ static void build_side(int tp, int side)
         double music = t - GAP * nent, fixed = 0, f;
         for (i = 0; i < nent; i++) if (ent_[i].tune >= 200) fixed += ent_[i].dur;
         f = (music - fixed) / (300 - GAP * nent - fixed);
+        if (f > 1.5 || f <= 0) f = 1.5;     /* FM tunes fill most of the side: the rest goes no faster than this and the side runs long */
         t = 0;
         for (i = 0; i < nent; i++) {
             Entry *e = &ent_[i];

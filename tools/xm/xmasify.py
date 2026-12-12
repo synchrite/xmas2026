@@ -37,6 +37,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import devices         # noqa: E402
 import fm_patches      # noqa: E402
 import fmtools         # noqa: E402
 import smf             # noqa: E402
@@ -85,14 +86,15 @@ STYLES = {
 }
 DEFAULTS = dict(style="classic", restyle="auto", melody="auto", bass="auto", transpose=0, tempo=1.0, verses=None,
                 intro_bars=None, max_seconds=170, phrase_bars=8, stereo=False, level=0.0, lead_octave=0,
-                keep_bends=False, mix=None)
+                keep_bends=False, mix=None, targets=None)
 XMAS_DEFAULTS = dict(amount=1.0, sleigh=None, glock=None, bells=None, pad=None, ritard=1.0, hold=1.0)
 NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 
 
 class Part:
-    def __init__(self, role, ch, prog, notes=None, target=None, group=None):
+    def __init__(self, role, ch, prog, notes=None, target=None, group=None, key=None):
         self.role, self.ch, self.prog = role, ch, prog
+        self.key = key or role            # which instrument of the style this is on each device
         self.notes = notes or []          # [start, end, pitch, vel] in beats
         self.target = target              # dB relative to the melody; None = keep the source balance
         self.group = group
@@ -564,7 +566,7 @@ def arrange(cfg, m, R):
             lst[:] = [[n[0], min(n[1], total), n[2], n[3]] for n in lst if n[0] < total - 1e-6]
         chords = [c for c in chords if c[0] < total - 1e-6]
         if dk == "echo" and x("glock") > 0:          # chip tapes: glockenspiel only on the last verse, if asked for
-            parts["glock"] = Part("double", CH_EXTRA, 9, double_melody(shift(line1, intro + (verses - 1) * body), x("glock"), "bells"), st["mix"]["double"])
+            parts["glock"] = Part("double", CH_EXTRA, 9, double_melody(shift(line1, intro + (verses - 1) * body), x("glock"), "bells"), st["mix"]["double"], key="glock")
         parts["lead"] = Part("lead", CH_LEAD, st["lead"], lead, 0.0)
         parts["bass"] = Part("bass", CH_BASS, st["bass"], bass, st["mix"]["bass"])
         parts["double"] = Part("double", CH_DOUBLE, st["double"], double, st["mix"]["double"])
@@ -622,7 +624,8 @@ def arrange(cfg, m, R):
         parts["sleigh"] = Part("sleigh", CH_DRUMS, 0, added, st["mix"].get("sleigh", -10))
         if x("glock") > 0:
             parts["double"] = Part("double", 12, st["double"] if st.get("double_kind") != "echo" else 9,
-                                   double_melody(line1, x("glock"), "bells"), st["mix"]["double"])
+                                   double_melody(line1, x("glock"), "bells"), st["mix"]["double"],
+                                   key="glock" if st.get("double_kind") == "echo" else "double")
         if x("pad") > 0:
             parts["pad"] = Part("pad", CH_PAD, st["pad"] if st["pad"] is not None else 48,
                                 pad_part(chords, min(phrase, total / 2), total, x("pad")), st["mix"]["pad"])
@@ -742,9 +745,146 @@ def budget(parts, R, core_cap):
 
 # ---------------------------------------------------------------- writing
 
-def build_blob(title, parts, tempos, end, only=None, core=False):
-    msgs = [(0, 0, smf.meta(3, title.encode("ascii", "replace")[:40])),
-            (0, 0, b"\xF0" + smf.varlen(5) + bytes([0x7E, 0x7F, 0x09, 0x01, 0xF7]))]
+def target_plan(parts, cfg):
+    """What every part is on each of the four devices.
+    -> {target: dict(kit, reverb, rows=[dict(name, ch, out, wide, prog, bank, vol, pan, rev, cho, tr, mute)], drums={from: to})}"""
+    st = STYLES[cfg["style"]]
+    ds = devices.STYLE[cfg["style"]]
+    user = cfg["targets"] or {}
+    lead = parts.get("lead")
+    plan = {}
+    for t in devices.TARGETS:
+        u = user.get(t, {})
+        up = u.get("parts", {})
+        for k in up:
+            if k not in parts:
+                raise SystemExit("settings: targets.%s names a part this tune does not have: %s (parts: %s)" % (t, k, ", ".join(parts)))
+        rows, seen = [], {}
+        # levels on the MIDI devices cannot be measured here: each part's level relative to the melody as decided for FM
+        rel = {}
+        for name, p in parts.items():
+            if p.target is not None:
+                rel[name] = p.target
+            elif name == "lead" or lead is None:
+                rel[name] = 0.0
+            else:
+                rel[name] = 40 * math.log10(max(p.vol, 1) / max(lead.vol, 1)) if p.group == "source" and not cfg["mix"] else 0.0
+        top = max(rel.values())
+        nxt = 1                                   # MT-32: melodic parts take device channels 2-9 in order of importance
+        for name, p in sorted(parts.items(), key=lambda kv: kv[1].prio):
+            o = up.get(name, {})
+            if p.ch in seen:                      # parts that share the drum channel are one row
+                continue
+            seen[p.ch] = name
+            fixed = p.group != "source"           # one of our own parts: the style says what it is on each device
+            row = dict(name=name, ch=p.ch, out=p.ch, wide=0, prog=p.prog, bank=0, vol=int(round(p.vol)), pan=64, rev=0, cho=0, tr=0,
+                       mute=bool(o.get("mute")))
+            if t in ("opl2", "opl3"):
+                row["pan"] = p.pan
+                if t == "opl3" and p.ch != 9 and p.role not in ("lead", "bass"):
+                    row["wide"] = 1               # two-voice instruments spread across the speakers
+            else:
+                row["vol"] = max(1, min(127, int(round(112 * 10 ** ((rel[name] - top) / 40.0)))))
+                row["pan"] = devices.PAN.get(p.key, 52 if len(rows) % 2 else 76)
+                rv, ch_ = devices.SC55_SENDS.get(p.key, devices.SC55_SENDS["source"])
+                row["rev"], row["cho"] = int(rv * ds["dry"]), ch_
+                if p.ch == 9:
+                    row["vol"] = max(1, min(127, int(round(112 * 10 ** ((max(rel.get("drums", -99), rel.get("sleigh", -99)) - top) / 40.0)))))
+                elif t == "sc55":
+                    if fixed and p.key in ds["sc55"]:
+                        row["prog"], row["bank"] = ds["sc55"][p.key]
+                else:
+                    row["prog"] = ds["mt32"][p.key] if fixed and p.key in ds["mt32"] else devices.GM_TO_MT32[p.prog]
+                    if p.ch != 9:
+                        if nxt > 8 and not row["mute"]:
+                            row["mute"] = True
+                            row["note"] = "no part left on the MT-32 (8 melodic parts)"
+                        else:
+                            row["out"] = nxt
+                            nxt += 0 if row["mute"] else 1
+            for k, v in o.items():
+                if k == "program":
+                    row["prog"] = int(v) - 1
+                elif k in ("bank", "pan", "transpose", "wide"):
+                    row[{"transpose": "tr"}.get(k, k)] = int(v)
+                elif k == "volume":
+                    row["vol"] = int(v)
+                elif k == "reverb":
+                    row["rev"] = int(v)
+                elif k == "chorus":
+                    row["cho"] = int(v)
+                elif k != "mute":
+                    raise SystemExit("settings: targets.%s.parts.%s: unknown key %r" % (t, name, k))
+            rows.append(row)
+        dmap = dict(devices.MT32_DRUMS) if t == "mt32" else {}
+        if t == "mt32":
+            for n in set(n[2] for p in parts.values() if p.ch == 9 for n in p.notes):
+                if n not in devices.MT32_RHYTHM and n not in dmap:
+                    dmap[n] = 0
+        dmap.update({int(k): int(v) for k, v in u.get("drums", {}).items()})
+        plan[t] = dict(kit=int(u.get("kit", ds["kit"])), reverb=tuple(u.get("reverb", ds["reverb"])), rows=rows, drums=dmap,
+                       gain=cfg.get("_gain", {}).get(t, 0.0))
+        if t == "mt32":                           # 32 partials: the least important parts give way, pad first
+            for r in sorted(rows, key=lambda r: -r["ch"]):
+                if peak_units(parts, plan[t], t) <= devices.MT32_PARTIALS:
+                    break
+                if r["ch"] != 9 and r["ch"] > 1 and not r["mute"]:
+                    r["mute"] = True
+                    r["note"] = "left out to stay within 32 partials"
+    return plan
+
+
+def peak_units(parts, pl, t):
+    """Most voices (SC-55), partials (MT-32) or notes (FM) sounding at once on a device, estimated."""
+    by_ch = {r["ch"]: r for r in pl["rows"]}
+    ev = []
+    for p in parts.values():
+        r = by_ch.get(p.ch)
+        if not r or r["mute"]:
+            continue
+        for n in p.notes:
+            if p.ch == 9:
+                if t == "mt32" and pl["drums"].get(n[2], n[2]) == 0:
+                    continue
+                cost = 1
+            elif t == "mt32":
+                cost = devices.MT32_COST.get(r["prog"], 2)
+            elif t == "sc55":
+                cost = 2 if r["prog"] in devices.SC55_TWO_VOICE else 1
+            else:
+                cost = 1
+            ev += [(n[0], cost), (n[1], -cost)]
+    ev.sort()
+    cur = peak = 0
+    for _, d in ev:
+        cur += d
+        peak = max(peak, cur)
+    return peak
+
+
+def block(target, pl, keep=None):
+    """The set-up block for one device (see dos/midiplay.c)."""
+    d = bytearray(b"XM" + bytes([devices.DEVICE[target], pl["kit"]]) + bytes(pl["reverb"] if target == "mt32" else (0xFF, 0, 0)))
+    for r in pl["rows"]:
+        if keep is not None and r["name"] not in keep and not (r["ch"] == 9 and any(k in keep for k in ("drums", "sleigh"))):
+            continue
+        d += bytes([r["ch"], 0x7F if r["mute"] else r["out"], r["wide"], r["prog"], r["bank"], max(1, min(127, r["vol"])), r["pan"],
+                    r["rev"], r["cho"], r["tr"] + 64])
+    d.append(0xFF)
+    for a, b in sorted(pl["drums"].items()):
+        d += bytes([a, b])
+    return smf.meta(0x7F, d)
+
+
+def build_blob(title, parts, tempos, end, only=None, core=False, plan=None):
+    msgs = [(0, 0, smf.meta(3, title.encode("ascii", "replace")[:40]))]
+    if plan:
+        keep = [n for n, p in parts.items() if not ((only and n not in only) or (core and p.prio > 9))]
+        for t in devices.TARGETS:
+            if t in ("opl2", "opl3"):             # FM volumes are the measured ones, as they stand now, plus the chip's own trim
+                for r in plan[t]["rows"]:
+                    r["vol"] = int(round(chan_volume(parts, r["ch"]) * 10 ** (plan[t].get("gain", 0.0) / 40.0)))
+            msgs.append((0, 0, block(t, plan[t], keep)))
     for b, bpm in tempos:
         msgs.append((round(b * PPQ), 1, smf.tempo(round(60e6 / bpm))))
     seen = set()
@@ -788,14 +928,14 @@ def render_blob(blob, name, dev, full=True):
     return fmtools.render(path, dev, full=full)
 
 
-def balance(title, parts, tempos, end, cfg, R):
+def balance(title, parts, tempos, end, cfg, R, plan=None):
     """Set every part's volume from renders of the part alone, then match the whole tune to the
     common loudness with headroom on both chips."""
     solo = {}
     for name, p in parts.items():
         saved = p.vol
         p.vol = 100
-        blob, _ = build_blob(title, parts, tempos, end, only=[name])
+        blob, _ = build_blob(title, parts, tempos, end, only=[name], plan=plan)
         lv = [fmtools.loudness(render_blob(blob, "solo", dev)[1]) for dev in ("opl2", "opl3")]
         solo[name] = sum(lv) / 2.0
         p.vol = saved
@@ -822,7 +962,7 @@ def balance(title, parts, tempos, end, cfg, R):
         if top > 127:                            # nothing can be louder than full: bring the rest down
             for p in parts.values():
                 p.vol *= 127.0 / top
-        blob, _ = build_blob(title, parts, tempos, end)
+        blob, _ = build_blob(title, parts, tempos, end, plan=plan)
         res = {dev: render_blob(blob, "full", dev) for dev in ("opl2", "opl3")}
         loud = sum(fmtools.loudness(y) for _, y in res.values()) / 2.0
         peak = max(20 * math.log10(np.abs(y).max() + 1e-9) for _, y in res.values())
@@ -834,10 +974,74 @@ def balance(title, parts, tempos, end, cfg, R):
             break
     R.append("levels (dB, each part alone at volume 100 -> volume set): " + ", ".join(
         "%s %.1f -> %d" % (n, solo[n], round(parts[n].vol)) for n in parts))
-    R.append("whole tune: loudness %.1f (target %.1f), peak %.1f dBFS" % (loud, TARGET_LOUD + cfg["level"], peak))
-    if abs(loud - (TARGET_LOUD + cfg["level"])) > 1.0:
-        R.append("NOTE: loudness is %.1f dB off target (limited by full volume or by the peak limit)" % (loud - TARGET_LOUD - cfg["level"]))
+    # the two chips do not come out equally loud from the same volumes: each gets its own trim in its set-up block
+    want = TARGET_LOUD + cfg["level"]
+    top = max(p.vol for p in parts.values() if p.ch != 9)
+    gains = {}
+    for dev in ("opl2", "opl3"):
+        y = res[dev][1]
+        g = want - fmtools.loudness(y)
+        g = min(g, PEAK_LIMIT - 20 * math.log10(np.abs(y).max() + 1e-9), 40 * math.log10(127.0 / top))
+        gains[dev] = round(g, 2) if abs(g) > 0.3 else 0.0
+    cfg["_gain"] = gains
+    if plan:
+        for dev in gains:
+            plan[dev]["gain"] = gains[dev]
+        blob, _ = build_blob(title, parts, tempos, end, plan=plan)
+        res = {dev: render_blob(blob, "full", dev) for dev in ("opl2", "opl3")}
+    for dev in ("opl2", "opl3"):
+        y = res[dev][1]
+        loud = fmtools.loudness(y)
+        R.append("whole tune on %s: loudness %.1f (target %.1f), peak %.1f dBFS, chip trim %+.1f dB" % (
+            dev.upper(), loud, want, 20 * math.log10(np.abs(y).max() + 1e-9), gains[dev]))
+        if abs(loud - want) > 1.0:
+            R.append("NOTE: %s is %.1f dB off the common loudness (limited by full volume or by the peak limit)" % (dev.upper(), loud - want))
     return res
+
+
+def target_report(cfg, parts, plan, tempos, R):
+    """Each device's instrumentation in words, and what can be counted without the device: parts,
+    notes at once against its limit, valid programs.  -> {target: dict(rows, peak, limit, problems)}"""
+    out = {}
+    for t in devices.TARGETS:
+        pl = plan[t]
+        by_ch = {r["ch"]: r for r in pl["rows"]}
+        probs, lines = [], []
+        for r in pl["rows"]:
+            if r["ch"] == 9:
+                what = "drums" + (" (%s kit)" % devices.SC55_KITS.get(pl["kit"], pl["kit"]) if t == "sc55" else "")
+            else:
+                what = devices.name(t, r["prog"], r["bank"])
+            if r["mute"]:
+                what = "not played" + (": " + r["note"] if r.get("note") else "")
+            lines.append(dict(part=r["name"], what=what, out=r["out"] + 1, vol=r["vol"], pan=r["pan"], rev=r["rev"], cho=r["cho"],
+                              wide=r["wide"], mute=r["mute"]))
+            if not r["mute"] and not (0 <= r["prog"] <= 127 and 0 <= r["bank"] <= 127):
+                probs.append("%s: program out of range" % r["name"])
+            if t == "sc55" and r["bank"] and (r["prog"], r["bank"]) not in devices.SC55_VARIATION:
+                probs.append("%s: variation %d of program %d is not in the list of known SC-55 tones" % (r["name"], r["bank"], r["prog"] + 1))
+            if t == "mt32" and not r["mute"] and r["ch"] != 9 and not 1 <= r["out"] <= 8:
+                probs.append("%s: MT-32 parts are channels 2-9" % r["name"])
+        if t == "sc55" and pl["kit"] not in devices.SC55_KITS:
+            probs.append("drum kit %d is not an SC-55 kit" % (pl["kit"] + 1))
+        peak = peak_units(parts, pl, t)
+        limit = {"opl2": 9, "opl3": 18, "sc55": devices.SC55_VOICES, "mt32": devices.MT32_PARTIALS}[t]
+        unit = {"opl2": "notes (the driver's priorities decide above 9)", "opl3": "notes (plus second voices when free)",
+                "sc55": "voices, estimated", "mt32": "partials, estimated"}[t]
+        if t in ("sc55", "mt32") and peak > limit:
+            probs.append("needs about %d %s at once; the device has %d" % (peak, unit.split(",")[0], limit))
+        extra = ""
+        if t == "mt32":
+            lost = sorted(k for k, v in pl["drums"].items() if v == 0)
+            moved = sorted((k, v) for k, v in pl["drums"].items() if v and any(n[2] == k for p in parts.values() if p.ch == 9 for n in p.notes))
+            extra = "; reverb mode %d time %d level %d; drums moved %s%s" % (
+                pl["reverb"] + (", ".join("%d to %d" % kv for kv in moved) or "none", "; drums left out %s" % lost if lost else ""))
+        R.append("%s: %s; most at once %d of %d %s%s" % (
+            devices.LABEL[t], "; ".join("%s = %s%s" % (x["part"], x["what"], " [wide]" if x["wide"] else "") for x in lines), peak, limit, unit, extra))
+        for x in probs:
+            R.append("  PROBLEM (%s): %s" % (t, x))
+        out[t] = dict(rows=lines, peak=peak, limit=limit, problems=probs, kit=pl["kit"], reverb=list(pl["reverb"]))
+    return out
 
 
 # ---------------------------------------------------------------- one tune
@@ -869,8 +1073,10 @@ def build(path, preview=True, quiet=False):
     # Our own arrangements keep the essential parts within an OPL2's nine voices.  A supplied
     # arrangement is not thinned for the OPL3's sake: on an OPL2 the driver's priorities decide.
     budget(parts, R, CORE_VOICES if restyle == "full" else ALL_VOICES)
-    res = balance(cfg["title"], parts, tempos, end, cfg, R)
-    blob, count = build_blob(cfg["title"], parts, tempos, end)
+    plan = target_plan(parts, cfg)
+    res = balance(cfg["title"], parts, tempos, end, cfg, R, plan)
+    plan = target_plan(parts, cfg)                 # again, now that the levels are known
+    blob, count = build_blob(cfg["title"], parts, tempos, end, plan=plan)
     out = os.path.join(MIDI_OUT, cfg["name"] + ".mid")
     open(out, "wb").write(blob)
     chk = smf.read(out)
@@ -888,13 +1094,17 @@ def build(path, preview=True, quiet=False):
         R.append("%s: %d notes, most voices at once %d, notes cut off by a more important part %d, not played %d, second voices given up %d, "
                  "still sounding at the end %d, clipped samples %d" % (
                      dev.upper(), s["notes"], s["most_voices"], s["stolen"], s["not_played"], s["second_skipped"], s["stuck"], s["clipped"]))
-    core, _ = build_blob(cfg["title"], parts, tempos, end, core=True)
+    core, _ = build_blob(cfg["title"], parts, tempos, end, core=True, plan=plan)
     s = render_blob(core, "core", "opl2")[0]
     R.append("OPL2, essential parts alone: notes cut off %d, not played %d%s" % (
         s["stolen"], s["not_played"], " (both must be 0)" if restyle == "full" else " (a supplied arrangement: reported, not required)"))
     ok = (restyle != "full" or (s["stolen"] == 0 and s["not_played"] == 0)) and res["opl3"][0]["not_played"] == 0 and \
         res["opl3"][0]["stolen"] == 0 and \
         all(r[0]["stuck"] == 0 and r[0]["clipped"] == 0 and r[0]["reached_end"] for r in res.values())
+    tinfo = target_report(cfg, parts, plan, tempos, R)
+    ok = ok and all(not v["problems"] for v in tinfo.values())
+    json.dump(dict(title=cfg["title"], style=cfg["style"], restyle=restyle, targets=tinfo),
+              open(os.path.join(PREVIEW, cfg["name"] + "_targets.json"), "w"), indent=1)
     R.append("checks: %s" % ("passed" if ok else "FAILED"))
     if preview:
         for dev in ("opl2", "opl3"):
@@ -914,6 +1124,33 @@ def main(argv):
     if "--inspect" in argv:
         path = argv[argv.index("--inspect") + 1]
         print("\n".join(describe(smf.read(path), os.path.abspath(path))))
+        return 0
+    if "--table" in argv:                        # the instrumentation of every built tune on every device, as Markdown
+        for path in sorted(glob.glob(os.path.join(TUNES, "*.json"))):
+            tj = os.path.join(PREVIEW, os.path.splitext(os.path.basename(path))[0] + "_targets.json")
+            if not os.path.exists(tj):
+                continue
+            d = json.load(open(tj))
+            T = d["targets"]
+            print("**%s** (%s, style `%s`)\n" % (d["title"], os.path.splitext(os.path.basename(path))[0], d["style"]))
+            print("| Part | " + " | ".join(devices.LABEL[t] for t in devices.TARGETS) + " |")
+            print("| --- | --- | --- | --- | --- |")
+            for i, r in enumerate(T["opl2"]["rows"]):
+                cells = []
+                for t in devices.TARGETS:
+                    x = T[t]["rows"][i]
+                    c = x["what"]
+                    if not x["mute"]:
+                        if t in ("sc55", "mt32"):
+                            c += ", ch %d, vol %d, pan %d" % (x["out"], x["vol"], x["pan"])
+                            if t == "sc55":
+                                c += ", reverb %d, chorus %d" % (x["rev"], x["cho"])
+                        elif x["wide"]:
+                            c += ", two voices spread left and right"
+                    cells.append(c)
+                print("| %s | %s |" % (r["part"] if r["part"] != "sleigh" or "drums" in [q["part"] for q in T["opl2"]["rows"]] else "drums / sleigh bells", " | ".join(cells)))
+            print("| most at once | " + " | ".join("%d of %d %s" % (T[t]["peak"], T[t]["limit"], {"opl2": "notes", "opl3": "notes", "sc55": "voices (est.)", "mt32": "partials (est.)"}[t]) for t in devices.TARGETS) + " |")
+            print("")
         return 0
     files = [a for a in argv if not a.startswith("--")]
     if "--all" in argv:

@@ -52,8 +52,8 @@ def table(everything=None):
         if m.format != 0 or len(data) > 65535:
             sys.exit("%s: must be a format 0 file under 64 KB" % mid)
         title = c["title"]
-        if "|" in title or len(title) > 39:
-            sys.exit("%s: title too long or contains |" % path)
+        if "|" in title or len(title) > 34:      # the liner-notes card writes it on one line (about 34 characters)
+            sys.exit("%s: title longer than 34 characters, or contains |" % path)
         asset = c.get("asset") or ("fm_" + name)[:15]
         rows.append(dict(name=name, asset=asset, title=title, seconds=m.seconds(m.end_tick), tape=tape, side=side, slot=slot,
                          data=data, mid=mid, approved=bool(c.get("approved"))))
@@ -61,9 +61,11 @@ def table(everything=None):
         sys.exit("two tunes share an asset name: give one of them an \"asset\" setting (at most 15 characters)")
     for (tape, side) in sorted(set((r["tape"], r["side"]) for r in rows)):
         on = [r for r in rows if (r["tape"], r["side"]) == (tape, side)]
-        t = sum(r["seconds"] + TAIL + GAP for r in on)
+        # the synth songs that share the side need room too: at least 30 s each, played once
+        t = sum(r["seconds"] + TAIL + GAP for r in on) + (5 - len(on)) * (30 + GAP)
         if t > SIDE_SECONDS:
-            sys.exit("%s side %s: the FM tunes alone run %.0f s; a side holds %d s" % (TAPES[tape], "AB"[side], t, SIDE_SECONDS))
+            sys.exit("%s side %s: its FM tunes (%s) leave no room for the other %d songs in five minutes; "
+                     "move one to the other side" % (TAPES[tape], "AB"[side], ", ".join(r["name"] for r in on), 5 - len(on)))
     return rows
 
 

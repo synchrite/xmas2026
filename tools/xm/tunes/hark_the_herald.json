@@ -3,5 +3,5 @@
   "source": "assets/source/music/midi/src/hark.mid",
   "style": "80s",
   "tape": 3, "side": "B", "slot": 4,
-  "approved": false
+  "approved": true
 }

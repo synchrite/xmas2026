@@ -3,5 +3,5 @@
   "source": "assets/source/music/midi/src/godrest.mid",
   "style": "jazz",
   "tape": 6, "side": "A", "slot": 2,
-  "approved": false
+  "approved": true
 }

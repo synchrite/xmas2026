@@ -121,18 +121,44 @@ sound has only been checked by meters and measurement, never by ear.
   the card's FM mixer channel, the VU meters follow the notes, BASS and TREBLE do not
   affect it. Without an FM chip (or with sound off, and in the browser song player)
   the tape keeps its synth songs. **done**
+- Four output devices, chosen under "Tape music" in the first-run setup and the Esc
+  menu and saved in `XMAS.CFG` (`music=fm|gm|mt32|synth`, `mpu=330`): the FM chip
+  (AdLib / OPL2 with 9 voices, or Sound Blaster 16 / OPL3 with 18 voices and stereo,
+  found automatically), a General MIDI synth such as the Roland SC-55 on the MPU-401
+  port, a Roland MT-32 on the MPU-401 port, or the built-in synth only. "MIDI port"
+  sets the MPU-401 address (330h, 300h, 320h, 332h; `BLASTER`'s `P` value is the
+  default). "Apply sound settings" restarts the device; a tape already in the deck
+  picks the change up when it is next loaded. If the chosen device does not answer,
+  the tapes play their synth songs. **done; menu seen in DOSBox-X, setup screen
+  layout not seen**
+- Each tune is one MIDI file that opens with a set-up block per device (instrument,
+  level, place, reverb and chorus, which parts play, drum substitutions); the notes
+  are shared. Per style the instrumentation uses each device's strengths (table per
+  tune and per style in `docs/XM_TUNES.md`, "Four output devices"): e.g. the classic
+  style is flute, harp, glockenspiel, tubular bells and strings on FM (two voices
+  spread left and right on OPL3), sampled celesta, harp, tubular bells, jingle bell
+  and Orchestra strings with hall reverb on an SC-55, and Flute 1, Harp 1, Celesta 1,
+  Tube Bell and Str Sect 1 with hall reverb on an MT-32; the 80s style on an MT-32 is
+  Syn Brass 1 over Fantasy and Soundtrack with plate reverb. VOLUME and BALANCE reach
+  an SC-55 (GS master volume and pan) and VOLUME an MT-32; the counter, PAUSE and
+  winding work the same on every device; stop, pause and jumps send all-notes-off,
+  and the synth is reset when the device is opened and closed. **done by byte-stream
+  checks; SC-55 and MT-32 never heard: there is no such synth or emulator on the
+  build machine**
 - Shipped FM tune: **Winter Harvest** (the owner's song), first on side A of the
   16-bit tape, 15,112 bytes, 2 min 34 s. Its balance was corrected on 12 Dec 2026:
   measured alone the melody was 17 dB under the arpeggio on FM; it now sits where the
   owner's stems put it (8 dB under), on a new square-lead instrument. **done; awaiting
   the owner's ears**
-- Built and previewed but **not packed until the owner approves each one**
-  (`"approved": true` in its settings file): Silent Night (classic, Christmas 2026 A4),
-  Deck the Halls (8-bit A2), Carol of the Bells (16-bit A2), Hark the Herald Angels
-  Sing (80s B4), Xin Nian Hao (Chinese New Year A1), God Rest Ye Merry Gentlemen
-  (Jazz A2), Joy to the World (Rock A3), and Winter Harvest with the Christmas layer
-  (preview only). All public domain or the owner's own. The owner's own MIDI files go
-  in `assets/source/music/midi/incoming/`. **awaiting the owner**
+- Also shipped, approved by the owner on 12 Dec 2026 from the FM previews (all public
+  domain): Silent Night (classic style, Christmas 2026 A4), Deck the Halls (8-bit A2),
+  Carol of the Bells (16-bit B1; moved from A2 because with Winter Harvest that side
+  would not fit five minutes), Hark the Herald Angels Sing (80s B4), Xin Nian Hao
+  (Chinese New Year A1), God Rest Ye Merry Gentlemen (Jazz A2), Joy to the World
+  (Rock A3). Each replaces the synth version of the same song in its place when a
+  music device is present. Winter Harvest with the Christmas layer is a preview only.
+  The owner's own MIDI files go in `assets/source/music/midi/incoming/`. **done;
+  the owner's MIDI files awaited**
 - Verified by measurement: every tune plays to its end through the real driver on
   both chips with no stuck notes, no clipping, within 9 / 18 voices, and also after a
   jump to the middle (`python tools/xm/fm_check.py --all`); all tunes are within about
@@ -141,13 +167,15 @@ sound has only been checked by meters and measurement, never by ear.
   and meters moving, PAUSE freezing both, F.FWD reaching the next FM tune and REW
   returning, and the captured sound matches the host render (spectrum correlation
   0.98-1.00); FM tunes and synth tapes captured there are within about 3 dB of each
-  other. **Only the owner's ears can confirm**: that the arrangements and the FM
+  other; with "Tape music" set to General MIDI the MPU-401 was found and the tune
+  title and counter ran (DOSBox-X cannot record the MIDI bytes; those are checked on
+  the host). **Only the owner's ears can confirm**: that the arrangements and the FM
   instruments (sleigh bells and square lead are our own, never heard) sound good, the
   amount of Christmas layer, and the FM-against-synth level on a real card. Nothing
   has been run on real hardware.
-- Floppy space (bytes free, 12 Dec 2026): 155,136 before this work; 154,624 as shipped
-  (Winter Harvest only); 151,040 with Silent Night, Deck the Halls and Carol of the
-  Bells added; 145,920 with all eight placed tunes. A tune costs about 1-6 KB packed.
+- Floppy space (bytes free, 12 Dec 2026): 155,136 before this work; 143,360 as shipped
+  with all eight tunes, their four-device blocks and the device settings. A tune
+  costs about 1-6 KB packed; the device blocks add about 350 bytes of MIDI per tune.
 - The XM module of Winter Harvest and its pipeline stay in the repo (not played).
 - XMAS Talk: Creative's SBTALKER speaks the script live through our mixer via our
   capture driver `XMASCAP.DRV`; about 20 % slower than its default; dad-joke

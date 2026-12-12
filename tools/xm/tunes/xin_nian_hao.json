@@ -3,5 +3,5 @@
   "source": "assets/source/music/midi/src/xinnian.mid",
   "style": "cny",
   "tape": 4, "side": "A", "slot": 1,
-  "approved": false
+  "approved": true
 }
