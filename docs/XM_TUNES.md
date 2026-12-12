@@ -117,7 +117,8 @@ Sound Blaster Live.
 | Sound Blaster 16, Pro 2, and other OPL3 cards | Program's own FM driver, 18 voices | Main FM target |
 | AdLib, Sound Blaster 1.x / 2.0, Pro 1 | Same FM driver, 9 voices | Voice stealing as measured above |
 
-Pieces the DOS program needs, none written yet (sizes are estimates):
+The driver now exists in `tools/xm/dos/` (see "DOS driver"); what follows was the estimate made
+before it was written, kept for the reasoning. Pieces the DOS program needs:
 
 - A format 0 MIDI reader and sequencer on a timer: about 150 lines.
 - MPU-401 output with a reset-and-acknowledge probe: about 50 lines.
@@ -175,6 +176,75 @@ Things learned that the DOS driver must copy:
 - Voice stealing: reuse the voice released longest ago, else the oldest sounding one.
 - Shipping these instruments in the program means carrying the Freedoom copyright notice and
   BSD licence text with it. Five programs and five drums are about 130 bytes of data.
+
+## DOS driver
+
+`tools/xm/dos/` holds the player for the real DOS program. It is kept out of `src/` on purpose:
+`build.sh` compiles every file in `src/`, so dropping it there would change the floppy build
+before anyone has decided what to give up for it.
+
+| File | What |
+| --- | --- |
+| `midiplay.c`, `midiplay.h` | The driver: format 0 MIDI sequencer, OPL2/OPL3 FM, MPU-401 output |
+| `oplbank.h` | Generated FM instruments and tables (`python tools/xm/make_opl_bank.py "assets/source/music/midi/*.mid"`); contains Freedoom data, keep its notice |
+| `midtest.c` | `MIDTEST.EXE file.mid [opl2\|opl3\|mpu\|mt32] [port]`, a stand-alone DOS player for testing |
+| `hosttest.py`, `hosttest.c`, `mock/pc.h` | Runs the driver on the build machine against fake ports and checks every byte it writes |
+
+Devices (`mid_open`):
+
+| Device | Cards | What the driver does |
+| --- | --- | --- |
+| `MID_OPL3` | Sound Blaster Pro 2, 16, AWE; Yamaha OPL3 cards | 18 FM voices, both voices of two-voice instruments |
+| `MID_OPL2` | AdLib, Sound Blaster 1.x / 2.0 / Pro | 9 FM voices, first voice only |
+| `MID_MPU` | Roland SC-55, Yamaha XG, any General MIDI module; Sound Blaster Live and AWE through their DOS drivers | Sends the file's bytes, reset messages included, to the MPU-401 port |
+| `MID_MT32` | Roland MT-32 and compatibles | Same port; channels moved up one (an MT-32 listens on 2-9 and 10), programs translated to MT-32 presets, reset messages and effect sends dropped |
+
+Not covered: Gravis UltraSound. It has no FM chip and no MIDI port of its own; playing MIDI on it
+means loading instrument samples from the user's patch directory into the card and driving its
+voices directly. That is a separate, larger driver.
+
+How to use it from the program: `mid_detect_opl()` and `mid_detect_mpu(port)` say what is there,
+`mid_open(device, port)`, `mid_play(data, length, loop)`, then call `mid_update(microseconds)`
+often with the time that has passed (main loop or timer interrupt), and `mid_close()` at exit.
+It allocates nothing and has no timer of its own.
+
+Size: 4.4 KB of code and tables as compiled by DJGPP (`-Os`), of which 1.3 KB is tables; plus
+28 bytes per FM instrument (280 bytes for this tune) and 16 bytes of state per voice.
+
+Verified:
+
+- **Host test** (`python tools/xm/dos/hosttest.py assets/source/music/midi/winter_harvest.mid`):
+  on the MIDI port the driver sends exactly the file's 1947 notes, each within 1 ms of its time,
+  with the two reset messages; in MT-32 mode the same notes on channels 2-6 and 10 with MT-32
+  program numbers and no reset messages; it recovers when the port was left in UART mode. FM
+  writes stay within 18 (OPL3) and 9 (OPL2) chip channels.
+- **In DOSBox-X**: `MIDTEST.EXE` built with DJGPP detected the chip (OPL3 on a Sound Blaster 16,
+  OPL2 on a Sound Blaster 2.0), played the whole tune and exited. The captured audio matches the
+  emulated preview: long-term spectrum correlation 0.99 for both, pitch content 0.93 (OPL3) and
+  0.98 (OPL2), onsets in step throughout.
+- **Not tested**: real hardware; a real MPU-401 device (DOSBox-X was run with no MIDI device, so
+  only the handshake and the byte stream are checked); the MT-32 program table by ear. FM chip
+  detection uses fixed-length port-read delays and failed under DOSBox-X's turbo mode, so the
+  program should let the user override it, as it already does for the Sound Blaster settings.
+
+Freedoom licence (applies to the instrument data in `oplbank.h`):
+
+> Copyright (c) 2001-2024 Contributors to the Freedoom project. All rights reserved.
+> Redistribution and use in source and binary forms, with or without modification, are permitted
+> provided that the following conditions are met: redistributions of source code must retain the
+> above copyright notice, this list of conditions and the following disclaimer; redistributions in
+> binary form must reproduce the above copyright notice, this list of conditions and the following
+> disclaimer in the documentation and/or other materials provided with the distribution; neither
+> the name of the Freedoom project nor the names of its contributors may be used to endorse or
+> promote products derived from this software without specific prior written permission.
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR
+> IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+> FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+> CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+> DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+> DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+> WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY
+> WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## How the pipeline works
 
