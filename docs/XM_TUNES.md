@@ -3,6 +3,10 @@
 Real FastTracker II modules for the tape deck, built from a song's MIDI parts and audio stems.
 The first one is **Winter Harvest**, for the CHRISTMAS 16-BIT cassette.
 
+**Direction (decided 11 Dec 2026): straight MIDI played by the sound card.** The same pipeline now
+also writes a Standard MIDI File, `assets/source/music/midi/winter_harvest.mid`; see
+"Straight MIDI" below. The XM module stays as the sample-based version (web or second disk).
+
 Nothing here is wired into the DOS program yet. `src/music.c` still plays the built-in song book;
 see "What the DOS program needs" below.
 
@@ -15,7 +19,9 @@ see "What the DOS program needs" below.
 | `tools/xm/build_xm.py` | Builds the module from a song file |
 | `tools/xm/check_xm.py` | Builds, validates, renders, writes the MP3 preview and compares with the stems |
 | `tools/xm/midi.py`, `samples.py`, `xmfile.py` | MIDI reader, sample cutting/looping/synthesis, XM writer and strict reader |
+| `tools/xm/build_mid.py` | Builds the Standard MIDI File from the same song file |
 | `assets/source/music/xm/winter_harvest.xm` | The module |
+| `assets/source/music/midi/winter_harvest.mid` | The MIDI file for sound-card playback |
 | `build/preview/winter_harvest_xm.mp3` and `_report.txt` | Preview and measurement report (not in git) |
 
 Needs only what is already on the machine: Python with numpy and scipy, and an ffmpeg built with
@@ -56,6 +62,74 @@ To reach about 60 KB: shorten the crash to 0.45 s and cut kick, snare, clap and 
 instead of 16.7 kHz. That was measured at 56,046 bytes; the cost is duller drums and a shorter
 cymbal. Going lower means a 4 KB pad loop (faster beating) or thinning the arpeggio channel, which is
 the largest share of the pattern data.
+
+## Straight MIDI
+
+```
+python tools/xm/build_mid.py tools/xm/songs/winter_harvest.json
+```
+
+`build_mid.py` runs the same arrangement as the XM build and writes it as a format 0 Standard MIDI
+File, so one song file gives both. The `midi` block in the song file maps arrangement channels to
+MIDI channels, General MIDI programs, volume, pan, reverb and chorus.
+
+Winter Harvest as MIDI: 15,349 bytes (6,109 after zlib), 1947 notes, 12 tempo events, 2 min 34 s.
+
+| MIDI ch | Part | GM program |
+| --- | --- | --- |
+| 1 | lead | 81 Lead 1 (square) |
+| 2 | counter melody | 74 Flute |
+| 3 | arpeggio | 47 Orchestral Harp |
+| 4 | bass | 39 Synth Bass 1 |
+| 5 | pad, three voices | 51 Synth Strings 1 |
+| 10 | drums | GM kit: 36 kick, 38 snare, 39 clap, 42 hat, 49 crash |
+
+The echo channel is not sent; reverb (controller 91) and chorus (93) do that job on a wavetable
+synth and are ignored by FM.
+
+Written to play on every rung of the ladder:
+
+- **Only General MIDI programs in bank 0** and the standard drum kit, so nothing depends on one
+  maker's sound set. The file opens with GM System On and XG System On; a device that knows
+  neither ignores them. XG-only voices could be added later behind bank select without breaking
+  the others.
+- **Few notes at once:** at most 7 melodic and 3 drum notes. OPL3 (18 voices) never runs out.
+  OPL2 used as 9 plain voices is short in 0.3 % of rows; OPL2 with its built-in rhythm section
+  (6 melodic voices) is short in 25.6 % of rows, where the driver would have to drop a pad voice.
+  Release tails on FM can add to this.
+- **Format 0, running status, 480 ticks per quarter**, tempo as ordinary tempo events, set-up
+  messages one sixteenth after the reset messages so a synth has time to reset.
+
+Checked by measurement: the file is read back with `midi.py`, note count and length match the
+arrangement, and the voice counts above come from the re-read file. Not rendered to audio here:
+the installed ffmpeg has no MIDI synthesiser, and an OPL render needs an FM chip emulator and an
+FM patch set, neither of which is on this machine. Opening the `.mid` in Windows plays it through
+the built-in wavetable synth, which is the closest quick check for the XG / Sound Blaster Live
+case.
+
+### Sound cards and what the program would need
+
+| Card | How it would be played | Notes |
+| --- | --- | --- |
+| Yamaha XG (DB50XG, SW60XG, YMF7xx with its DOS driver) | MIDI bytes to the MPU-401 port (usually 330h) | Best sound; reverb and chorus honoured |
+| Sound Blaster Live | Same, through its DOS driver's MPU-401 emulation | Driver must be loaded |
+| Sound Blaster AWE32 / AWE64 | MPU-401 emulation (AWEUTIL), else the OPL3 on the card | Driving the wavetable chip directly is a separate, larger job |
+| Sound Blaster 16, Pro 2, and other OPL3 cards | Program's own FM driver, 18 voices | Main FM target |
+| AdLib, Sound Blaster 1.x / 2.0, Pro 1 | Same FM driver, 9 voices | Voice stealing as measured above |
+
+Pieces the DOS program needs, none written yet (sizes are estimates):
+
+- A format 0 MIDI reader and sequencer on a timer: about 150 lines.
+- MPU-401 output with a reset-and-acknowledge probe: about 50 lines.
+- OPL2/OPL3 driver: detection at 388h, voice allocation, note to frequency, volume: about 300
+  lines, 3-5 KB of code in all with the above.
+- FM patches. A full General MIDI set is about 2.5 KB; this tune needs 5 programs and 5 drums,
+  about 130 bytes, if only the patches in use are shipped. The patches still have to be written or
+  taken from an existing set with a suitable licence, and tuned by ear.
+- Card choice: the `BLASTER` variable gives the ports (`P330` for MIDI); otherwise probe.
+
+Disk: 15 KB raw or 6 KB compressed per tune plus the driver is a tenth of the XM route, but the
+floppy's 3.5 KB free still does not hold it without giving something up.
 
 ## How the pipeline works
 

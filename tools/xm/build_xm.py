@@ -349,6 +349,21 @@ def build_instrument(song, name, spec):
 
 # ---------------------------------------------------------------- module
 
+def arrange_all(song):
+    """Run every line of the song file.  Returns (events, total rows); events are
+    {(channel name, row): (midi pitch | "off", instrument name, volume 1..64)}."""
+    c = song.cfg
+    song.report.append("arrangement:")
+    ev = {}
+    for line in c["lines"]:
+        ev.update(ARRANGERS[line["role"]](song, line))
+    end_sec = c.get("end_seconds") or len(song.stem(c["tempo_part"])) / smp.WORK_SR
+    total = song.row(end_sec) + c.get("tail_rows", 8)
+    total = max(total, max(r for (_, r) in ev) + 1)
+    ev = {k: v for k, v in ev.items() if 0 <= k[1] < total}
+    return ev, total
+
+
 def build(cfg_path, only=None, out=None):
     song = Song(cfg_path)
     c = song.cfg
@@ -359,15 +374,7 @@ def build(cfg_path, only=None, out=None):
     instruments = [build_instrument(song, n, c["instruments"][n]) for n in inst_names]
     inst_no = {n: i + 1 for i, n in enumerate(inst_names)}
 
-    song.report.append("arrangement:")
-    ev = {}
-    for line in c["lines"]:
-        ev.update(ARRANGERS[line["role"]](song, line))
-
-    end_sec = c.get("end_seconds") or len(song.stem(c["tempo_part"])) / smp.WORK_SR
-    total = song.row(end_sec) + c.get("tail_rows", 8)
-    total = max(total, max(r for (_, r) in ev) + 1)
-    ev = {k: v for k, v in ev.items() if 0 <= k[1] < total}
+    ev, total = arrange_all(song)
 
     tempo = song.plan_tempo(total)
     mod = xmfile.Module(c["title"], len(chans), speed=song.speed, bpm=tempo[0][1])

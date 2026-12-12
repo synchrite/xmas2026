@@ -58,6 +58,26 @@
               "env": [[0, 0], [10, 64], [70, 0]], "sustain_point": 1, "fadeout": 700}
   },
 
+  "midi": {
+    "output": "assets/source/music/midi/winter_harvest.mid",
+    "ppq": 480,
+    "xg": true,
+    "drums": {"kick": 36, "snare": 38, "clap": 39, "hat": 42, "crash": 49},
+    "parts": {
+      "lead":  {"ch": 1, "program": 80, "volume": 108, "pan": 64, "reverb": 60, "chorus": 30},
+      "flute": {"ch": 2, "program": 73, "volume": 90, "pan": 44, "reverb": 60},
+      "arp":   {"ch": 3, "program": 46, "volume": 96, "pan": 84, "reverb": 50, "gate_rows": 2},
+      "bass":  {"ch": 4, "program": 38, "volume": 110, "pan": 64, "reverb": 10},
+      "pad1":  {"ch": 5, "program": 50, "volume": 84, "pan": 64, "reverb": 70, "chorus": 40},
+      "pad2":  {"ch": 5, "program": 50},
+      "pad3":  {"ch": 5, "program": 50},
+      "kick":  {"ch": 10, "volume": 110, "reverb": 20},
+      "snare": {"ch": 10},
+      "hat":   {"ch": 10},
+      "cym":   {"ch": 10}
+    }
+  },
+
   "lines": [
     {"role": "drums", "parts": ["Drums", "Percussion"], "vol": 56, "drop_below": 0.2,
      "map": {
