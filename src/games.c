@@ -276,7 +276,8 @@ static void mus_note(int v, const char *s, int step, float amp, float dec, int r
     if (k == 1) { mv[v].inc = hz / rate; mv[v].amp = amp; mv[v].dec = dec; }
     else if (k == 0) mv[v].amp = 0;
 }
-int games_music_on(void) { return is_open && game == 0; }
+/* While the game screen is open the tape deck waits (the platformer has music of its own). */
+int games_music_on(void) { return is_open; }
 void games_music_render(float *L, float *R, int frames, int rate)
 {
     const Tune *t;

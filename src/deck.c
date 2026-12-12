@@ -290,6 +290,7 @@ void deck_update(double t, double dt)
         else if (transport == T_FFWD) speed = 14;
         else if (transport == T_REW) speed = -14;
     }
+    if (games_music_on()) speed = 0;              /* the cassette stops while a video game is on, and carries on afterwards */
     if (speed != 0) {
         double prev = tpos;
         tpos += speed * dt;

@@ -314,7 +314,7 @@ int main(int argc, char **argv)
             } else if (kb_cursor && (k == K_Return || k == ' ')) {
                 kb_click = 1;
             } else if ((k == 'c' || k == 'C') && !rack_is_open() && !deck_is_open()) {
-                pc_open();
+                room_unwrap_pc(); pc_open();
             } else if ((k == 'd' || k == 'D') && !rack_is_open()) {
                 if (deck_is_open()) deck_close(); else deck_open();
             } else if ((k == 't' || k == 'T') && !deck_is_open()) {
@@ -348,7 +348,7 @@ int main(int argc, char **argv)
             else if (pc_is_open()) pc_mouse();
             else if (games_is_open()) games_mouse();
             else if (rack_is_open()) rack_mouse();
-            else if ((mouse.pressed & 1) && crt_hit(mouse.x, mouse.y)) pc_open();      /* the talking monitor leads to the big PC */
+            else if ((mouse.pressed & 1) && crt_hit(mouse.x, mouse.y)) { room_unwrap_pc(); pc_open(); }      /* the talking monitor leads to the big PC */
             else if (deck_is_open()) deck_mouse();
             else if (mouse.pressed & 1) room_click(mouse.x, mouse.y);
             if (mouse.pressed) room_activity();

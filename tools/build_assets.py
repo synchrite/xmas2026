@@ -1190,18 +1190,24 @@ def main():
             # still cut from the original render; only its window opening is taken from it
             print('deck art: door_window_closed.png (window size only)')
 
-    # a little Dandy PC on a wall shelf at the top right: the way into the big PC view
+    # a little Dandy PC that comes out of a present and then sits on the floor: the way into the big PC view
     pcd = os.path.join(SRC, 'pc', 'pc_desk.png')
     if os.path.exists(pcd):
-        mini = Image.open(pcd).convert('RGBA').crop((112, 4, 690, 448)).resize((68, 52), Image.LANCZOS)
-        can = Image.new('RGBA', (80, 62), (0, 0, 0, 0))
-        can.paste(mini, (6, 0), mini)
+        mini = Image.open(pcd).convert('RGBA').crop((112, 4, 690, 468)).resize((58, 47), Image.LANCZOS)
+        can = Image.new('RGBA', (66, 54), (0, 0, 0, 0))
         dsh = ImageDraw.Draw(can)
-        dsh.rectangle([0, 52, 79, 56], fill=(126, 78, 36, 255)); dsh.rectangle([0, 52, 79, 53], fill=(176, 118, 60, 255))     # the shelf
-        dsh.polygon([(8, 57), (16, 57), (8, 61)], fill=(96, 58, 28, 255)); dsh.polygon([(71, 57), (63, 57), (71, 61)], fill=(96, 58, 28, 255))
+        dsh.ellipse([0, 41, 65, 53], fill=(58, 30, 26, 255))           # its shadow on the carpet
+        can.paste(mini, (4, 0), mini)
         al_m = np.asarray(can.split()[-1])
-        assets.append(Asset('pc_icon', quantize(can.convert('RGB'), pal_img, al_m, dither=False), 716, 70))
-        hot.append(('h_pc', (716, 70, 80, 62)))
+        assets.append(Asset('pc_icon', quantize(can.convert('RGB'), pal_img, al_m, dither=False), 676, 520))
+        hot.append(('h_pc', (676, 520, 66, 54)))
+    fp = os.path.join(SRC, 'room', 'gift1_open.png')                  # the present the PC comes out of, opened
+    if os.path.exists(fp):
+        gx, gy, gw, gh = sbox(ROOM_HOT['gift1'])
+        im = load_rgba(fp)
+        im = im.resize((gw + 10, int(im.size[1] * (gw + 10) / im.size[0])), Image.LANCZOS)
+        add_rgba('gift1_open', im, gx - 5, gy + gh - im.size[1])
+        print('room art: gift1_open.png')
     # TV glass: the quad in screen pixels relative to the TV rectangle, 1/16 pixel units (13 little-endian shorts)
     tx_, ty_, tw_, th_ = sbox(ROOM_HOT['tvscreen'])
     q_ = []

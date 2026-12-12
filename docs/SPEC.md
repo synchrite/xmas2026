@@ -80,12 +80,15 @@ sound has only been checked by meters and measurement, never by ear.
   at a slight angle, so its glass is a four-cornered shape with bowed edges and rounded
   corners, measured on the painting (`TV_QUAD` in the converter). Each channel is drawn
   as a flat picture and then warped into that shape, so bars, text and the game lean
-  the way the painted picture does. After about 40 idle seconds the TV surfs to the
-  game console. **done, every channel checked in DOSBox-X**
+  the way the painted picture does. Snow drifts down over the painted scene, inside
+  the glass. After about 40 idle seconds the TV surfs to the game console. **done, every channel checked in DOSBox-X**
 - NES: click the console for power (LED); click the controller to play. It starts
   switched off. **done, checked**
-- A little Dandy PC on the wall shelf, the C key, or the talk tape's monitor opens
-  the PC. **done, checked**
+- The Dandy PC starts wrapped: clicking the wide white present by the snowman opens
+  it, the little PC hops out and from then on sits on the floor in front of the
+  presents; clicking it there opens the big PC view. The C key and the talk tape's
+  monitor also open it (and unwrap it if need be). **done, checked; the opened-box
+  painting is being made by Codex, until then the present does not change**
 - Cursors: pointing hand over usable things, a double tap on click. **done**
 
 ## The cat
@@ -162,8 +165,8 @@ sound has only been checked by meters and measurement, never by ear.
 - The platformer has its own music: an original chiptune per setting (six tunes)
   plus level-clear, lost-a-life, game-over and win jingles, played by a small
   two-pulse/triangle/noise engine in `src/games.c`; it speeds up in the last minute.
-  While the platformer is on, the tape (and the FM tune) waits and picks up where
-  it was afterwards.
+  While the game screen is open (any of the four games) the cassette stops: reels,
+  counter and music wait, and carry on from the same place afterwards.
 - `tools/test_levels.c` (host build, see its header) plays every level with a simple
   bot. With enemies removed it finishes all ten, so no level has an impossible
   jump. With enemies it finishes five of ten (it does not dodge sea creatures); it also fails one of the two

@@ -37,6 +37,8 @@ static int c_key, c_key2, c_well, c_leg, c_navy, c_night, c_cream, c_cream_d, c_
 static int c_beige, c_beige_d, c_beige_l, c_oak, c_oak_d, c_oak_l, c_scr, c_dim, c_paper, c_ink, c_disk[5];
 
 /* ---- text screen ---- */
+static unsigned snow_hash(unsigned a) { a ^= a >> 16; a *= 0x7feb352dU; a ^= a >> 15; a *= 0x846ca68bU; a ^= a >> 16; return a; }
+
 /* The PC's text screen: a character, a foreground and a background for every cell, like the real
    thing.  Character DFh (upper half block) with two colours gives a 60x38 picture for the mail film. */
 static unsigned char tx[ROWS][COLS], tfg[ROWS][COLS], tbg[ROWS][COLS];      /* tbg 0 = the glass */
@@ -381,7 +383,11 @@ static void mail_frame(float e)
         menvelope(ex, ey, 8, 5);
         mrect(ex - 2, ey - wing * 2, 2, 1, PAL_WHITE); mrect(ex + 8, ey - wing * 2, 2, 1, PAL_WHITE);
         mpx(ex - 1, ey + 1 - wing, PAL_WHITE); mpx(ex + 8, ey + 1 - wing, PAL_WHITE);
-        for (i = 0; i < 22; i++) mpx((i * 31 + 600 - (int)(f * 5)) % COLS, (i * 13 + (int)(f * (8 + i % 4 * 3))) % 38, PAL_WHITE);
+        for (i = 0; i < 26; i++) {      /* snow, scattered: a new column each time a flake comes round */
+            float fall = f * (7 + snow_hash(i) % 9) + snow_hash(i * 7 + 3) % 38;
+            int lap = (int)(fall / 38);
+            mpx((int)(snow_hash(i * 131 + lap * 977) % COLS + 600 - (int)(f * 4)) % COLS, (int)fall % 38, PAL_WHITE);
+        }
         mtext(18, 10, "Over the snowy hills to the North Pole...", c_ink);
     } else {                                            /* Santa's workshop */
         float f = e - 14.6f;
@@ -922,9 +928,12 @@ static void draw_screen(void)
     float e = (float)(now_t - t0);
     if (st == ST_SPLASH) {
         int i;
-        for (i = 0; i < 60; i++) {                               /* falling snow behind the logo */
-            int sx = (i * 97) % R_SCR.w, sy = (int)(i * 53 + e * (20 + i % 5 * 9)) % R_SCR.h;
-            gfx_fill(R_SCR.x + sx, R_SCR.y + sy, 2, 2, PAL_SNOW2);
+        for (i = 0; i < 70; i++) {                               /* falling snow behind the logo */
+            /* each flake has its own speed and sway, and comes back at a new place every time it wraps */
+            float fall = e * (16 + snow_hash(i) % 34) + snow_hash(i * 7 + 3) % R_SCR.h;
+            int lap = (int)(fall / R_SCR.h), sy = (int)fall % R_SCR.h, big = snow_hash(i * 13 + lap) & 1;
+            int sx = (int)(snow_hash(i * 131 + lap * 977) % (R_SCR.w - 4) + 3 * sinf(e * 1.3f + i));
+            gfx_fill(R_SCR.x + sx, R_SCR.y + sy, 1 + big, 1 + big, big ? PAL_SNOW2 : PAL_LGRAY);
         }
         big_text(R_SCR.x + 96, R_SCR.y + 62, "DANDY PC", 6, PAL_GREEN, PAL_GREEN);
         big_text(R_SCR.x + 120, R_SCR.y + 142, "XMAS '26", 5, PAL_RED, PAL_WHITE);

@@ -203,6 +203,7 @@ int  room_over_window(int x, int y);
 void window_click(void);
 int  room_window_open(void);
 void room_activity(void);
+void room_unwrap_pc(void);            /* the PC comes out of its present (if it has not already) */
 
 /* ---- the Dandy PC ---- */
 void pc_open(void);
