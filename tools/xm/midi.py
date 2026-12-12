@@ -7,6 +7,7 @@ read(path) -> Midi with:
   .notes      [Note(start, end, pitch, vel, chan, track)]  (ticks)
   .names      {track index: name}
   .programs   {(track, chan): program}
+  .controls   {(chan, controller): last value}
 """
 import struct
 from collections import namedtuple
@@ -22,6 +23,7 @@ class Midi:
         self.notes = []
         self.names = {}
         self.programs = {}
+        self.controls = {}
 
     def seconds(self, tick):
         """Tick -> seconds, following the tempo map."""
@@ -95,6 +97,8 @@ def read(path):
                 else:
                     a, v = d[p], d[p + 1]
                     p += 2
+                    if hi == 0xB0:
+                        m.controls[(ch, a)] = v      # last value wins
                     if hi == 0x90 and v > 0:
                         on.setdefault((ch, a), []).append((tick, v))
                     elif hi == 0x80 or hi == 0x90:

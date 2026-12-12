@@ -20,6 +20,7 @@ see "What the DOS program needs" below.
 | `tools/xm/check_xm.py` | Builds, validates, renders, writes the MP3 preview and compares with the stems |
 | `tools/xm/midi.py`, `samples.py`, `xmfile.py` | MIDI reader, sample cutting/looping/synthesis, XM writer and strict reader |
 | `tools/xm/build_mid.py` | Builds the Standard MIDI File from the same song file |
+| `tools/xm/opl_preview.py`, `opl_render.c` | Renders the MIDI as OPL3 / OPL2 FM for listening (needs two downloads, see "FM preview") |
 | `assets/source/music/xm/winter_harvest.xm` | The module |
 | `assets/source/music/midi/winter_harvest.mid` | The MIDI file for sound-card playback |
 | `build/preview/winter_harvest_xm.mp3` and `_report.txt` | Preview and measurement report (not in git) |
@@ -101,11 +102,10 @@ Written to play on every rung of the ladder:
   messages one sixteenth after the reset messages so a synth has time to reset.
 
 Checked by measurement: the file is read back with `midi.py`, note count and length match the
-arrangement, and the voice counts above come from the re-read file. Not rendered to audio here:
-the installed ffmpeg has no MIDI synthesiser, and an OPL render needs an FM chip emulator and an
-FM patch set, neither of which is on this machine. Opening the `.mid` in Windows plays it through
-the built-in wavetable synth, which is the closest quick check for the XG / Sound Blaster Live
-case.
+arrangement, and the voice counts above come from the re-read file. The FM case is rendered by
+`opl_preview.py` (below). The wavetable case is not rendered here; opening the `.mid` in Windows
+plays it through the built-in wavetable synth, which is the closest quick check for XG and
+Sound Blaster Live.
 
 ### Sound cards and what the program would need
 
@@ -130,6 +130,51 @@ Pieces the DOS program needs, none written yet (sizes are estimates):
 
 Disk: 15 KB raw or 6 KB compressed per tune plus the driver is a tenth of the XM route, but the
 floppy's 3.5 KB free still does not hold it without giving something up.
+
+### FM preview
+
+```
+python tools/xm/opl_preview.py tools/xm/songs/winter_harvest.json
+```
+
+Plays the MIDI file through a small General MIDI FM driver (in `opl_preview.py`) into an OPL3
+chip emulator and writes `build/preview/winter_harvest_opl3.mp3` and `..._opl2.mp3`. It is a
+preview tool for the build machine, not the DOS driver, but the driver logic is the same job.
+
+It needs two things that are deliberately not in the repository. Fetch them into
+`build/third_party/` (not in git):
+
+- **Nuked-OPL3** (LGPL 2.1), `opl3.c` and `opl3.h` from `github.com/nukeykt/Nuked-OPL3`, into
+  `build/third_party/nuked-opl3/`. Compiled with `zig cc` on first run.
+- **Freedoom FM instruments** (BSD 3-clause), `config.py` and the `instruments/*.sbi` files from
+  `github.com/freedoom/freedoom`, folder `lumps/genmidi`, into
+  `build/third_party/freedoom-genmidi/`. `config.py` is read as text, never run.
+
+Measured on Winter Harvest:
+
+| | OPL3 (18 voices) | OPL2 (9 voices) |
+| --- | --- | --- |
+| Most voices sounding at once | 17 | 9 |
+| Notes that had to steal a voice | 0 | 3 |
+| Onsets against the stems | +20 ms, correlation 0.76 | +20 ms, correlation 0.67 |
+| Pitch content per beat (wrong-key baseline) | 0.84 (0.27) | 0.86 (0.30) |
+| Register writes for the whole tune | 49,728 | 29,207 |
+
+On OPL3 the driver also plays each instrument's second, detuned voice, which is why it uses
+17 voices; on OPL2 it plays the first voice only.
+
+Things learned that the DOS driver must copy:
+
+- The Freedoom instruments are written for a driver that sounds **one octave above** the standard
+  note-to-frequency mapping; the note offsets in `config.py` (mostly -12) undo that. Without the
+  extra octave every part plays an octave low. Bass, flute and the OPL3 lead were measured at the
+  intended octave after the fix; harp and strings mostly so (their second voice sits lower by
+  design).
+- Volume: velocity x channel volume on the General MIDI curve (40 log10), applied to the carrier's
+  total level in 0.75 dB steps, and to the modulator too for additive instruments.
+- Voice stealing: reuse the voice released longest ago, else the oldest sounding one.
+- Shipping these instruments in the program means carrying the Freedoom copyright notice and
+  BSD licence text with it. Five programs and five drums are about 130 bytes of data.
 
 ## How the pipeline works
 
