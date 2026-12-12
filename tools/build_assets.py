@@ -510,9 +510,9 @@ def pc_samples(rng):
     return out
 
 def build_photos_dat(pal_img, palette):
-    """The owner's own two polaroids for the cat to bring back (assets/source/room/photo_a.png, photo_b.png,
-    drawn by the owner), packed into XMAS.DAT as w_photoa and w_photob.  Without them the cat brings the
-    kitten snapshot and the pine-tree polaroid."""
+    """The owner's two polaroids for the wall rotation and the cat's gifts
+    (assets/source/room/photo_a.png, photo_b.png), packed as w_photoa and w_photob.
+    Without them the gift photos fall back to the kitten and pine-tree snapshots."""
     d = os.path.join(SRC, 'room')
     assets = []
     for nm, fn in (('w_photoa', 'photo_a.png'), ('w_photob', 'photo_b.png')):

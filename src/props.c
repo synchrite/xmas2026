@@ -135,17 +135,20 @@ static void orn_draw(int i, double now)
 enum { W_WALL, W_FALL, W_FLOOR, W_BACK, W_CARRIED };
 #define NWALL 7
 static const char *wall_names[NWALL] = {"card0", "card1", "card2", "card3", "card4", "card5", "frame"};
-#define NIMG 8
+#define NIMG 10
 static const char *img_msgs[NIMG] = {
     "\"Season's Greetings!\"", "\"Merry Christmas!\"", "\"Ho Ho Ho!\"", "\"Peace on Earth\"",
     "\"Happy Holidays from Dandy Radio\"", "\"Joyeux Noel!\"", "The lake painting comes down with a crash!",
-    "Her kitten picture! Where did she find that?"};
+    "Her kitten picture! Where did she find that?", "Santa Mario", "Peach Claus"};
 static const char *photo_msgs[NWALL] = {NULL, "Mrs. Claus and her famous cookies", "Santa by the fire, 1987", NULL,
     "One of the workshop elves", NULL, NULL};
 static const int floor_spot[NWALL][2] = {{292, 562}, {612, 566}, {356, 594}, {520, 580}, {680, 530}, {250, 590}, {440, 572}};
 static const float floor_ang[NWALL] = {0.4f, -0.3f, 0.9f, -0.7f, 0.2f, 1.3f, -0.12f};
 static const Asset *wall_spr[NWALL], *img_spr[NIMG];
 static int slot_img[NWALL], repl[NWALL], stash_img = -1, carried_img = -1;
+/* Spare pictures form a queue: each cat swap returns the carried picture to
+ * the back, so every photo and displaced card stays in the normal rotation. */
+static int spare_img[NIMG - NWALL], spare_count = 0, spare_pos = 0;
 static int wall_state[NWALL];
 static float wall_t[NWALL];
 static float wx_[NWALL], wy_[NWALL], wa_[NWALL], wsy_[NWALL];   /* current pose (centre) */
@@ -443,7 +446,14 @@ void props_init(void)
     xp_art[1] = dat_find("w_photob"); if (!xp_art[1]) xp_art[1] = dat_find("lt_polaroid");
     if (!xp_art[1]) xp_art[1] = xp_art[0];
     img_spr[7] = dat_find("w_kitten");
-    stash_img = img_spr[7] ? 7 : -1;
+    img_spr[8] = dat_find("w_photoa");   /* Santa Mario */
+    img_spr[9] = dat_find("w_photob");   /* Peach Claus */
+    spare_count = spare_pos = 0;
+    if (img_spr[7]) spare_img[spare_count++] = 7;
+    /* Hang the polaroids immediately, keeping the old cards in the queue. */
+    if (img_spr[8]) { spare_img[spare_count++] = slot_img[1]; slot_img[1] = 8; }
+    if (img_spr[9]) { spare_img[spare_count++] = slot_img[2]; slot_img[2] = 9; }
+    stash_img = spare_count ? spare_img[0] : -1;
     star_tint_init();
     treestar = dat_find("treestar");
     if (treestar) { r_tstar.x = treestar->x; r_tstar.y = treestar->y; r_tstar.w = treestar->w; r_tstar.h = treestar->h; }
@@ -570,7 +580,12 @@ void props_update(double t, double dt)
             if (t - cat_t0 > (ncl ? ncl * 0.3 : 0.5)) {
                 Rect r = walk_rect();
                 guarded = carried; carried = -1;
-                if (stash_img >= 0) { slot_img[guarded] = stash_img; stash_img = carried_img; }
+                if (stash_img >= 0) {
+                    slot_img[guarded] = stash_img;
+                    spare_img[spare_pos] = carried_img;
+                    spare_pos = (spare_pos + 1) % spare_count;
+                    stash_img = spare_img[spare_pos];
+                }
                 wall_state[guarded] = W_FLOOR; wall_pose(guarded, t);
                 cat_state = CS_GUARD; eyes_mode = 1;
                 dirty_addr(&r); cat_dirty(); r = wall_rect(guarded); dirty_addr(&r);

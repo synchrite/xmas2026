@@ -80,7 +80,9 @@ sound has only been checked by meters and measurement, never by ear.
 - Treetop star: clicks step lights / off / lights + tape at 150 BPM / off. The tempo
   change is ignored on the XMAS TALK tape. **done, checked (tempo not heard)**
 - Wall: painted bare wall with twine; six cards and the painting are sprites that
-  flutter to the floor when clicked; clicking one on the floor hangs it back. **done, checked**
+  flutter to the floor when clicked; clicking one on the floor hangs it back. Santa Mario
+  and Peach Claus start on the wall and join the regular cat-swap rotation; the
+  displaced cards and kitten photo remain in the spare-picture queue. **done, checked**
 - Clickables with captions: stockings, bows, jar, ornament bowl, fire tools, three
   presents; Santa and snowman sparkle with a caption. **done, checked**
 - TV: painted scene, colour bars, plasma scroller, game console, off. The set stands
@@ -311,9 +313,9 @@ sound has only been checked by meters and measurement, never by ear.
 ## Art pipeline
 - Source art in `assets/source/` is never modified; superseded art goes to
   `assets/source/archive/`. New art is made with Codex CLI and listed in
-  `docs/ART_REQUESTS.md`. No third-party characters: the two supplied polaroids of
-  Nintendo characters stay out, as do the cola polar bear and the burglar duo from
-  the Christmas Eve atlas.
+  `docs/ART_REQUESTS.md`. The supplied Santa Mario and Peach Claus polaroids are
+  included at the owner's request. The cola polar bear and the burglar duo from
+  the Christmas Eve atlas stay out.
 
 ## Testing
 - `XMAS.EXE /script FILE` plays a timed input script (one step per line: `seconds
