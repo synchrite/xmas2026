@@ -20,6 +20,9 @@ scripts, LZMA-compressed), `PC.DAT` (Dandy PC art), the SBTALKER voice files, an
 `XMAS2026.IMG`, a 1.44 MB floppy image holding all of it. The web version
 (`docs/xmas.jsdos`, `docs/index.html`, `docs/player.html`) is rebuilt at the same time.
 
+Optional: put `upx.exe` (github.com/upx/upx) in `tools/upx/` and the build packs `XMAS.EXE`
+to about half its size.
+
 ## Run
 
 In DOSBox-X: `dosbox-x -conf tools/dosbox-xmas.conf` (run from `tools/`).

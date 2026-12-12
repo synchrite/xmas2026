@@ -21,6 +21,9 @@ $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
 # replace the go32 stub with CWSDSTUB so no separate DPMI host is needed
 rm -f build/xmas; "$EXE2COFF" build/xmas.exe
 cat tools/CWSDSTNS.EXE build/xmas > dist/XMAS.EXE   # CWSDSTUB with paging disabled (floppy-only machines have no C:)
+# UPX (optional, tools/upx/upx.exe from github.com/upx/upx) packs the program to about half its
+# size; it unpacks itself in memory at start.  Without UPX the build still works, just bigger.
+if [ -x tools/upx/upx.exe ]; then tools/upx/upx.exe -q --best dist/XMAS.EXE > /dev/null; fi
 cp assets/build/XMAS.DAT dist/XMAS.DAT
 [ -f assets/build/PC.DAT ] && cp assets/build/PC.DAT dist/PC.DAT
 rm -f dist/WINDOW.DAT            # the window close-up is gone; nothing loads this file any more

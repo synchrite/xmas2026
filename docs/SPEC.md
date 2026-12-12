@@ -182,6 +182,12 @@ sound has only been checked by meters and measurement, never by ear.
   prints the last letter again. **done; checked end to end on a local copy of the
   page (the print call itself was stubbed, so the browser's print window was not seen)**
 
+## Size
+- `XMAS.EXE` is packed with UPX (open-source executable packer; `tools/upx/upx.exe`,
+  not kept in the repo; the build works without it, just bigger). 331 KB -> 179 KB;
+  it unpacks itself in memory at start. The floppy has about 155 KB free.
+  **done; the packed program was run in DOSBox-X (talk tape, PC, menu)**
+
 ## Speed
 Measured with `/perf` in DOSBox-X at a fixed 60 000 cycles (roughly a Pentium 100),
 frames per second before and after the December optimisation pass:

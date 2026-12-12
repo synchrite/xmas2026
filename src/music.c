@@ -1229,9 +1229,16 @@ static void build_side(int tp, int side)
     /* keep a side at five minutes or less (a live spoken side runs as long as its script) */
     for (i = 0; i < nent; i++) if (ent_[i].reps == 1000) { side_len = t; return; }
     while (t > 300) {
-        int longest = -1;
-        for (i = 0; i < nent; i++) if (ent_[i].reps > 1 && (longest < 0 || ent_[i].dur > ent_[longest].dur)) longest = i;
-        if (longest < 0) break;
+        int longest = 0, has_fm = 0;
+        for (i = 0; i < nent; i++) if (ent_[i].tune == FMT) has_fm = 1;
+        if (has_fm) {           /* the FM tune cannot be shortened: take repeats off the longest song that has some */
+            longest = -1;
+            for (i = 0; i < nent; i++) if (ent_[i].reps > 1 && (longest < 0 || ent_[i].dur > ent_[longest].dur)) longest = i;
+            if (longest < 0) break;
+        } else {                /* every other side is trimmed exactly as before */
+            for (i = 1; i < nent; i++) if (ent_[i].dur > ent_[longest].dur) longest = i;
+            if (ent_[longest].reps <= 1) break;
+        }
         ent_[longest].reps--;
         ent_[longest].dur = ent_[longest].one * ent_[longest].reps + ent_[longest].extra;
         t = 0;
