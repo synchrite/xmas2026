@@ -97,7 +97,7 @@ def main():
     dat = open(os.path.join(DIST, 'XMAS.DAT'), 'rb').read()
     files = [('XMAS.EXE', exe), ('XMAS.DAT', dat), ('XMAS.BAT', BAT), ('README.TXT', README.replace(b'\n', b'\r\n'))]
     extras = []
-    for nm in ('XMASTALK.TXT', 'XMASCAP.DRV', 'SBTALKER.EXE', 'REMOVE.EXE', 'CTMOUSE.EXE'):
+    for nm in ('XMASTALK.TXT', 'XMASCAP.DRV', 'SBTALKER.EXE', 'REMOVE.EXE', 'CTMOUSE.EXE', 'PC.DAT'):
         fp = os.path.join(DIST, nm)
         if os.path.exists(fp):
             extras.append((nm, open(fp, 'rb').read()))

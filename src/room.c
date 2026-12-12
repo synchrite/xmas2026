@@ -203,6 +203,7 @@ void window_click(void)
     audio_sfx(SFX_WHOOSH);
 }
 
+int room_window_open(void) { return win_ang > 0.15f; }
 void window_santa(void) { if (sl_x < -900 && nsleigh) next_sleigh = 0; }
 
 static void window_update(double t, double dt)

@@ -491,6 +491,50 @@ def build_room_window(room):
            ('w_sashr', (WIN_SASH_SPLIT, y0, x1 - WIN_SASH_SPLIT, oh))]
     return room, assets, hot
 
+def pc_samples(rng):
+    """colour samples from the Dandy PC art (opaque pixels only), if it exists"""
+    out = []
+    for fn, n in (('pc_desk.png', 26000), ('pc_disks.png', 2500), ('letter_header.png', 1500), ('letter_cat.png', 1500)):
+        fp = os.path.join(SRC, 'pc', fn)
+        if not os.path.exists(fp): continue
+        a = np.asarray(Image.open(fp).convert('RGBA')).reshape(-1, 4)
+        a = a[a[:, 3] > 127][:, :3].astype(np.float32)
+        if len(a): out.append(a[rng.integers(0, len(a), n)])
+    return out
+
+def build_pc_dat(pal_img, palette):
+    """PC.DAT: the painted Dandy PC (Codex art in assets/source/pc).  Optional at run time:
+    without it the program draws the PC with plain shapes."""
+    import json
+    d = os.path.join(SRC, 'pc')
+    if not os.path.exists(os.path.join(d, 'pc_desk.png')):
+        return
+    assets, hot = [], []
+    def add(name, im, x=0, y=0, dither=True):
+        im = im.convert('RGBA')
+        al = np.asarray(im.split()[-1])
+        assets.append(Asset(name, quantize(im.convert('RGB'), pal_img, al, dither=dither), x, y))
+    desk = Image.open(os.path.join(d, 'pc_desk.png')).convert('RGBA')
+    bb = desk.split()[-1].point(lambda v: 255 if v > 127 else 0).getbbox()
+    add('pc_desk', desk.crop(bb), bb[0], bb[1])
+    disks = Image.open(os.path.join(d, 'pc_disks.png')).convert('RGBA')
+    for i in range(5):
+        add(f'pc_disk{i}', disks.crop((i * 46, 0, i * 46 + 46, 42)), dither=False)
+    L = lambda fn: Image.open(os.path.join(d, fn)).convert('RGBA')
+    c = L('letter_corner.png')
+    add('lt_c0', c, dither=False); add('lt_c2', c.transpose(Image.FLIP_TOP_BOTTOM), dither=False)
+    add('lt_c3', c.transpose(Image.FLIP_TOP_BOTTOM).transpose(Image.FLIP_LEFT_RIGHT), dither=False)
+    b = L('letter_border.png')
+    add('lt_bh', b, dither=False); add('lt_bv', b.transpose(Image.ROTATE_90), dither=False)
+    for nm, fn in (('lt_header', 'letter_header.png'), ('lt_stamp', 'letter_stamp.png'), ('lt_cat', 'letter_cat.png'),
+                   ('lt_polaroid', 'letter_polaroid.png'), ('lt_seal', 'letter_seal.png')):
+        add(nm, L(fn), dither=False)
+    lay = json.load(open(os.path.join(d, 'pc_layout.json')))
+    for key, nm in (('drive_slot', 'pc_slot'), ('drive_led', 'pc_led'), ('power_button', 'pc_pwr'), ('printer_paper_slot', 'pc_paper')):
+        if key in lay: hot.append((nm, tuple(lay[key])))
+    write_dat(assets, hot, palette, np.zeros((256, 4), np.uint8), os.path.join(OUT, 'PC.DAT'))
+    write_previews(assets, palette, 'pc_')
+
 def main():
     ROOM_HOT.update(ROOM_HOT_EXTRA)
     assets = []
@@ -680,7 +724,8 @@ def main():
     samples = np.concatenate([
         samp(room, 70000), samp(deck_base, 30000), samp(Image.fromarray(d_on.astype(np.uint8)).crop(DECK_PARTS['meters']), 6000),
         samp(Image.fromarray(d_open.astype(np.uint8)).crop(DECK_PARTS['dooropen']), 6000),
-        samp(rack, 30000), samp(Image.fromarray(ROOM_LIT_ARR.astype(np.uint8)).crop((590, 828, 832, 946)), 6000), samp(logs_im, 3000), samp(hub, 3000), samp(dig_full[0], 1000)])
+        samp(rack, 30000), samp(Image.fromarray(ROOM_LIT_ARR.astype(np.uint8)).crop((590, 828, 832, 946)), 6000), samp(logs_im, 3000), samp(hub, 3000), samp(dig_full[0], 1000)]
+        + pc_samples(rng))
     cent = kmeans(samples, NGEN)
     cent = cent[np.argsort(cent @ np.array([0.3, 0.59, 0.11], np.float32))]
     gen = [tuple(int(round(c)) for c in v) for v in np.clip(cent, 0, 255)]
@@ -897,6 +942,26 @@ def main():
             "XWWXWWWWWWWWXWX", "XWWWWWWWWWWWWWX", ".XWWWWWWWWWWWWX", "..XWWWWWWWWWWWX",
             "..XWWWWWWWWWWX.", "...XWWWWWWWWWX.", "....XWWWWWWWX..", "....XWWWWWWWX..",
             "....XXXXXXXXX.."]
+    tap = [".X...X...X.....", "..X.....X......", "....XX.........", "...XWWX........",
+           "...XWWXXX......", "...XWWXWWXXX...", "...XWWXWWXWWXX.", "XXXXWWXWWXWWXWX",
+           "XWWXWWWWWWWWXWX", "XWWWWWWWWWWWWWX", ".XWWWWWWWWWWWWX", "..XWWWWWWWWWWWX",
+           "..XWWWWWWWWWWX.", "...XWWWWWWWWWX.", "....XWWWWWWWX..", "....XWWWWWWWX..",
+           "....XXXXXXXXX.."]                      # the finger pressed down, with little tap marks
+    grab = ["...XX.XX.XX....", "..XWWXWWXWWX.X.", "..XWWXWWXWWXXWX", "..XWWXWWXWWXWWX",
+            "..XWWXWWXWWXWWX", "XXXWWWWWWWWWWWX", "XWWXWWWWWWWWWWX", "XWWWWWWWWWWWWWX",
+            ".XWWWWWWWWWWWWX", "..XWWWWWWWWWWWX", "..XWWWWWWWWWWX.", "...XWWWWWWWWWX.",
+            "....XWWWWWWWX..", "....XXXXXXXXX.."]                      # open hand, reaching
+    fist = ["...............", "...XXXXXXXXX...", "..XWWXWWXWWXXX.", "..XWWXWWXWWXWWX",
+            "XXXWWXWWXWWXWWX", "XWWXXXXXXXXXWWX", "XWWWWWWWWWWWWWX", ".XWWWWWWWWWWWWX",
+            "..XWWWWWWWWWWWX", "..XWWWWWWWWWWX.", "...XWWWWWWWWWX.", "....XWWWWWWWX..",
+            "....XXXXXXXXX.."]                      # closed hand, grasping
+    for name, rows, px, py in (('c_grab', grab, 7, 5), ('c_fist', fist, 7, 5), ('c_tap', tap, 5, 0)):
+        a = np.zeros((len(rows), len(rows[0])), np.uint8)
+        for y, r_ in enumerate(rows):
+            assert len(r_) == 15, (name, y)
+            for x, ch in enumerate(r_):
+                a[y, x] = {'X': 1, 'W': 5}.get(ch, 0)
+        assets.append(Asset(name, a, 0, 0, px=px, py=py))
     for name, rows, px in (('c_arrow', arrow, 0), ('c_hand', hand, 5)):
         a = np.zeros((len(rows), len(rows[0])), np.uint8)
         for y, r in enumerate(rows):
@@ -1060,10 +1125,8 @@ def main():
             # still cut from the original render; only its window opening is taken from it
             print('deck art: door_window_closed.png (window size only)')
 
-    eye = eye_cursor()
-    al_ = np.asarray(eye.split()[-1])
-    assets.append(Asset('c_eye', quantize(eye, pal_img, al_), 0, 0, px=eye.size[0] // 2, py=eye.size[1] // 2))
     validate(assets, hot)
+    build_pc_dat(pal_img, palette)
     # the song book rides along as a one-row "image" (LZMA shrinks the text well)
     import build_songs
     blob = build_songs.build()[0]

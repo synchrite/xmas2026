@@ -15,7 +15,10 @@
 #define COLS 60
 #define ROWS 19
 static const Rect R_BEZ = {120, 8, 560, 372}, R_SCR = {160, 36, 480, 304}, R_CASE = {130, 384, 540, 62};
-static const Rect R_DESK = {0, 440, 800, 160}, R_PWR = {618, 404, 30, 22}, R_PRN = {8, 376, 116, 78};
+static const Rect R_DESK = {0, 440, 800, 160};
+static Rect R_PWR = {618, 404, 30, 22}, R_PRN = {8, 376, 116, 78};
+/* painted artwork (PC.DAT, optional): the desk scene, floppies and letterhead pieces */
+static const Asset *a_desk, *a_disk[5], *a_slot, *a_led, *a_paper;
 static Rect r_disk[5];
 enum { ST_BOOT, ST_SPLASH, ST_MENU, ST_LOAD, ST_APP };
 enum { APP_POEMS, APP_STORIES, APP_PAINT, APP_SING, APP_LETTER, NAPP };
@@ -364,8 +367,15 @@ void pc_open(void)
         c_scr = pal_nearest(8, 20, 12); c_dim = pal_nearest(60, 60, 60); c_paper = pal_nearest(244, 240, 228); c_ink = pal_nearest(40, 40, 60);
         for (i = 0; i < 5; i++) c_disk[i] = pal_nearest(dc[i][0], dc[i][1], dc[i][2]);
         for (i = 0; i < 14; i++) pcol[i] = pal_nearest(pc[i][0], pc[i][1], pc[i][2]);
-        for (i = 0; i < 5; i++) { r_disk[i].x = 690 + (i % 2) * 52 - (i == 4 ? 26 : 0); r_disk[i].y = 452 + (i / 2) * 46; r_disk[i].w = 46; r_disk[i].h = 42; }
+        for (i = 0; i < 5; i++) { r_disk[i].x = 690 + (i % 2) * 52 + (i == 4 ? 26 : 0); r_disk[i].y = 452 + (i / 2) * 46; r_disk[i].w = 46; r_disk[i].h = 42; }
         load_text();
+        a_desk = dat_find("pc_desk"); a_slot = dat_find("pc_slot"); a_led = dat_find("pc_led"); a_paper = dat_find("pc_paper");
+        for (i = 0; i < 5; i++) { char nm[12]; sprintf(nm, "pc_disk%d", i); a_disk[i] = dat_find(nm); }
+        if (a_desk) {
+            const Asset *pw = dat_find("pc_pwr");
+            if (pw) { R_PWR.x = pw->x - 3; R_PWR.y = pw->y - 3; R_PWR.w = pw->w + 6; R_PWR.h = pw->h + 6; }
+            if (a_paper) { R_PRN.x = a_paper->x - 8; R_PRN.y = a_paper->y - 44; R_PRN.w = a_paper->w + 16; R_PRN.h = 56; }
+        }
     }
     open_ = 1; st = ST_BOOT; t0 = now_t = now_seconds(); app = 0;
     cls();
@@ -612,23 +622,30 @@ static void draw_screen(void)
         return;
     }
     if (st == ST_APP && app == APP_LETTER && l_mode == 1) {      /* the printed page */
-        const Asset *cat = dat_find("cat_0"), *ph1 = dat_find("w_card1"), *ph2 = dat_find("w_card4");
-        int px = R_SCR.x + 70, py = R_SCR.y + 6, pw = 340, ph = 292, i;
+        const Asset *hd = dat_find("lt_header"), *c0 = dat_find("lt_c0"), *c2 = dat_find("lt_c2"), *c3 = dat_find("lt_c3");
+        const Asset *bh = dat_find("lt_bh"), *bv = dat_find("lt_bv"), *stp = dat_find("lt_stamp"), *seal = dat_find("lt_seal");
+        const Asset *cat = dat_find("lt_cat"), *pol = dat_find("lt_polaroid");
+        int px = R_SCR.x + 20, py = R_SCR.y + 6, pw = 440, ph = 292, i;
+        if (!cat) cat = dat_find("cat_0");
+        if (!pol) pol = dat_find("w_card1");
         gfx_fill(px, py, pw, ph, c_paper);
-        for (i = 0; i < pw; i += 12) {                           /* holly-and-berry border */
-            gfx_fill(px + i + 2, py + 3, 6, 4, PAL_GREEN); gfx_fill(px + i + 8, py + 4, 3, 3, PAL_RED);
-            gfx_fill(px + i + 2, py + ph - 7, 6, 4, PAL_GREEN); gfx_fill(px + i + 8, py + ph - 6, 3, 3, PAL_RED);
+        if (bh && bv) {                                           /* holly border, corner ornaments */
+            for (i = 48; i + 48 <= pw - 48; i += 48) { gfx_blit(bh, px + i, py + 3); gfx_blit(bh, px + i, py + ph - 15); }
+            for (i = 48; i + 48 <= ph - 48; i += 48) { gfx_blit(bv, px + 3, py + i); gfx_blit(bv, px + pw - 15, py + i); }
+        } else {
+            for (i = 0; i < pw; i += 12) { gfx_fill(px + i + 2, py + 3, 6, 4, PAL_GREEN); gfx_fill(px + i + 8, py + ph - 6, 3, 3, PAL_RED); }
         }
-        for (i = 12; i < ph - 12; i += 12) {
-            gfx_fill(px + 3, py + i, 4, 6, PAL_GREEN); gfx_fill(px + 4, py + i + 7, 3, 3, PAL_RED);
-            gfx_fill(px + pw - 7, py + i, 4, 6, PAL_GREEN); gfx_fill(px + pw - 7, py + i + 7, 3, 3, PAL_RED);
-        }
-        if (ph1) gfx_blit(ph1, px + 14, py + 14);
-        if (ph2) gfx_blit(ph2, px + pw - 14 - ph2->w, py + 14);
-        gfx_text8(px + 96, py + 24, "MERRY CHRISTMAS 2026", PAL_RED);
-        for (i = 0; i < LROWS; i++) gfx_text8(px + 22, py + 74 + i * 11, let[i], c_ink);
-        if (cat) gfx_blit(cat, px + pw / 2 - cat->w / 2, py + ph - cat->h - 10);
-        gfx_text8(R_SCR.x + 4, R_SCR.y + R_SCR.h - 10, l_msg, PAL_CYAN);
+        if (c0) gfx_blit(c0, px, py);
+        if (c2) gfx_blit(c2, px, py + ph - c2->h);
+        if (c3) gfx_blit(c3, px + pw - c3->w, py + ph - c3->h);
+        if (hd) gfx_blit(hd, px + (pw - hd->w) / 2, py + 10);
+        gfx_text8(px + (pw - 20 * 8) / 2, py + (hd ? 34 : 24), "MERRY CHRISTMAS 2026", PAL_RED);
+        if (stp) gfx_blit(stp, px + pw - stp->w - 10, py + 8);
+        for (i = 0; i < LROWS; i++) gfx_text8(px + 36, py + 68 + i * 11, let[i], c_ink);
+        if (pol) gfx_blit(pol, px + 58, py + ph - pol->h - 14);
+        if (cat) gfx_blit(cat, px + pw / 2 - cat->w / 2, py + ph - cat->h - 12);
+        if (seal) gfx_blit(seal, px + pw - seal->w - 60, py + ph - seal->h - 18);
+        gfx_text8(R_SCR.x + 4, R_SCR.y + R_SCR.h - 9, l_msg, PAL_CYAN);
         return;
     }
     for (r = 0; r < ROWS; r++) {
@@ -639,11 +656,39 @@ static void draw_screen(void)
         gfx_fill(R_SCR.x + (6 + l_c) * 8, R_SCR.y + (2 + l_r) * 16 + 13, 8, 2, PAL_AMBER);       /* cursor */
 }
 
+static void screen_clipped(const Rect *clip)
+{
+    Rect sc = R_SCR;
+    if (!rect_overlap(clip, &R_SCR)) return;
+    if (sc.x < clip->x) { sc.w -= clip->x - sc.x; sc.x = clip->x; }
+    if (sc.y < clip->y) { sc.h -= clip->y - sc.y; sc.y = clip->y; }
+    if (sc.x + sc.w > clip->x + clip->w) sc.w = clip->x + clip->w - sc.x;
+    if (sc.y + sc.h > clip->y + clip->h) sc.h = clip->y + clip->h - sc.y;
+    if (sc.w > 0 && sc.h > 0) { gfx_clip(&sc); draw_screen(); gfx_clip(clip); }
+}
+
 void pc_draw(const Rect *clip)
 {
     int i, loading = st == ST_LOAD && ((int)((now_t - t0) * 8) & 1);
     if (!open_) return;
     gfx_clip(clip);
+    if (a_desk) {            /* the painted PC */
+        gfx_blit(a_desk, a_desk->x, a_desk->y);
+        if (l_printed && a_paper) {                               /* the letter, coming out of the printer */
+            gfx_fill(a_paper->x + 6, a_paper->y - 30, a_paper->w - 12, 36, c_paper);
+            for (i = 0; i < 5; i++) gfx_fill(a_paper->x + 12, a_paper->y - 25 + i * 6, a_paper->w - 28 - (i * 13) % 20, 1, c_ink);
+        }
+        for (i = 0; i < 5; i++) {
+            const Rect *d = &r_disk[i];
+            if (st >= ST_LOAD && i == app) continue;              /* that one is in the drive */
+            if (a_disk[i]) gfx_blit(a_disk[i], d->x, d->y); else gfx_fill(d->x, d->y, d->w, d->h, c_disk[i]);
+            gfx_text8(d->x + (46 - 8 * (int)strlen(disk_tag[i])) / 2, d->y + 25, disk_tag[i], PAL_BLACK);
+        }
+        if (st >= ST_LOAD && a_slot) gfx_fill(a_slot->x + 6, a_slot->y, a_slot->w - 12, a_slot->h, c_disk[app]);
+        if (loading && a_led) gfx_fill(a_led->x, a_led->y, a_led->w, a_led->h, PAL_AMBER);
+        screen_clipped(clip);
+        return;
+    }
     /* oak desk */
     if (rect_overlap(clip, &R_DESK)) {
         gfx_fill(0, R_DESK.y, 800, R_DESK.h, c_oak);
@@ -697,13 +742,6 @@ void pc_draw(const Rect *clip)
         round_box(R_SCR.x - 8, R_SCR.y - 6, R_SCR.w + 16, R_SCR.h + 12, 10, c_scr);
         gfx_text8(R_BEZ.x + 24, R_BEZ.y + R_BEZ.h - 22, "DANDY VGA", PAL_DGRAY);
         gfx_fill(R_BEZ.x + R_BEZ.w - 40, R_BEZ.y + R_BEZ.h - 21, 10, 5, PAL_GREEN);
-        if (rect_overlap(clip, &R_SCR)) {
-            Rect sc = R_SCR;
-            if (sc.x < clip->x) { sc.w -= clip->x - sc.x; sc.x = clip->x; }
-            if (sc.y < clip->y) { sc.h -= clip->y - sc.y; sc.y = clip->y; }
-            if (sc.x + sc.w > clip->x + clip->w) sc.w = clip->x + clip->w - sc.x;
-            if (sc.y + sc.h > clip->y + clip->h) sc.h = clip->y + clip->h - sc.y;
-            if (sc.w > 0 && sc.h > 0) { gfx_clip(&sc); draw_screen(); gfx_clip(clip); }
-        }
+        screen_clipped(clip);
     }
 }

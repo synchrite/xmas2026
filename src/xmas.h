@@ -182,6 +182,7 @@ const char *cfg_label(int item);
 
 int  room_over_window(int x, int y);
 void window_click(void);
+int  room_window_open(void);
 void room_activity(void);
 
 /* ---- the Dandy PC ---- */

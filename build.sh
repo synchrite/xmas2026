@@ -22,6 +22,7 @@ $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
 rm -f build/xmas; "$EXE2COFF" build/xmas.exe
 cat tools/CWSDSTNS.EXE build/xmas > dist/XMAS.EXE   # CWSDSTUB with paging disabled (floppy-only machines have no C:)
 cp assets/build/XMAS.DAT dist/XMAS.DAT
+[ -f assets/build/PC.DAT ] && cp assets/build/PC.DAT dist/PC.DAT
 cp assets/source/talk/xmastalk.txt dist/XMASTALK.TXT
 cp tools/xmascap/XMASCAP.DRV dist/XMASCAP.DRV
 ls -l dist

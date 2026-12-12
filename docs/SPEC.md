@@ -222,3 +222,19 @@ Running record of what the program must do, collected from the project brief
 - Space: the C runtime was trimmed (no wildcard/env/exception-frame code, no
   scanf or ctime) which freed about 33 KB; the PC uses about 25 KB of it. Painted
   PC art will not fit on the floppy and is planned as an optional PC.DAT.
+
+### Later on 11 Dec
+- Wall: the painted bare wall (`assets/source/room/room_nowallcards.png`) is the background;
+  the six cards and the painting are sprites on top, so nothing is left behind. **done**
+- Dandy PC art (Codex, `assets/source/pc/`): painted desk scene, five floppies and
+  letterhead sprites, packed as optional `PC.DAT` (88 KB). In the web bundle; left off
+  the floppy (23 KB free) until space is found. Without it the PC is drawn with shapes. **done**
+- Cursors: pointing hand over things you can use, a double "tap" when you click one,
+  an open hand over the window that closes to a fist on click; the eye cursor is gone. **done**
+- The cat opens her eyes while the window is open. **done**
+- XM: `claude/xm-winter-harvest-ad933e` holds Winter Harvest as a 67 KB 12-channel XM
+  with its pipeline (`tools/xm`, `docs/XM_TUNES.md`). Not merged; no XM player in the
+  program yet. **awaiting the user's verdict on the preview**
+- NES games: the maze, rocks and falling-blocks games are to be replaced with games a
+  three-year-old can enjoy watching or playing. **to be chosen**
+- Not added: user-supplied polaroids of Nintendo characters.

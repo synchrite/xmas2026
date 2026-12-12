@@ -69,7 +69,8 @@ static void demo_step(double t)
     demo_i++;
 }
 
-static const Asset *cur_arrow, *cur_hand, *cur_eye;
+static const Asset *cur_arrow, *cur_hand, *cur_tap, *cur_grab, *cur_fist;
+static double tap_t0 = -9;
 static const Asset *cursor;
 static int pcdemo = 0;
 static int cur_x = -100, cur_y = -100, kb_click = 0;
@@ -181,6 +182,7 @@ int main(int argc, char **argv)
     srand((unsigned)(now_seconds() * 1000) ^ (unsigned)_farpeekl(_dos_ds, 0x46C));      /* BIOS tick count, not the C library clock */
     printf("XMAS 2026 - loading...\n");
     dat_load(dat);
+    { char p2[300]; exe_file(p2, "PC.DAT"); dat_load_extra(p2); }      /* optional: the painted Dandy PC */
     for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/pcdemo")) pcdemo = 1;
     for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/musbench")) {
         /* how much faster than real time each tape's music renders (needs to stay well above 1) */
@@ -217,7 +219,7 @@ int main(int argc, char **argv)
 
     cur_arrow = dat_get("c_arrow");
     cur_hand = dat_get("c_hand");
-    cur_eye = dat_find("c_eye");
+    cur_tap = dat_find("c_tap"); cur_grab = dat_find("c_grab"); cur_fist = dat_find("c_fist");
     cursor = cur_arrow;
     room_init();
     deck_init();
@@ -341,7 +343,17 @@ int main(int argc, char **argv)
             : deck_is_open() ? deck_hover(mouse.x, mouse.y)
             : room_hover(mouse.x, mouse.y);
         want = hov ? cur_hand : cur_arrow;
-        if (!menu_is_open() && !pc_is_open() && !games_is_open() && !deck_is_open() && !rack_is_open() && room_over_window(mouse.x, mouse.y) && cur_eye) want = cur_eye;
+        {   /* the window is grasped; anything else you can use gets a little double tap when clicked */
+            int over_win = !menu_is_open() && !pc_is_open() && !games_is_open() && !deck_is_open() && !rack_is_open() && room_over_window(mouse.x, mouse.y);
+            double e;
+            if (over_win && cur_grab) want = cur_grab;
+            if ((mouse.pressed & 1) && (hov || over_win)) tap_t0 = t;
+            e = t - tap_t0;
+            if (e < 0.32) {
+                if (over_win) { if (cur_fist) want = cur_fist; }
+                else if (hov && cur_tap && !(((int)(e / 0.08)) & 1)) want = cur_tap;
+            }
+        }
         if (mouse.x != cur_x || mouse.y != cur_y || want != cursor) {
             Rect a = cursor_rect(cursor, cur_x, cur_y);
             Rect b;

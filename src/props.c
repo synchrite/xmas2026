@@ -411,6 +411,7 @@ void props_update(double t, double dt)
         case CS_SLEEP:
             if (!overlay && rect_hit(&r_present, mouse.x, mouse.y) && !present_open) want_eyes = 1;
             if (!overlay && present_open && rect_hit(&r_bag, mouse.x, mouse.y)) want_eyes = 2;
+            if (room_window_open()) want_eyes = 1;          /* a cold draught: she wakes while the window is open */
             if (!content && n >= 3) want_eyes = ((int)(t * 0.7) % 4) ? 1 : 0;
             if (!content && n >= 5) want_eyes = 1;
             if (n == NWALL && !content) {
@@ -420,7 +421,7 @@ void props_update(double t, double dt)
             }
             {                                 /* a few Zzz's drift up now and then while she sleeps */
                 static double next_z = 8;
-                if (!n && t > next_z) { room_zzz(); next_z = t + 11 + (rand() % 9); }
+                if (!n && !room_window_open() && t > next_z) { room_zzz(); next_z = t + 11 + (rand() % 9); }
             }
             frame = (int)(fmod(t, period) / period * 4);
             frame = frame == 3 ? 1 : frame;
