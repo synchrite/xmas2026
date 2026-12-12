@@ -173,6 +173,13 @@ def main(mid):
         ok &= len(chans) <= (18 if mode == "opl3" else 9) and len(keyon) >= len(m.notes)
         if mode == "opl2":
             ok &= all(reg < 0x100 for _, reg, _ in w)
+    # a clock that jumps must not make the tune run away
+    recs = run(mid, "jump")
+    ons = [us for us, st, a, b in parse_stream(recs) if st & 0xF0 == 0x90 and b]
+    length = m.seconds(max(n.start for n in m.notes))
+    print("jump ten absurd time steps: the last note still starts at %.1f s (%.1f s in the file)" % (
+        max(ons) / 1e6, length))
+    ok &= abs(max(ons) / 1e6 - length) < 0.05 and len(ons) == len(m.notes)
     ok &= general_midi_checks()
     print("RESULT:", "pass" if ok else "FAIL")
     return 0 if ok else 1

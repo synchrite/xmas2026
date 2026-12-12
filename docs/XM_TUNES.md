@@ -245,9 +245,32 @@ Verified:
   emulated preview: long-term spectrum correlation 0.99 for both, pitch content 0.93 (OPL3) and
   0.98 (OPL2), onsets in step throughout.
 - **Not tested**: real hardware; a real MPU-401 device (DOSBox-X was run with no MIDI device, so
-  only the handshake and the byte stream are checked); the MT-32 program table by ear. FM chip
-  detection uses fixed-length port-read delays and failed under DOSBox-X's turbo mode, so the
-  program should let the user override it, as it already does for the Sound Blaster settings.
+  only the handshake and the byte stream are checked); the MT-32 program table by ear.
+
+Timing (fixed 11 Dec 2026 after the main session found `MIDTEST.EXE` finishing the tune in about
+two seconds under `core=dynamic`, `cycles=max`):
+
+- **Cause.** DJGPP's `uclock()` sometimes returns a value one timer tick (55 ms) too low and then
+  jumps forward again; under those DOSBox-X settings it did so 45 times in 5 seconds. The test
+  player subtracted readings as unsigned numbers, so one backwards step became an enormous
+  elapsed time and the driver played the rest of the file at once. The driver itself was not at
+  fault, but it trusted whatever it was given.
+- **Driver.** `mid_update` now advances at most 100 ms of music per call, whatever it is told. A
+  bad clock reading costs a brief slow-down, never a run-away. The host test feeds it ten absurd
+  steps and checks the last note still starts on time.
+- **Test player.** `midtest.c` uses a clock that never runs backwards (two readings that agree,
+  highest value kept) and says how long it played and whether it reached the end.
+- **Checked.** The old build finishes in seconds under those settings; the new one played for
+  153.6 s and reached the end, twice, and the captured audio is in step with the reference for
+  the whole tune (onset lag 0 ms in every 30 s window, spectrum correlation 0.99). One earlier run
+  of the fixed build stopped at 49 s; it printed nothing because output was still buffered then,
+  and it did not happen again in the two runs after, so its cause is unknown.
+- **Chip detection** now waits for the chip's timer flag instead of a fixed number of port reads.
+  The earlier note that detection failed in DOSBox-X's turbo mode was wrong: DOSBox-X started
+  with `-silent` provides no FM chip unless `oplmode` is set explicitly, which is what those runs
+  lacked. Detection works at `cycles=max`. The program should still let the user pick the device.
+- When the program calls `mid_update` from its own loop, give it the loop's `dt`; do not call
+  `uclock()` for it.
 
 Freedoom licence (applies to the instrument data in `oplbank.h`):
 

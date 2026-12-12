@@ -11,15 +11,32 @@
 
 static unsigned char song[200000];
 
+/* Microseconds that never run backwards.  DJGPP's uclock() combines the BIOS tick count with
+   the timer chip's counter and, when a tick lands between the two reads, can return a value a
+   whole tick (55 ms) too low, then jump forward again.  Take two readings that agree and keep
+   the highest value seen. */
+static unsigned long long now_us(void)
+{
+    static uclock_t high;
+    uclock_t a, b;
+    int tries = 4;
+    do {
+        a = uclock();
+        b = uclock();
+    } while ((b < a || b - a > UCLOCKS_PER_SEC / 1000) && --tries);
+    if (b > high) high = b;
+    return (unsigned long long)high * 1000000ULL / UCLOCKS_PER_SEC;
+}
+
 int main(int argc, char **argv)
 {
     FILE *f;
     unsigned long len;
     int device = MID_NONE, found, port = 0x330;
-    uclock_t last, start;
-    unsigned long long sent = 0;
+    unsigned long long start, sent = 0;
     static const char *names[] = {"none", "OPL2 FM (AdLib)", "OPL3 FM", "General MIDI on the MPU-401 port", "MT-32 on the MPU-401 port"};
 
+    setbuf(stdout, 0);                      /* so messages survive a redirect if the run is cut short */
     if (argc < 2) { printf("usage: MIDTEST file.mid [opl2|opl3|gm|mt32] [port]\n"); return 2; }
     f = fopen(argv[1], "rb");
     if (!f) { printf("cannot open %s\n", argv[1]); return 1; }
@@ -37,18 +54,19 @@ int main(int argc, char **argv)
     if (!mid_open(device, port)) { printf("cannot open device: %s\n", names[device]); return 1; }
     if (!mid_play(song, len, 0)) { printf("not a format 0 MIDI file\n"); mid_close(); return 1; }
     printf("playing %s (%lu bytes) on %s\n", argv[1], len, names[device]);
-    start = uclock();
+    start = now_us();
     while (mid_playing() && !kbhit()) {
-        /* report elapsed time without losing the fraction of a microsecond each call */
-        unsigned long long us = (unsigned long long)(uclock() - start) * 1000000ULL / UCLOCKS_PER_SEC;
+        unsigned long long us = now_us() - start;
         if (us - sent >= 1000) {                                /* about every millisecond */
             mid_update((unsigned long)(us - sent));
             sent = us;
         }
     }
+    printf("played for %lu.%lu s%s\n", (unsigned long)(sent / 1000000), (unsigned long)(sent / 100000 % 10),
+           mid_playing() ? " (stopped by a key)" : " (reached the end)");
     /* let the last notes ring */
-    last = uclock();
-    while (uclock() - last < UCLOCKS_PER_SEC * 3 / 2 && !kbhit()) ;
+    start = now_us();
+    while (now_us() - start < 1500000 && !kbhit()) ;
     mid_close();
     printf("done\n");
     return 0;

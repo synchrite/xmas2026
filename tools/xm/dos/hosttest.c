@@ -57,6 +57,12 @@ int main(int argc, char **argv)
     uart = 1;                                                /* worst case: left in UART mode by another program */
     if (!mid_open(dev, 0x330)) { fprintf(stderr, "open failed\n"); return 1; }
     if (!mid_play(song, len, 0)) { fprintf(stderr, "play failed\n"); return 1; }
+    if (!strcmp(argv[2], "jump")) {
+        /* a caller whose clock misbehaves: ten wild readings early in the tune */
+        int k;
+        for (k = 0; k < 2000; k++) { now_us += 1000; mid_update(1000); }
+        for (k = 0; k < 10; k++) { now_us += 100000; mid_update(0xFFFFFFFFUL); }
+    }
     while (mid_playing()) { now_us += 1000; mid_update(1000); }
     mid_close();
     fclose(out);

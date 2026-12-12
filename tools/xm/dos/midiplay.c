@@ -23,6 +23,7 @@
 #endif
 
 #define OPL_PORT 0x388
+#define MID_MAX_STEP_US 100000UL
 
 /* ---------------------------------------------------------------- OPL */
 
@@ -52,12 +53,17 @@ static void opl_write(int reg, int val)
 
 int mid_detect_opl(void)
 {
-    int s1, s2, i;
+    int s1, s2;
+    long i;
     opl_write(0x04, 0x60); opl_write(0x04, 0x80);
     s1 = inportb(OPL_PORT);
     opl_write(0x02, 0xFF); opl_write(0x04, 0x21);
-    for (i = 0; i < 300; i++) inportb(OPL_PORT);    /* let timer 1 overflow (80 us) */
-    s2 = inportb(OPL_PORT);
+    /* Timer 1 overflows after 80 us.  Wait for the flag itself, not for a fixed number of
+       port reads: on a fast machine or emulator a short fixed loop is over too soon. */
+    for (i = 0, s2 = 0; i < 20000L; i++) {
+        s2 = inportb(OPL_PORT);
+        if ((s2 & 0xE0) == 0xC0) break;
+    }
     opl_write(0x04, 0x60); opl_write(0x04, 0x80);
     if ((s1 & 0xE0) != 0x00 || (s2 & 0xE0) != 0xC0) return MID_NONE;
     return (s2 & 0x06) == 0 ? MID_OPL3 : MID_OPL2;
@@ -422,6 +428,10 @@ void mid_update(unsigned long usec)
 {
     int budget = 4000;                              /* never spin forever on a bad file */
     if (!playing) return;
+    /* A caller's clock can jump (DJGPP's uclock() does, by a whole 55 ms timer tick).  Never
+       play more than a tenth of a second of music in one call: a bad reading then costs a
+       brief slow-down instead of the rest of the tune at once. */
+    if (usec > MID_MAX_STEP_US) usec = MID_MAX_STEP_US;
     acc += (unsigned long long)usec * ppq;
     while (playing && budget-- && acc >= (unsigned long long)wait * tempo) {
         acc -= (unsigned long long)wait * tempo;

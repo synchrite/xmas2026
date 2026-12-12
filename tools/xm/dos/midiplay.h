@@ -17,7 +17,8 @@ int  mid_open(int device, int mpu_port);   /* 1 on success                      
 void mid_close(void);                      /* silence and release the device            */
 int  mid_play(const unsigned char *smf, unsigned long len, int loop);   /* format 0 file; data must stay valid */
 void mid_stop(void);
-void mid_update(unsigned long usec);       /* call often with the time since the last call */
+void mid_update(unsigned long usec);       /* call often with the time since the last call;
+                                              one call advances at most 100 ms of music     */
 int  mid_playing(void);
 
 #define MID_GM MID_MPU     /* General MIDI is the plain MPU-401 device */
