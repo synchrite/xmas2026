@@ -797,6 +797,69 @@ static void light_range(unsigned char *pal, const int *z, float m, float warm)
 static double idle_next = 40;
 static int surf_to = -1;
 static float surf_wait = 0;
+/* The stockings: a click shakes one and its treat flies out onto the hearth (a candy cane from the left,
+   a chocolate from the right), where it lies until it is clicked: picked up and eaten.  Then there is another. */
+enum { TR_IN, TR_FLY, TR_FLOOR };
+static struct { int st; float t; } treat[2];
+static float stock_shake[2];
+static const short treat_at[2][2] = {{322, 446}, {470, 450}};        /* where each lands, on the hearth floor */
+static Rect stock_rect(int k) { return dat_hot(k ? "h_stock_r" : "h_stock_l"); }
+static void treat_pos(int k, float *x, float *y, float *spin)
+{
+    Rect sr = stock_rect(k);
+    float x0 = sr.x + sr.w / 2.0f, y0 = sr.y + 8.0f, p = treat[k].t / 0.8f;
+    if (treat[k].st == TR_FLOOR || p >= 1) { *x = treat_at[k][0]; *y = treat_at[k][1]; *spin = 0; return; }
+    *x = x0 + (treat_at[k][0] - x0) * p;
+    *y = y0 + (treat_at[k][1] - y0) * p * p - 70 * sinf(p * 3.14159f) * (1 - p * 0.5f);
+    *spin = p * 14;
+}
+static Rect treat_rect(int k) { Rect q; float x, y, sp; treat_pos(k, &x, &y, &sp); q.x = (int)x - 16; q.y = (int)y - 16; q.w = 32; q.h = 32; return q; }
+static void treat_draw(int k)
+{
+    float x, y, sp;
+    int cx, cy, i, flat;
+    if (treat[k].st == TR_IN) return;
+    treat_pos(k, &x, &y, &sp);
+    cx = (int)x; cy = (int)y; flat = treat[k].st == TR_FLOOR || ((int)sp & 1);     /* tumbling: upright and lying by turns */
+    if (k == 0) {                                   /* candy cane */
+        for (i = 0; i < 20; i++) {
+            int c = (i / 3) & 1 ? PAL_WHITE : PAL_RED;
+            if (flat) gfx_fill(cx - 10 + i, cy, 1, 3, c); else gfx_fill(cx, cy - 10 + i, 3, 1, c);
+        }
+        if (flat) { gfx_fill(cx - 13, cy - 4, 3, 5, PAL_RED); gfx_fill(cx - 12, cy - 6, 6, 2, PAL_WHITE); gfx_fill(cx - 7, cy - 5, 2, 3, PAL_RED); }
+        else { gfx_fill(cx + 1, cy - 13, 5, 3, PAL_RED); gfx_fill(cx + 5, cy - 11, 3, 6, PAL_WHITE); gfx_fill(cx, cy - 12, 2, 3, PAL_WHITE); }
+        if (treat[k].st == TR_FLOOR) gfx_fill(cx - 9, cy + 3, 20, 1, pal_nearest(60, 30, 24));     /* its shadow */
+    } else {                                        /* a chocolate, half out of its gold foil */
+        int br = pal_nearest(96, 52, 28), dk = pal_nearest(58, 30, 16), go = pal_nearest(236, 190, 70);
+        int w = flat ? 18 : 11, h = flat ? 10 : 15;
+        gfx_fill(cx - w / 2, cy - h / 2, w, h, br);
+        gfx_fill(cx - w / 2, cy - h / 2, w, 1, pal_nearest(150, 92, 54)); gfx_fill(cx - w / 2, cy + h / 2 - 1, w, 1, dk);
+        gfx_fill(cx - w / 2 + w / 3, cy - h / 2 + 1, 1, h - 2, dk); gfx_fill(cx - w / 2 + 2 * w / 3, cy - h / 2 + 1, 1, h - 2, dk);
+        gfx_fill(cx - w / 2 - 2, cy - h / 2 - 1, w / 2 + 1, h + 2, go); gfx_fill(cx - w / 2 - 2, cy - h / 2 - 1, w / 2 + 1, 1, PAL_WHITE);
+        if (treat[k].st == TR_FLOOR) gfx_fill(cx - w / 2 - 1, cy + h / 2 + 1, w + 2, 1, pal_nearest(60, 30, 24));
+    }
+}
+/* a stocking swinging from its hook: its rows are slid sideways, more toward the toe */
+static void stock_draw(int k)
+{
+    Rect sr = stock_rect(k);
+    const Rect *c = gfx_clip_rect();
+    int y;
+    float a = stock_shake[k], sw = 5 * sinf(a * 26) * (a / 0.7f);
+    if (a <= 0) return;
+    for (y = 0; y < sr.h; y++) {
+        int off = (int)(sw * y / sr.h + (sw > 0 ? 0.5f : -0.5f)), x, yy = sr.y + y;
+        if (yy < c->y || yy >= c->y + c->h || !off) continue;
+        for (x = sr.x - 6; x < sr.x + sr.w + 6; x++) {
+            int sx = x - off;
+            if (x < c->x || x >= c->x + c->w) continue;
+            if (sx < sr.x - 6) sx = sr.x - 6;
+            if (sx >= sr.x + sr.w + 6) sx = sr.x + sr.w + 5;
+            back[yy * SCR_W + x] = room->pix[yy * SCR_W + sx];
+        }
+    }
+}
+
 static void tv_switch(int ch);
 void room_activity(void) { idle_next = now_seconds() + 40; surf_to = -1; }
 static void tv_idle(double t, double dt)
@@ -846,6 +909,17 @@ void room_update(double t, double dt)
         if (static_t <= 0 && next_channel >= 0) { channel = next_channel; next_channel = -1; }
         dirty_addr(&r_screen);
     }
+    {   int k;
+        for (k = 0; k < 2; k++) {
+            if (stock_shake[k] > 0) { Rect q = stock_rect(k); q.x -= 8; q.w += 16; stock_shake[k] -= (float)dt; if (stock_shake[k] < 0) stock_shake[k] = 0; dirty_addr(&q); }
+            if (treat[k].st == TR_FLY) {
+                Rect q = treat_rect(k); dirty_addr(&q);
+                treat[k].t += (float)dt;
+                q = treat_rect(k); dirty_addr(&q);
+                if (treat[k].t >= 0.8f) { treat[k].st = TR_FLOOR; audio_sfx(SFX_BUMP); }
+            }
+        }
+    }
     if (pc_box_t > 0 && (pc_box_t -= (float)dt) <= 0) props_cat_box(1);
     if (pc_pop > 0) {
         Rect g = dat_hot("h_gift1"), p = dat_hot("h_pc"), u = rect_union(&g, &p);
@@ -890,6 +964,7 @@ void room_draw(const Rect *clip)
 {
     gfx_clip(clip);
     gfx_blit_opaque(room, 0, 0);
+    stock_draw(0); stock_draw(1);
     PERF(0);
     props_draw(clip, 0);
     PERF(1);
@@ -909,6 +984,7 @@ void room_draw(const Rect *clip)
     }
     props_draw(clip, 1);
     gfx_clip(clip);
+    treat_draw(0); treat_draw(1);
     if (pc_out) {                   /* in front of the cat: the box's near flap, and the PC on the floor */
         const Asset *pi = dat_find("pc_icon"), *bf = dat_find("box_sf");
         Rect g = dat_hot("h_gift1");
@@ -971,6 +1047,22 @@ int room_click(int x, int y)
 {
     Rect r;
     int i;
+    {   int k;
+        for (k = 0; k < 2; k++) {
+            Rect q = treat_rect(k), sr = stock_rect(k);
+            if (treat[k].st == TR_FLOOR && rect_hit(&q, x, y)) {        /* picked up and eaten */
+                treat[k].st = TR_IN; audio_sfx(SFX_CHOMP); add_sparkle(q); dirty_addr(&q);
+                room_toast(q, k ? "Mmm. Chocolate." : "Crunch. Peppermint!");
+                return 1;
+            }
+            if (rect_hit(&sr, x, y)) {                                  /* shake the stocking */
+                stock_shake[k] = 0.7f; audio_sfx(SFX_JINGLE);
+                if (treat[k].st == TR_IN) { treat[k].st = TR_FLY; treat[k].t = 0; room_toast(sr, k ? "A chocolate tumbles out!" : "A candy cane flies out!"); }
+                else room_toast(sr, k ? "Empty. The chocolate is on the floor." : "Empty. The candy cane is on the floor.");
+                return 1;
+            }
+        }
+    }
     r = dat_hot("h_pc");
     if (pc_out && rect_hit(&r, x, y)) { pc_open(); return 1; }
     if (pc_out) {                               /* the packing boxes */
@@ -1055,6 +1147,7 @@ int room_click(int x, int y)
 int room_hover(int x, int y)
 {
     { Rect q = dat_hot("h_pc"); if (pc_out && rect_hit(&q, x, y)) return 1; }
+    { int k; for (k = 0; k < 2; k++) { Rect q = treat_rect(k); if (treat[k].st == TR_FLOOR && rect_hit(&q, x, y)) return 1; } }
     { Rect q = dat_hot("h_boxcat"), q2 = dat_hot("h_boxup"); if (pc_out && (rect_hit(&q, x, y) || rect_hit(&q2, x, y))) return 1; }
     static const char *hs[] = {"h_orn_red", "h_orn_appl", "h_orn_slvr", "h_orn_plad", "h_orn_lamp", "h_orn_fu",
         "h_star1", "h_santa", "h_snowman", "h_cat", "h_deck", "h_rack", "h_nes", "h_pad", "h_tv", "h_fire", "h_window",

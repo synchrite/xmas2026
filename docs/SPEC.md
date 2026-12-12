@@ -392,3 +392,40 @@ quarter of a Pentium 100 while a tape plays.
 - Nothing has been run on real hardware: sound cards other than DOSBox-X's SB16, a
   real floppy drive, a real printer and CuteMouse are untested.
 - `midiplay.c` trusts the lengths in a MIDI file (ours is known good).
+
+## Planned: drawing more in code to free disk space (spec, not started)
+
+Measured on the current build (rough grouping by asset name; the floppy holds 1,440 KB
+and has about 111 KB free): room picture 258 KB, deck close-up 152 KB, tape rack
+close-up 137 KB, cat 88 KB, wall items 39 KB, ornaments and presents 32 KB,
+SBTALKER 178 KB, program 198 KB (packed).
+
+Rule for every step: build the drawn version beside the painted one, compare them side
+by side in DOSBox-X, and switch only if the owner approves the look. Painted originals
+stay in assets/source.
+
+| Step | What becomes code | Expected saving | Risk to the look |
+|---|---|---|---|
+| 1 | Room wallpaper and wood panelling: one small repeating tile plus a shading ramp; the painted room keeps only the objects | 40-70 KB | low |
+| 2 | Outdoor scene behind the window: sky gradient, drawn trees and snowbank (the snowman and sleigh already are code) | 5-10 KB | low |
+| 3 | TV default channel: the snowy church drawn in code | 3-5 KB | low |
+| 4 | Deck close-up: brushed metal, walnut ends, meters, keys and counter drawn from fills and gradients; only the cassette label art stays painted | 90-120 KB | medium: the deck is the showpiece |
+| 5 | Tape rack close-up: one painted cassette spine recoloured and lettered in code nine times | 80-110 KB | medium |
+| 6 | Ornaments: drawn spheres with a highlight, in a few shapes and colours | 10-15 KB | low |
+| 7 | Cat: keep the sleeping pose painted; walking frames stored at half size or mirrored | 30-40 KB | high if she is drawn entirely in code; not proposed |
+
+Steps 1, 4 and 5 together would free roughly 200-300 KB.
+
+## Planned: NES emulator on the TV (spec, not started)
+
+- An emulator of our own in C: 6502 processor, picture chip drawn a line at a time, sound
+  chip mixed into the Sound Blaster output, mappers 0 (NROM) and 7 (AxROM), one controller
+  on the keyboard. Shown on the big game screen and, small, on the room TV.
+- Estimated cost: 25-35 KB of packed program. Speed target: full speed on a Pentium 100.
+- Game files: the program loads `*.NES` files found beside it. Commercial game files are
+  not in this repository and are not downloaded by the build; the owner copies in dumps
+  of cartridges they own. A 40 KB game packs to about 25 KB, a 128 KB one to about 70 KB.
+- Holiday mods: kept in the repository as patch files (changes only: graphics tiles,
+  palettes, text, music data) plus a tool that applies them to the owner's own file at
+  build time. The patched game goes only onto the gift floppy, which is not published.
+- The existing built-in games stay as they are.
