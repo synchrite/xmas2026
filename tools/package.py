@@ -32,7 +32,8 @@ BAT = b"@ECHO OFF\r\nXMAS.EXE %1 %2\r\n"
 
 def fat12_image(files, label=b'XMAS 2026  '):
     """Build a 1.44 MB FAT12 floppy image containing files (name -> bytes)."""
-    bps, spc, res, nfat, nroot, total, media, spf, spt, heads = 512, 1, 1, 2, 224, 2880, 0xF0, 9, 18, 2
+    # one FAT copy and a 32-entry root directory: valid FAT12, and 10 KB more room than the usual two FATs / 224 entries
+    bps, spc, res, nfat, nroot, total, media, spf, spt, heads = 512, 1, 1, 1, 32, 2880, 0xF0, 9, 18, 2
     img = bytearray(total * bps)
     boot = bytearray(512)
     boot[0:3] = b'\xEB\x3C\x90'
@@ -97,7 +98,7 @@ def main():
     dat = open(os.path.join(DIST, 'XMAS.DAT'), 'rb').read()
     files = [('XMAS.EXE', exe), ('XMAS.DAT', dat), ('XMAS.BAT', BAT), ('README.TXT', README.replace(b'\n', b'\r\n'))]
     extras = []
-    for nm in ('XMASTALK.TXT', 'XMASCAP.DRV', 'SBTALKER.EXE', 'REMOVE.EXE', 'CTMOUSE.EXE', 'PC.DAT'):
+    for nm in ('PC.DAT', 'XMASCAP.DRV', 'SBTALKER.EXE', 'REMOVE.EXE', 'CTMOUSE.EXE'):
         fp = os.path.join(DIST, nm)
         if os.path.exists(fp):
             extras.append((nm, open(fp, 'rb').read()))

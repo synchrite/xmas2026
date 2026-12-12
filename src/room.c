@@ -583,7 +583,7 @@ static void zzz_draw(double t)
     }
 }
 
-static const char *hint = "Click everything! Look out the window, tapes, stereo, NES, gifts, cards, tree.  Esc = menu.";
+static const char *hint = "Click everything!   C = Dandy PC   D = stereo   T = tapes   Esc = menu";
 
 /* ------------------------------------------------------------- API ---- */
 void room_toast(Rect near, const char *msg)

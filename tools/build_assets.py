@@ -516,7 +516,7 @@ def build_pc_dat(pal_img, palette):
         assets.append(Asset(name, quantize(im.convert('RGB'), pal_img, al, dither=dither), x, y))
     desk = Image.open(os.path.join(d, 'pc_desk.png')).convert('RGBA')
     bb = desk.split()[-1].point(lambda v: 255 if v > 127 else 0).getbbox()
-    add('pc_desk', desk.crop(bb), bb[0], bb[1])
+    add('pc_desk', desk.crop(bb), bb[0], bb[1], dither=False)     # undithered: 20 KB smaller, looks the same
     disks = Image.open(os.path.join(d, 'pc_disks.png')).convert('RGBA')
     for i in range(5):
         add(f'pc_disk{i}', disks.crop((i * 46, 0, i * 46 + 46, 42)), dither=False)
@@ -1052,7 +1052,8 @@ def main():
                 a_[..., :3] = np.clip(rgbp * 0.7 + a_[..., :3] * 0.3, 0, 255)
                 out.append(Image.fromarray(a_.astype(np.uint8), 'RGBA'))
             return out
-        for tag, prefix in (('cw', 'cat_walk_'), ('cc', 'cat_carry_'), ('cr', 'cat_rise_'), ('cl', 'cat_liedown_'),
+        # (no separate carrying frames: the program draws the picture she carries onto the walk frames)
+        for tag, prefix in (('cw', 'cat_walk_'), ('cr', 'cat_rise_'), ('cl', 'cat_liedown_'),
                             ('cf', 'cat_walkfront_'), ('cb', 'cat_walkback_')):
             ims = frame_set(prefix)
             if not ims: continue
@@ -1153,6 +1154,8 @@ def main():
     pct = ('\n'.join(out_l) + '\n').encode('ascii')
     assets.append(Asset('pctext', np.frombuffer(pct, np.uint8).reshape(1, -1).copy(), 0, 0))
     print(f'PC disks: {len(pct)} bytes of text')
+    talk = open(os.path.join(SRC, 'talk', 'xmastalk.txt'), 'rb').read().replace(b'\r', b'')
+    assets.append(Asset('talktxt', np.frombuffer(talk, np.uint8).reshape(1, -1).copy(), 0, 0))
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
 

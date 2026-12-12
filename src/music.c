@@ -1014,11 +1014,18 @@ void music_talk_script(const char *path)
     long n;
     char *p, *line;
     int sec = -1;
-    if (!f) return;
-    fseek(f, 0, SEEK_END); n = ftell(f); fseek(f, 0, SEEK_SET);
-    talk_script = malloc(n + 2);
-    fread(talk_script, 1, n, f); talk_script[n] = 0;
-    fclose(f);
+    if (f) {                        /* a script file next to the program wins */
+        fseek(f, 0, SEEK_END); n = ftell(f); fseek(f, 0, SEEK_SET);
+        talk_script = malloc(n + 2);
+        fread(talk_script, 1, n, f); talk_script[n] = 0;
+        fclose(f);
+    } else {                        /* otherwise the one packed in XMAS.DAT */
+        const Asset *a = dat_find("talktxt");
+        if (!a || !a->pix) return;
+        n = a->w * a->h;
+        talk_script = malloc(n + 2);
+        memcpy(talk_script, a->pix, n); talk_script[n] = 0;
+    }
     for (p = talk_script; *p; ) {
         line = p;
         while (*p && *p != '\n') p++;
@@ -1135,15 +1142,16 @@ static void load_entry(const Entry *e)
     compute_tick_len();
 }
 
+static int single_tune = -1;        /* >= 0: the 'side' is just this one song (song-library preview) */
 static void build_side(int tp, int side)
 {
     int i;
     songs_init();
     double t = 0;
     nent = 0;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < (single_tune >= 0 ? 1 : 5); i++) {
         Entry *e = &ent_[nent];
-        int tune = tape_list[tp][side][i], total = 0, n = 0, k;
+        int tune = single_tune >= 0 ? single_tune : tape_list[tp][side][i], total = 0, n = 0, k;
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
@@ -1240,6 +1248,10 @@ void music_load_side(int tp, int side)
 }
 
 void music_load(int tp) { music_load_side(tp, 0); }
+/* song library (used by the standalone player): any song in any tape's style */
+void music_load_one(int tp, int tune) { single_tune = tune; music_load_side(tp, 0); single_tune = -1; }
+int music_tune_count(void) { songs_init(); return ntunes; }
+const char *music_tune_name(int i) { songs_init(); return i >= 0 && i < ntunes ? tunes[i].name : ""; }
 void music_set_tempo(int bpm) { tempo_override = bpm; if (cur >= 0) compute_tick_len(); }
 double music_tempo_ratio(void) { return tempo_override && cur >= 0 && !ended ? (double)tempo_override / ent_[cur_ent].bpm : 1.0; }
 

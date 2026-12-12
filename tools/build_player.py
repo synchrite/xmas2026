@@ -80,9 +80,14 @@ h1 { font-size: 22px; margin: 0 0 4px; } p.lead { color: var(--dim); margin: 0 0
 #picks { margin-top:18px; } #picks textarea { width:100%; height:150px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:10px; font:13px/1.4 ui-monospace, Consolas, monospace; }
 #picks button { margin-top:6px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:7px 11px; cursor:pointer; font:inherit; }
 small { color: var(--dim); }
+#libbar { margin: 0 0 12px; } #libbar select { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+.rate { display:flex; gap:4px; } .rate button { background:#1b1410; color:var(--dim); border:1px solid var(--line); border-radius:6px; padding:4px 10px; cursor:pointer; font:inherit; }
+.rate button.on.good { background:var(--go); color:#102008; border-color:var(--go); font-weight:600; } .rate button.on.bad { background:#b8503c; color:#fff; border-color:#b8503c; font-weight:600; }
 </style></head><body><main>
 <h1>XMAS 2026 song player</h1>
-<p class="lead">Every tape, both sides, played by the same synth as the DOS program. Untick the songs you want dropped, then copy the pick list at the bottom.</p>
+<p class="lead">Played by the same synth as the DOS program. <b>All songs</b> lets you try every song in any tape's style and mark the good ones; <b>Tapes</b> shows the tapes as they are now. Copy the pick list at the bottom and send it back.</p>
+<div class="tabs" id="views"></div>
+<div id="libbar" hidden><label>Play in the style of <select id="style"></select></label> <small>Mark each one <b>good</b> or <b>no</b>; a song can be good in one style and not another.</small></div>
 <div class="tabs" id="tabs" role="tablist"></div>
 <div id="sides"></div>
 <div id="picks"><h2 style="font-size:16px">Pick list</h2><textarea id="picktext" readonly></textarea><br><button id="copy">Copy pick list</button> <small id="copied"></small></div>
@@ -95,6 +100,10 @@ const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const WASM = b64("__WASM__"), SONGS = b64("__SONGS__");
 let X, mem, ctx, node, playing = false, cur = null, tape = 0, loaded = [-1, -1];
 const info = [];                       // [tape][side] -> [{title,start,len}]
+let view = 'lib', style = 3, lib = [];  // song library: [{tune,title}]
+let rate = {};
+try { rate = JSON.parse(localStorage.getItem('xmas26rate') || '{}'); } catch (e) {}
+const saveRate = () => { try { localStorage.setItem('xmas26rate', JSON.stringify(rate)); } catch (e) {} };
 let keep = {};
 try { keep = JSON.parse(localStorage.getItem('xmas26keep') || '{}'); } catch (e) {}   // storage may be unavailable
 const save = () => { try { localStorage.setItem('xmas26keep', JSON.stringify(keep)); } catch (e) {} };
@@ -123,11 +132,57 @@ async function boot() {
       info[t][s] = list;
     }
   }
+  const nt = X.p_ntunes();
+  for (let i = 0; i < nt; i++) lib.push({ tune: i, title: cstr(X.p_tune_name(i)) });
+  for (let n = 1; n <= 16; n++) lib.push({ tune: 100 + n, title: 'ORIGINAL PENTATONIC TUNE #' + n });
   loaded = [-1, -1];
   X.p_play(0);
-  drawTabs(); drawTape(); drawPicks();
+  const sel = document.getElementById('style');
+  TAPES.forEach((n, t) => { const o = document.createElement('option'); o.value = t; o.textContent = n; sel.appendChild(o); });
+  sel.value = style; sel.onchange = () => { style = +sel.value; drawAll(); };
+  drawAll();
 }
 
+function drawAll() {
+  const v = document.getElementById('views'); v.innerHTML = '';
+  [['lib', 'All songs'], ['tapes', 'Tapes as they are']].forEach(([k, n]) => {
+    const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-selected', view === k);
+    b.onclick = () => { view = k; drawAll(); }; v.appendChild(b);
+  });
+  document.getElementById('libbar').hidden = view !== 'lib';
+  document.getElementById('tabs').hidden = view !== 'tapes';
+  if (view === 'tapes') { drawTabs(); drawTape(); } else drawLib();
+  drawPicks();
+}
+function drawLib() {
+  const el = document.getElementById('sides'); el.innerHTML = '';
+  const box = document.createElement('div'); box.className = 'side';
+  box.innerHTML = '<h2>ALL SONGS, IN THE STYLE OF ' + TAPES[style] + '</h2>';
+  lib.forEach(e => {
+    const id = 'L' + e.tune + '|' + style, row = document.createElement('div');
+    row.className = 'song' + (cur && cur.id === id ? ' playing' : '');
+    const pb = document.createElement('button'); pb.className = 'play'; pb.textContent = cur && cur.id === id && playing ? '❚❚' : '▶';
+    pb.setAttribute('aria-label', 'Play ' + e.title); pb.onclick = () => startLib(e);
+    const tt = document.createElement('div'); tt.className = 't'; tt.textContent = e.title;
+    const ln = document.createElement('div'); ln.className = 'len'; ln.textContent = cur && cur.id === id ? fmt(cur.e.len) : '';
+    const rt = document.createElement('div'); rt.className = 'rate';
+    [['good', 'good'], ['bad', 'no']].forEach(([k, n]) => {
+      const b = document.createElement('button'); b.textContent = n; b.className = k + (rate[id] === k ? ' on' : '');
+      b.onclick = () => { rate[id] = rate[id] === k ? undefined : k; saveRate(); drawAll(); };
+      rt.appendChild(b);
+    });
+    row.append(pb, tt, ln, rt); box.appendChild(row);
+  });
+  el.appendChild(box);
+}
+function startLib(e) {
+  audio(); ctx.resume();
+  const id = 'L' + e.tune + '|' + style;
+  if (cur && cur.id === id) { playing = !playing; X.p_play(playing ? 1 : 0); refresh(); return; }
+  X.p_load_one(style, e.tune); loaded = [-1, -1];
+  cur = { id, lib: true, t: style, e: { start: 0, len: Math.max(1, X.p_len() - 3), title: e.title } };
+  playing = true; refresh();
+}
 function drawTabs() {
   const el = document.getElementById('tabs'); el.innerHTML = '';
   TAPES.forEach((n, t) => {
@@ -158,6 +213,20 @@ function drawTape() {
 }
 function drawPicks() {
   const lines = [];
+  if (view === 'lib') {
+    const good = {}, bad = {};
+    Object.keys(rate).forEach(k => {
+      if (!rate[k]) return;
+      const [a, st] = k.slice(1).split('|'), e = lib.find(x => x.tune === +a);
+      if (!e) return;
+      ((rate[k] === 'good' ? good : bad)[st] = (rate[k] === 'good' ? good : bad)[st] || []).push(e.title);
+    });
+    lines.push('RESTAURANT tape: keep as it is');
+    TAPES.forEach((n, t) => { if (good[t]) lines.push('GOOD as ' + n + ': ' + good[t].join(', ')); });
+    TAPES.forEach((n, t) => { if (bad[t]) lines.push('NO as ' + n + ': ' + bad[t].join(', ')); });
+    document.getElementById('picktext').value = lines.join('\n');
+    return;
+  }
   TAPES.forEach((n, t) => { for (let s = 0; s < 2; s++) {
     const k = [], d = [];
     info[t][s].forEach((e, i) => (keep[t + '-' + s + '-' + i] !== false ? k : d).push(e.title));
@@ -187,16 +256,17 @@ function start(t, s, i) {
   audio(); ctx.resume();
   const id = t + '-' + s + '-' + i;
   if (cur && cur.id === id) { playing = !playing; X.p_play(playing ? 1 : 0); refresh(); return; }
+  loaded = [-1, -1];
   load(t, s);
   const e = info[t][s][i];
   X.p_seek(e.start); cur = { id, t, s, i, e }; playing = true; refresh();
 }
 function refresh() {
   document.getElementById('toggle').textContent = playing ? 'Pause' : 'Play';
-  document.getElementById('now').textContent = cur ? TAPES[cur.t] + ' · side ' + 'AB'[cur.s] + ' · ' + cur.e.title : 'Nothing playing';
-  drawTape();
+  document.getElementById('now').textContent = cur ? TAPES[cur.t] + (cur.lib ? ' style · ' : ' · side ' + 'AB'[cur.s] + ' · ') + cur.e.title : 'Nothing playing';
+  if (view === 'tapes') drawTape(); else drawLib();
 }
-document.getElementById('toggle').onclick = () => { if (cur) start(cur.t, cur.s, cur.i); else start(tape, 0, 0); };
+document.getElementById('toggle').onclick = () => { if (cur && cur.lib) { playing = !playing; X.p_play(playing ? 1 : 0); refresh(); } else if (cur) start(cur.t, cur.s, cur.i); else if (view === 'lib') startLib(lib[0]); else start(tape, 0, 0); };
 document.getElementById('prog').oninput = ev => { if (cur) X.p_seek(cur.e.start + cur.e.len * ev.target.value / 1000); };
 document.getElementById('copy').onclick = async () => {
   const ta = document.getElementById('picktext');
@@ -207,7 +277,7 @@ setInterval(() => {
   if (!cur || !playing) return;
   const pos = X.p_pos() - cur.e.start;
   if (pos >= cur.e.len + 2.5 || X.p_ended()) {            // on to the next song
-    const n = cur.i + 1;
+    const n = cur.lib ? 9 : cur.i + 1;
     if (n < 5) { cur = { id: cur.t + '-' + cur.s + '-' + n, t: cur.t, s: cur.s, i: n, e: info[cur.t][cur.s][n] }; refresh(); }
     else { playing = false; X.p_play(0); refresh(); }
     return;

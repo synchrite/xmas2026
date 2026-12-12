@@ -36,7 +36,9 @@ static int pl_, pr_, pu_, pd_, pa_, pb_;          /* pressed this frame */
 static int okl, okr, oku, okd, oka, okb;
 static unsigned char cmap[128];
 
-static const char *titles[4] = {"SANTA'S SNOW DASH", "PRESENT STACK", "COOKIE MAZE", "SNOWBALL STORM"};
+static const char *titles[4] = {"SANTA'S SNOW DASH", "CATCH THE PRESENTS", "BUILD A SNOWMAN", "JINGLE KEYS"};
+static unsigned char oks[128];
+static int anykey, lastkey, idle;      /* any new key this frame, which one, frames since the last key */
 
 static int rnd(int n) { return rand() % n; }
 
@@ -173,6 +175,16 @@ static void read_pad(void)
     kst = key_state[SC_ENTER];
     pl_ = kl && !okl; pr_ = kr && !okr; pu_ = ku && !oku; pd_ = kd && !okd; pa_ = ka && !oka; pb_ = kb && !okb;
     okl = kl; okr = kr; oku = ku; okd = kd; oka = ka; okb = kb;
+    {
+        int i;
+        anykey = 0;
+        for (i = 2; i < 0x59; i++) {
+            int d = key_state[i];
+            if (d && !oks[i] && i != SC_ENTER) { anykey = 1; lastkey = i; }
+            oks[i] = (unsigned char)d;
+        }
+        if (anykey || kl || kr) idle = 0; else if (idle < 100000) idle++;
+    }
 }
 
 /* ================================================== SANTA'S SNOW DASH ==== */
@@ -642,504 +654,209 @@ static void plat_draw(void)
     sprintf(buf, "LIVES %d", lives < 0 ? 0 : lives); gtext(4, 10, buf, LGR);
 }
 
-/* ===================================================== PRESENT STACK ==== */
-#define BW 10
-#define BH 20
-#define WX 88
-#define WY 22
-static unsigned char well[BH][BW];
-static const signed char shp[7][4][2] = {
-    {{0, 1}, {1, 1}, {2, 1}, {3, 1}}, {{0, 0}, {1, 0}, {0, 1}, {1, 1}}, {{1, 0}, {0, 1}, {1, 1}, {2, 1}},
-    {{1, 0}, {2, 0}, {0, 1}, {1, 1}}, {{0, 0}, {1, 0}, {1, 1}, {2, 1}}, {{0, 0}, {0, 1}, {1, 1}, {2, 1}},
-    {{2, 0}, {0, 1}, {1, 1}, {2, 1}}};
-static const int shp_n[7] = {4, 2, 3, 3, 3, 3, 3};
-static const int box_col[8] = {0, RED, GRN, BLU, YEL, PUR, ORG, CYN};
-static int bp_t, bp_r, bp_x, bp_y, bp_next, b_score, b_lines, b_level, b_grav, b_over, b_das, b_lock;
-static int bag[7], bag_n = 0, clear_rows[4], n_clear, clear_t;
-
-static int bag_pick(void)
+/* ====================================================== LITTLE ONES ====
+ * Three games for very small players.  Nothing can be lost, any key does
+ * something nice, and if nobody presses anything for a few seconds each game
+ * plays itself, so it is fun just to watch. */
+static void gspr2(const char **rows, int w, int h, int x, int y, int flip)      /* sprite at double size */
+{
+    int i, j;
+    for (i = 0; i < h; i++)
+        for (j = 0; j < w; j++) {
+            char ch = rows[i][flip ? w - 1 - j : j];
+            if (ch != '.') gfill(x + j * 2, y + i * 2, 2, 2, cmap[(int)ch]);
+        }
+}
+static void snowfall(int n)
 {
     int i;
-    if (!bag_n) {
-        for (i = 0; i < 7; i++) bag[i] = i;
-        for (i = 6; i > 0; i--) { int j = rnd(i + 1), t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
-        bag_n = 7;
+    for (i = 0; i < n; i++)
+        gpix((i * 97 + (int)(fno * (0.2f + (i % 3) * 0.15f))) % GW, (i * 53 + (int)(fno * (0.4f + (i % 4) * 0.2f))) % 190, WHT);
+}
+#define NSTAR 24
+static struct { float x, y, vx, vy; int t, col; } stars[NSTAR];
+static void star_burst(float x, float y, int n)
+{
+    static const int cols[5] = {YEL, WHT, CYN, ORG, RED};
+    int i;
+    for (i = 0; i < NSTAR && n; i++) if (stars[i].t <= 0) {
+        stars[i].x = x; stars[i].y = y; stars[i].vx = (rnd(41) - 20) / 10.0f; stars[i].vy = -(rnd(30) + 8) / 10.0f;
+        stars[i].t = 30 + rnd(20); stars[i].col = cols[rnd(5)]; n--;
     }
-    return bag[--bag_n];
 }
-static void cell(int t, int r, int i, int *x, int *y)
+static void stars_step_draw(void)
 {
-    int cx = shp[t][i][0], cy = shp[t][i][1], n = shp_n[t], k;
-    for (k = 0; k < (r & 3); k++) { int nx = n - 1 - cy, ny = cx; cx = nx; cy = ny; }
-    *x = cx; *y = cy;
-}
-static int fits(int t, int r, int px, int py)
-{
-    int i, x, y;
-    for (i = 0; i < 4; i++) {
-        cell(t, r, i, &x, &y); x += px; y += py;
-        if (x < 0 || x >= BW || y >= BH) return 0;
-        if (y >= 0 && well[y][x]) return 0;
+    int i;
+    for (i = 0; i < NSTAR; i++) if (stars[i].t > 0) {
+        stars[i].t--; stars[i].x += stars[i].vx; stars[i].y += stars[i].vy; stars[i].vy += 0.08f;
+        gfill((int)stars[i].x - 1, (int)stars[i].y, 3, 1, stars[i].col); gfill((int)stars[i].x, (int)stars[i].y - 1, 1, 3, stars[i].col);
     }
-    return 1;
 }
-static void b_spawn(void)
+static void kid_new(void) { memset(stars, 0, sizeof stars); }
+
+/* ---------------------------------------------- CATCH THE PRESENTS ---- */
+#define NGIFT 6
+static struct { float x, y, vy; int col, state, t; } gift[NGIFT];       /* state 0 none, 1 falling, 2 resting in the snow */
+static float c_x, c_sleigh;
+static int c_count, c_face, c_drop, c_cheer;
+static void catch_new(void) { kid_new(); memset(gift, 0, sizeof gift); c_x = 112; c_sleigh = -60; c_count = 0; c_drop = 40; c_cheer = 0; }
+static void catch_step(void)
 {
-    bp_t = bp_next; bp_next = bag_pick(); bp_r = 0; bp_x = 3; bp_y = -1; b_lock = 0;
-    if (!fits(bp_t, bp_r, bp_x, bp_y)) { b_over = 1; audio_sfx(SFX_DIE); }
-}
-static void blocks_new(void)
-{
-    memset(well, 0, sizeof well);
-    b_score = b_lines = b_level = 0; b_over = 0; bag_n = 0; n_clear = 0; clear_t = 0;
-    bp_next = bag_pick(); b_spawn(); b_grav = 0;
-}
-static void b_lock_piece(void)
-{
-    int i, x, y, r;
-    for (i = 0; i < 4; i++) { cell(bp_t, bp_r, i, &x, &y); if (y + bp_y >= 0) well[y + bp_y][x + bp_x] = (unsigned char)(bp_t + 1); }
-    n_clear = 0;
-    for (r = 0; r < BH; r++) {
-        int full = 1;
-        for (x = 0; x < BW; x++) if (!well[r][x]) full = 0;
-        if (full && n_clear < 4) clear_rows[n_clear++] = r;
-    }
-    if (n_clear) { clear_t = 18; audio_sfx(SFX_LINE); }
-    else { audio_sfx(SFX_BUMP); b_spawn(); }
-}
-static void blocks_step(void)
-{
-    static const int pts[5] = {0, 40, 100, 300, 1200};
-    int speed;
-    if (b_over) { if (pa_ || kst) blocks_new(); return; }
-    if (clear_t) {
-        if (--clear_t == 0) {
-            int k, r;
-            for (k = 0; k < n_clear; k++) {
-                for (r = clear_rows[k]; r > 0; r--) memcpy(well[r], well[r - 1], BW);
-                memset(well[0], 0, BW);
-            }
-            b_score += pts[n_clear] * (b_level + 1); b_lines += n_clear; b_level = b_lines / 10;
-            n_clear = 0; b_spawn();
+    static const int cols[5] = {RED, GRN, BLU, PUR, ORG};
+    int i, target = -1;
+    float best = 1e9f;
+    c_sleigh += 0.8f;
+    if (c_sleigh > GW + 60) c_sleigh = -60;
+    if (--c_drop <= 0 && c_sleigh > 16 && c_sleigh < GW - 32) {
+        for (i = 0; i < NGIFT; i++) if (!gift[i].state) {
+            gift[i].state = 1; gift[i].x = c_sleigh + 8; gift[i].y = 44; gift[i].vy = 0.6f; gift[i].col = cols[rnd(5)];
+            c_drop = 70 + rnd(50); break;
         }
-        return;
     }
-    if (pl_ || pr_) { int d = pl_ ? -1 : 1; if (fits(bp_t, bp_r, bp_x + d, bp_y)) bp_x += d; b_das = 0; }
-    else if (kl || kr) {
-        if (++b_das > 12 && (b_das & 1)) { int d = kl ? -1 : 1; if (fits(bp_t, bp_r, bp_x + d, bp_y)) bp_x += d; }
+    for (i = 0; i < NGIFT; i++) if (gift[i].state == 1 && gift[i].y < best) { best = gift[i].y; target = i; }
+    for (i = 0; i < NGIFT; i++) if (gift[i].state == 1 && (target < 0 || gift[i].y > gift[target].y)) target = i;   /* the lowest one */
+    if (idle > 300 && target >= 0) {            /* nobody playing: Santa goes for the nearest present himself */
+        float d = gift[target].x - 8 - c_x;
+        if (d > 3) { c_x += 2; c_face = 0; } else if (d < -3) { c_x -= 2; c_face = 1; }
+    } else {
+        if (kl) { c_x -= 2.5f; c_face = 1; }
+        if (kr) { c_x += 2.5f; c_face = 0; }
     }
-    if (pa_ || pb_) {
-        int nr = (bp_r + (pa_ ? 1 : 3)) & 3, k;
-        static const int kick[5] = {0, -1, 1, -2, 2};
-        for (k = 0; k < 5; k++) if (fits(bp_t, nr, bp_x + kick[k], bp_y)) { bp_r = nr; bp_x += kick[k]; audio_sfx(SFX_CLICK); break; }
+    if (c_x < 0) c_x = 0;
+    if (c_x > GW - 32) c_x = GW - 32;
+    for (i = 0; i < NGIFT; i++) {
+        if (gift[i].state == 1) {
+            gift[i].y += gift[i].vy; if (gift[i].vy < 1.3f) gift[i].vy += 0.01f;
+            if (gift[i].y > 150 && gift[i].y < 178 && gift[i].x > c_x - 12 && gift[i].x < c_x + 30) {
+                gift[i].state = 0; c_count++; audio_sfx(SFX_COIN); star_burst(gift[i].x + 6, gift[i].y, 6);
+                if (c_count % 10 == 0) { c_cheer = 120; audio_sfx(SFX_POWER); star_burst(GW / 2, 90, 20); }
+            } else if (gift[i].y >= 180) { gift[i].y = 180; gift[i].state = 2; gift[i].t = 240; audio_sfx(SFX_BUMP); }
+        } else if (gift[i].state == 2 && --gift[i].t <= 0) gift[i].state = 0;
     }
-    if (pu_) {   /* drop it down the chimney */
-        while (fits(bp_t, bp_r, bp_x, bp_y + 1)) { bp_y++; b_score += 2; }
-        b_lock_piece();
-        return;
-    }
-    speed = 48 - b_level * 4; if (speed < 4) speed = 4;
-    if (kd) speed = 2;
-    if (++b_grav >= speed) {
-        b_grav = 0;
-        if (fits(bp_t, bp_r, bp_x, bp_y + 1)) { bp_y++; if (kd) b_score++; }
-        else b_lock_piece();
-    }
+    if (c_cheer) c_cheer--;
 }
-static void draw_box(int x, int y, int col)
+static void catch_draw(void)
 {
-    int rib = col == YEL ? WHT : (col == RED || col == GRN ? YEL : WHT);
-    gfill(x, y, 8, 8, col);
-    gfill(x + 3, y, 2, 8, rib); gfill(x, y + 3, 8, 2, rib);
-    gfill(x + 7, y, 1, 8, K); gfill(x, y + 7, 8, 1, K);
-}
-static void blocks_draw(void)
-{
-    int x, y, i;
-    char buf[32];
+    char buf[24];
+    int i, sx = (int)c_sleigh;
     gclear(NIGHT);
-    for (i = 0; i < 60; i++) gpix((i * 89 + (int)fno / 3) % GW, (i * 47 + (int)fno / 2 * (1 + i % 3)) % GH, WHT);
-    /* brick chimney frame */
-    for (y = WY - 8; y < WY + BH * 8 + 8; y += 4)
-        for (x = WX - 10; x < WX + BW * 8 + 10; x += 8) {
-            if (x >= WX && x < WX + BW * 8 && y >= WY && y < WY + BH * 8) continue;
-            gfill(x + ((y / 4) & 1) * 4, y, 7, 3, RED);
-        }
-    gfill(WX - 12, WY - 12, BW * 8 + 24, 4, WHT);
-    gfill(WX, WY, BW * 8, BH * 8, K);
-    for (y = 0; y < BH; y++)
-        for (x = 0; x < BW; x++) {
-            int c = well[y][x], flash = 0, k;
-            for (k = 0; k < n_clear; k++) if (clear_rows[k] == y) flash = 1;
-            if (flash && clear_t) { gfill(WX + x * 8, WY + y * 8, 8, 8, (clear_t / 3) & 1 ? WHT : YEL); continue; }
-            if (c) draw_box(WX + x * 8, WY + y * 8, box_col[c]);
-        }
-    if (!b_over && !clear_t) {
-        int gy = bp_y, cx, cy;
-        while (fits(bp_t, bp_r, bp_x, gy + 1)) gy++;
-        for (i = 0; i < 4; i++) {
-            cell(bp_t, bp_r, i, &cx, &cy);
-            if (gy + cy >= 0) { gfill(WX + (bp_x + cx) * 8 + 2, WY + (gy + cy) * 8 + 2, 4, 4, DGRN); }
-            if (bp_y + cy >= 0) draw_box(WX + (bp_x + cx) * 8, WY + (bp_y + cy) * 8, box_col[bp_t + 1]);
-        }
+    snowfall(50);
+    gdisc(214, 30, 14, WHT); gdisc(208, 26, 12, NIGHT);                 /* moon */
+    gfill(0, 192, GW, 32, WHT); gfill(0, 192, GW, 2, LGR);
+    /* the sleigh and one reindeer, crossing the sky */
+    gfill(sx, 30, 26, 8, RED); gfill(sx - 2, 38, 30, 2, YEL); gfill(sx + 4, 22, 8, 8, DRED); gfill(sx + 6, 18, 5, 5, SKIN);
+    gfill(sx + 34, 30, 16, 7, BRN); gfill(sx + 48, 24, 6, 7, BRN); gfill(sx + 36, 37, 2, 6, BRN); gfill(sx + 46, 37, 2, 6, BRN);
+    gline(sx + 50, 24, sx + 48, 18, BRN); gline(sx + 52, 24, sx + 55, 18, BRN); gline(sx + 26, 33, sx + 34, 33, YEL);
+    for (i = 0; i < NGIFT; i++) if (gift[i].state) {
+        int x = (int)gift[i].x, y = (int)gift[i].y;
+        gfill(x, y, 14, 12, gift[i].col); gfill(x + 6, y, 2, 12, YEL); gfill(x, y + 5, 14, 2, YEL);
+        gfill(x + 4, y - 3, 3, 3, YEL); gfill(x + 8, y - 3, 3, 3, YEL);
     }
-    gtexts(8, 24, "PRESENT", YEL); gtexts(8, 34, "STACK", YEL);
-    sprintf(buf, "%06d", b_score); gtext(8, 60, "SCORE", LGR); gtext(8, 70, buf, WHT);
-    sprintf(buf, "%d", b_lines); gtext(8, 90, "ROWS", LGR); gtext(8, 100, buf, WHT);
-    sprintf(buf, "%d", b_level + 1); gtext(8, 120, "LEVEL", LGR); gtext(8, 130, buf, WHT);
-    gtext(186, 24, "NEXT", LGR);
-    gfill(184, 34, 40, 28, K);
-    for (i = 0; i < 4; i++) { int cx, cy; cell(bp_next, 0, i, &cx, &cy); draw_box(190 + cx * 8, 40 + cy * 8, box_col[bp_next + 1]); }
-    gtext(180, 150, "Z/X TURN", LGR); gtext(180, 160, "UP  DROP", LGR); gtext(180, 170, "DN  FAST", LGR);
-    if (b_over) { gfill(WX - 4, 96, BW * 8 + 8, 30, K); gtextc(102, "GAME OVER", RED); gtextc(114, "PRESS Z", WHT); }
+    gspr2((fno / 8) & 1 ? santa_b : santa_a, 16, 16, (int)c_x, 160, c_face);
+    stars_step_draw();
+    sprintf(buf, "PRESENTS %d", c_count); gtexts(8, 6, buf, WHT);
+    if (c_cheer) gtextc(100, "HO HO HO!", (fno / 4) & 1 ? YEL : RED);
+    if (idle > 300) gtextc(210, "PRESS LEFT OR RIGHT", (fno / 30) & 1 ? CYN : LGR);
 }
 
-/* ======================================================= COOKIE MAZE ==== */
-#define MW 21
-#define MH 22
-#define MX 24
-#define MY 30
-static const char *maze_src[MH] = {
-    "#####################", "#.........#.........#", "#o###.###.#.###.###o#", "#.###.###.#.###.###.#",
-    "#...................#", "#.###.#.#####.#.###.#", "#.....#...#...#.....#", "#####.###.#.###.#####",
-    "    #.#.......#.#    ", "#####.#.##-##.#.#####", "......#.#   #.#......", "#####.#.#####.#.#####",
-    "    #.#.......#.#    ", "#####.#.#####.#.#####", "#.........#.........#", "#.###.###.#.###.###.#",
-    "#o..#.....P.....#..o#", "###.#.#.#####.#.#.###", "#.....#...#...#.....#", "#.#######.#.#######.#",
-    "#...................#", "#####################"};
-static unsigned char cookie[MH][MW];
-typedef struct { int x, y, dir, want, mode, t; float acc, speed; int col; } Mob;   /* x,y pixel centres */
-static Mob santa_m, grem[4];
-static int m_score, m_lives, m_left, m_level, m_power, m_state, m_state_t, m_chain;
-static const int ddx[4] = {1, 0, -1, 0}, ddy[4] = {0, 1, 0, -1};
-enum { GM_HOME, GM_RUN, GM_EYES };
-
-static int mz(int tx, int ty)
+/* ------------------------------------------------- BUILD A SNOWMAN ---- */
+static int s_parts, s_wait, s_dance, s_auto;
+static float s_drop;
+static void snow_new(void) { kid_new(); s_parts = 0; s_wait = 0; s_dance = 0; s_drop = 0; s_auto = 0; }
+static void snow_step(void)
 {
-    if (ty < 0 || ty >= MH) return '#';
-    tx = (tx % MW + MW) % MW;
-    return maze_src[ty][tx];
-}
-static int open_for(int tx, int ty, int ghost) { int c = mz(tx, ty); return c != '#' && (c != '-' || ghost); }
-
-static void maze_reset_mobs(void)
-{
-    int i;
-    santa_m.x = 10 * 8 + 4; santa_m.y = 16 * 8 + 4; santa_m.dir = 2; santa_m.want = 2; santa_m.acc = 0;
-    santa_m.speed = 0.85f + m_level * 0.04f;
-    for (i = 0; i < 4; i++) {
-        Mob *g = &grem[i];
-        memset(g, 0, sizeof *g);
-        g->x = (9 + (i % 3)) * 8 + 4; g->y = 10 * 8 + 4; g->mode = GM_HOME; g->t = 40 + i * 150;
-        g->speed = 0.72f + m_level * 0.05f; g->dir = 3;
-        if (i == 0) { g->x = 10 * 8 + 4; g->y = 8 * 8 + 4; g->mode = GM_RUN; g->t = 0; g->dir = 2; }
-    }
-    grem[0].col = RED; grem[1].col = CYN; grem[2].col = PUR; grem[3].col = ORG;
-    m_power = 0;
-}
-static void maze_level(void)
-{
-    int x, y;
-    m_left = 0;
-    for (y = 0; y < MH; y++)
-        for (x = 0; x < MW; x++) {
-            char c = maze_src[y][x];
-            cookie[y][x] = c == '.' ? 1 : c == 'o' ? 2 : 0;
-            if (cookie[y][x]) m_left++;
-        }
-    maze_reset_mobs();
-    m_state = 0; m_state_t = 90;
-}
-static void maze_new(void) { m_score = 0; m_lives = 3; m_level = 0; maze_level(); }
-
-static int at_centre(const Mob *m) { return (m->x & 7) == 4 && (m->y & 7) == 4; }
-
-static void ghost_choose(Mob *g, int idx)
-{
-    int tx = g->x >> 3, ty = g->y >> 3, best = -1, d, bestd = 1 << 30, targx, targy;
-    int px = santa_m.x >> 3, py = santa_m.y >> 3;
-    if (g->mode == GM_EYES) { targx = 10; targy = 8; }
-    else if (idx == 0) { targx = px; targy = py; }
-    else if (idx == 1) { targx = px + ddx[santa_m.dir] * 4; targy = py + ddy[santa_m.dir] * 4; }
-    else if (idx == 2) { targx = 2 * px - (grem[0].x >> 3); targy = 2 * py - (grem[0].y >> 3); }
-    else { int dd = abs(px - tx) + abs(py - ty); targx = dd > 8 ? px : 0; targy = dd > 8 ? py : MH; }
-    for (d = 0; d < 4; d++) {
-        int nx = tx + ddx[d], ny = ty + ddy[d], dist;
-        if (d == ((g->dir + 2) & 3)) continue;
-        if (!open_for(nx, ny, g->mode == GM_EYES)) continue;
-        if (mz(nx, ny) == '-' && g->mode != GM_EYES) continue;
-        if (m_power && g->mode == GM_RUN) dist = rnd(100);
-        else dist = (nx - targx) * (nx - targx) + (ny - targy) * (ny - targy);
-        if (dist < bestd) { bestd = dist; best = d; }
-    }
-    if (best < 0) best = (g->dir + 2) & 3;
-    g->dir = best;
-}
-
-static void mob_move(Mob *m, int idx, int is_ghost)
-{
-    m->acc += m->speed;
-    while (m->acc >= 1) {
-        m->acc -= 1;
-        if (at_centre(m)) {
-            int tx = m->x >> 3, ty = m->y >> 3;
-            if (!is_ghost) {
-                if (cookie[ty][((tx % MW) + MW) % MW]) {
-                    int c = cookie[ty][tx];
-                    cookie[ty][tx] = 0; m_left--;
-                    if (c == 1) { m_score += 10; if ((m_left & 1)) audio_sfx(SFX_CHOMP); }
-                    else { m_score += 50; m_power = 360; m_chain = 0; audio_sfx(SFX_POWER); }
-                }
-                if (open_for(tx + ddx[m->want], ty + ddy[m->want], 0)) m->dir = m->want;
-                if (!open_for(tx + ddx[m->dir], ty + ddy[m->dir], 0)) return;
-            } else {
-                if (m->mode == GM_EYES && tx == 10 && ty == 8) {
-                    m->mode = GM_HOME; m->x = 10 * 8 + 4; m->y = 10 * 8 + 4; m->t = 90; return;
-                }
-                ghost_choose(m, idx);
-            }
-        } else if (!is_ghost && m->want == ((m->dir + 2) & 3)) m->dir = m->want;
-        m->x += ddx[m->dir]; m->y += ddy[m->dir];
-        if (m->x < 0) m->x += MW * 8;
-        if (m->x >= MW * 8) m->x -= MW * 8;
-    }
-}
-
-static void maze_step(void)
-{
-    int i;
-    if (m_state == 3) { if (--m_state_t <= 0 || (m_state_t < 150 && (pa_ || kst))) game = -1; return; }
-    if (m_state == 0) { if (--m_state_t <= 0) m_state = 1; return; }
-    if (m_state == 2) {
-        if (--m_state_t <= 0) {
-            if (m_lives < 0) { m_state = 3; m_state_t = 300; }
-            else { maze_reset_mobs(); m_state = 0; m_state_t = 60; }
-        }
+    if (s_drop > 0) { s_drop -= 6; if (s_drop <= 0) { s_drop = 0; audio_sfx(SFX_BUMP); } }
+    if (s_wait) s_wait--;
+    if (s_dance) {
+        if (--s_dance == 0) snow_new();
+        else if (s_dance % 24 == 0) { star_burst(60 + rnd(136), 60 + rnd(80), 5); audio_sfx(SFX_TING); }
         return;
     }
-    if (kl) santa_m.want = 2;
-    if (kr) santa_m.want = 0;
-    if (ku) santa_m.want = 3;
-    if (kd) santa_m.want = 1;
-    mob_move(&santa_m, 0, 0);
-    if (m_power) m_power--;
-    for (i = 0; i < 4; i++) {
-        Mob *g = &grem[i];
-        if (g->mode == GM_HOME) {
-            if (--g->t <= 0) { g->mode = GM_RUN; g->x = 10 * 8 + 4; g->y = 8 * 8 + 4; g->dir = 2; }
-            continue;
-        }
-        g->speed = g->mode == GM_EYES ? 2.0f : (m_power ? 0.45f : 0.72f + m_level * 0.05f);
-        if (mz(g->x >> 3, g->y >> 3) == ' ' && (g->y >> 3) == 10) g->speed *= 0.6f;
-        mob_move(g, i, 1);
-        if (g->mode == GM_RUN && abs(g->x - santa_m.x) < 6 && abs(g->y - santa_m.y) < 6) {
-            if (m_power) { g->mode = GM_EYES; m_chain++; m_score += 100 << m_chain; audio_sfx(SFX_STOMP); }
-            else { m_state = 2; m_state_t = 120; m_lives--; audio_sfx(SFX_DIE); return; }
-        }
+    if (idle > 240) { if (++s_auto > 80) { s_auto = 0; anykey = 1; } } else s_auto = 0;
+    if (anykey && !s_wait && s_drop == 0) {
+        s_parts++; s_drop = 120; s_wait = 18; audio_sfx(SFX_JUMP);
+        if (s_parts >= 8) { s_dance = 330; audio_sfx(SFX_POWER); star_burst(128, 80, 20); }
     }
-    if (m_left <= 0) { m_level++; audio_sfx(SFX_JINGLE); maze_level(); }
+}
+static void snow_draw(void)
+{
+    static const char *names[9] = {"PRESS ANY KEY!", "A BIG SNOWBALL", "A MIDDLE SNOWBALL", "A HEAD", "TWO EYES AND A SMILE",
+                                   "A CARROT NOSE", "A TOP HAT", "A WARM SCARF", "HELLO, SNOWMAN!"};
+    int sway = s_dance ? (int)(6 * sinf(fno * 0.2f)) : 0, hop = s_dance ? (int)(4 * fabsf(sinf(fno * 0.2f))) : 0;
+    int cx = 128 + sway, by = 188 - hop, i;
+    gclear(SKY);
+    gfill(0, 180, GW, 44, WHT);
+    gdisc(40, 190, 40, WHT); gdisc(220, 196, 50, WHT);
+    snowfall(40);
+#define DROP(k) (s_parts == (k) && !s_dance ? (int)s_drop : 0)
+    if (s_parts >= 1) { gdisc(cx - sway / 2, by - 30 - DROP(1), 34, LGR); gdisc(cx - sway / 2 - 2, by - 32 - DROP(1), 32, WHT); }
+    if (s_parts >= 2) { gdisc(cx, by - 80 - DROP(2), 25, LGR); gdisc(cx - 2, by - 82 - DROP(2), 23, WHT);
+                        for (i = 0; i < 3; i++) gdisc(cx, by - 92 + i * 12 - DROP(2), 2, K); }
+    if (s_parts >= 3) { gdisc(cx + sway / 2, by - 120 - DROP(3), 18, LGR); gdisc(cx + sway / 2 - 1, by - 121 - DROP(3), 16, WHT); }
+    if (s_parts >= 4) { int y = by - 124 - DROP(4), x = cx + sway / 2;
+                        gdisc(x - 6, y, 2, K); gdisc(x + 6, y, 2, K);
+                        for (i = -2; i <= 2; i++) gpix(x + i * 3, y + 10 - (i * i) / 2, K), gpix(x + i * 3 + 1, y + 10 - (i * i) / 2, K); }
+    if (s_parts >= 5) { int y = by - 119 - DROP(5), x = cx + sway / 2; gfill(x, y, 12, 3, ORG); gfill(x + 10, y + 1, 5, 1, ORG); }
+    if (s_parts >= 6) { int y = by - 150 - DROP(6), x = cx + sway / 2; gfill(x - 16, y + 12, 32, 4, K); gfill(x - 10, y - 8, 20, 20, K); gfill(x - 10, y + 6, 20, 3, RED); }
+    if (s_parts >= 7) { int y = by - 104 - DROP(7), x = cx + sway / 4; gfill(x - 18, y, 36, 6, RED); gfill(x + 8, y + 4, 7, 22, RED); gfill(x + 8, y + 22, 7, 2, YEL); }
+    if (s_parts >= 8) {            /* stick arms, waving */
+        int w = (int)(8 * sinf(fno * 0.3f));
+        gline(cx - 22, by - 84, cx - 50, by - 104 + w, BRN); gline(cx - 50, by - 104 + w, cx - 56, by - 112 + w, BRN);
+        gline(cx + 22, by - 84, cx + 50, by - 104 - w, BRN); gline(cx + 50, by - 104 - w, cx + 56, by - 112 - w, BRN);
+    }
+#undef DROP
+    stars_step_draw();
+    gtextc(8, "BUILD A SNOWMAN", BLU);
+    gtextc(206, names[s_parts > 8 ? 8 : s_parts], s_dance ? ((fno / 4) & 1 ? RED : BLU) : K);
 }
 
-static void maze_draw(void)
+/* ---------------------------------------------------- JINGLE KEYS ---- */
+#define NBULB 14
+static int j_glow[NBULB], j_star, j_auto, j_step, j_count;
+static const signed char j_bx[NBULB] = {0, -14, 14, -26, 0, 26, -38, -12, 12, 38, -50, -24, 24, 50};
+static const unsigned char j_by[NBULB] = {52, 74, 74, 98, 96, 98, 124, 122, 122, 124, 152, 150, 150, 152};
+static void jingle_new(void) { kid_new(); memset(j_glow, 0, sizeof j_glow); j_star = 0; j_auto = 0; j_step = 0; j_count = 0; }
+static void jingle_ring(int b)
 {
-    int x, y, i;
-    char buf[32];
-    gclear(K);
-    for (y = 0; y < MH; y++)
-        for (x = 0; x < MW; x++) {
-            char c = maze_src[y][x];
-            int px = MX + x * 8, py = MY + y * 8;
-            if (c == '#') {
-                gfill(px, py, 8, 8, GRN);
-                if (y > 0 && maze_src[y - 1][x] != '#') gfill(px, py, 8, 2, WHT);   /* snow on hedges */
-                if ((x * 7 + y * 3) % 5 == 0) gpix(px + 3, py + 4, RED);
-                if ((x * 5 + y * 11) % 7 == 0) gpix(px + 5, py + 5, YEL);
-            } else if (c == '-') gfill(px, py + 3, 8, 2, WHT);
-            if (cookie[y][x] == 1) { gfill(px + 3, py + 3, 2, 2, SKIN); }
-            else if (cookie[y][x] == 2 && (fno / 12) & 1) {
-                for (i = 0; i < 6; i++) gpix(px + 4, py + 1 + i, i & 1 ? WHT : RED);
-                gpix(px + 3, py + 1, RED); gpix(px + 2, py + 2, WHT);
-            }
-        }
-    /* gremlins */
-    for (i = 0; i < 4; i++) {
-        Mob *g = &grem[i];
-        int px = MX + g->x - 4, py = MY + g->y - 4, body = g->col;
-        if (m_power && g->mode == GM_RUN) body = (m_power < 100 && (fno / 8) & 1) ? WHT : BLU;
-        if (g->mode != GM_EYES) {
-            gfill(px + 1, py, 6, 1, body); gfill(px, py + 1, 8, 6, body);
-            for (x = 0; x < 8; x += 2) gpix(px + x + ((fno / 8) & 1), py + 7, body);
-        }
-        gfill(px + 1, py + 2, 2, 2, WHT); gfill(px + 5, py + 2, 2, 2, WHT);
-        gpix(px + 1 + (ddx[g->dir] > 0), py + 2 + (ddy[g->dir] > 0), K); gpix(px + 5 + (ddx[g->dir] > 0), py + 2 + (ddy[g->dir] > 0), K);
-    }
-    /* santa: round red face with beard, mouth toward travel direction */
-    {
-        int cx = MX + santa_m.x, cy = MY + santa_m.y, open = m_state == 1 && ((fno / 5) & 1);
-        gdisc(cx, cy, 4, RED);
-        gfill(cx - 3, cy, 7, 3, WHT); gfill(cx - 2, cy - 2, 5, 2, SKIN);
-        gpix(cx - 1, cy - 1, K); gpix(cx + 1, cy - 1, K);
-        gfill(cx - 4, cy - 4, 2, 2, WHT);
-        if (open) for (i = 1; i <= 4; i++) gpix(cx + ddx[santa_m.dir] * i, cy + ddy[santa_m.dir] * i, K);
-        if (m_state == 2) gdisc(cx, cy, 4 - (120 - m_state_t) / 30, ((fno / 4) & 1) ? WHT : RED);
-    }
-    gtexts(MX + MW * 8 + 8, 32, "COOKIE", YEL); gtexts(MX + MW * 8 + 8, 42, "MAZE", YEL);
-    sprintf(buf, "%06d", m_score); gtext(MX + MW * 8 + 8, 64, buf, WHT);
-    sprintf(buf, "LIVES %d", m_lives < 0 ? 0 : m_lives); gtext(MX + MW * 8 + 8, 80, buf, LGR);
-    sprintf(buf, "LEVEL %d", m_level + 1); gtext(MX + MW * 8 + 8, 92, buf, LGR);
-    gtext(MX + MW * 8 + 8, 120, "EAT THE", LGR); gtext(MX + MW * 8 + 8, 130, "COOKIES.", LGR);
-    gtext(MX + MW * 8 + 8, 146, "CANES", LGR); gtext(MX + MW * 8 + 8, 156, "SCARE", LGR); gtext(MX + MW * 8 + 8, 166, "GREMLINS", LGR);
-    if (m_state == 0) gtextc(MY + 10 * 8, "READY!", YEL);
-    if (m_state == 3) { gfill(40, 100, 176, 28, K); gtextc(104, "GAME OVER", RED); sprintf(buf, "SCORE %d", m_score); gtextc(116, buf, WHT); }
+    j_glow[b % NBULB] = 40; j_star = 20; j_count++;
+    audio_sfx(SFX_CHIME);
+    star_burst(128 + j_bx[b % NBULB], j_by[b % NBULB], 4);
 }
-
-/* ===================================================== SNOWBALL STORM ==== */
-#define NROCK 28
-#define NSHOT 6
-typedef struct { float x, y, vx, vy, ang, spin; int size, alive; float shape[9]; } Rock;
-static Rock rocks[NROCK];
-static struct { float x, y, vx, vy, life; } shots[NSHOT];
-static struct { float x, y, vx, vy, a; int inv, alive, thrust; } ship;
-static struct { float x, y, vx, vy; int t; } bits[40];
-static int r_score, r_lives, r_wave, r_state, r_state_t;
-static const float rock_r[3] = {22, 12, 6};
-
-static void rock_add(float x, float y, int size)
+static void jingle_step(void)
 {
-    int i, k;
-    for (i = 0; i < NROCK; i++)
-        if (!rocks[i].alive) {
-            Rock *r = &rocks[i];
-            float a = rnd(628) / 100.0f, sp = (0.3f + rnd(60) / 100.0f) * (1 + (2 - size) * 0.4f + r_wave * 0.05f);
-            r->x = x; r->y = y; r->vx = cosf(a) * sp; r->vy = sinf(a) * sp; r->size = size; r->alive = 1;
-            r->ang = 0; r->spin = (rnd(100) - 50) / 1500.0f;
-            for (k = 0; k < 9; k++) r->shape[k] = 0.72f + rnd(50) / 100.0f;
-            return;
-        }
-}
-static void rocks_wave(void)
-{
+    static const char tune[] = "x.x.x...x.x.x...x.x.x.x.x.......";     /* a jingling rhythm for when it plays itself */
     int i;
-    memset(rocks, 0, sizeof rocks);
-    for (i = 0; i < 3 + r_wave && i < 9; i++) {
-        float x = rnd(GW), y = rnd(GH);
-        if (fabsf(x - ship.x) < 60) x += 120;
-        rock_add(x, y, 0);
-    }
+    if (anykey) jingle_ring(lastkey * 5 + lastkey / 3);
+    if (idle > 300 && ++j_auto >= 12) { j_auto = 0; if (tune[j_step % 32] == 'x') jingle_ring(j_step * 3); j_step++; }
+    for (i = 0; i < NBULB; i++) if (j_glow[i]) j_glow[i]--;
+    if (j_star) j_star--;
 }
-static void ship_reset(void) { ship.x = GW / 2; ship.y = GH / 2; ship.vx = ship.vy = 0; ship.a = -1.5708f; ship.inv = 150; ship.alive = 1; }
-static void storm_new(void) { r_score = 0; r_lives = 3; r_wave = 0; r_state = 0; ship_reset(); rocks_wave(); memset(shots, 0, sizeof shots); }
-static void burst(float x, float y, int n)
+static void jingle_draw(void)
 {
-    int i;
-    for (i = 0; i < 40 && n; i++) if (bits[i].t <= 0) {
-        float a = rnd(628) / 100.0f, s = 0.5f + rnd(150) / 100.0f;
-        bits[i].x = x; bits[i].y = y; bits[i].vx = cosf(a) * s; bits[i].vy = sinf(a) * s; bits[i].t = 20 + rnd(25); n--;
+    static const int cols[5] = {RED, YEL, BLU, ORG, PUR};
+    char buf[24];
+    int i, y;
+    gclear(NIGHT);
+    snowfall(40);
+    gfill(0, 196, GW, 28, WHT);
+    gfill(120, 176, 16, 22, BRN);
+    for (y = 0; y < 140; y++) {                 /* the tree, in three tiers */
+        int tier = y / 47, w = 10 + (y - tier * 47) * (3 + tier) / 3 + tier * 14;
+        gfill(128 - w / 2, 40 + y, w, 1, (y % 47) > 40 ? DGRN : GRN);
     }
-}
-static float wrapf(float v, float m) { while (v < 0) v += m; while (v >= m) v -= m; return v; }
-
-static void storm_step(void)
-{
-    int i, j, alive = 0;
-    if (r_state == 2) { if (--r_state_t <= 0 || (r_state_t < 150 && (pa_ || kst))) game = -1; return; }
-    for (i = 0; i < 40; i++) if (bits[i].t > 0) { bits[i].x += bits[i].vx; bits[i].y += bits[i].vy; bits[i].t--; }
-    if (ship.alive) {
-        if (kl) ship.a -= 0.075f;
-        if (kr) ship.a += 0.075f;
-        ship.thrust = ku;
-        if (ku) { ship.vx += cosf(ship.a) * 0.07f; ship.vy += sinf(ship.a) * 0.07f; }
-        ship.vx *= 0.992f; ship.vy *= 0.992f;
-        {
-            float sp = sqrtf(ship.vx * ship.vx + ship.vy * ship.vy);
-            if (sp > 3.5f) { ship.vx *= 3.5f / sp; ship.vy *= 3.5f / sp; }
-        }
-        ship.x = wrapf(ship.x + ship.vx, GW); ship.y = wrapf(ship.y + ship.vy, GH);
-        if (pa_) for (i = 0; i < NSHOT; i++) if (shots[i].life <= 0) {
-            shots[i].x = ship.x + cosf(ship.a) * 8; shots[i].y = ship.y + sinf(ship.a) * 8;
-            shots[i].vx = ship.vx + cosf(ship.a) * 4; shots[i].vy = ship.vy + sinf(ship.a) * 4; shots[i].life = 50;
-            audio_sfx(SFX_SHOOT); break;
-        }
-        if (pb_) { ship.x = rnd(GW); ship.y = rnd(GH); ship.vx = ship.vy = 0; audio_sfx(SFX_WHOOSH); }
-        if (ship.inv) ship.inv--;
-    } else if (--r_state_t <= 0) {
-        if (r_lives < 0) { r_state = 2; r_state_t = 300; return; }
-        ship_reset();
+    for (i = 0; i < NBULB; i++) {
+        int x = 128 + j_bx[i], on = j_glow[i];
+        if (on) gdisc(x, j_by[i], 5 + on / 8, WHT);
+        gdisc(x, j_by[i], on ? 4 : 3, cols[i % 5]);
     }
-    for (i = 0; i < NSHOT; i++) if (shots[i].life > 0) {
-        shots[i].x = wrapf(shots[i].x + shots[i].vx, GW); shots[i].y = wrapf(shots[i].y + shots[i].vy, GH); shots[i].life--;
+    {   /* star on top */
+        int c = j_star ? ((fno / 2) & 1 ? WHT : YEL) : YEL, r = j_star ? 9 : 7;
+        gfill(128 - r, 36, r * 2 + 1, 3, c); gfill(127, 37 - r, 3, r * 2 + 1, c); gdisc(128, 37, 3, c);
     }
-    for (i = 0; i < NROCK; i++) {
-        Rock *r = &rocks[i];
-        if (!r->alive) continue;
-        alive++;
-        r->x = wrapf(r->x + r->vx, GW); r->y = wrapf(r->y + r->vy, GH); r->ang += r->spin;
-        for (j = 0; j < NSHOT; j++) {
-            float dx = shots[j].x - r->x, dy = shots[j].y - r->y;
-            if (shots[j].life > 0 && dx * dx + dy * dy < rock_r[r->size] * rock_r[r->size]) {
-                shots[j].life = 0; r->alive = 0;
-                r_score += r->size == 0 ? 20 : r->size == 1 ? 50 : 100;
-                burst(r->x, r->y, 8); audio_sfx(SFX_BOOM);
-                if (r->size < 2) { rock_add(r->x, r->y, r->size + 1); rock_add(r->x, r->y, r->size + 1); }
-                break;
-            }
-        }
-        if (r->alive && ship.alive && !ship.inv) {
-            float dx = ship.x - r->x, dy = ship.y - r->y, rr = rock_r[r->size] + 4;
-            if (dx * dx + dy * dy < rr * rr) {
-                ship.alive = 0; r_lives--; r_state_t = 120; burst(ship.x, ship.y, 20); audio_sfx(SFX_DIE);
-            }
-        }
-    }
-    if (!alive) { r_wave++; rocks_wave(); audio_sfx(SFX_JINGLE); }
-}
-
-static void poly_wrapped(float x, float y, const float *px, const float *py, int n, int c)
-{
-    int ox, oy, i;
-    for (ox = -1; ox <= 1; ox++)
-        for (oy = -1; oy <= 1; oy++) {
-            float bx = x + ox * GW, by = y + oy * GH;
-            if (bx < -30 || bx > GW + 30 || by < -30 || by > GH + 30) continue;
-            for (i = 0; i < n; i++) {
-                int j = (i + 1) % n;
-                gline((int)(bx + px[i]), (int)(by + py[i]), (int)(bx + px[j]), (int)(by + py[j]), c);
-            }
-        }
-}
-
-static void storm_draw(void)
-{
-    int i, k;
-    char buf[32];
-    gclear(K);
-    for (i = 0; i < 50; i++) gpix((i * 131) % GW, (i * 71) % GH, (fno / 20 + i) % 9 ? NIGHT : LGR);
-    for (i = 0; i < NROCK; i++) {
-        Rock *r = &rocks[i];
-        float px[9], py[9];
-        if (!r->alive) continue;
-        for (k = 0; k < 9; k++) {
-            float a = r->ang + k * 6.2832f / 9, rad = rock_r[r->size] * r->shape[k];
-            px[k] = cosf(a) * rad; py[k] = sinf(a) * rad;
-        }
-        poly_wrapped(r->x, r->y, px, py, 9, r->size == 2 ? WHT : CYN);
-        if (r->size == 0) gpix((int)r->x, (int)r->y, WHT);
-    }
-    for (i = 0; i < NSHOT; i++) if (shots[i].life > 0) gfill((int)shots[i].x, (int)shots[i].y, 2, 2, WHT);
-    for (i = 0; i < 40; i++) if (bits[i].t > 0) gpix((int)bits[i].x, (int)bits[i].y, bits[i].t > 15 ? YEL : ORG);
-    if (ship.alive && !(ship.inv && (fno & 4))) {
-        /* sleigh seen from above: hull plus two runners */
-        static const float hx[6] = {9, 2, -6, -4, -6, 2}, hy[6] = {0, -5, -5, 0, 5, 5};
-        float px[6], py[6], ca = cosf(ship.a), sa = sinf(ship.a);
-        for (k = 0; k < 6; k++) { px[k] = hx[k] * ca - hy[k] * sa; py[k] = hx[k] * sa + hy[k] * ca; }
-        poly_wrapped(ship.x, ship.y, px, py, 6, RED);
-        gline((int)(ship.x - 6 * ca + 7 * sa), (int)(ship.y - 6 * sa - 7 * ca), (int)(ship.x + 10 * ca + 7 * sa), (int)(ship.y + 10 * sa - 7 * ca), YEL);
-        gline((int)(ship.x - 6 * ca - 7 * sa), (int)(ship.y - 6 * sa + 7 * ca), (int)(ship.x + 10 * ca - 7 * sa), (int)(ship.y + 10 * sa + 7 * ca), YEL);
-        if (ship.thrust && (fno & 2)) gline((int)(ship.x - 7 * ca), (int)(ship.y - 7 * sa), (int)(ship.x - 13 * ca), (int)(ship.y - 13 * sa), ORG);
-    }
-    sprintf(buf, "%06d", r_score); gtexts(4, 4, buf, WHT);
-    for (i = 0; i < r_lives && i < 6; i++) { gfill(4 + i * 10, 15, 7, 3, RED); gfill(4 + i * 10, 18, 8, 1, YEL); }
-    sprintf(buf, "WAVE %d", r_wave + 1); gtexts(196, 4, buf, LGR);
-    if (r_state == 2) { gtextc(100, "GAME OVER", RED); sprintf(buf, "SCORE %d", r_score); gtextc(114, buf, WHT); }
+    stars_step_draw();
+    gtextc(8, "JINGLE KEYS", YEL);
+    sprintf(buf, "%d JINGLES", j_count); gtexts(8, 208, buf, K);
+    gtexts(128, 208, "PRESS ANY KEYS!", (fno / 30) & 1 ? RED : BLU);
 }
 
 /* ============================================================ MENU ==== */
@@ -1174,7 +891,7 @@ static void cart_menu_draw(void)
         gtexts(64, y, titles[i], i == menu_sel ? WHT : LGR);
     }
     gtextc(176, "ARROWS + ENTER TO PLAY", CYN);
-    gtextc(190, "Z JUMP/FIRE  X RUN/ALT", LGR);
+    gtextc(190, "THREE GAMES FOR LITTLE ONES", LGR);
     gtextc(206, "(C) 2026 DANDY RADIO CORP", LGR);
 }
 
@@ -1183,9 +900,9 @@ static void start_game(int g)
     game = g; paused = 0;
     switch (g) {
     case 0: plat_new(); break;
-    case 1: blocks_new(); break;
-    case 2: maze_new(); break;
-    case 3: storm_new(); break;
+    case 1: catch_new(); break;
+    case 2: snow_new(); break;
+    case 3: jingle_new(); break;
     }
     audio_sfx(SFX_POWER);
 }
@@ -1202,9 +919,9 @@ static void step(void)
         if (pa_) start_game(menu_sel);
         break;
     case 0: plat_step(); break;
-    case 1: blocks_step(); break;
-    case 2: maze_step(); break;
-    case 3: storm_step(); break;
+    case 1: catch_step(); break;
+    case 2: snow_step(); break;
+    case 3: jingle_step(); break;
     }
 }
 
@@ -1213,9 +930,9 @@ static void render(void)
     switch (game) {
     case -1: cart_menu_draw(); break;
     case 0: plat_draw(); break;
-    case 1: blocks_draw(); break;
-    case 2: maze_draw(); break;
-    case 3: storm_draw(); break;
+    case 1: catch_draw(); break;
+    case 2: snow_draw(); break;
+    case 3: jingle_draw(); break;
     }
     if (paused) { gfill(88, 100, 80, 20, K); gtextc(106, "PAUSE", WHT); }
     has_frame = 1;

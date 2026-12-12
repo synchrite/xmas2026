@@ -238,3 +238,14 @@ Running record of what the program must do, collected from the project brief
 - NES games: the maze, rocks and falling-blocks games are to be replaced with games a
   three-year-old can enjoy watching or playing. **to be chosen**
 - Not added: user-supplied polaroids of Nintendo characters.
+
+### Evening of 11 Dec
+- NES cartridge: the maze, rocks and falling-blocks games are replaced by three games
+  for small children that cannot be lost and play themselves when idle: Catch the
+  Presents, Build a Snowman, Jingle Keys. Santa's Snow Dash stays. **done**
+- The painted Dandy PC now fits on the floppy (5 KB free): desk art undithered, no
+  separate cat carry frames (the carried picture is drawn onto the walk frames), the
+  talk script moved into XMAS.DAT, and the floppy uses one FAT and a 32-entry root. **done**
+- Song player (`docs/player.html`): an "All songs" library plays any song in any
+  tape's style with good / no marks and a pick list. The user keeps the RESTAURANT
+  tape and will pick the rest; tapes are unchanged until the picks arrive. **awaiting picks**
