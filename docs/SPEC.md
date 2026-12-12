@@ -473,3 +473,18 @@ its file.
   MMC1): title screens, menus and play all drew correctly, natively and in DOSBox-X.
 - Space: the floppy has about 93 KB free; a 40 KB and a 131 KB cartridge will not both fit as plain
   files, so cartridges will need packing (the DAT compressor) or other art drawn in code first.
+
+## Tracker tunes from public archives (researched 2026-12-12, nothing downloaded)
+
+- The program has no MOD/XM player yet: tapes play the built-in synth songs and the MIDI tunes.
+  Using archive tunes means adding a small player (4-channel MOD first, XM next).
+- The Mod Archive, searched for christmas, xmas, jingle, carol, noel, santa, silent night, snow:
+  465 modules. 455 are under the site's default "Mod Archive Distribution" licence, which allows
+  passing on the unmodified file but not bundling it in a program or game without the composer's
+  permission. Ten carry a free licence (CC0, public domain, or CC BY-NC-SA); none of those is both
+  a Christmas tune and small.
+- 65 of the 465 are 25 KB or smaller (chip-style MOD/XM), which is what the floppy could hold.
+- So archive tunes cannot go in the public repository or web version. Whether to put some on the
+  private gift floppy, with composer credits on the liner notes, is the owner's decision.
+- Full scripted tour of the build the same day (room props, window, photos, PC present, TV
+  channels, rack, deck, game, menu, exit): ran to the end, screens as expected.
