@@ -90,7 +90,9 @@ sound has only been checked by meters and measurement, never by ear.
   corners, measured on the painting (`TV_QUAD` in the converter). Each channel is drawn
   as a flat picture and then warped into that shape, so bars, text and the game lean
   the way the painted picture does. Snow drifts down over the painted scene, inside
-  the glass. After about 40 idle seconds the TV surfs to the game console. **done, every channel checked in DOSBox-X**
+  the glass. The burst of static (picture and sound) happens only when
+  the TV itself is clicked; when it surfs by itself or the console switches it over,
+  it just changes channel. After about 40 idle seconds the TV surfs to the game console. **done, every channel checked in DOSBox-X**
 - NES: click the console for power (LED); click the controller to play. It starts
   switched off. **done, checked**
 - The Dandy PC starts wrapped: clicking the wide white present by the snowman opens

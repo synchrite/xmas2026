@@ -955,13 +955,16 @@ static void nes_power(int on)
     dirty_addr(&r_screen);
 }
 
-static void tv_switch(int ch)
+/* Change channel.  Only a click on the TV itself gets the burst of static, picture and sound; when the TV
+   surfs by itself while nobody is playing, or the console switches it over, it just changes. */
+static void tv_switch_ex(int ch, int clicked)
 {
     next_channel = ch;
-    static_t = 0.35f;
-    audio_sfx(SFX_STATIC);
+    static_t = clicked ? 0.35f : 0.02f;
+    if (clicked) audio_sfx(SFX_STATIC);
     dirty_addr(&r_screen);
 }
+static void tv_switch(int ch) { tv_switch_ex(ch, 0); }
 
 
 int room_click(int x, int y)
@@ -1038,7 +1041,7 @@ int room_click(int x, int y)
     if (rect_hit(&r_tv, x, y)) {
         int ch = ((next_channel >= 0 ? next_channel : channel) + 1) % CH_COUNT;
         if (ch == CH_GAME && !nes_on) ch = CH_OFF;
-        tv_switch(ch); return 1;
+        tv_switch_ex(ch, 1); return 1;
     }
     if (rect_hit(&r_fire, x, y)) { stoke = 1.5f; audio_sfx(SFX_WHOOSH); return 1; }
     if (rect_hit(&r_win, x, y)) {

@@ -74,7 +74,7 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     } finally { watching = false; }
   }
   btn.onclick = async () => { const t = await readLetter(); if (t) printLetter(t); else msg.textContent = "No letter yet: write one on the Dandy PC and choose Print."; };
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=be9b3dc7", autoStart: true, kiosk: true, mouseCapture: false,
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=f11f456c", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "ci-ready") {
         ci = arg;
