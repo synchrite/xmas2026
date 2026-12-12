@@ -3,7 +3,7 @@
  *   processor  6502, all official instructions (the unofficial ones are skipped as no-ops)
  *   picture    one scanline at a time: scrolling, sprites, sprite-0 hit, 8 sprites per line
  *   sound      two pulse voices, triangle and noise (no sample channel), made at mixing time
- *   cartridges mappers 0 (NROM), 2 (UxROM), 3 (CNROM) and 7 (AxROM)
+ *   cartridges mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM) and 7 (AxROM); battery saves in NAME.SAV
  *
  * It plays .NES files found beside the program.  No game is part of this project: the files
  * are the owner's own cartridge dumps.  A file NAME.IPS beside NAME.NES is applied as a patch
@@ -41,9 +41,35 @@ static void set_mirror(int m)                    /* 0 horizontal, 1 vertical, 2 
 {
     nt_map[0] = nt[m == 3]; nt_map[1] = nt[m == 1 || m == 3]; nt_map[2] = nt[m == 0 || m == 3]; nt_map[3] = nt[m != 2];
 }
+static void set_chr4(int slot, int bank)
+{
+    int i, n = chr_n8 ? chr_n8 * 2 : 2;
+    unsigned char *b = (chr_n8 ? chr : chr_ram) + (bank % n) * 0x1000;
+    for (i = 0; i < 4; i++) chr_map[slot * 4 + i] = b + i * 0x400;
+}
+static int m1_shift = 0x10, m1_reg[4] = {0x0C, 0, 0, 0};
+static void m1_apply(void)
+{
+    static const unsigned char mir[4] = {2, 3, 1, 0};
+    int pm = (m1_reg[0] >> 2) & 3, pb = m1_reg[3] & 15;
+    set_mirror(mir[m1_reg[0] & 3]);
+    if (m1_reg[0] & 0x10) { set_chr4(0, m1_reg[1]); set_chr4(1, m1_reg[2]); }
+    else { set_chr4(0, m1_reg[1] & ~1); set_chr4(1, m1_reg[1] | 1); }
+    if (pm < 2) { set_prg16(0, pb & ~1); set_prg16(1, pb | 1); }
+    else if (pm == 2) { set_prg16(0, 0); set_prg16(1, pb); }
+    else { set_prg16(0, pb); set_prg16(1, prg_n16 - 1); }
+}
 static void mapper_wr(unsigned a, int v)
 {
-    (void)a;
+    if (mapper == 1) {
+        if (v & 0x80) { m1_shift = 0x10; m1_reg[0] |= 0x0C; m1_apply(); }
+        else {
+            int done = m1_shift & 1;
+            m1_shift = (m1_shift >> 1) | ((v & 1) << 4);
+            if (done) { m1_reg[(a >> 13) & 3] = m1_shift; m1_shift = 0x10; m1_apply(); }
+        }
+        return;
+    }
     if (mapper == 2) set_prg16(0, v);
     else if (mapper == 3) set_chr8(v & 3);
     else if (mapper == 7) { set_prg16(0, (v & 7) * 2); set_prg16(1, (v & 7) * 2 + 1); set_mirror(v & 0x10 ? 3 : 2); }
@@ -441,6 +467,7 @@ void nes_reset(void)
     p_ctrl = p_mask = p_stat = p_oamaddr = p_buf = p_fx = p_w = 0; p_v = p_t = 0; nmi_pending = 0; cyc = 0;
     set_prg16(0, 0); set_prg16(1, prg_n16 - 1); set_chr8(0);
     if (mapper == 7) { set_prg16(1, 1); set_mirror(2); }
+    if (mapper == 1) { m1_shift = 0x10; m1_reg[0] = 0x0C; m1_reg[1] = m1_reg[2] = m1_reg[3] = 0; m1_apply(); }
     A = X = Y = 0; S = 0xFD; P = 0x24; PC = rd(0xFFFC) | (rd(0xFFFD) << 8);
 }
 /* one video frame.  pad bits: A B Select Start Up Down Left Right */
@@ -502,6 +529,7 @@ void nes_blit(unsigned char *fb, int base)
 void nes_palette(unsigned char *pal48) { memcpy(pal48, slot_rgb, 48); }
 
 /* ---------------------------------------------------------------- loading ---- */
+static char sav_path[80];
 static unsigned char *slurp(const char *path, long *len)
 {
     FILE *f = fopen(path, "rb");
@@ -525,13 +553,14 @@ static void ips_apply(unsigned char *buf, long len, const unsigned char *p, long
         else { if (i + 3 > plen) return; n = (p[i] << 8) | p[i + 1]; if (off + n <= len) memset(buf + off, p[i + 2], n); i += 3; }
     }
 }
+void nes_unload(void);
 int nes_load_file(const char *path)             /* 0 = running */
 {
     long len, plen;
     unsigned char *patch;
     char ips[80];
     int f6, f7, off;
-    loaded = 0; free(rom);
+    nes_unload();
     rom = slurp(path, &len);
     if (!rom || len < 16 + 0x4000 || memcmp(rom, "NES\x1a", 4)) { free(rom); rom = NULL; return 1; }
     strncpy(ips, path, 75); ips[75] = 0;
@@ -541,9 +570,15 @@ int nes_load_file(const char *path)             /* 0 = running */
     mapper = (f6 >> 4) | (f7 & 0xF0);
     off = 16 + (f6 & 4 ? 512 : 0);
     if (!prg_n16 || off + prg_n16 * 0x4000L + chr_n8 * 0x2000L > len) { free(rom); rom = NULL; return 1; }
-    if (mapper != 0 && mapper != 2 && mapper != 3 && mapper != 7) { free(rom); rom = NULL; return 2; }
+    if (mapper > 3 && mapper != 7) { free(rom); rom = NULL; return 2; }
     prg = rom + off; chr = prg + prg_n16 * 0x4000L;
     memset(chr_ram, 0, sizeof chr_ram); memset(wram, 0, sizeof wram);
+    sav_path[0] = 0;
+    if (f6 & 2) {                               /* the cartridge has a battery: its save lives in NAME.SAV */
+        FILE *sf;
+        strcpy(sav_path, ips); strcpy(strrchr(sav_path, '.'), ".SAV");
+        if ((sf = fopen(sav_path, "rb")) != NULL) { fread(wram, 1, sizeof wram, sf); fclose(sf); }
+    }
     set_mirror(f6 & 1);
     loaded = 1;
     nes_reset();
@@ -570,7 +605,11 @@ int nes_scan(void)                               /* how many cartridges are besi
 }
 const char *nes_title(int i) { return i >= 0 && i < ncart ? cart_name[i] : ""; }
 int nes_load(int i) { return i >= 0 && i < ncart ? nes_load_file(cart_file[i]) : 1; }
-void nes_unload(void) { loaded = 0; free(rom); rom = NULL; }
+void nes_unload(void)
+{
+    if (loaded && sav_path[0]) { FILE *sf = fopen(sav_path, "wb"); if (sf) { fwrite(wram, 1, sizeof wram, sf); fclose(sf); } }
+    loaded = 0; sav_path[0] = 0; free(rom); rom = NULL;
+}
 #ifndef __DJGPP__     /* for the test harness on the build machine */
 const unsigned char *nes_frame_rgb(int x, int y) { return nes_rgb + (pal[(frame[y][x] & 3) ? frame[y][x] : 0] & 0x3F) * 3; }
 #endif

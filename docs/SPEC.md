@@ -453,7 +453,10 @@ its file.
   The middle 224 lines are shown. The console's colours in use each frame are given the TV's
   sixteen palette entries; any beyond sixteen share the nearest one.
 - Sound: two pulse voices, triangle, noise, through the Sound Blaster mixer. No sample channel.
-- Cartridge types: mappers 0 (NROM), 2 (UxROM), 3 (CNROM), 7 (AxROM). Not MMC1/MMC3 yet.
+- Cartridge types: mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 7 (AxROM). Not MMC3 yet.
+- Battery saves: a cartridge with a battery keeps its save in `NAME.SAV` beside it (written when
+  the game is left; needs a writable disk).
+- File names must be DOS 8.3 names (for example `WIZARDS.NES`); the menu shows the name.
 - Controls: arrows, Z = A, X = B, Enter = Start, Tab = Select, Esc = back to the menu.
 - Mods: `NAME.IPS` beside `NAME.NES` is applied when the cartridge loads. Holiday mods are kept
   as IPS patches, which hold only our changes.
@@ -461,6 +464,7 @@ its file.
   owner's own dumps and go only on the gift floppy, never in `docs/`.
 - Tested with a home-made test cartridge (`tools/nes_testcart.py` builds it): background,
   attributes, scrolling, sprite, controller, 440 Hz tone, arithmetic self-checks; 60 frames a
-  second in DOSBox-X. Not yet tested with a real game.
+  second in DOSBox-X. Also run with the owner's own dumps of two real games (one AxROM, one
+  MMC1): title screens, menus and play all drew correctly, natively and in DOSBox-X.
 - Space: the floppy has about 93 KB free; a 40 KB and a 131 KB cartridge will not both fit as plain
   files, so cartridges will need packing (the DAT compressor) or other art drawn in code first.
