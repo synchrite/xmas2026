@@ -84,10 +84,12 @@ static Rect cursor_rect(const Asset *c, int x, int y)
 static void compose(const Rect *r)
 {
     Rect cr = cursor_rect(cursor, cur_x, cur_y);
-    room_draw(r);
-    deck_draw(r);
-    crt_draw(r);
-    rack_draw(r);
+    if (!games_covers(r) && !pc_covers(r)) {      /* skip everything hidden behind a full overlay */
+        room_draw(r);
+        deck_draw(r);
+        crt_draw(r);
+        rack_draw(r);
+    }
     games_draw(r);
     pc_draw(r);
     menu_draw(r);

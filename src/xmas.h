@@ -189,6 +189,8 @@ void room_activity(void);
 void pc_open(void);
 void pc_close(void);
 int  pc_is_open(void);
+int  pc_covers(const Rect *r);
+int  games_covers(const Rect *r);
 void pc_update(double t, double dt);
 void pc_draw(const Rect *clip);
 void pc_key(int k);

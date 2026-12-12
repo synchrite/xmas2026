@@ -420,8 +420,8 @@ void props_update(double t, double dt)
                 cat_dirty();
             }
             {                                 /* a few Zzz's drift up now and then while she sleeps */
-                static double next_z = 8;
-                if (!n && !room_window_open() && t > next_z) { room_zzz(); next_z = t + 11 + (rand() % 9); }
+                static double next_z = 20;
+                if (!n && !room_window_open() && t > next_z) { room_zzz(); next_z = t + 35 + (rand() % 30); }
             }
             frame = (int)(fmod(t, period) / period * 4);
             frame = frame == 3 ? 1 : frame;

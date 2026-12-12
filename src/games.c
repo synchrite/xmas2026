@@ -952,6 +952,8 @@ void games_init(void)
 
 void games_reset(void) { game = -1; menu_sel = 0; paused = 0; has_frame = 0; gclear(K); }
 int games_is_open(void) { return is_open; }
+/* is this rectangle entirely behind the game's TV?  (then nothing under it needs drawing) */
+int games_covers(const Rect *r) { return is_open && r->x >= r_bezel.x && r->y >= r_bezel.y && r->x + r->w <= r_bezel.x + r_bezel.w && r->y + r->h <= r_bezel.y + r_bezel.h; }
 int games_has_frame(void) { return has_frame; }
 void games_open(void) { if (!is_open) { is_open = 1; acc = 0; read_pad(); render(); dirty_all(); } }
 void games_close(void) { if (is_open) { is_open = 0; dirty_all(); } }

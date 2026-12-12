@@ -534,7 +534,9 @@ static void tv_draw(double t, const Rect *clip)
 typedef struct { int x, y; float t; } Sparkle;
 #define NSPARKLE 8
 static Sparkle sparkle[NSPARKLE];
-static float zzz_t = -10, hint_t = 9.0f;
+static float hint_t = 9.0f;
+static double zzz_t = -100;
+static int zzz_n = 2;               /* how many z's are drifting up: a couple on her own, a flurry when petted */
 static char toast_msg[64];
 static Rect r_toast;
 static float toast_t = 0;
@@ -575,11 +577,11 @@ static void zzz_draw(double t)
 {
     int i;
     float a = (float)(t - zzz_t);
-    if (a < 0 || a > 4) return;
-    for (i = 0; i < 3; i++) {
-        float b = a - i * 0.6f;
+    if (a < 0 || a > 2.6f + zzz_n * 0.45f) return;
+    for (i = 0; i < zzz_n; i++) {
+        float b = a - i * 0.45f;
         if (b < 0 || b > 2.6f) continue;
-        gfx_text_shadow(r_cat.x + r_cat.w - 30 + (int)(b * 10) + i * 4, r_cat.y - 4 - (int)(b * 18), i == 1 ? "Z" : "z", PAL_WHITE);
+        gfx_text_shadow(r_cat.x + r_cat.w - 30 + (int)(b * 10) + (i % 3) * 7, r_cat.y - 4 - (int)(b * 18), (i & 1) ? "Z" : "z", PAL_WHITE);
     }
 }
 
@@ -605,8 +607,8 @@ int room_over_window(int x, int y) { return rect_hit(&r_win, x, y); }
 void room_sparkle(Rect r) { add_sparkle(r); }
 void room_star_burst(void) { star_burst = 2.0f; }
 void room_star_mode(int on) { star_hold = on; }
-void room_pet(void) { zzz_t = now_seconds(); audio_sfx(SFX_PURR); }
-void room_zzz(void) { zzz_t = now_seconds(); }
+void room_pet(void) { zzz_t = now_seconds(); zzz_n = 7; audio_sfx(SFX_PURR); }
+void room_zzz(void) { if (now_seconds() - zzz_t > 6) { zzz_t = now_seconds(); zzz_n = 2; } }
 
 void room_init(void)
 {
@@ -763,7 +765,7 @@ void room_update(double t, double dt)
             sparkle[i].t -= (float)dt;
             dirty_addr(&r);
         }
-    if (t - zzz_t < 4.2) dirty_add(r_cat.x + r_cat.w - 40, r_cat.y - 80, 90, 90);
+    if (t - zzz_t < 3.0 + zzz_n * 0.45) dirty_add(r_cat.x + r_cat.w - 40, r_cat.y - 80, 100, 90);
     if (toast_t > 0) { toast_t -= (float)dt; if (toast_t <= 0) dirty_addr(&r_toast); }
     if (hint_t > 0) {
         hint_t -= (float)dt;

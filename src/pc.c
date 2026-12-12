@@ -384,6 +384,7 @@ void pc_open(void)
 }
 void pc_close(void) { if (!open_) return; open_ = 0; sing_free(); audio_sfx(SFX_CLICK); dirty_all(); }
 int pc_is_open(void) { return open_; }
+int pc_covers(const Rect *r) { return open_ && r->x >= R_SCR.x && r->y >= R_SCR.y && r->x + r->w <= R_SCR.x + R_SCR.w && r->y + r->h <= R_SCR.y + R_SCR.h; }
 
 /* ---- update ---- */
 void pc_update(double t, double dt)
