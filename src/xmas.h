@@ -270,6 +270,8 @@ void games_open(void);
 void games_close(void);
 void games_reset(void);
 int  games_is_open(void);
+int  games_music_on(void);            /* the platformer plays its own music; the tape waits */
+void games_music_render(float *l, float *r, int frames, int rate);
 int  games_has_frame(void);
 void games_update(double dt);
 void games_draw(const Rect *clip);

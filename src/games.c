@@ -1,6 +1,6 @@
 /* Dandy Entertainment System - the XMAS 4-in-1 cartridge played on the TV.
  * Original Christmas games in four classic genres:
- *   SANTA'S SNOW DASH  side-scrolling platformer (2 levels)
+ *   SANTA'S SNOW DASH  side-scrolling platformer (8 levels, its own music)
  *   PRESENT STACK      falling-block puzzle
  *   COOKIE MAZE        maze chase
  *   SNOWBALL STORM     inertia shooter
@@ -187,16 +187,147 @@ static void read_pad(void)
     }
 }
 
+/* ================================================== CARTRIDGE MUSIC ====
+ * Two pulse voices, a triangle bass and noise drums, like the console it imitates.
+ * A tune is four strings, one token per eighth note: a note (letter + octave, lower
+ * case = sharp), "--" to hold, ".." for a rest; the drum string has one character per
+ * eighth (k kick, s snare, h hat).  All tunes are original.  While the platformer is
+ * on, the tape deck's music waits (see audio.c). */
+typedef struct { const char *lead, *harm, *bass, *drum; short bpm, loop; } Tune;
+enum { MU_VILLAGE, MU_CAVE, MU_ROOF, MU_LAKE, MU_STORM, MU_CLEAR, MU_DIE, MU_OVER, MU_WIN };
+static const Tune tunes[] = {
+    {   /* village: bright and bouncy */
+        "E5 G5 C6 G5 E5 G5 A5 G5 F5 A5 C6 A5 F5 A5 G5 -- E5 G5 C6 G5 E5 G5 A5 B5 C6 -- G5 -- E5 -- .. .. "
+        "D5 F5 A5 F5 D5 F5 G5 F5 E5 G5 B5 G5 E5 G5 A5 -- F5 A5 C6 A5 G5 B5 D6 B5 C6 -- E6 -- C6 -- .. ..",
+        ".. E4 .. E4 .. E4 .. E4 .. F4 .. F4 .. F4 .. D4 .. E4 .. E4 .. E4 .. E4 .. E4 .. E4 .. .. .. .. "
+        ".. F4 .. F4 .. F4 .. F4 .. G4 .. G4 .. E4 .. E4 .. F4 .. F4 .. G4 .. G4 .. E4 .. G4 .. E4 .. ..",
+        "C3 .. G3 .. C3 .. G3 .. F3 .. C3 .. F3 .. G3 .. C3 .. G3 .. C3 .. G3 .. C3 .. G3 .. C3 G3 C3 .. "
+        "D3 .. A3 .. D3 .. A3 .. E3 .. B3 .. A3 .. E3 .. F3 .. C3 .. G3 .. D3 .. C3 .. G3 .. C3 .. .. ..",
+        "khshkhsh", 150, 1 },
+    {   /* cavern: slow, minor, with an echo */
+        "A4 -- C5 -- E5 -- C5 -- B4 -- D5 -- E5 -- .. .. A4 -- C5 -- E5 -- A5 -- G5 -- E5 -- D5 -- .. .. "
+        "F4 -- A4 -- C5 -- A4 -- E4 -- g4 -- B4 -- .. .. A4 C5 E5 A5 G5 E5 D5 B4 A4 -- -- -- .. .. .. ..",
+        NULL,
+        "A2 -- -- -- E3 -- -- -- G2 -- -- -- E3 -- -- -- A2 -- -- -- E3 -- -- -- C3 -- -- -- G2 -- -- -- "
+        "F2 -- -- -- C3 -- -- -- E2 -- -- -- B2 -- -- -- A2 -- E3 -- A2 -- E3 -- A2 -- -- -- .. .. .. ..",
+        "k...h...", 112, 1 },
+    {   /* rooftops: a walking bass under a skipping tune */
+        "F5 .. A5 C6 .. A5 F5 .. G5 .. a5 D6 .. a5 G5 .. A5 .. C6 F6 .. C6 A5 .. G5 -- E5 -- C5 -- .. .. "
+        "F5 .. A5 C6 .. A5 F5 .. D5 .. F5 A5 .. F5 D5 .. G5 .. a5 D6 C6 a5 G5 E5 F5 -- -- -- .. .. C5 E5",
+        ".. .. A4 .. .. A4 .. .. .. .. a4 .. .. a4 .. .. .. .. A4 .. .. A4 .. .. .. .. G4 .. .. G4 .. .. "
+        ".. .. A4 .. .. A4 .. .. .. .. F4 .. .. F4 .. .. .. .. a4 .. .. G4 .. .. .. .. A4 .. .. .. .. ..",
+        "F3 A3 C4 A3 F3 A3 C4 A3 G3 a3 D4 a3 G3 a3 D4 a3 F3 A3 C4 A3 F3 A3 C4 A3 C3 E3 G3 E3 C3 E3 G3 a3 "
+        "F3 A3 C4 A3 F3 A3 C4 A3 D3 F3 A3 F3 D3 F3 A3 F3 G3 a3 D4 a3 C3 E3 G3 a3 F3 -- C3 -- F3 -- .. ..",
+        "k.hsk.hs", 132, 1 },
+    {   /* frozen lake: a skating waltz (six eighths to the bar) */
+        "f5 -- A5 -- D6 -- c6 -- B5 -- A5 -- G5 -- B5 -- E6 -- D6 -- c6 -- A5 -- "
+        "f5 -- A5 -- D6 -- E6 -- D6 -- B5 -- A5 -- G5 -- E5 -- D5 -- -- -- .. ..",
+        ".. .. f4 .. f4 .. .. .. E4 .. E4 .. .. .. B3 .. B3 .. .. .. c4 .. c4 .. "
+        ".. .. f4 .. f4 .. .. .. B3 .. B3 .. .. .. c4 .. c4 .. .. .. f4 .. f4 ..",
+        "D3 -- A3 -- A3 -- A2 -- E3 -- E3 -- G2 -- D3 -- D3 -- A2 -- E3 -- E3 -- "
+        "D3 -- A3 -- A3 -- G2 -- D3 -- D3 -- A2 -- E3 -- E3 -- D3 -- A3 -- D3 --",
+        "k.h.h.", 138, 1 },
+    {   /* blizzard and the last run: driving, minor */
+        "E5 E5 G5 E5 B5 E5 G5 E5 D5 D5 f5 D5 A5 D5 f5 D5 C5 C5 E5 C5 G5 C5 E5 G5 B4 d5 f5 B5 A5 f5 d5 B4 "
+        "E5 G5 B5 E6 D6 B5 G5 E5 C5 E5 G5 C6 B5 G5 E5 C5 A4 C5 E5 A5 G5 f5 E5 d5 E5 -- -- -- B4 -- E5 --",
+        NULL,
+        "E3 E3 E3 E3 E3 E3 E3 E3 D3 D3 D3 D3 D3 D3 D3 D3 C3 C3 C3 C3 C3 C3 C3 C3 B2 B2 B2 B2 B2 B2 B2 B2 "
+        "E3 E3 E3 E3 E3 E3 E3 E3 C3 C3 C3 C3 C3 C3 C3 C3 A2 A2 A2 A2 B2 B2 B2 B2 E3 -- -- -- B2 -- E3 --",
+        "k.s.k.ss", 160, 1 },
+    { "C5 E5 G5 C6 E6 G6 E6 G6 C7 -- -- -- .. ..", NULL, "C3 -- G3 -- C4 -- G3 -- C4 -- -- -- .. ..", "k.k.k.k.s...", 200, 0 },   /* level clear */
+    { "B4 .. F5 .. F5 E5 D5 C5 -- .. .. ..", NULL, "G2 .. .. .. G2 .. .. C2 -- .. .. ..", "s...........", 150, 0 },                      /* lost a life */
+    { "C5 -- G4 -- E4 -- A4 B4 A4 g4 -- -- .. ..", NULL, "C3 -- -- -- G2 -- F2 -- -- E2 -- -- .. ..", "..............", 100, 0 },        /* game over */
+    { "C5 E5 G5 C6 -- G5 C6 E6 -- C6 E6 G6 -- -- E6 G6 C7 -- -- -- G6 -- C7 -- -- -- .. ..",
+      ".. C5 E5 G5 -- E5 G5 C6 -- G5 C6 E6 -- -- C6 E6 G6 -- -- -- E6 -- G6 -- -- -- .. ..",
+      "C3 -- G3 -- C3 -- G3 -- C3 -- G3 -- F3 -- G3 -- C3 -- G3 -- C3 -- C3 -- -- -- .. ..", "k.s.k.s.k.s.k.s.k.s.kkss....", 168, 0 },                        /* you saved Christmas */
+};
+static int mus_tune = -1, mus_step = -1, mus_done = 0, mus_fast = 0;
+static float mus_left = 0, mus_nz_amp = 0, mus_nz_dec = 0, mus_nz_val = 0;
+static int mus_nz_hold = 1, mus_nz_cnt = 0;
+static unsigned mus_seed = 0x2026;
+static struct { float ph, inc, amp, dec; } mv[3];
+
+static void mus_set(int t) { if (t != mus_tune) { mus_tune = t; mus_step = -1; mus_left = 0; mus_done = 0; mv[0].amp = mv[1].amp = mv[2].amp = mus_nz_amp = 0; } }
+static int mus_tok(const char *s, int i, float *hz)     /* 0 rest, 1 note, 2 hold */
+{
+    static const signed char semi[7] = {9, 11, 0, 2, 4, 5, 7};      /* A B C D E F G */
+    int n = ((int)strlen(s) + 1) / 3, c, sharp;
+    s += (i % n) * 3;
+    if (s[0] == '.') return 0;
+    if (s[0] == '-') return 2;
+    c = s[0]; sharp = c >= 'a';
+    if (sharp) c -= 32;
+    if (c < 'A' || c > 'G') return 0;
+    *hz = 440.0f * powf(2.0f, (semi[c - 'A'] + sharp - 9 + (s[1] - '4') * 12) / 12.0f);
+    return 1;
+}
+static void mus_note(int v, const char *s, int step, float amp, float dec, int rate)
+{
+    float hz = 0;
+    int k = mus_tok(s, step, &hz);
+    if (k == 1) { mv[v].inc = hz / rate; mv[v].amp = amp; mv[v].dec = dec; }
+    else if (k == 0) mv[v].amp = 0;
+}
+int games_music_on(void) { return is_open && game == 0; }
+void games_music_render(float *L, float *R, int frames, int rate)
+{
+    const Tune *t;
+    int i, v;
+    if (mus_tune < 0 || mus_done || paused) return;
+    t = &tunes[mus_tune];
+    for (i = 0; i < frames; i++) {
+        float o;
+        if (mus_left <= 0) {
+            int n = ((int)strlen(t->lead) + 1) / 3;
+            mus_step++;
+            if (mus_step >= n) { if (t->loop) mus_step = 0; else { mus_done = 1; return; } }
+            mus_left += rate * 30.0f / (t->bpm * (mus_fast ? 1.3f : 1.0f));
+            mus_note(0, t->lead, mus_step, 0.15f, 0.99992f, rate);
+            if (t->harm) mus_note(1, t->harm, mus_step, 0.085f, 0.9999f, rate);
+            else if (mus_step > 0) mus_note(1, t->lead, mus_step - 1, 0.06f, 0.99985f, rate);     /* echo */
+            mus_note(2, t->bass, mus_step, 0.22f, 0.99993f, rate);
+            switch (t->drum[mus_step % (int)strlen(t->drum)]) {
+            case 'k': mus_nz_amp = 0.30f; mus_nz_dec = 0.9982f; mus_nz_hold = 14; break;
+            case 's': mus_nz_amp = 0.20f; mus_nz_dec = 0.9990f; mus_nz_hold = 3; break;
+            case 'h': mus_nz_amp = 0.07f; mus_nz_dec = 0.9960f; mus_nz_hold = 1; break;
+            }
+        }
+        mus_left -= 1;
+        o = 0;
+        for (v = 0; v < 3; v++) {
+            if (mv[v].amp < 0.002f) continue;
+            mv[v].ph += mv[v].inc; if (mv[v].ph >= 1) mv[v].ph -= 1;
+            if (v == 2) o += (mv[v].ph < 0.5f ? 4 * mv[v].ph - 1 : 3 - 4 * mv[v].ph) * mv[v].amp;
+            else o += (mv[v].ph < (v ? 0.5f : 0.25f) ? mv[v].amp : -mv[v].amp);
+            mv[v].amp *= mv[v].dec;
+        }
+        if (mus_nz_amp > 0.002f) {
+            if (++mus_nz_cnt >= mus_nz_hold) { mus_nz_cnt = 0; mus_seed = mus_seed * 1103515245u + 12345u; mus_nz_val = ((mus_seed >> 16) & 255) / 127.5f - 1; }
+            o += mus_nz_val * mus_nz_amp; mus_nz_amp *= mus_nz_dec;
+        }
+        o *= 0.55f;                 /* about as loud as a tape */
+        L[i] += o; R[i] += o;
+    }
+}
+
 /* ================================================== SANTA'S SNOW DASH ==== */
 #define LW 180
 #define LH 14
 enum { T_EMPTY, T_GROUND, T_BRICK, T_GIFT, T_GIFTP, T_USED, T_STONE, T_CHL, T_CHR, T_CHTL, T_CHTR, T_CANE };
-enum { E_NONE, E_SNOWMAN, E_PENGUIN, E_POP, E_COCOA, E_DEBRIS, E_SQUASH };
+enum { E_NONE, E_SNOWMAN, E_PENGUIN, E_POP, E_COCOA, E_DEBRIS, E_SQUASH, E_ICICLE };
 typedef struct { int type, active, t; float x, y, vx, vy; int w, h; } Ent;
 #define NENT 56
 static unsigned char lv[LH][LW], bumpt[LH][LW];
 static Ent ent[NENT];
 static int lv_num, lv_goal, lv_cave;
+#define NLEVELS 8
+enum { BG_VILLAGE, BG_CAVE, BG_ROOFS, BG_WOODS, BG_LAKE, BG_SHOP, BG_STORM, BG_POLE };
+static const struct { const char *name; unsigned char cave, bg, ice, wind, tune; } themes[NLEVELS] = {
+    {"FROSTY VILLAGE", 0, BG_VILLAGE, 0, 0, MU_VILLAGE}, {"ICICLE CAVERNS", 1, BG_CAVE, 0, 0, MU_CAVE},
+    {"ROOFTOP RUN", 0, BG_ROOFS, 0, 0, MU_ROOF}, {"CANDY CANE WOODS", 0, BG_WOODS, 0, 0, MU_VILLAGE},
+    {"FROZEN LAKE", 0, BG_LAKE, 1, 0, MU_LAKE}, {"TOY WORKSHOP", 1, BG_SHOP, 0, 0, MU_CAVE},
+    {"BLIZZARD PASS", 0, BG_STORM, 0, 1, MU_STORM}, {"NORTH POLE EXPRESS", 0, BG_POLE, 0, 0, MU_STORM}};
+#define TH (themes[lv_num - 1])
 static struct { float x, y, vx, vy; int big, ground, face, inv, w, h; float anim; } P;
 static int lives, canes, score, ptime, ptick, pst, pst_t, checkpoint;
 static float camx;
@@ -241,11 +372,104 @@ static Ent *spawn(int type, float x, float y)
     return NULL;
 }
 static void L_ent(int type, int tx, int ty) { spawn(type, tx * 16 + 1.0f, ty * 16 + 2.0f); }
+static void L_ic(int tx) { Ent *e = spawn(E_ICICLE, tx * 16 + 4.0f, 2 * 16.0f); if (e) { e->w = 8; e->h = 12; } }     /* hangs from the ceiling */
+static void L_pyr(int x, int n) { L_stairs(x, n, 1); L_stairs(x + n, n, 0); }
+
+/* Levels 3-8.  Rules kept throughout: gaps of three tiles at most, nothing taller than four
+   tiles to climb in one jump, solid ground at tile 90 (the half-way restart). */
+static void build_more(int n)
+{
+    switch (n) {
+    case 3:     /* Rooftop Run: roofs and chimneys, a gap after every roof */
+        L_ground(0, 14); L_ground(18, 30); L_ground(34, 41); L_ground(45, 58); L_ground(62, 70); L_ground(74, 96);
+        L_ground(100, 108); L_ground(112, 125); L_ground(129, 137); L_ground(141, 179);
+        L_chim(8, 2); L_row(10, 12, 8, T_CANE); L_row(15, 17, 9, T_CANE);
+        L_chim(22, 3); L_set(26, 8, T_GIFT); L_ent(E_SNOWMAN, 28, 11); L_row(31, 33, 9, T_CANE);
+        L_chim(37, 2); L_ent(E_PENGUIN, 40, 11);
+        L_row(47, 51, 8, T_BRICK); L_set(49, 8, T_GIFTP); L_row(48, 50, 4, T_CANE); L_chim(54, 4); L_ent(E_SNOWMAN, 52, 11);
+        L_row(59, 61, 9, T_CANE); L_chim(65, 3); L_ent(E_PENGUIN, 68, 11); L_row(71, 73, 9, T_CANE);
+        L_row(78, 82, 8, T_BRICK); L_set(80, 8, T_GIFT); L_row(84, 88, 5, T_BRICK); L_row(85, 87, 4, T_CANE);
+        L_ent(E_SNOWMAN, 80, 11); L_ent(E_SNOWMAN, 86, 11); L_chim(93, 2); L_row(97, 99, 9, T_CANE);
+        L_chim(103, 3); L_row(109, 111, 9, T_CANE);
+        L_pyr(114, 3); L_set(117, 4, T_GIFT); L_ent(E_SNOWMAN, 122, 11); L_row(126, 128, 9, T_CANE);
+        L_chim(132, 2); L_ent(E_PENGUIN, 135, 11); L_row(138, 140, 9, T_CANE);
+        L_row(145, 149, 8, T_BRICK); L_set(147, 8, T_GIFT); L_ent(E_SNOWMAN, 150, 11); L_ent(E_SNOWMAN, 152, 11);
+        L_stairs(156, 7, 1); lv_goal = 168;
+        break;
+    case 4:     /* Candy Cane Woods: platforms in tiers, canes everywhere */
+        L_ground(0, 36); L_ground(40, 72); L_ground(76, 118); L_ground(122, 150); L_ground(154, 179);
+        L_row(6, 9, 8, T_BRICK); L_set(7, 8, T_GIFT); L_row(12, 15, 5, T_BRICK); L_row(12, 15, 4, T_CANE);
+        L_ent(E_SNOWMAN, 14, 11); L_ent(E_PENGUIN, 20, 11);
+        L_stairs(24, 4, 1); L_row(28, 31, 8, T_BRICK); L_row(29, 30, 7, T_CANE); L_chim(34, 2); L_row(37, 39, 9, T_CANE);
+        L_row(44, 48, 8, T_BRICK); L_set(46, 8, T_GIFTP); L_row(50, 54, 5, T_BRICK); L_row(51, 53, 4, T_CANE);
+        L_ent(E_PENGUIN, 46, 11); L_ent(E_SNOWMAN, 56, 11); L_ent(E_SNOWMAN, 58, 11);
+        L_chim(62, 3); L_chim(68, 4); L_ent(E_PENGUIN, 65, 11); L_row(73, 75, 9, T_CANE);
+        L_pyr(80, 3); L_ent(E_SNOWMAN, 88, 11);
+        L_row(94, 98, 8, T_BRICK); L_set(95, 8, T_GIFT); L_set(97, 8, T_GIFT); L_row(100, 104, 4, T_BRICK); L_row(101, 103, 3, T_CANE);
+        L_ent(E_PENGUIN, 96, 11); L_ent(E_PENGUIN, 102, 11); L_ent(E_SNOWMAN, 108, 11); L_chim(112, 3); L_row(119, 121, 9, T_CANE);
+        L_row(126, 130, 8, T_BRICK); L_set(128, 8, T_GIFTP); L_ent(E_SNOWMAN, 132, 11); L_ent(E_PENGUIN, 136, 11);
+        L_stairs(140, 4, 1); L_row(144, 146, 8, T_STONE); L_row(151, 153, 9, T_CANE);
+        L_stairs(158, 8, 1); lv_goal = 170;
+        break;
+    case 5:     /* Frozen Lake: long slippery runs and a lot of penguins */
+        L_ground(0, 44); L_ground(47, 92); L_ground(95, 130); L_ground(133, 179);
+        L_row(8, 10, 8, T_BRICK); L_set(9, 8, T_GIFT); L_ent(E_PENGUIN, 16, 11); L_ent(E_PENGUIN, 22, 11);
+        L_chim(26, 2); L_row(30, 34, 8, T_CANE); L_ent(E_SNOWMAN, 36, 11); L_chim(40, 2); L_row(45, 46, 9, T_CANE);
+        L_row(52, 56, 8, T_BRICK); L_set(54, 8, T_GIFTP); L_ent(E_PENGUIN, 58, 11); L_ent(E_PENGUIN, 62, 11); L_ent(E_PENGUIN, 66, 11);
+        L_pyr(70, 2); L_row(71, 72, 7, T_CANE); L_chim(80, 3); L_ent(E_SNOWMAN, 84, 11); L_row(93, 94, 9, T_CANE);
+        L_row(98, 102, 8, T_BRICK); L_set(100, 8, T_GIFT); L_row(104, 108, 4, T_BRICK); L_row(105, 107, 3, T_CANE);
+        L_ent(E_PENGUIN, 100, 11); L_ent(E_PENGUIN, 110, 11); L_ent(E_SNOWMAN, 114, 11);
+        L_chim(118, 2); L_chim(124, 3); L_row(131, 132, 9, T_CANE);
+        L_ent(E_PENGUIN, 138, 11); L_ent(E_PENGUIN, 142, 11); L_row(144, 148, 8, T_BRICK); L_set(146, 8, T_GIFT);
+        L_stairs(154, 6, 1); lv_goal = 166;
+        break;
+    case 6:     /* Toy Workshop: indoors, things fall from the ceiling */
+        L_row(0, 176, 1, T_BRICK);
+        L_ground(0, 30); L_ground(34, 64); L_ground(68, 100); L_ground(104, 134); L_ground(138, 179);
+        L_row(6, 10, 8, T_BRICK); L_set(8, 8, T_GIFT); L_row(6, 10, 7, T_CANE); L_ent(E_SNOWMAN, 14, 11); L_ic(18); L_ic(22);
+        L_stairs(24, 3, 1); L_row(27, 29, 9, T_STONE); L_row(31, 33, 8, T_CANE);
+        L_row(38, 42, 8, T_BRICK); L_set(40, 8, T_GIFTP); L_ent(E_PENGUIN, 44, 11); L_ic(46); L_ic(50);
+        L_chim(54, 3); L_row(58, 62, 6, T_BRICK); L_row(59, 61, 5, T_CANE); L_row(65, 67, 9, T_CANE);
+        L_ent(E_SNOWMAN, 72, 11); L_ent(E_SNOWMAN, 74, 11); L_row(76, 80, 8, T_BRICK); L_set(78, 8, T_GIFT); L_ic(82); L_ic(85);
+        L_chim(94, 2); L_ent(E_PENGUIN, 97, 11); L_row(101, 103, 9, T_CANE);
+        L_row(108, 112, 8, T_BRICK); L_set(109, 8, T_GIFT); L_set(111, 8, T_GIFT); L_ic(114); L_ic(117); L_ic(120);
+        L_ent(E_SNOWMAN, 122, 11); L_chim(126, 3); L_ent(E_PENGUIN, 130, 11); L_row(135, 137, 9, T_CANE);
+        L_row(142, 146, 8, T_BRICK); L_set(144, 8, T_GIFTP); L_ic(148); L_ent(E_SNOWMAN, 150, 11);
+        L_stairs(154, 7, 1); lv_goal = 166;
+        break;
+    case 7:     /* Blizzard Pass: up and down the drifts against the wind */
+        L_ground(0, 26); L_ground(29, 58); L_ground(61, 92); L_ground(95, 126); L_ground(129, 179);
+        L_pyr(8, 3); L_ent(E_SNOWMAN, 18, 11); L_ent(E_SNOWMAN, 20, 11); L_row(22, 24, 8, T_CANE); L_row(27, 28, 9, T_CANE);
+        L_row(33, 37, 8, T_BRICK); L_set(35, 8, T_GIFTP); L_ent(E_PENGUIN, 38, 11); L_chim(41, 3);
+        L_pyr(48, 4); L_set(51, 3, T_GIFT); L_row(59, 60, 9, T_CANE);
+        L_ent(E_SNOWMAN, 66, 11); L_ent(E_SNOWMAN, 70, 11); L_row(72, 76, 8, T_BRICK); L_set(74, 8, T_GIFT);
+        L_chim(80, 2); L_chim(85, 4); L_row(93, 94, 9, T_CANE);
+        L_pyr(98, 5); L_ent(E_PENGUIN, 110, 11); L_ent(E_PENGUIN, 113, 11);
+        L_row(116, 120, 8, T_BRICK); L_set(118, 8, T_GIFT); L_chim(123, 2); L_row(127, 128, 9, T_CANE);
+        L_ent(E_SNOWMAN, 134, 11); L_ent(E_PENGUIN, 138, 11); L_pyr(142, 3); L_ent(E_SNOWMAN, 150, 11);
+        L_stairs(156, 8, 1); lv_goal = 168;
+        break;
+    default:    /* North Pole Express: a bit of everything, and the sleigh at the end */
+        L_ground(0, 20); L_ground(24, 46); L_ground(50, 70); L_ground(74, 96); L_ground(100, 118); L_ground(122, 144); L_ground(148, 179);
+        L_row(5, 8, 8, T_BRICK); L_set(6, 8, T_GIFT); L_set(7, 8, T_GIFTP);
+        L_ent(E_SNOWMAN, 12, 11); L_ent(E_PENGUIN, 15, 11); L_chim(17, 2); L_row(21, 23, 9, T_CANE);
+        L_pyr(27, 3); L_ent(E_SNOWMAN, 36, 11); L_ent(E_SNOWMAN, 38, 11); L_chim(41, 4); L_row(47, 49, 9, T_CANE);
+        L_row(53, 57, 8, T_BRICK); L_set(55, 8, T_GIFT); L_row(59, 63, 4, T_BRICK); L_row(60, 62, 3, T_CANE);
+        L_ent(E_SNOWMAN, 60, 11); L_ent(E_PENGUIN, 64, 11); L_chim(67, 2); L_row(71, 73, 9, T_CANE);
+        L_ent(E_SNOWMAN, 78, 11); L_ent(E_PENGUIN, 81, 11); L_chim(84, 3); L_row(88, 92, 8, T_BRICK); L_set(90, 8, T_GIFTP);
+        L_row(97, 99, 9, T_CANE); L_pyr(103, 4); L_ent(E_SNOWMAN, 113, 11); L_ent(E_PENGUIN, 116, 11); L_row(119, 121, 9, T_CANE);
+        L_chim(125, 3); L_chim(131, 4); L_ent(E_PENGUIN, 128, 11); L_row(136, 140, 8, T_BRICK); L_set(138, 8, T_GIFT);
+        L_ent(E_SNOWMAN, 142, 11); L_row(145, 147, 9, T_CANE); L_ent(E_SNOWMAN, 152, 11); L_ent(E_PENGUIN, 155, 11);
+        L_stairs(158, 8, 1); lv_goal = 170;
+        break;
+    }
+}
 
 static void build_level(int n)
 {
     memset(lv, 0, sizeof lv); memset(bumpt, 0, sizeof bumpt); memset(ent, 0, sizeof ent);
-    lv_cave = n == 2;
+    lv_cave = themes[n - 1].cave;
+    if (n > 2) { build_more(n); return; }
     if (n == 1) {
         L_ground(0, 68); L_ground(71, 85); L_ground(89, 152); L_ground(155, 179);
         L_set(16, 8, T_GIFT); L_row(20, 24, 8, T_BRICK); L_set(21, 8, T_GIFTP); L_set(23, 8, T_GIFT); L_set(22, 4, T_GIFT);
@@ -381,7 +605,14 @@ static int move_box(float *x, float *y, int w, int h, float *vx, float *vy, int 
 static void plat_step(void)
 {
     int i;
-    if (pst == PS_CARD) { if (--pst_t <= 0) pst = PS_PLAY; return; }
+    mus_fast = pst == PS_PLAY && ptime < 60;
+    mus_set(pst == PS_PLAY ? TH.tune : pst == PS_CLEAR ? MU_CLEAR : pst == PS_DIE ? MU_DIE : pst == PS_OVER ? MU_OVER : pst == PS_WIN ? MU_WIN : -1);
+    if (pst == PS_CARD) {
+        /* level select: keys 1-8 on the title card */
+        if (anykey && lastkey >= 2 && lastkey <= 1 + NLEVELS && lastkey - 1 != lv_num) { lv_num = lastkey - 1; checkpoint = 0; plat_start_level(); return; }
+        if (--pst_t <= 0) pst = PS_PLAY;
+        return;
+    }
     if (pst == PS_OVER || pst == PS_WIN) { if (--pst_t <= 0 || (pst_t < 120 && (pa_ || kst))) game = -1; return; }
     if (pst == PS_DIE) {
         P.vy += 0.25f; P.y += P.vy;
@@ -398,7 +629,7 @@ static void plat_step(void)
         if (ptime > 0 && (fno & 1)) { ptime--; score += 10; }
         if (--pst_t <= 0) {
             lv_num++; checkpoint = 0;
-            if (lv_num > 2) { pst = PS_WIN; pst_t = 600; audio_sfx(SFX_POWER); }
+            if (lv_num > NLEVELS) { lv_num = NLEVELS; pst = PS_WIN; pst_t = 900; audio_sfx(SFX_POWER); }
             else plat_start_level();
         }
         return;
@@ -406,11 +637,12 @@ static void plat_step(void)
 
     /* ---- player ---- */
     {
-        float maxv = kb ? 2.6f : 1.6f, a = P.ground ? 0.12f : 0.08f;
+        float maxv = kb ? 2.6f : 1.6f, a = P.ground ? (TH.ice ? 0.06f : 0.12f) : 0.08f;
         int f;
+        if (TH.wind && !P.ground) P.vx -= 0.014f;                 /* the blizzard pushes back in the air */
         if (kl) { P.vx -= a; P.face = -1; }
         else if (kr) { P.vx += a; P.face = 1; }
-        else { P.vx *= P.ground ? 0.84f : 0.97f; if (fabsf(P.vx) < 0.05f) P.vx = 0; }
+        else { P.vx *= P.ground ? (TH.ice ? 0.975f : 0.84f) : 0.97f; if (fabsf(P.vx) < 0.05f) P.vx = 0; }
         if (P.vx > maxv) P.vx = maxv;
         if (P.vx < -maxv) P.vx = -maxv;
         if (pa_ && P.ground) { P.vy = -(4.7f + fabsf(P.vx) * 0.3f); P.ground = 0; audio_sfx(SFX_JUMP); }
@@ -465,6 +697,16 @@ static void plat_step(void)
                 } else plat_hurt();
             }
             break; }
+        case E_ICICLE:      /* t: 0 hanging, 1..24 shaking, then falling */
+            if (e->t == 0) { if (fabsf(P.x + P.w / 2 - (e->x + 4)) < 26 && P.y > e->y) e->t = 1; }
+            else if (e->t < 24) e->t++;
+            else {
+                e->vy += 0.3f; if (e->vy > 5) e->vy = 5;
+                e->y += e->vy;
+                if (solid_at(e->x + 4, e->y + e->h) || e->y > LH * 16) { e->type = E_DEBRIS; e->vx = 0.8f; e->vy = -2; audio_sfx(SFX_BUMP); break; }
+            }
+            if (pst == PS_PLAY && e->t >= 24 && overlap(P.x, P.y, P.w, P.h, e->x, e->y, e->w, e->h)) { e->type = 0; plat_hurt(); }
+            break;
         case E_POP: e->y += e->vy; e->vy += 0.3f; if (++e->t > 26) e->type = 0; break;
         case E_COCOA:
             if (e->t > 0) { e->y -= 1; e->t--; if (!e->t) e->vx = 1.0f; }
@@ -539,28 +781,8 @@ static void draw_tile(int t, int x, int y, int tx, int ty)
 
 static void draw_bg(void)
 {
-    int x, i;
-    if (!lv_cave) {
-        for (i = 0; i < GH; i++) memset(fb + i * GW, C(i < 120 ? NIGHT : (i < 150 ? BLU : NIGHT)), GW);
-        gfill(0, 0, GW, 120, NIGHT);
-        for (i = 0; i < 40; i++) {
-            int sx = ((i * 97 + 13) - (int)(camx * 0.05f)) % (GW + 40); if (sx < 0) sx += GW + 40;
-            gpix(sx - 20, (i * 53) % 110 + 18, (fno / 16 + i) % 7 ? WHT : YEL);
-        }
-        gdisc(200 - (int)(camx * 0.02f) % 300, 40, 10, YEL); gdisc(204 - (int)(camx * 0.02f) % 300, 37, 9, NIGHT);
-        for (x = 0; x < GW; x++) {
-            float wx = x + camx * 0.25f;
-            int h = 130 + (int)(18 * sinf(wx * 0.018f) + 9 * sinf(wx * 0.05f + 1));
-            gfill(x, h, 1, GH - h, LGR);
-            gfill(x, h, 1, 3, WHT);
-            if (((int)wx * 7) % 23 == 0) gpix(x, h + 6 + ((int)wx % 11), WHT);
-        }
-        for (i = -1; i < 8; i++) {   /* pine trees, mid parallax */
-            int px = i * 48 - ((int)(camx * 0.5f) % 48) + 20, k;
-            for (k = 0; k < 28; k++) gfill(px - k / 3, 150 + k, k / 3 * 2 + 1, 1, k % 7 < 2 ? WHT : DGRN);
-            gfill(px - 1, 178, 3, 8, BRN);
-        }
-    } else {
+    int x, i, bg = TH.bg;
+    if (bg == BG_CAVE) {
         gclear(K);
         for (i = -1; i < 12; i++) {
             int px = i * 28 - ((int)(camx * 0.4f) % 28), k, len = 14 + (i * 37 & 15);
@@ -568,7 +790,76 @@ static void draw_bg(void)
             for (k = 0; k < 10; k++) gpix(px + 6, 160 + k * 3, PUR);
         }
         for (i = 0; i < 20; i++) gpix((i * 61 - (int)(camx * 0.4f)) & 255, 40 + (i * 37) % 120, (fno / 12 + i) % 5 ? NIGHT : CYN);
+        return;
     }
+    if (bg == BG_SHOP) {            /* the workshop wall: planks, shelves of toys, a row of lit windows */
+        gclear(DRED);
+        for (i = 0; i < GH; i += 16) gfill(0, i, GW, 1, K);
+        for (i = -1; i < 6; i++) {
+            int px = i * 64 - ((int)(camx * 0.4f) % 64) + 8;
+            gfill(px, 48, 28, 30, K); gfill(px + 2, 50, 24, 26, (fno / 40 + i) & 1 ? YEL : ORG); gfill(px + 13, 50, 2, 26, BRN); gfill(px + 2, 62, 24, 2, BRN);
+            gfill(px + 34, 110, 26, 3, BRN);
+            gfill(px + 36, 100, 6, 10, RED); gfill(px + 44, 102, 6, 8, GRN); gfill(px + 52, 98, 6, 12, BLU);
+        }
+        return;
+    }
+    /* outdoors: sky, stars, moon, then whatever the place has */
+    gfill(0, 0, GW, GH, bg == BG_WOODS ? BLU : NIGHT);
+    if (bg == BG_WOODS) gfill(0, 96, GW, 60, SKY);
+    if (bg == BG_STORM) gfill(0, 0, GW, GH, BLU);
+    if (bg != BG_STORM)
+        for (i = 0; i < 40; i++) {
+            int sx = ((i * 97 + 13) - (int)(camx * 0.05f)) % (GW + 40); if (sx < 0) sx += GW + 40;
+            gpix(sx - 20, (i * 53) % 110 + 18, (fno / 16 + i) % 7 ? WHT : YEL);
+        }
+    if (bg != BG_STORM && bg != BG_WOODS) {
+        int r = bg == BG_POLE ? 16 : 10, mx = 200 - (int)(camx * 0.02f) % 300;
+        gdisc(mx, 40, r, YEL); if (bg != BG_POLE) gdisc(mx + 4, 37, r - 1, NIGHT);
+    }
+    if (bg == BG_LAKE || bg == BG_POLE)     /* northern lights */
+        for (x = 0; x < GW; x += 2) {
+            float wx = x + camx * 0.1f;
+            int h = 60 + (int)(14 * sinf(wx * 0.03f + fno * 0.01f) + 6 * sinf(wx * 0.08f));
+            gfill(x, h, 1, 10 + (int)(6 * sinf(wx * 0.05f + fno * 0.02f)), (x / 2 + fno / 20) % 3 ? GRN : CYN);
+        }
+    if (bg == BG_ROOFS) {           /* the town below: dark blocks with lit windows */
+        for (i = -1; i < 9; i++) {
+            int px = i * 36 - ((int)(camx * 0.3f) % 36), h = 40 + (i * 53 & 31), k;
+            gfill(px, GH - 30 - h, 30, h + 30, K);
+            for (k = 0; k < 4; k++) gfill(px + 4 + (k & 1) * 12, GH - 24 - h + (k >> 1) * 14 + 4, 6, 6, (i + k + fno / 60) % 3 ? YEL : NIGHT);
+        }
+        return;
+    }
+    if (bg == BG_LAKE) {            /* flat ice to the horizon */
+        gfill(0, 150, GW, GH - 150, CYN); gfill(0, 150, GW, 2, WHT);
+        for (i = 0; i < 14; i++) gfill((i * 47 - (int)(camx * 0.3f)) & 255, 160 + (i * 29) % 40, 14, 1, WHT);
+        return;
+    }
+    for (x = 0; x < GW; x++) {      /* snowy hills */
+        float wx = x + camx * 0.25f;
+        int h = 130 + (int)(18 * sinf(wx * 0.018f) + 9 * sinf(wx * 0.05f + 1));
+        if (bg == BG_STORM) h -= 20 + (int)(10 * sinf(wx * 0.011f));
+        gfill(x, h, 1, GH - h, LGR);
+        gfill(x, h, 1, 3, WHT);
+        if (((int)wx * 7) % 23 == 0) gpix(x, h + 6 + ((int)wx % 11), WHT);
+    }
+    if (bg == BG_POLE)              /* striped poles along the way */
+        for (i = -1; i < 5; i++) {
+            int px = i * 72 - ((int)(camx * 0.5f) % 72) + 30, k;
+            for (k = 0; k < 44; k++) gfill(px, 142 + k, 4, 1, (k / 4) & 1 ? RED : WHT);
+            gdisc(px + 2, 140, 3, YEL);
+        }
+    else
+        for (i = -1; i < (bg == BG_WOODS ? 16 : 8); i++) {   /* pine trees, mid parallax */
+            int sp = bg == BG_WOODS ? 24 : 48, px = i * sp - ((int)(camx * 0.5f) % sp) + 20, k, ht = bg == BG_WOODS ? 36 + (i & 1) * 8 : 28;
+            for (k = 0; k < ht; k++) gfill(px - k / 3, 178 - ht + k, k / 3 * 2 + 1, 1, k % 7 < 2 ? WHT : DGRN);
+            gfill(px - 1, 178, 3, 8, BRN);
+        }
+    if (bg == BG_STORM)             /* snow driving across */
+        for (i = 0; i < 70; i++) {
+            int sx = (i * 37 + 9000 - (int)(fno * (3 + i % 3))) & 255, sy = (i * 53 + (int)(fno * (1 + i % 2))) % GH;
+            gfill(sx, sy, 3, 1, WHT);
+        }
 }
 
 static void draw_goal(void)
@@ -580,6 +871,19 @@ static void draw_goal(void)
     gpix(gx + 8, 41, YEL); gpix(gx + 7, 42, YEL); gpix(gx + 9, 42, YEL); gpix(gx + 8, 43, YEL);
     for (k = 0; k < 6; k++) gpix(gx + 4 + (k * 5) % 9, 50 + k * 2, (fno / 6 + k) & 1 ? RED : YEL);
     gfill(gx + 4, 188, 8, 4, LGR);
+    if (lv_num == NLEVELS) {        /* the last stop: the sleigh, loaded and waiting */
+        gx += 44;
+        gfill(gx + 4, 168, 44, 16, RED); gfill(gx, 160, 10, 12, RED); gfill(gx + 4, 184, 48, 2, YEL); gfill(gx + 50, 176, 2, 10, YEL);
+        gfill(gx + 8, 186, 2, 4, YEL); gfill(gx + 40, 186, 2, 4, YEL); gfill(gx + 2, 190, 52, 2, YEL);
+        gdisc(gx + 30, 158, 11, BRN); gfill(gx + 24, 146, 12, 4, YEL);
+        gfill(gx + 4, 168, 44, 2, WHT);
+        for (k = 0; k < 2; k++) {       /* two reindeer */
+            int rx = gx + 62 + k * 22;
+            gfill(rx, 172, 14, 8, BRN); gfill(rx + 12, 164, 5, 9, BRN); gfill(rx + 1, 180, 2, 10, BRN); gfill(rx + 10, 180, 2, 10, BRN);
+            gpix(rx + 17, 167, k ? RED : K); gfill(rx + 12, 160, 1, 4, ORG); gfill(rx + 15, 160, 1, 4, ORG);
+        }
+        return;
+    }
     /* cottage */
     gx += 48;
     gfill(gx, 128, 64, 64, DRED);
@@ -600,14 +904,15 @@ static void plat_draw(void)
         gclear(K);
         if (pst == PS_CARD) {
             sprintf(buf, "WORLD 1-%d", lv_num); gtextc(80, buf, WHT);
-            gtextc(96, lv_num == 1 ? "FROSTY VILLAGE" : "ICICLE CAVERNS", CYN);
+            gtextc(96, TH.name, CYN);
             gspr(santa_a, 16, 16, 100, 120, 0);
             sprintf(buf, "x %d", lives); gtext(124, 124, buf, WHT);
+            gtextc(170, "KEYS 1-8 PICK A LEVEL", LGR);
         } else if (pst == PS_OVER) {
             gtextc(96, "GAME OVER", RED); gtextc(120, "THE SNOWMEN WIN THIS YEAR", LGR);
         } else {
             gtextc(60, "YOU SAVED CHRISTMAS!", YEL);
-            gtextc(84, "EVERY CHIMNEY VISITED", WHT);
+            gtextc(84, "EIGHT LEVELS, EVERY CHIMNEY VISITED", WHT);
             sprintf(buf, "SCORE %06d", score); gtextc(110, buf, WHT);
             for (i = 0; i < 5; i++) gspr(i & 1 ? santa_b : santa_a, 16, 16, 56 + i * 30, 140 + (int)(4 * sinf(fno * 0.1f + i)), 0);
             gtextc(180, "THANK YOU FOR PLAYING", CYN);
@@ -630,6 +935,8 @@ static void plat_draw(void)
             if (a) gasset(a, x, y + 16 - a->h, e->vx > 0); else gspr((e->t / 12) & 1 ? snowman_b : snowman_a, 16, 16, x, y, e->vx > 0); break; }
         case E_PENGUIN: { const Asset *a = nes_art("penguin", (e->t / 6) & 1);
             if (a) gasset(a, x, y + 16 - a->h, e->vx > 0); else gspr(penguin_a, 16, 16, x, y + ((e->t / 6) & 1), e->vx > 0); break; }
+        case E_ICICLE: { int k, sh = e->t > 0 && e->t < 24 ? ((e->t >> 1) & 1) : 0;
+            for (k = 0; k < 12; k++) gfill(x + 1 + sh + k / 3, y + 2 + k, 8 - (k / 3) * 2, 1, k & 1 ? CYN : WHT); break; }
         case E_SQUASH: gfill(x + 2, y + 12, 12, 4, WHT); gfill(x + 5, y + 11, 6, 2, K); break;
         case E_POP: draw_tile(T_CANE, x - 4, y, 0, 0); break;
         case E_COCOA: { const Asset *a = nes_art("cocoa", -1); if (a) gasset(a, x, y, 0); else gspr(cocoa, 16, 16, x, y, 0); break; }
@@ -912,6 +1219,7 @@ static void step(void)
     read_pad();
     fno++;
     if (paused) return;
+    if (game != 0) mus_set(-1);
     switch (game) {
     case -1:
         if (pu_) { menu_sel = (menu_sel + 3) & 3; audio_sfx(SFX_CLICK); }

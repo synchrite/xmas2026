@@ -136,7 +136,10 @@ void audio_mix(short *out, int frames)
     if (frames > 4096) frames = 4096;
     memset(L, 0, frames * sizeof(float));
     memset(R, 0, frames * sizeof(float));
-    if (!actl.mute) music_render(L, R, frames, rate);
+    if (!actl.mute) {
+        if (games_music_on()) games_music_render(L, R, frames, rate);       /* the cartridge's own music: the tape waits */
+        else music_render(L, R, frames, rate);
+    }
     for (p = 0; p < 3; p++) {                 /* one-shot speech */
         if (!onesh[p].pcm) continue;
         for (i = 0; i < frames && onesh[p].pos < onesh[p].len; i++) {

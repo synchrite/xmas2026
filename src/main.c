@@ -44,6 +44,7 @@ static int key_named(const char *a, int scan)
         {"z", 'z', SC_Z}, {NULL, 0, 0}};
     int i;
     for (i = 0; km[i].n; i++) if (!strcmp(a, km[i].n)) return scan ? km[i].sc : km[i].k;
+    if (scan && a[0] >= '1' && a[0] <= '9' && !a[1]) return a[0] - '1' + 2;      /* number row */
     return scan ? 0 : (unsigned char)a[0];
 }
 
@@ -422,7 +423,7 @@ int main(int argc, char **argv)
         if (perf_log) audio_start = now_seconds();
         sb_update();
         music_talk_service();
-        music_fm_service();
+        if (games_music_on()) fm_service(0, 0, 1); else music_fm_service();      /* FM tune waits with the tape */
         if (perf_log) {
             audio_ms += now_seconds() - audio_start;
             fprintf(perf_log, "%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lu,%lu,%d", t, raw_dt, update_ms*1000, audio_ms*1000, perf_compose*1000, perf_palette*1000, perf_sync*1000, perf_present*1000, perf_rects, perf_pixels, vid_using_lfb());
