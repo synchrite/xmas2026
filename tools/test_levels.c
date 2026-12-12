@@ -38,7 +38,7 @@ static int play(int level, int seed, int *best)
     srand(seed);
     lives = 3; canes = 0; score = 0; lv_num = level; checkpoint = 0; P.big = 0;
     plat_start_level(); pst = PS_PLAY;
-    if (ghost) { int k; for (k = 0; k < NENT; k++) if (ent[k].type == E_SNOWMAN || ent[k].type == E_PENGUIN) ent[k].type = 0; }
+    if (ghost) { int k; for (k = 0; k < NENT; k++) if (ent[k].type == E_SNOWMAN || ent[k].type == E_PENGUIN || ent[k].type == E_FISH || ent[k].type == E_JELLY) ent[k].type = 0; }
     lastx = P.x;
     for (f = 0; f < 60 * 115; f++) {
         int want = 0, i, front = (int)(P.x + P.w + 4 + P.vx * 5 + rand() % 6);
@@ -49,6 +49,22 @@ static int play(int level, int seed, int *best)
             Ent *e = &ent[i];
             if ((e->type == E_SNOWMAN || e->type == E_PENGUIN) && e->active && e->x > P.x && e->x - P.x < 40 + rand() % 14 && fabsf(e->y - P.y) < 40) want = 1;
             if (e->type == E_ICICLE && e->t < 24 + 30 && e->x > P.x && e->x - P.x < 34) { kr = 0; kb = 0; if (P.vx > 0.5f) kl = 1; }   /* wait for it to drop */
+        }
+        if (TH.water) {     /* swimming: aim for the middle of the widest opening two tiles ahead */
+            int cx = (int)(P.x + P.w + 22) / 16, ty, run = 0, bestrun = 0, bestmid = 6 * 16;
+            for (ty = 2; ty <= 12; ty++) {
+                if (ty < 12 && cx < LW && !solid(lv[ty][cx])) run++;
+                else { if (run > bestrun) { bestrun = run; bestmid = (ty - run) * 16 + run * 8; } run = 0; }
+            }
+            want = 0; stuck = 0;
+            pa_ = (P.y + P.h / 2 > bestmid + 4) && P.vy > -0.6f;
+            ka = 0;
+            if (ghost) P.inv = 100;
+            plat_step();
+            if (pst == PS_CLEAR) return f;
+            if (pst == PS_DIE) { if ((int)P.x / 16 > *best) *best = (int)P.x / 16; return -1; }
+            if ((int)P.x / 16 > *best) *best = (int)P.x / 16;
+            continue;
         }
         /* against a wall with no speed: back off for a run-up (a standing jump clears three tiles, a running one four) */
         if (back > 0) { back--; kl = 1; kr = 0; want = 0; }

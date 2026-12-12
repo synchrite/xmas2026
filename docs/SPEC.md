@@ -128,21 +128,28 @@ sound has only been checked by meters and measurement, never by ear.
 - A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
 
 ## NES (Dandy Entertainment System) 4-in-1
-- Santa's Snow Dash (platformer, Codex art): eight levels – Frosty Village, Icicle
-  Caverns, Rooftop Run, Candy Cane Woods, Frozen Lake (slippery), Toy Workshop
-  (things fall from the ceiling), Blizzard Pass (wind), North Pole Express (ends at
-  the sleigh). Each has its own backdrop; the two tile sets are shared. Keys 1-8 on
-  a level's title card pick a level. Half-way restart at tile 90.
-- The platformer has its own music: an original chiptune per setting (five tunes)
+- Santa's Snow Dash (platformer, Codex art): ten levels – Frosty Village, Icicle
+  Caverns, Under the Ice (swim), Rooftop Run, Candy Cane Woods, Frozen Lake
+  (slippery), Polar Lagoon (swim), Toy Workshop (things fall from the ceiling),
+  Blizzard Pass (wind), North Pole Express (ends at the sleigh). Each has its own
+  backdrop; the two tile sets are shared. Keys 1-9 and 0 on a level's title card
+  pick a level. Half-way restart at tile 90.
+- Swim levels: every press of jump is a stroke upward, then a slow sink; rock
+  columns rise from the sea floor and hang from the ice; fish cross and jellyfish
+  bob, and neither can be stomped.
+- All level layouts are our own. The owner asked for the exact map layouts of
+  Super Mario Bros.; that was declined (another game's levels are not copied), and
+  the levels are written in the same classic style instead.
+- The platformer has its own music: an original chiptune per setting (six tunes)
   plus level-clear, lost-a-life, game-over and win jingles, played by a small
   two-pulse/triangle/noise engine in `src/games.c`; it speeds up in the last minute.
   While the platformer is on, the tape (and the FM tune) waits and picks up where
   it was afterwards.
 - `tools/test_levels.c` (host build, see its header) plays every level with a simple
-  bot. With enemies removed it finishes all eight, so no level has an impossible
-  jump. With enemies it finishes four of eight; it also fails one of the two
+  bot. With enemies removed it finishes all ten, so no level has an impossible
+  jump. With enemies it finishes five of ten (it does not dodge sea creatures); it also fails one of the two
   original levels, so that says more about the bot than the levels.
-  **done; all eight levels seen in DOSBox-X; music measured and rendered to an MP3
+  **done; all ten levels seen in DOSBox-X; music measured and rendered to an MP3
   for the owner, not heard by me; nobody has played the new levels by hand**
 - Catch the Presents, Build a Snowman, Jingle Keys: three games for small children
   that cannot be lost and play themselves. Enter pauses; Enter on a game-over screen
