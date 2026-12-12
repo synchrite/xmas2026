@@ -34,7 +34,7 @@ The build is deterministic: the same inputs give the same bytes.
 
 - 67,165 bytes (29,940 after zlib), 12 channels, 10 instruments, 17 patterns, 1070 rows, 2 min 34 s.
 - Speed 6, 105 BPM for the body, slowing to 98 over the last bars as the recording does.
-- All samples 8-bit mono, 11-22 kHz: 43.8 KB of samples, 19.8 KB of patterns, 3.4 KB of headers.
+- All samples 8-bit mono, 11-22 kHz: 44.0 KB of samples, 19.8 KB of patterns, 3.4 KB of headers.
 
 | Ch | Part | Instrument | Where the notes come from |
 | --- | --- | --- | --- |
