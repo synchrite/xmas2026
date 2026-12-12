@@ -117,8 +117,8 @@ static void reader_scroll(int d)
 #define CW 480
 #define CH 256
 static unsigned char *canvas = NULL;
-static int pcol[14], p_ink = 0, p_size = 2, p_lx = -1, p_ly = -1, p_snow = 0;
-static void paint_clear(void) { memset(canvas, PAL_SNOW, CW * CH); scr_dirty = 1; }
+static int pcol[14], p_ink = 1, p_size = 2, p_lx = -1, p_ly = -1, p_snow = 0;
+static void paint_clear(void) { memset(canvas, pcol[0], CW * CH); scr_dirty = 1; }      /* a black screen; white is the first pen, black the eraser */
 static void paint_dab(int x, int y)
 {
     int r = p_size, dx, dy;
