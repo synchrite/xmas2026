@@ -21,7 +21,7 @@ static int vmode_set = 0;
 static unsigned char *lfb = NULL;
 static int pitch = SCR_W;
 static int use_lfb = 0;
-static unsigned win_gran = 64, win_seg = 0xA000, cur_bank = 0xFFFF;
+static unsigned win_gran = 64, win_size = 64, win_seg = 0xA000, cur_bank = 0xFFFF;
 static unsigned long lfb_linear = 0;
 static int nearptr_on = 0;
 
@@ -46,6 +46,8 @@ static int vbe_call(__dpmi_regs *r)
 
 static int cur_mode = MODE_SVGA;
 static unsigned char cur_pal[768];
+static unsigned char dac_cache[768];
+static int dac_valid;
 
 static int svga_init(void)
 {
@@ -70,6 +72,8 @@ static int svga_init(void)
 
     pitch = mi.pitch ? mi.pitch : SCR_W;
     win_gran = mi.gran ? mi.gran : 64;
+    win_size = mi.winsize ? mi.winsize : 64;
+    if (win_size > 64) win_size = 64;
     win_seg = mi.sega ? mi.sega : 0xA000;
 
     use_lfb = 0;
@@ -189,6 +193,7 @@ static void present_converted(const Rect *rc)
 
 void vid_leave(void)
 {
+    dac_valid = 0;
     /* back to text mode, keep resources (for switching modes) */
     __dpmi_regs r;
     memset(&r, 0, sizeof r);
@@ -255,6 +260,7 @@ void vid_present(const Rect *rc)
     if (y + h > SCR_H) h = SCR_H - y;
     if (w <= 0 || h <= 0) return;
     if (use_lfb) {
+        if (x == 0 && w == SCR_W && pitch == SCR_W) { copy_dwords(lfb + y * pitch, back + y * SCR_W, w * h); return; }
         for (row = 0; row < h; row++)
             copy_dwords(lfb + (y + row) * pitch + x, back + (y + row) * SCR_W + x, w);
     } else {
@@ -265,10 +271,15 @@ void vid_present(const Rect *rc)
             const unsigned char *src = back + (y + row) * SCR_W + x;
             int left = w;
             while (left > 0) {
-                unsigned bank = off / gran, boff = off % gran;
+                unsigned bank, boff, aperture = win_size * 1024u;
                 int n = left;
-                if (boff + n > 65536u) n = 65536 - boff;
-                if (boff + n > gran) n = gran - boff;
+                /* Granularity is the bank step, not the window size. Reuse a
+                   mapped window until the offset actually leaves its aperture. */
+                if (cur_bank != 0xFFFF && off >= (unsigned long)cur_bank * gran &&
+                    off - (unsigned long)cur_bank * gran < aperture) bank = cur_bank;
+                else bank = off / gran;
+                boff = off - (unsigned long)bank * gran;
+                if (boff + n > aperture) n = aperture - boff;
                 set_bank(bank);
                 copy_dwords(vga + boff, src, n);
                 off += n; src += n; left -= n;
@@ -288,8 +299,17 @@ void vid_setpal(const unsigned char *rgb8)
         if (t - last_map > 0.6) { last_map = t; build_maps(); dirty_all(); }
         return;
     }
-    outportb(0x3C8, 0);
-    for (i = 0; i < 768; i++) outportb(0x3C9, rgb8[i] >> 2);
+    /* Upload only runs of changed 6-bit DAC entries. */
+    for (i = 0; i < 256;) {
+        int j, k = i * 3;
+        if (dac_valid && dac_cache[k] == (rgb8[k] >> 2) && dac_cache[k+1] == (rgb8[k+1] >> 2) && dac_cache[k+2] == (rgb8[k+2] >> 2)) { i++; continue; }
+        outportb(0x3C8, i);
+        do {
+            for (j = 0; j < 3; j++, k++) { dac_cache[k] = rgb8[k] >> 2; outportb(0x3C9, dac_cache[k]); }
+            i++;
+        } while (i < 256 && (!dac_valid || dac_cache[k] != (rgb8[k] >> 2) || dac_cache[k+1] != (rgb8[k+1] >> 2) || dac_cache[k+2] != (rgb8[k+2] >> 2)));
+    }
+    dac_valid = 1;
 }
 
 /* save the current screen as an 8-bit BMP; returns 1 on success */

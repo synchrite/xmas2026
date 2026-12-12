@@ -13,6 +13,17 @@ static Rect r_fire, r_win, r_tv, r_screen;
 /* ------------------------------------------------------------ fire ---- */
 static unsigned char *heat;
 static int fw, fh, seed_row;
+static float *fire_prof;
+static unsigned long fire_rng = 0x6d2b79f5UL;
+
+/* Private 32-bit PRNG: avoid a libc rand() call for each heat cell. */
+static unsigned long fire_random(void)
+{
+    fire_rng ^= (fire_rng << 13) & 0xffffffffUL;
+    fire_rng ^= fire_rng >> 17;
+    fire_rng ^= (fire_rng << 5) & 0xffffffffUL;
+    return fire_rng;
+}
 static float stoke = 0, fire_level = 0.6f;
 typedef struct { float x, y, vx, vy, life; } Spark;
 #define NSPARK 24
@@ -23,7 +34,13 @@ static float frnd(void) { return (float)rand() / RAND_MAX; }
 
 static void fire_init(void)
 {
+    int x;
     fw = r_fire.w; fh = r_fire.h;
+    fire_prof = malloc(fw * sizeof *fire_prof);
+    if (fire_prof) for (x = 0; x < fw; x++) {
+        float prof = sinf((float)x / (fw - 1) * 3.14159f);
+        fire_prof[x] = prof > 0 ? powf(prof, 0.7f) : 0;
+    }
     heat = calloc(fw * (fh + 2), 1);
     seed_row = (logs->y - r_fire.y) + logs->h / 3;
     if (seed_row > fh - 1) seed_row = fh - 1;
@@ -37,10 +54,9 @@ static void fire_step(void)
     long sum = 0;
     unsigned char *seed = heat + seed_row * fw;
     for (x = 0; x < fw; x++) {
-        float u = (float)x / (fw - 1);
-        float prof = sinf(u * 3.14159f);
+        float prof = fire_prof ? fire_prof[x] : sinf((float)x / (fw - 1) * 3.14159f);
         int v = 0;
-        prof = prof > 0 ? powf(prof, 0.7f) : 0;
+        if (!fire_prof) prof = prof > 0 ? powf(prof, 0.7f) : 0;
         if (frnd() < 0.8f * prof * inten + 0.08f) v = 25 + rnd(7);
         else v = seed[x] > 5 ? seed[x] - 5 : 0;
         if (v > 31) v = 31;
@@ -51,8 +67,8 @@ static void fire_step(void)
         unsigned char *row = heat + y * fw;
         unsigned char *below = heat + (y + 1) * fw;
         for (x = 0; x < fw; x++) {
-            int r = rand();
-            int sx = x + (r % 3) - 1;
+            unsigned long r = fire_random();
+            int sx = x + (int)(r % 3) - 1;
             int v;
             if (sx < 0) sx = 0;
             if (sx >= fw) sx = fw - 1;
@@ -398,7 +414,7 @@ static void setp(int i, int r, int g, int b) { tvpal[i * 3] = r; tvpal[i * 3 + 1
 static void tv_palette(double t)
 {
     int i;
-    int ch = static_t > 0 ? -1 : channel;
+    int ch = static_t > 0 ? -1 : (channel == CH_GAME && !nes_on ? CH_ART : channel);
     switch (ch) {
     case -1:
         for (i = 0; i < 16; i++) setp(i, i * 16, i * 16, i * 17);
@@ -435,12 +451,11 @@ static void tv_palette(double t)
 static const char *santa_spr[10] = {
     "..4444..", ".444444.", "..5555..", "..5055..", "..5555..", ".333333.", "44444444", "44888844", ".44..44.", ".00..00."};
 
-static int game_pixel(int x, int y, double t)
+static int game_pixel(int x, int y, int hill, double t)
 {
     int H = r_screen.h, W = r_screen.w;
     int ground = H * 3 / 4;
     int wx = x + (int)game_x;
-    int hill = ground - 10 + (int)(6 * sinf(wx * 0.05f) + 4 * sinf(wx * 0.11f + 1));
     int sx, sy, px;
     (void)t;
     /* santa */
@@ -474,19 +489,41 @@ static void tv_draw(double t, const Rect *clip)
 {
     int x, y, x0, x1, y0, y1;
     int W = r_screen.w, H = r_screen.h;
+    static float plasma_x[SCR_W], plasma_y[SCR_H];
+    static int hills[SCR_W];
+    float step_s = sinf(0.049f), step_c = cosf(0.049f);
     int ti = (int)(t * 60);
-    int ch = static_t > 0 ? -1 : channel;
+    int ch = static_t > 0 ? -1 : (channel == CH_GAME && !nes_on ? CH_ART : channel);
     int textx = W - (int)(t * 40) % (gfx_text_w(scroll_msg) + W);
     if (ch == CH_ART) return;
     x0 = clip->x - r_screen.x; if (x0 < 0) x0 = 0;
     y0 = clip->y - r_screen.y; if (y0 < 0) y0 = 0;
     x1 = clip->x + clip->w - r_screen.x; if (x1 > W) x1 = W;
     y1 = clip->y + clip->h - r_screen.y; if (y1 > H) y1 = H;
+    if (ch == CH_PLASMA) {
+        for (x = x0; x < x1; x++) plasma_x[x] = sinf(x * 0.07f + (float)t);
+        for (y = y0; y < y1; y++) plasma_y[y] = sinf(y * 0.09f * 1.3f - (float)t * 1.1f);
+    } else if (ch == CH_GAME && nes_on && !games_has_frame()) {
+        for (x = x0; x < x1; x++) {
+            int wx = x + (int)game_x;
+            hills[x] = H * 3 / 4 - 10 + (int)(6 * sinf(wx * 0.05f) + 4 * sinf(wx * 0.11f + 1));
+        }
+    }
     for (y = y0; y < y1; y++) {
+        float wave_s = 0, wave_c = 0;
+        if (ch == CH_PLASMA) {
+            float phase = (x0 * 0.07f + y * 0.09f) * 0.7f + (float)t * 0.6f;
+            wave_s = sinf(phase); wave_c = cosf(phase);
+        }
         unsigned char *d = back + (r_screen.y + y) * SCR_W + r_screen.x;
         const unsigned char *m = tv_mask + y * W;
         for (x = x0; x < x1; x++) {
             int v = 0;
+            float wave = wave_s;
+            if (ch == CH_PLASMA) {
+                float ns = wave_s * step_c + wave_c * step_s;
+                wave_c = wave_c * step_c - wave_s * step_s; wave_s = ns;
+            }
             if (!m[x]) continue;
             switch (ch) {
             case -1: v = rand() & 15; break;
@@ -496,15 +533,14 @@ static void tv_draw(double t, const Rect *clip)
                 else v = (x * 4 / W) & 1 ? 13 : 14;
                 break;
             case CH_PLASMA: {
-                float fx = x * 0.07f, fy = y * 0.09f, ft = (float)t;
-                float s = sinf(fx + ft) + sinf(fy * 1.3f - ft * 1.1f) + sinf((fx + fy) * 0.7f + ft * 0.6f);
+                float s = plasma_x[x] + plasma_y[y] + wave;
                 v = (int)((s + 3) * 2.5f) % 15;
                 break; }
             case CH_GAME:
                 if (!nes_on) { v = rand() & 15; break; }
                 if (games_has_frame()) { d[x] = games_tv_pixel(x, y, W, H); continue; }
                 { static const unsigned char remap[12] = {0, 1, 13, 3, 5, 10, 7, 9, 11, 14, 3, 8};
-                  v = remap[game_pixel(x, y, t)]; }
+                  v = remap[game_pixel(x, y, hills[x], t)]; }
                 break;
             case CH_OFF: v = (abs(x - W / 2) < 2 && abs(y - H / 2) < 2 && fmod(t, 1.0) < 0.5) ? 15 : 0; break;
             }
@@ -728,7 +764,7 @@ void room_update(double t, double dt)
     tv_acc += dt;
     if (tv_acc > 1.0 / 25) {
         tv_acc = 0;
-        if (channel != CH_ART && channel != CH_BARS) dirty_addr(&r_screen);
+        if (channel != CH_ART && channel != CH_BARS && (channel != CH_GAME || nes_on)) dirty_addr(&r_screen);
     }
 
     for (i = 0; i < NSPARKLE; i++)
@@ -845,7 +881,11 @@ int room_click(int x, int y)
             }
         }
     }
-    if (rect_hit(&r_tv, x, y)) { tv_switch((channel + 1) % CH_COUNT); return 1; }
+    if (rect_hit(&r_tv, x, y)) {
+        int ch = ((next_channel >= 0 ? next_channel : channel) + 1) % CH_COUNT;
+        if (ch == CH_GAME && !nes_on) ch = CH_OFF;
+        tv_switch(ch); return 1;
+    }
     if (rect_hit(&r_fire, x, y)) { stoke = 1.5f; audio_sfx(SFX_WHOOSH); return 1; }
     if (rect_hit(&r_win, x, y)) {
         window_click(); return 1;

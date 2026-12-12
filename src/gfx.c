@@ -86,8 +86,11 @@ void gfx_blit(const Asset *a, int x, int y)
 /* rotated/scaled sprite: pivot (a->px,a->py) lands on (dx,dy); index 0 transparent */
 void gfx_blit_xform(const Asset *a, int dx, int dy, float ang, float sx, float sy)
 {
-    float c = cosf(ang), s = sinf(ang), hw, hh, ext;
+    float c, s, hw, hh, ext;
     int x0, y0, x1, y1, x, y;
+    /* Static wall art and idle props need no inverse transform. */
+    if (ang == 0 && sx == 1 && sy == 1) { gfx_blit(a, dx - a->px, dy - a->py); return; }
+    c = cosf(ang); s = sinf(ang);
     if (sx < 0.02f && sx > -0.02f) return;
     if (sy < 0.02f && sy > -0.02f) return;
     hw = (a->w > a->h ? a->w : a->h) * (fabsf(sx) > fabsf(sy) ? fabsf(sx) : fabsf(sy));

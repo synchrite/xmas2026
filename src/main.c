@@ -99,15 +99,26 @@ static void compose(const Rect *r)
     }
 }
 
+static FILE *perf_log;
+static double perf_compose, perf_palette, perf_sync, perf_present;
+static unsigned long perf_pixels, perf_rects;
+
 static void frame(double t)
 {
     static unsigned char pal[768];
     int i;
-    for (i = 0; i < ndirty; i++) compose(&dirty[i]);
+    double a = perf_log ? now_seconds() : 0, b;
+    perf_pixels = perf_rects = 0;
+    for (i = 0; i < ndirty; i++) { compose(&dirty[i]); perf_pixels += dirty[i].w * dirty[i].h; }
+    perf_rects = ndirty;
+    if (perf_log) { b = now_seconds(); perf_compose = b - a; a = b; }
     room_palette(pal, t);
+    if (perf_log) { b = now_seconds(); perf_palette = b - a; a = b; }
     vid_vsync();
+    if (perf_log) { b = now_seconds(); perf_sync = b - a; a = b; }
     vid_setpal(pal);
     for (i = 0; i < ndirty; i++) vid_present(&dirty[i]);
+    if (perf_log) perf_present = now_seconds() - a;
     ndirty = 0;
 }
 
@@ -229,14 +240,18 @@ int main(int argc, char **argv)
     games_init();
     kb_init();
 
+    for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/perf")) {
+        perf_log = fopen("PERF.CSV", "w");
+        if (perf_log) fprintf(perf_log, "time,dt,update_ms,audio_ms,compose_ms,palette_ms,sync_ms,present_ms,rects,pixels,lfb\n");
+    }
     dirty_all();
-    t0 = last = now_seconds();
+    t0 = now_seconds(); last = 0;
     while (running) {
-        double dt;
+        double dt, raw_dt, update_start = 0, update_ms = 0, audio_ms = 0, audio_start = 0;
         int hov;
         const Asset *want;
         t = now_seconds() - t0;
-        dt = t - last;
+        raw_dt = dt = t - last;
         if (dt > 0.1) dt = 0.1;
         if (dt < 0) dt = 0;
         last = t;
@@ -304,13 +319,16 @@ int main(int argc, char **argv)
             if (mouse.pressed) room_activity();
         }
 
+        if (perf_log) update_start = now_seconds();
         room_update(t, dt);
         deck_update(t, dt);
         rack_update(t, dt);
         games_update(dt);
         pc_update(t, dt);
         crt_update();
+        if (perf_log) { audio_start = now_seconds(); update_ms = audio_start - update_start; }
         sb_update();
+        if (perf_log) audio_ms = now_seconds() - audio_start;
 
         switch (menu_take_action()) {
         case MENU_GFX:
@@ -364,9 +382,16 @@ int main(int argc, char **argv)
             dirty_addr(&a); dirty_addr(&b);
         }
         frame(t);
+        if (perf_log) audio_start = now_seconds();
         sb_update();
         music_talk_service();
+        if (perf_log) {
+            audio_ms += now_seconds() - audio_start;
+            fprintf(perf_log, "%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lu,%lu,%d\n", t, raw_dt, update_ms*1000, audio_ms*1000, perf_compose*1000, perf_palette*1000, perf_sync*1000, perf_present*1000, perf_rects, perf_pixels, vid_using_lfb());
+            if (demo_on && t >= 105) running = 0;
+        }
     }
+    if (perf_log) fclose(perf_log);
     for (i = 0; i < 3; i++) sb_update();
     kb_shutdown();
     sb_shutdown();
