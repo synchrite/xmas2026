@@ -1,0 +1,4 @@
+# Files dropped here stay on this machine: the repository is public.
+*
+!README.txt
+!.gitignore
