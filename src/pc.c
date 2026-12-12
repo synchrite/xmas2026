@@ -80,6 +80,67 @@ static void load_text(void)
 
 /* ---- reader (poems, stories) ---- */
 static int rd_list[12], rd_n = 0, rd_item = -1, rd_top = 0;
+/* Dr. Sbaitso reads the open poem or story aloud: the title, then a line or short sentence at a time,
+   shown in white as it is spoken, the page scrolling to keep up.  The tape waits meanwhile. */
+static int nar_on = 0, nar_line = -2, nar_n = 0, nar_resume = 0;      /* nar_line: -2 not begun, -1 the title, else the first line being read */
+static short *nar_pcm = NULL;
+static double nar_until = 0;
+static void reader_show(void);
+static void nar_stop(void)
+{
+    if (nar_pcm) { audio_stop_pcm(); free(nar_pcm); nar_pcm = NULL; }
+    nar_on = 0; nar_line = -2; nar_n = 0;
+    if (nar_resume) { music_play(1); nar_resume = 0; }              /* the tape carries on */
+}
+static void nar_start(void)
+{
+    if (!talker_available() || rd_item < 0) return;
+    nar_on = 1; nar_line = -2; nar_n = 0; nar_until = 0;
+    if (music_playing()) { nar_resume = 1; music_play(0); }
+}
+static void nar_step(double t)
+{
+    const Item *it;
+    char say[160];
+    int len = 0;
+    if (!nar_on || rd_item < 0 || t < nar_until) return;
+    it = &items[rd_item];
+    if (nar_line == -2) {                           /* the title first; brackets would be read as words */
+        char *q;
+        nar_line = -1; nar_n = 0;
+        sprintf(say, "%.150s", it->title);
+        for (q = say; *q; q++) if (*q == '(' || *q == ')') *q = ',';
+    } else {
+        int at = nar_line < 0 ? 0 : nar_line + nar_n, gap = 0;
+        const char *l;
+        while (at < it->n && !lines[it->first + at][0]) { at++; gap = 1; }      /* blank lines between verses */
+        if (at >= it->n) { nar_stop(); reader_show(); return; }
+        if (gap && nar_n) { nar_line = at; nar_n = 0; nar_until = t + 0.5; return; }   /* a breath at each break */
+        nar_line = at; nar_n = 1;
+        l = lines[it->first + at];
+        sprintf(say, "%.150s", l);
+        /* add the next line when this one stops mid-sentence and the two are short enough to say in one go */
+        while (nar_line + nar_n < it->n) {
+            const char *nx = lines[it->first + nar_line + nar_n];
+            int n = (int)strlen(say);
+            char e = n ? say[n - 1] : '.';
+            if (!nx[0] || e == '.' || e == '!' || e == '?' || e == ';' || e == ':' || e == ',' || n + 1 + (int)strlen(nx) > 100) break;
+            strcat(say, " "); strcat(say, nx); nar_n++;
+        }
+        if (nar_line < rd_top || nar_line + nar_n > rd_top + ROWS - 5) {            /* keep the line being read on the page */
+            int max = it->n - (ROWS - 3);
+            rd_top = nar_line - 2;
+            if (rd_top > max) rd_top = max;
+            if (rd_top < 0) rd_top = 0;
+        }
+    }
+    if (nar_pcm) { audio_stop_pcm(); free(nar_pcm); nar_pcm = NULL; }
+    sb_prefill();
+    nar_pcm = talker_say(say, 22050, &len);
+    if (nar_pcm && len > 0) { audio_play_pcm(nar_pcm, len, 1.0f); nar_until = t + len / 22050.0 + 0.3; }
+    else nar_until = t + 0.2;
+    reader_show();
+}
 static void reader_show(void)
 {
     int i;
@@ -92,9 +153,12 @@ static void reader_show(void)
     } else {
         const Item *it = &items[rd_item];
         char b[COLS + 1];
-        sprintf(b, "%.58s", it->title); put(0, 1, b, PAL_YELLOW);
-        for (i = 0; i < ROWS - 3 && rd_top + i < it->n; i++) put(2 + i, 1, lines[it->first + rd_top + i], PAL_GREEN);
-        sprintf(b, "Up/Down/PgUp/PgDn   Esc = list      line %d of %d", rd_top + 1, it->n);
+        sprintf(b, "%.58s", it->title); put(0, 1, b, nar_on && nar_line == -1 ? PAL_WHITE : PAL_YELLOW);
+        for (i = 0; i < ROWS - 3 && rd_top + i < it->n; i++) {
+            int ln = rd_top + i, reading = nar_on && nar_line >= 0 && ln >= nar_line && ln < nar_line + nar_n;
+            put(2 + i, 1, lines[it->first + ln], reading ? PAL_WHITE : PAL_GREEN);
+        }
+        sprintf(b, "%s  Up/Dn PgUp/PgDn  Esc=list  %d/%d", !talker_available() ? "(no voice driver)" : nar_on ? "S=stop reading" : "S=read aloud", rd_top + 1, it->n);
         center(ROWS - 1, b, PAL_AMBERDIM);
     }
 }
@@ -691,7 +755,7 @@ void pc_open(void)
     audio_sfx(SFX_CLUNK);
     dirty_all();
 }
-void pc_close(void) { if (!open_) return; open_ = 0; sing_free(); audio_sfx(SFX_CLICK); dirty_all(); }
+void pc_close(void) { if (!open_) return; open_ = 0; nar_stop(); sing_free(); audio_sfx(SFX_CLICK); dirty_all(); }
 int pc_is_open(void) { return open_; }
 int pc_wants_pointer(void) { return open_ && st == ST_APP && app == APP_PAINT; }    /* Dandy Paint: the arrow-key pointer draws */
 int pc_opaque(Rect *o) { if (open_) *o = R_SCR; return open_; }
@@ -758,6 +822,8 @@ void pc_update(double t, double dt)
             for (i = 0; i < nsyl; i++) { if (t - sg_t0 >= at) cur = i; at += syl[i].len8 * 30.0 / sg_bpm; }
             while (sg_i <= cur) { if (syl[sg_i].pcm) audio_play_pcm(syl[sg_i].pcm, syl[sg_i].n, 0.9f); sg_i++; sing_show(); }
             if (t - sg_t0 > at + 0.6) { sg_state = 3; sing_show(); }
+        } else if (app == APP_POEMS || app == APP_STORIES) {
+            nar_step(t);
         } else if (app == APP_LETTER && l_mode == 2) {
             mail_frame((float)(now_t - l_t0));
         } else if (app == APP_PAINT) {
@@ -794,9 +860,10 @@ void pc_key(int k)
             if (k == K_Escape) to_menu();
             else if (k == K_Up) { sel = (sel + rd_n - 1) % rd_n; reader_show(); }
             else if (k == K_Down) { sel = (sel + 1) % rd_n; reader_show(); }
-            else if (k == K_Return || k == ' ') { rd_item = rd_list[sel]; rd_top = 0; reader_show(); }
+            else if (k == K_Return || k == ' ') { rd_item = rd_list[sel]; rd_top = 0; nar_start(); reader_show(); }
         } else {
-            if (k == K_Escape || k == K_BackSpace) { rd_item = -1; reader_show(); }
+            if (k == K_Escape || k == K_BackSpace) { nar_stop(); rd_item = -1; reader_show(); }
+            else if (k == 's' || k == 'S') { if (nar_on) nar_stop(); else nar_start(); reader_show(); }
             else if (k == K_Up) reader_scroll(-1);
             else if (k == K_Down || k == K_Return) reader_scroll(1);
             else if (k == K_PageUp) reader_scroll(-(ROWS - 4));
@@ -870,7 +937,7 @@ void pc_mouse(void)
         return;
     }
     if (st == ST_BOOT || st == ST_SPLASH) return;
-    for (i = 0; i < 5; i++) if (rect_hit(&r_disk[i], x, y)) { sing_free(); boot_disk(i); return; }
+    for (i = 0; i < 5; i++) if (rect_hit(&r_disk[i], x, y)) { nar_stop(); sing_free(); boot_disk(i); return; }
     if (!rect_hit(&R_SCR, x, y)) return;
     if (st == ST_MENU) {
         int r = (y - R_SCR.y) / 16;
@@ -884,7 +951,7 @@ void pc_mouse(void)
         scr_dirty = 1;
     } else if (st == ST_APP && (app == APP_POEMS || app == APP_STORIES)) {
         int r = (y - R_SCR.y) / 16;
-        if (rd_item < 0) { if (r >= 4 && (r - 4) / 2 < rd_n && !((r - 4) & 1)) { sel = (r - 4) / 2; rd_item = rd_list[sel]; rd_top = 0; reader_show(); } }
+        if (rd_item < 0) { if (r >= 4 && (r - 4) / 2 < rd_n && !((r - 4) & 1)) { sel = (r - 4) / 2; rd_item = rd_list[sel]; rd_top = 0; nar_start(); reader_show(); } }
         else reader_scroll(r < ROWS / 2 ? -(ROWS - 4) : ROWS - 4);
     } else if (st == ST_APP && app == APP_LETTER && l_mode) pc_key(' ');
     else if (st == ST_APP && app == APP_LETTER && (y - R_SCR.y) / 16 == ROWS - 1) {

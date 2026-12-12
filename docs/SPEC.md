@@ -309,6 +309,12 @@ sound has only been checked by meters and measurement, never by ear.
   the letter goes into an envelope, is addressed to Santa Claus at the North Pole
   and stamped, flies over the snowy hills, and arrives at Santa's workshop). **done,
   checked; printing to a real printer untested; singing not heard**
+- Poems and stories are read aloud by Dr. Sbaitso (the SBTALKER voice): opening one
+  starts him on the title and then a line or short sentence at a time; the words being
+  spoken are shown in white and the page scrolls to keep up. S stops or restarts him;
+  the tape waits while he reads. Without the voice driver the footer says so and the
+  text is just shown. **done; a recording has speech throughout and the highlight was
+  seen following; not heard by me**
 - Sing-along lyrics join syllables into words (mer-ry) and show the one being sung
   in yellow. **done, checked**
 
