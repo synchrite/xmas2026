@@ -55,12 +55,9 @@ static void script_load(const char *path)
     if (!f) return;
     while (scr_n < 320 && fgets(line, sizeof line, f)) {
         char *q = line, *e;
-        int tenths;
         if (line[0] < '0' || line[0] > '9') continue;
-        tenths = (int)strtol(q, &q, 10) * 10;
-        if (*q == '.') { tenths += q[1] - '0'; q += 2; }
+        scr[scr_n].t = (float)strtod(q, &q);         /* seconds, any number of decimals */
         while (*q == ' ') q++;
-        scr[scr_n].t = tenths / 10.0f;
         scr[scr_n].cmd = *q;
         while (*q && *q != ' ' && *q != '\n') q++;
         while (*q == ' ') q++;
@@ -247,6 +244,7 @@ int main(int argc, char **argv)
     printf("XMAS 2026 - loading...\n");
     dat_load(dat);
     { char p2[300]; exe_file(p2, "PC.DAT"); dat_load_extra(p2); }      /* optional: the painted Dandy PC */
+    { char p2[300]; exe_file(p2, "PHOTOS.DAT"); dat_load_extra(p2); }  /* optional: the owner's own photos for the cat to bring */
     {   /* live voice for the XMAS TALK tape (SBTALKER + our capture driver), loaded in text mode */
         char p[300];
         exe_file(p, "XMASTALK.TXT");

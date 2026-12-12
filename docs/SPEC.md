@@ -85,13 +85,33 @@ sound has only been checked by meters and measurement, never by ear.
 - NES: click the console for power (LED); click the controller to play. It starts
   switched off. **done, checked**
 - The Dandy PC starts wrapped: clicking the wide white present by the snowman opens
-  it, the little PC hops out and from then on sits on the floor in front of the
-  presents; clicking it there opens the big PC view. The C key and the talk tape's
-  monitor also open it (and unwrap it if need be). **done, checked; the opened-box
-  painting is being made by Codex, until then the present does not change**
+  it (Codex painted the opened box), the PC hops out and from then on sits on the
+  floor in front of the presents, drawn larger; clicking it there opens the big PC
+  view. The C key and the talk tape's monitor also open it (and unwrap it if need
+  be). **done, checked**
+- With the PC come its two packing boxes: one upright at the bottom left, one on its
+  side at the bottom right. A few seconds later the cat gets up, walks over and curls
+  up inside the one on its side ("If it fits, she sits"); clicking her rug calls her
+  back, clicking the box sends her in again. If every picture is knocked down while
+  she is in the box she comes out to deal with it. The boxes are drawn by the
+  converter for now (plain cardboard); painted ones dropped into `assets/source/room`
+  (`box_upright.png`, `box_side_back.png`, `box_side_front.png`) replace them.
+  **done, checked; boxes are placeholders**
 - Cursors: pointing hand over usable things, a double tap on click. **done**
 
 ## The cat
+- Kitty Krunch: opening the green present shows the bag. Clicking the bag drops it on
+  the floor by the cat, who wakes and keeps a paw on it. Clicking it there feeds her:
+  she gets up, tears twice round the rug, runs out of the room and comes back with a
+  photo, circles, lies down and guards it. Clicking the photo sends it up onto the
+  wall (left and right of the garland). The first two feeds bring a photo each; after
+  that she just eats. **done, checked twice through**
+- Which photos: by default the kitten snapshot and the pine-tree polaroid. The owner's
+  own two polaroids (not original characters, for a private gift) go in
+  `assets/private/photo_a.png` and `photo_b.png`; that folder is not in the
+  repository. They are packed into a separate `PHOTOS.DAT`, which is copied only to
+  `dist/` and to `dist/XMAS2026_GIFT.IMG`, never into `docs/` (the public floppy
+  image and web version). **done; the web bundle was checked to hold no PHOTOS.DAT**
 - Sleeps and breathes (up to 3 px); two Zzz's every 35–65 s; petting gives seven. **done, checked**
 - Eyes open while the window is open and while the pointer is on the closed snack
   present; head turns to the snack bag when the pointer is on it; clicking the bag
@@ -109,6 +129,13 @@ sound has only been checked by meters and measurement, never by ear.
 - Two sides per tape, about five songs each, at most five minutes per music side;
   click the cassette in the open bay to flip it; click below it to change tapes.
 - PLAY with the door open shuts the door and plays. **done, checked**
+
+## Tape turn-over
+- When a side plays to its end the deck turns the tape over by itself: stop, the door
+  opens, the cassette lifts and flips, the door shuts, and the other side plays (and
+  the same again at the end of that side). A key pressed meanwhile finishes it at
+  once. With the deck view closed a caption says which side is now playing.
+  **done, checked frame by frame in DOSBox-X**
 
 ## Liner notes
 - While a tape is in the deck, its paper insert lies open above the stereo
@@ -263,6 +290,9 @@ quarter of a Pentium 100 while a tape plays.
   **done; measured with a recording before and after**
 
 ## Known issues
+- DOSBox-X logs "EXEC: stack underflow" when the program exits after loading the
+  SBTALKER voice driver (seen since the first audit; without SBTALKER it does not
+  appear). DOSBox-X still closes normally; cause not found.
 - VGA 320×200: captions in the room are still too small to read (the menu is zoomed).
 - Reset starts a fresh copy of the program from inside the old one (memory use grows
   a little with each reset).

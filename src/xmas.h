@@ -203,7 +203,10 @@ int  room_over_window(int x, int y);
 void window_click(void);
 int  room_window_open(void);
 void room_activity(void);
-void room_unwrap_pc(void);            /* the PC comes out of its present (if it has not already) */
+void room_unwrap_pc(void);
+int  room_boxes_out(void);            /* the packing boxes are on the floor */
+void props_cat_box(int go);           /* 1: the cat moves into the box on its side; 0: back to her rug */
+int  props_cat_in_box(void);            /* the PC comes out of its present (if it has not already) */
 
 /* ---- the Dandy PC ---- */
 void pc_open(void);

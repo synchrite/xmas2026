@@ -313,7 +313,12 @@ static void draw_sash(const Rect *s, int hinge_left)
             int sy = dy * h / hv, y = top + dy;
             if (y < r_open.y || y >= r_open.y + r_open.h || x < r_open.x || x >= r_open.x + r_open.w) continue;
             if (!w_msk->pix[(y - r_open.y) * w_msk->w + (x - r_open.x)]) continue;
-            win_cache[(y - r_open.y) * r_open.w + (x - r_open.x)] = room->pix[(s->y + sy) * SCR_W + s->x + sx];
+            {   /* Only the sash's woodwork swings.  Its glass is clear: the outside view and the snow behind it
+                   stay where they are and are not squeezed along with the frame. */
+                int c = room->pix[(s->y + sy) * SCR_W + s->x + sx];
+                const unsigned char *pp = dat_palette + c * 3;
+                if (pp[0] > pp[2] + 18) win_cache[(y - r_open.y) * r_open.w + (x - r_open.x)] = (unsigned char)c;
+            }
         }
     }
 }
@@ -396,6 +401,8 @@ enum { CH_ART, CH_BARS, CH_PLASMA, CH_GAME, CH_OFF, CH_COUNT };
 static int channel = CH_ART, next_channel = -1, nes_on = 0;
 static int pc_out = 0;              /* the PC has been unwrapped */
 static float pc_pop = 0;            /* seconds left of its hop out of the box */
+static float pc_box_t = 0;          /* seconds until the cat goes to investigate the empty box */
+int room_boxes_out(void) { return pc_out; }
 static float static_t = 0;
 static unsigned char *tv_mask;
 static unsigned char tvpal[48];
@@ -839,6 +846,7 @@ void room_update(double t, double dt)
         if (static_t <= 0 && next_channel >= 0) { channel = next_channel; next_channel = -1; }
         dirty_addr(&r_screen);
     }
+    if (pc_box_t > 0 && (pc_box_t -= (float)dt) <= 0) props_cat_box(1);
     if (pc_pop > 0) {
         Rect g = dat_hot("h_gift1"), p = dat_hot("h_pc"), u = rect_union(&g, &p);
         pc_pop -= (float)dt; if (pc_pop < 0) pc_pop = 0;
@@ -892,12 +900,19 @@ void room_draw(const Rect *clip)
     PERF(3);
     if (rect_overlap(clip, &r_screen)) tv_draw(now_seconds(), clip);
     PERF(4);
+    if (pc_out) {                   /* the opened present and the PC's packing boxes; the cat may be in the one on its side */
+        const Asset *go = dat_find("gift1_open"), *bu = dat_find("box_up"), *bb = dat_find("box_sb");
+        gfx_clip(clip);
+        if (go) gfx_blit(go, go->x, go->y);
+        if (bu) gfx_blit(bu, bu->x, bu->y);
+        if (bb) gfx_blit(bb, bb->x, bb->y);
+    }
     props_draw(clip, 1);
     gfx_clip(clip);
-    if (pc_out) {                   /* the PC's present, opened, and the little PC on the floor in front of it */
-        const Asset *pi = dat_find("pc_icon"), *go = dat_find("gift1_open");
+    if (pc_out) {                   /* in front of the cat: the box's near flap, and the PC on the floor */
+        const Asset *pi = dat_find("pc_icon"), *bf = dat_find("box_sf");
         Rect g = dat_hot("h_gift1");
-        if (go) gfx_blit(go, go->x, go->y);
+        if (bf) gfx_blit(bf, bf->x, bf->y);
         if (pi) {
             float k = pc_pop > 0 ? pc_pop / 0.7f : 0;                 /* 1 -> 0: hops out of the box and lands */
             int ox = (int)((g.x + g.w / 2 - pi->w / 2 - pi->x) * k), oy = (int)((g.y - 20 - pi->y) * k - 40 * sinf(3.14159f * (1 - k)) * (k > 0));
@@ -923,9 +938,10 @@ void room_unwrap_pc(void)
 {
     Rect g = dat_hot("h_gift1"), p = dat_hot("h_pc"), u;
     if (pc_out) return;
-    pc_out = 1; pc_pop = 0.7f;
+    pc_out = 1; pc_pop = 0.7f; pc_box_t = 3.0f;
     u = rect_union(&g, &p); u.y -= 70; u.h += 70; u.x -= 6; u.w += 12;
     dirty_addr(&u);
+    dirty_all();                    /* the boxes arrive too */
 }
 
 static void nes_power(int on)
@@ -954,6 +970,16 @@ int room_click(int x, int y)
     int i;
     r = dat_hot("h_pc");
     if (pc_out && rect_hit(&r, x, y)) { pc_open(); return 1; }
+    if (pc_out) {                               /* the packing boxes */
+        r = dat_hot("h_boxcat");
+        if (rect_hit(&r, x, y)) {
+            if (props_cat_in_box()) { audio_sfx(SFX_PURR); room_toast(r, "Purrrr. If it fits, she sits."); }
+            else { props_cat_box(1); room_toast(r, "An empty box. The cat has noticed."); }
+            return 1;
+        }
+        r = dat_hot("h_boxup");
+        if (rect_hit(&r, x, y)) { audio_sfx(SFX_BUMP); room_toast(r, "Packing foam and a manual nobody will read."); return 1; }
+    }
     r = dat_hot("h_gift1");
     if (!pc_out && rect_hit(&r, x, y)) {        /* this present holds the Dandy PC */
         room_unwrap_pc();
@@ -1026,6 +1052,7 @@ int room_click(int x, int y)
 int room_hover(int x, int y)
 {
     { Rect q = dat_hot("h_pc"); if (pc_out && rect_hit(&q, x, y)) return 1; }
+    { Rect q = dat_hot("h_boxcat"), q2 = dat_hot("h_boxup"); if (pc_out && (rect_hit(&q, x, y) || rect_hit(&q2, x, y))) return 1; }
     static const char *hs[] = {"h_orn_red", "h_orn_appl", "h_orn_slvr", "h_orn_plad", "h_orn_lamp", "h_orn_fu",
         "h_star1", "h_santa", "h_snowman", "h_cat", "h_deck", "h_rack", "h_nes", "h_pad", "h_tv", "h_fire", "h_window",
         "h_stock_l", "h_stock_r", "h_frame", "h_bow_l", "h_bow_r", "h_card0", "h_card1", "h_card2", "h_card3",

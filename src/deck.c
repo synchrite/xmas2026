@@ -76,6 +76,8 @@ void deck_init(void)
 }
 
 static double wind_to = -1;               /* a click on the liner card: wind the tape to this position, then play */
+static float flip_t = -1;                 /* seconds into the automatic turn-over at the end of a side, or -1 */
+static int flip_done = 0;
 static Rect overlay_rect(void) { Rect l = liner_rect(), u = rect_union(&r_panel, &r_caption); return rect_union(&u, &l); }
 /* the track at the tape head (0-4) */
 static int head_track(void)
@@ -123,7 +125,7 @@ static void set_transport(int t)
 
 void deck_insert(int t)
 {
-    tape = t; side = 0; wind_to = -1;
+    tape = t; side = 0; wind_to = -1; flip_t = -1;
     music_load_side(t, 0);
     tpos = 0;
     transport = T_STOP; paused = 0;
@@ -150,6 +152,7 @@ static void press_key(int k)
 {
     int ready = power && tape >= 0 && !door_open;
     wind_to = -1;
+    if (flip_t >= 0) { flip_t = -1; if (!flip_done) { side = !side; tpos = 0; music_load_side(tape, side); } ready = 0; }   /* a key during the turn-over: it finishes at once */
     audio_sfx(SFX_KEY);
     switch (k) {
     case K_EJECT:
@@ -295,7 +298,11 @@ void deck_update(double t, double dt)
         double prev = tpos;
         tpos += speed * dt;
         if (tpos <= 0) { tpos = 0; wind_to = -1; set_transport(T_STOP); }
-        if (tpos >= TAPE_LEN) { tpos = TAPE_LEN; wind_to = -1; set_transport(T_STOP); }
+        if (tpos >= TAPE_LEN) {
+            int played_out = transport == T_PLAY;
+            tpos = TAPE_LEN; wind_to = -1; set_transport(T_STOP);
+            if (played_out && flip_t < 0) { flip_t = 0; flip_done = 0; audio_sfx(SFX_CLUNK); }      /* played to the end: turn it over */
+        }
         if (wind_to >= 0 && ((transport == T_FFWD && tpos >= wind_to) || (transport == T_REW && tpos <= wind_to))) {
             tpos = wind_to; wind_to = -1; set_transport(T_PLAY);        /* arrived at the chosen track */
         }
@@ -307,7 +314,24 @@ void deck_update(double t, double dt)
     }
     if (transport == T_PLAY && !paused && speed > 0 && fabs(music_pos() - tpos) > 0.6)
         music_seek(tpos);
-    if (transport == T_PLAY && music_ended()) { tpos = TAPE_LEN; set_transport(T_STOP); audio_sfx(SFX_CLUNK); }
+    /* The end of a side: the deck turns the tape over by itself and plays the other side.
+       0.0 stop, 0.4 door opens, 0.5-1.5 the cassette lifts, turns over and drops back, 1.7 door shuts, 2.1 play. */
+    if (transport == T_PLAY && music_ended() && flip_t < 0) { tpos = TAPE_LEN; set_transport(T_STOP); audio_sfx(SFX_CLUNK); flip_t = 0; flip_done = 0; }
+    if (flip_t >= 0) {
+        float was = flip_t;
+        flip_t += (float)dt;
+        if (!power || tape < 0) flip_t = -1;
+        else {
+            if (was < 0.4f && flip_t >= 0.4f) { door_open = 1; auto_close = 0; audio_sfx(SFX_CLUNK); }
+            if (!flip_done && flip_t >= 1.0f) { flip_done = 1; side = !side; tpos = 0; music_load_side(tape, side); audio_sfx(SFX_WHOOSH); }
+            if (was < 1.7f && flip_t >= 1.7f) { door_open = 0; audio_sfx(SFX_CLUNK); }
+            if (flip_t >= 2.1f) {
+                flip_t = -1; set_transport(T_PLAY);
+                if (!is_open) { Rect q = dat_hot("h_deck"); room_toast(q, side ? "The tape turns over: side B." : "The tape turns over: side A."); }
+            }
+        }
+        if (is_open) dirty_all_parts();
+    }
     {   /* refresh caption when the song changes */
         static int last_track = -1;
         int ht = tape >= 0 ? head_track() + side * 5 : -1;
@@ -369,7 +393,21 @@ void deck_draw(const Rect *clip)
         gfx_blit_opaque(a_open, a_open->x, a_open->y);
         if (tape >= 0) {
             const Asset *l = a_label[tape];
-            gfx_blit_opaque(l, r_open.x + (r_open.w - l->w) / 2, r_open.y + r_open.h / 6);
+            int lx = r_open.x + (r_open.w - l->w) / 2, ly = r_open.y + r_open.h / 6;
+            if (flip_t >= 0.5f && flip_t < 1.5f) {
+                /* turning over: the cassette lifts and is squeezed flat, then opens out again showing the other side */
+                float p = flip_t - 0.5f, k = fabsf(cosf(p * 3.14159f));
+                int hh = (int)(l->h * k + 0.5f), lift = (int)(14 * sinf(p * 3.14159f)), y, x0 = lx, x1 = lx + l->w, top = ly + (l->h - hh) / 2 - lift;
+                if (x0 < clip->x) x0 = clip->x;
+                if (x1 > clip->x + clip->w) x1 = clip->x + clip->w;
+                for (y = 0; y < hh; y++) {
+                    int sy = p < 0.5f ? y * l->h / hh : l->h - 1 - y * l->h / hh, dy = top + y;
+                    if (dy < clip->y || dy >= clip->y + clip->h || x1 <= x0) continue;
+                    memcpy(back + dy * SCR_W + x0, l->pix + sy * l->w + (x0 - lx), x1 - x0);
+                }
+                if (hh > 0) { gfx_fill(lx, top - 1, l->w, 1, PAL_BLACK); gfx_fill(lx, top + hh, l->w, 1, PAL_BLACK); }
+            } else gfx_blit_opaque(l, lx, ly);
+            if (flip_t >= 0) gfx_text8(lx + l->w - 14, ly + 2, side ? "B" : "A", PAL_BLACK);
         }
     } else if (rect_overlap(clip, &r_window)) {
         /* closed door: the cassette is seen only through the door window */

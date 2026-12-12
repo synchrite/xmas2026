@@ -26,6 +26,8 @@ cat tools/CWSDSTNS.EXE build/xmas > dist/XMAS.EXE   # CWSDSTUB with paging disab
 if [ -x tools/upx/upx.exe ]; then tools/upx/upx.exe -q --best dist/XMAS.EXE > /dev/null; fi
 cp assets/build/XMAS.DAT dist/XMAS.DAT
 [ -f assets/build/PC.DAT ] && cp assets/build/PC.DAT dist/PC.DAT
+# private photos (assets/private, not in the repository): only ever copied to dist/, never into docs/
+rm -f dist/PHOTOS.DAT; [ -f assets/build/PHOTOS.DAT ] && cp assets/build/PHOTOS.DAT dist/PHOTOS.DAT
 rm -f dist/WINDOW.DAT            # the window close-up is gone; nothing loads this file any more
 rm -f dist/XMASTALK.TXT     # the talk script now rides inside XMAS.DAT (a file of that name next to XMAS.EXE still overrides it)
 cp tools/xmascap/XMASCAP.DRV dist/XMASCAP.DRV

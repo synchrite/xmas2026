@@ -509,6 +509,37 @@ def pc_samples(rng):
         if len(a): out.append(a[rng.integers(0, len(a), n)])
     return out
 
+def build_photos_dat(pal_img, palette):
+    """PHOTOS.DAT: the owner's own photos for the cat to bring back (assets/private/photo_a.png, photo_b.png).
+    That folder is not in the repository and this file is never packed into the published floppy image or
+    web bundle: it goes only into dist/ and the gift floppy.  Without it the cat brings stock photos."""
+    d = os.path.join(ROOT, 'assets', 'private')
+    out = os.path.join(OUT, 'PHOTOS.DAT')
+    if os.path.exists(out): os.remove(out)
+    assets = []
+    for nm, fn in (('w_photoa', 'photo_a.png'), ('w_photob', 'photo_b.png')):
+        fp = os.path.join(d, fn)
+        if not os.path.exists(fp): continue
+        im = Image.open(fp).convert('RGBA')
+        if np.asarray(im.split()[-1]).min() == 255:        # no transparency: the photo sits on black, key that out from the edges
+            rgb_ = np.asarray(im.convert('RGB')).astype(int)
+            dark = rgb_.sum(2) < 60
+            lab_, _n = __import__('scipy.ndimage', fromlist=['label']).label(dark)
+            edge = set(lab_[0, :]) | set(lab_[-1, :]) | set(lab_[:, 0]) | set(lab_[:, -1])
+            edge.discard(0)
+            al_ = np.where(np.isin(lab_, list(edge)), 0, 255).astype(np.uint8)
+            im.putalpha(Image.fromarray(al_))
+        bb = im.split()[-1].point(lambda v: 255 if v > 127 else 0).getbbox() or (0, 0) + im.size
+        im = im.crop(bb)
+        im = im.resize((44, int(im.size[1] * 44 / im.size[0])), Image.LANCZOS)
+        al = np.asarray(im.split()[-1])
+        a_ = Asset(nm, quantize(im.convert('RGB'), pal_img, al, dither=False), 0, 0)
+        a_.px, a_.py = im.size[0] // 2, im.size[1] // 2
+        assets.append(a_)
+    if assets:
+        write_dat(assets, [], palette, np.zeros((256, 4), np.uint8), out)
+        print('private photos: PHOTOS.DAT (%d images) - not for the published build' % len(assets))
+
 def build_pc_dat(pal_img, palette):
     """PC.DAT: the painted Dandy PC (Codex art in assets/source/pc).  Optional at run time:
     without it the program draws the PC with plain shapes."""
@@ -1155,10 +1186,16 @@ def main():
             u = (xs_ - cx_) * ca_ + (ys_ - cy_) * sa_; v = -(xs_ - cx_) * sa_ + (ys_ - cy_) * ca_
             w_, h_ = int(u.max() - u.min()) + 1, int(v.max() - v.min()) + 1
             ph = photo.resize((max(2, w_), max(2, h_)), Image.LANCZOS).rotate(-math.degrees(ang), expand=True, resample=Image.BICUBIC)
-            canvas = Image.new('RGBA', (a_.img.shape[1], a_.img.shape[0]), (0, 0, 0, 0))
-            canvas.paste(ph, (int(cx_ - ph.size[0] / 2), int(cy_ - ph.size[1] / 2)), ph)
+            # the turned photo can be larger than the old card's sprite: grow the sprite so no corner is cut off,
+            # and shift its position and pivot so it hangs in the same place
+            left, top = int(cx_ - ph.size[0] / 2), int(cy_ - ph.size[1] / 2)
+            ox_, oy_ = min(0, left), min(0, top)
+            cw2 = max(a_.img.shape[1], left + ph.size[0]) - ox_; ch2 = max(a_.img.shape[0], top + ph.size[1]) - oy_
+            canvas = Image.new('RGBA', (cw2, ch2), (0, 0, 0, 0))
+            canvas.paste(ph, (left - ox_, top - oy_), ph)
             al = np.asarray(canvas.split()[-1]).copy()
             a_.img = quantize(canvas.convert('RGB'), pal_img, al)
+            a_.x += ox_; a_.y += oy_; a_.px -= ox_; a_.py -= oy_
             hot.append(('repl_' + k, (0, 0, 1, 1)))
             print('photo on', k)
         for fn, k in (('photo_santa.png', 'card2'), ('photo_mrsclaus.png', 'card1'), ('photo_elf.png', 'card4')):
@@ -1193,14 +1230,50 @@ def main():
     # a little Dandy PC that comes out of a present and then sits on the floor: the way into the big PC view
     pcd = os.path.join(SRC, 'pc', 'pc_desk.png')
     if os.path.exists(pcd):
-        mini = Image.open(pcd).convert('RGBA').crop((112, 4, 690, 468)).resize((58, 47), Image.LANCZOS)
-        can = Image.new('RGBA', (66, 54), (0, 0, 0, 0))
+        mini = Image.open(pcd).convert('RGBA').crop((112, 4, 690, 468)).resize((100, 80), Image.LANCZOS)
+        can = Image.new('RGBA', (108, 90), (0, 0, 0, 0))
         dsh = ImageDraw.Draw(can)
-        dsh.ellipse([0, 41, 65, 53], fill=(58, 30, 26, 255))           # its shadow on the carpet
+        dsh.ellipse([0, 70, 107, 89], fill=(58, 30, 26, 255))          # its shadow on the carpet
         can.paste(mini, (4, 0), mini)
         al_m = np.asarray(can.split()[-1])
-        assets.append(Asset('pc_icon', quantize(can.convert('RGB'), pal_img, al_m, dither=False), 676, 520))
-        hot.append(('h_pc', (676, 520, 66, 54)))
+        assets.append(Asset('pc_icon', quantize(can.convert('RGB'), pal_img, al_m, dither=False), 496, 506))
+        hot.append(('h_pc', (496, 506, 108, 90)))
+    # The PC's packing boxes, left on the floor once it is unwrapped: one upright, one on its side that the cat
+    # moves into.  Painted versions in assets/source/room (box_upright.png, box_side_back.png, box_side_front.png,
+    # the last two on the same canvas) replace these drawn ones when present.
+    def box_art(fn, size, draw):
+        fp_ = os.path.join(SRC, 'room', fn)
+        if os.path.exists(fp_):
+            print('room art:', fn)
+            return load_rgba(fp_).resize(size, Image.LANCZOS)
+        im_ = Image.new('RGBA', size, (0, 0, 0, 0)); draw(ImageDraw.Draw(im_)); return im_
+    CB, CBD, CBL, CIN = (178, 132, 84, 255), (124, 88, 52, 255), (208, 166, 112, 255), (44, 30, 24, 255)
+    def d_up(d):
+        d.polygon([(8, 30), (98, 30), (98, 97), (8, 97)], fill=CB); d.rectangle([8, 30, 98, 33], fill=CBD)
+        d.polygon([(8, 30), (0, 8), (30, 14), (40, 30)], fill=CBL); d.polygon([(98, 30), (106, 6), (76, 12), (66, 30)], fill=CBL)
+        d.polygon([(22, 30), (30, 2), (76, 2), (84, 30)], fill=CBD); d.rectangle([26, 18, 80, 30], fill=CIN)
+        d.rectangle([50, 34, 56, 97], fill=CBL); d.rectangle([8, 94, 98, 97], fill=CBD); d.line([(98, 30), (98, 97)], fill=CBD)
+        d.text((18, 50), 'DANDY', fill=CBD); d.text((62, 50), 'PC', fill=CBD)
+        d.line([(24, 84), (24, 70)], fill=CBD, width=2); d.polygon([(19, 72), (24, 64), (29, 72)], fill=CBD)
+        d.line([(36, 84), (36, 70)], fill=CBD, width=2); d.polygon([(31, 72), (36, 64), (41, 72)], fill=CBD)
+    def d_sb(d):                       # on its side, open end toward us: we look into it
+        d.polygon([(6, 4), (182, 4), (176, 16), (12, 16)], fill=CBL)               # top face, seen from above
+        d.rectangle([4, 10, 184, 100], fill=CB)
+        d.rectangle([14, 18, 174, 96], fill=CIN)
+        for k_ in range(10): d.rectangle([14 + k_ * 2, 18 + k_, 174 - k_ * 2, 20 + k_], fill=(44 + k_ * 3, 30 + k_ * 2, 24 + k_ * 2, 255))
+        d.rectangle([4, 10, 184, 13], fill=CBD); d.line([(4, 10), (4, 100)], fill=CBD); d.line([(184, 10), (184, 100)], fill=CBD)
+        d.polygon([(4, 16), (0, 30), (0, 92), (4, 100)], fill=CBD); d.polygon([(184, 16), (187, 30), (187, 92), (184, 100)], fill=CBD)   # side flaps, edge on
+    def d_sf(d):                       # the bottom flap, lying toward us on the carpet
+        d.polygon([(8, 96), (180, 96), (187, 107), (0, 107)], fill=CBL); d.line([(8, 96), (180, 96)], fill=CBD, width=2)
+        d.text((70, 97), 'FRAGILE', fill=CBD)
+    for nm_, fn_, sz_, dr_, pos_ in (('box_up', 'box_upright.png', (108, 98), d_up, (6, 498)),
+                                     ('box_sb', 'box_side_back.png', (188, 108), d_sb, (610, 490)),
+                                     ('box_sf', 'box_side_front.png', (188, 108), d_sf, (610, 490))):
+        im_ = box_art(fn_, sz_, dr_)
+        bb_ = im_.split()[-1].point(lambda v: 255 if v > 127 else 0).getbbox()
+        add_rgba(nm_, im_.crop(bb_), pos_[0] + bb_[0], pos_[1] + bb_[1])
+    hot.append(('h_boxcat', (624, 508, 160, 80)))                     # the inside of the box on its side
+    hot.append(('h_boxup', (6, 498, 108, 98)))
     fp = os.path.join(SRC, 'room', 'gift1_open.png')                  # the present the PC comes out of, opened
     if os.path.exists(fp):
         gx, gy, gw, gh = sbox(ROOM_HOT['gift1'])
@@ -1217,6 +1290,7 @@ def main():
     assets.append(Asset('tv_quad', np.frombuffer(blob_, np.uint8).reshape(1, -1).copy(), 0, 0))
     validate(assets, hot)
     build_pc_dat(pal_full, palette)
+    build_photos_dat(pal_full, palette)
     # the song book rides along as a one-row "image" (LZMA shrinks the text well)
     import build_songs
     blob = build_songs.build()[0]
