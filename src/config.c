@@ -53,7 +53,17 @@ int cfg_load(void)
     if (!f) return 0;
     while (fgets(line, sizeof line, f)) {
         char key[32]; char val[48];
-        if (sscanf(line, " %31[^=]=%47s", key, val) != 2) continue;
+        {   /* key=value, without dragging in scanf */
+            char *eq = strchr(line, '='), *k0 = line, *v0, *e0;
+            if (!eq) continue;
+            while (*k0 == ' ' || *k0 == '\t') k0++;
+            *eq = 0; v0 = eq + 1;
+            e0 = v0; while (*e0 && *e0 != ' ' && *e0 != '\r' && *e0 != '\n' && *e0 != '\t') e0++;
+            *e0 = 0;
+            if (!*k0 || !*v0) continue;
+            strncpy(key, k0, sizeof key - 1); key[sizeof key - 1] = 0;
+            strncpy(val, v0, sizeof val - 1); val[sizeof val - 1] = 0;
+        }
         if (!strcmp(key, "graphics")) {
             int m;
             cfg.gfx = MODE_SVGA;

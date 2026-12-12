@@ -4,7 +4,6 @@
 #include <string.h>
 #include <stdarg.h>
 #include "xmas.h"
-#include "inflate.h"
 #include "lzma.h"
 
 unsigned char dat_palette[768];
@@ -14,7 +13,8 @@ static Asset *assets;
 static int dat_ver = 1;
 static int unpack(const unsigned char *in, unsigned comp, unsigned char *out, unsigned raw, int ver)
 {
-    return ver == 2 ? lzma_decode(in, comp, out, raw, 3, 0, 0) : inflate_raw(in, comp, out, raw);
+    (void)ver;
+    return lzma_decode(in, comp, out, raw, 3, 0, 0);
 }
 static int nassets;
 

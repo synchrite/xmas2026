@@ -681,7 +681,7 @@ static void glow_apply(const Rect *clip, const Rect *g, int level, const unsigne
 static void glow_update(double t, double dt)
 {
     int f = fire_glow, s = star_glow;
-    if (deck_is_open() || rack_is_open() || games_is_open() || menu_is_open()) return;   /* hold still under the close-ups */
+    if (deck_is_open() || rack_is_open() || games_is_open() || menu_is_open() || pc_is_open()) return;   /* hold still under the close-ups */
     glow_acc += (float)dt;
     if (glow_acc < 0.16f) return;
     glow_acc = 0;
@@ -703,7 +703,7 @@ void room_activity(void) { idle_next = now_seconds() + 40; surf_to = -1; }
 static void tv_idle(double t, double dt)
 {
     if (surf_to < 0) {
-        if (t < idle_next || games_is_open()) return;
+        if (t < idle_next || games_is_open() || pc_is_open()) return;
         surf_to = channel == CH_GAME ? CH_ART : CH_GAME;
         idle_next = t + (surf_to == CH_GAME ? 50 : 45);
         surf_wait = 0;
@@ -934,7 +934,7 @@ void room_palette(unsigned char *pal, double t)
         /* lighting moves the whole scene palette evenly: a gentle warm firelight
          * pulse plus a faint TV / tree tint. Per-colour lighting made scattered
          * dithered dots flicker on every image, so it is not used. */
-        int steady = deck_is_open() || rack_is_open() || games_is_open() || menu_is_open();
+        int steady = deck_is_open() || rack_is_open() || games_is_open() || menu_is_open() || pc_is_open();
         float m = steady ? 1.05f : 1.05f + 0.09f * (fl - 0.6f);     /* matches the old lighting's average brightness */
         float warm = steady ? 0 : 0.03f * (fl - 0.5f);
         float tr = steady ? 0 : (tv_level * tv_col[0] + tree_col[0]) * 0.012f;

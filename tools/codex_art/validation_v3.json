@@ -2,8 +2,8 @@
   "wall": {
     "outside_box_changed_pixels": 0,
     "reference_16px_std": 6.235140590920358,
-    "painted_16px_std": 5.5966563180227,
-    "grain_added_std": 3.3133038790118308
+    "painted_16px_std": 6.21896706780775,
+    "grain_added_std": 4.30729504271538
   },
   "animations": {
     "cat_walk": {
@@ -15,25 +15,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            229,
+            251,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            105.066,
-            75.266,
-            53.013
+            104.256,
+            55.265,
+            33.186
           ],
-          "magenta_pixels": 497,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "mean_fur_rgb": [
+            104.256,
+            55.265,
+            33.186
+          ],
+          "fur_mean_relative_error_to_reference": 0.0012560626973630838,
+          "measured_back_above_floor_px": 104.0
         },
         {
           "file": "cat_walk_1.png",
@@ -42,25 +59,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            229,
+            251,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            104.946,
-            75.248,
-            52.976
+            104.338,
+            55.106,
+            33.198
           ],
-          "magenta_pixels": 491,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "mean_fur_rgb": [
+            104.338,
+            55.106,
+            33.198
+          ],
+          "fur_mean_relative_error_to_reference": 0.0024566604382564076,
+          "measured_back_above_floor_px": 104.0
         },
         {
           "file": "cat_walk_2.png",
@@ -69,25 +103,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            229,
+            251,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            104.874,
-            75.197,
-            53.011
+            104.234,
+            55.218,
+            33.195
           ],
-          "magenta_pixels": 437,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "mean_fur_rgb": [
+            104.234,
+            55.218,
+            33.195
+          ],
+          "fur_mean_relative_error_to_reference": 0.0014609408673817701,
+          "measured_back_above_floor_px": 104.0
         },
         {
           "file": "cat_walk_3.png",
@@ -96,25 +147,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            229,
+            251,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            104.867,
-            75.16,
-            53.006
+            104.218,
+            55.219,
+            33.186
           ],
-          "magenta_pixels": 502,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "mean_fur_rgb": [
+            104.218,
+            55.219,
+            33.186
+          ],
+          "fur_mean_relative_error_to_reference": 0.0016178112680884163,
+          "measured_back_above_floor_px": 104.0
         },
         {
           "file": "cat_walk_4.png",
@@ -123,25 +191,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            228,
+            250,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            104.919,
-            75.191,
-            52.978
+            104.278,
+            55.216,
+            33.199
           ],
-          "magenta_pixels": 487,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "mean_fur_rgb": [
+            104.278,
+            55.216,
+            33.199
+          ],
+          "fur_mean_relative_error_to_reference": 0.001036023362669152,
+          "measured_back_above_floor_px": 104.0
         },
         {
           "file": "cat_walk_5.png",
@@ -150,25 +235,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            229,
+            251,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            104.936,
-            75.148,
-            52.986
+            104.295,
+            55.2,
+            33.2
           ],
-          "magenta_pixels": 485,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "mean_fur_rgb": [
+            104.295,
+            55.2,
+            33.2
+          ],
+          "fur_mean_relative_error_to_reference": 0.0008741886637942987,
+          "measured_back_above_floor_px": 104.0
         },
         {
           "file": "cat_walk_6.png",
@@ -177,25 +279,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            229,
+            251,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            104.874,
-            74.938,
-            53.001
+            104.226,
+            55.225,
+            33.18
           ],
-          "magenta_pixels": 505,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "mean_fur_rgb": [
+            104.226,
+            55.225,
+            33.18
+          ],
+          "fur_mean_relative_error_to_reference": 0.0015429534873596415,
+          "measured_back_above_floor_px": 104.0
         },
         {
           "file": "cat_walk_7.png",
@@ -204,29 +323,46 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            229,
+            251,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            104.945,
-            74.946,
-            53.002
+            104.317,
+            55.208,
+            33.191
           ],
-          "magenta_pixels": 508,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "mean_fur_rgb": [
+            104.317,
+            55.208,
+            33.191
+          ],
+          "fur_mean_relative_error_to_reference": 0.0006710904435703229,
+          "measured_back_above_floor_px": 104.0
         }
       ],
       "height_spread_px": 0,
-      "mean_rgb_max_relative_spread": 0.004365373801768148
+      "mean_rgb_max_relative_spread": 0.0028800630353418856
     },
     "cat_carry": {
       "frames": [
@@ -237,25 +373,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            245,
+            254,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            108.242,
-            78.785,
-            56.055
+            107.155,
+            59.023,
+            36.659
           ],
-          "magenta_pixels": 488,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "changed_pixels_outside_card": 0,
+          "mean_fur_rgb": [
+            104.256,
+            55.265,
+            33.186
+          ],
+          "fur_mean_relative_error_to_reference": 0.0012560626973630838
         },
         {
           "file": "cat_carry_1.png",
@@ -264,25 +417,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            245,
+            254,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            108.09,
-            78.745,
-            55.999
+            107.214,
+            58.871,
+            36.673
           ],
-          "magenta_pixels": 481,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "changed_pixels_outside_card": 0,
+          "mean_fur_rgb": [
+            104.338,
+            55.106,
+            33.198
+          ],
+          "fur_mean_relative_error_to_reference": 0.0024566604382564076
         },
         {
           "file": "cat_carry_2.png",
@@ -291,25 +461,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            245,
+            254,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            107.995,
-            78.656,
-            55.983
+            107.107,
+            58.954,
+            36.651
           ],
-          "magenta_pixels": 426,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "changed_pixels_outside_card": 0,
+          "mean_fur_rgb": [
+            104.234,
+            55.218,
+            33.195
+          ],
+          "fur_mean_relative_error_to_reference": 0.0014609408673817701
         },
         {
           "file": "cat_carry_3.png",
@@ -318,25 +505,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            245,
+            254,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            107.931,
-            78.555,
-            55.931
+            107.014,
+            58.889,
+            36.579
           ],
-          "magenta_pixels": 492,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "changed_pixels_outside_card": 0,
+          "mean_fur_rgb": [
+            104.218,
+            55.219,
+            33.186
+          ],
+          "fur_mean_relative_error_to_reference": 0.0016178112680884163
         },
         {
           "file": "cat_carry_4.png",
@@ -345,25 +549,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            245,
+            254,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            108.032,
-            78.642,
-            55.952
+            107.102,
+            58.896,
+            36.595
           ],
-          "magenta_pixels": 479,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "changed_pixels_outside_card": 0,
+          "mean_fur_rgb": [
+            104.278,
+            55.216,
+            33.199
+          ],
+          "fur_mean_relative_error_to_reference": 0.001036023362669152
         },
         {
           "file": "cat_carry_5.png",
@@ -372,25 +593,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            245,
+            254,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            108.148,
-            78.72,
-            56.048
+            107.228,
+            59.038,
+            36.744
           ],
-          "magenta_pixels": 475,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "changed_pixels_outside_card": 0,
+          "mean_fur_rgb": [
+            104.295,
+            55.2,
+            33.2
+          ],
+          "fur_mean_relative_error_to_reference": 0.0008741886637942987
         },
         {
           "file": "cat_carry_6.png",
@@ -399,25 +637,42 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            245,
+            254,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            107.977,
-            78.389,
-            55.953
+            107.082,
+            58.955,
+            36.616
           ],
-          "magenta_pixels": 494,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "changed_pixels_outside_card": 0,
+          "mean_fur_rgb": [
+            104.226,
+            55.225,
+            33.18
+          ],
+          "fur_mean_relative_error_to_reference": 0.0015429534873596415
         },
         {
           "file": "cat_carry_7.png",
@@ -426,29 +681,46 @@
             168
           ],
           "bbox": [
-            0,
+            1,
             43,
-            245,
+            254,
             161
           ],
           "bbox_height": 118,
           "floor_y": 160,
           "mean_rgb": [
-            108.029,
-            78.379,
-            55.938
+            107.125,
+            58.881,
+            36.596
           ],
-          "magenta_pixels": 498,
-          "nose_x": 228,
-          "tail_root_x": 28,
+          "magenta_pixels": 0,
+          "nose_x": 250,
+          "tail_root_x": 50,
           "back_y": 54,
           "body_center_x": 128.0,
+          "torso_span_x": [
+            50,
+            206
+          ],
           "nose_to_tail_base_px": 200.0,
-          "back_above_floor_px": 106.0
+          "back_above_floor_px": 106.0,
+          "source_landmarks": {
+            "tail_root_x": 127,
+            "nose_x": 414,
+            "back_y": 154
+          },
+          "landmark_method": "Anatomical landmarks annotated on generated sheet; transformed with measured crop and scale.",
+          "changed_pixels_outside_card": 0,
+          "mean_fur_rgb": [
+            104.317,
+            55.208,
+            33.191
+          ],
+          "fur_mean_relative_error_to_reference": 0.0006710904435703229
         }
       ],
       "height_spread_px": 0,
-      "mean_rgb_max_relative_spread": 0.005164811225195523
+      "mean_rgb_max_relative_spread": 0.004503382654471119
     },
     "cat_walkfront": {
       "frames": [
@@ -461,25 +733,33 @@
           "bbox": [
             79,
             44,
-            173,
+            174,
             161
           ],
           "bbox_height": 117,
           "floor_y": 160,
           "mean_rgb": [
-            105.0,
-            75.951,
-            52.999
+            104.385,
+            55.228,
+            33.184
           ],
-          "magenta_pixels": 111,
+          "magenta_pixels": 0,
           "ear_tip_y": 44,
           "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
+          "body_width_px": 91.0,
           "body_center_x": 128.0,
           "source_body_span": [
             9,
             210
-          ]
+          ],
+          "mean_fur_rgb": [
+            104.385,
+            55.228,
+            33.184
+          ],
+          "fur_mean_relative_error_to_reference": 0.00025566443869801754,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
         },
         {
           "file": "cat_walkfront_1.png",
@@ -490,25 +770,33 @@
           "bbox": [
             78,
             44,
-            173,
+            174,
             161
           ],
           "bbox_height": 117,
           "floor_y": 160,
           "mean_rgb": [
-            105.002,
-            75.94,
-            52.981
+            104.384,
+            55.219,
+            33.191
           ],
-          "magenta_pixels": 111,
+          "magenta_pixels": 0,
           "ear_tip_y": 44,
           "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
+          "body_width_px": 91.0,
           "body_center_x": 128.0,
           "source_body_span": [
             11,
             211
-          ]
+          ],
+          "mean_fur_rgb": [
+            104.384,
+            55.219,
+            33.191
+          ],
+          "fur_mean_relative_error_to_reference": 0.00042131048434633446,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
         },
         {
           "file": "cat_walkfront_2.png",
@@ -525,19 +813,27 @@
           "bbox_height": 117,
           "floor_y": 160,
           "mean_rgb": [
-            105.009,
-            75.952,
-            52.998
+            104.382,
+            55.248,
+            33.194
           ],
-          "magenta_pixels": 122,
+          "magenta_pixels": 0,
           "ear_tip_y": 44,
           "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
+          "body_width_px": 91.0,
           "body_center_x": 128.0,
           "source_body_span": [
             10,
             207
-          ]
+          ],
+          "mean_fur_rgb": [
+            104.382,
+            55.248,
+            33.194
+          ],
+          "fur_mean_relative_error_to_reference": 0.00010162737513951752,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
         },
         {
           "file": "cat_walkfront_3.png",
@@ -548,25 +844,33 @@
           "bbox": [
             80,
             44,
-            173,
+            174,
             161
           ],
           "bbox_height": 117,
           "floor_y": 160,
           "mean_rgb": [
-            104.994,
-            75.926,
-            52.986
+            104.392,
+            55.244,
+            33.183
           ],
-          "magenta_pixels": 142,
+          "magenta_pixels": 0,
           "ear_tip_y": 44,
           "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
+          "body_width_px": 91.0,
           "body_center_x": 128.0,
           "source_body_span": [
             7,
             206
-          ]
+          ],
+          "mean_fur_rgb": [
+            104.392,
+            55.244,
+            33.183
+          ],
+          "fur_mean_relative_error_to_reference": 0.00027416987916266557,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
         },
         {
           "file": "cat_walkfront_4.png",
@@ -577,25 +881,33 @@
           "bbox": [
             81,
             44,
-            173,
+            174,
             161
           ],
           "bbox_height": 117,
           "floor_y": 160,
           "mean_rgb": [
-            104.997,
-            75.972,
-            53.078
+            104.388,
+            55.242,
+            33.233
           ],
-          "magenta_pixels": 154,
+          "magenta_pixels": 0,
           "ear_tip_y": 44,
           "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
+          "body_width_px": 91.0,
           "body_center_x": 128.0,
           "source_body_span": [
             5,
             205
-          ]
+          ],
+          "mean_fur_rgb": [
+            104.388,
+            55.242,
+            33.233
+          ],
+          "fur_mean_relative_error_to_reference": 0.0012144819805714347,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
         },
         {
           "file": "cat_walkfront_5.png",
@@ -604,181 +916,44 @@
             168
           ],
           "bbox": [
-            81,
+            82,
             44,
-            173,
+            174,
             161
           ],
           "bbox_height": 117,
           "floor_y": 160,
           "mean_rgb": [
-            105.003,
-            75.957,
-            53.013
+            104.388,
+            55.253,
+            33.199
           ],
-          "magenta_pixels": 108,
+          "magenta_pixels": 0,
           "ear_tip_y": 44,
           "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
+          "body_width_px": 91.0,
           "body_center_x": 128.0,
           "source_body_span": [
             4,
             204
-          ]
+          ],
+          "mean_fur_rgb": [
+            104.388,
+            55.253,
+            33.199
+          ],
+          "fur_mean_relative_error_to_reference": 0.0002069105499774625,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
         }
       ],
       "height_spread_px": 0,
-      "mean_rgb_max_relative_spread": 0.0018298721919165171
+      "mean_rgb_max_relative_spread": 0.001506145071893239
     },
     "cat_walkback": {
       "frames": [
         {
           "file": "cat_walkback_0.png",
-          "canvas": [
-            256,
-            168
-          ],
-          "bbox": [
-            41,
-            44,
-            173,
-            161
-          ],
-          "bbox_height": 117,
-          "floor_y": 160,
-          "mean_rgb": [
-            105.0,
-            75.514,
-            52.865
-          ],
-          "magenta_pixels": 214,
-          "ear_tip_y": 44,
-          "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
-          "body_center_x": 128.0,
-          "source_body_span": [
-            94,
-            295
-          ]
-        },
-        {
-          "file": "cat_walkback_1.png",
-          "canvas": [
-            256,
-            168
-          ],
-          "bbox": [
-            53,
-            44,
-            173,
-            161
-          ],
-          "bbox_height": 117,
-          "floor_y": 160,
-          "mean_rgb": [
-            104.994,
-            75.529,
-            52.854
-          ],
-          "magenta_pixels": 221,
-          "ear_tip_y": 44,
-          "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
-          "body_center_x": 128.0,
-          "source_body_span": [
-            67,
-            267
-          ]
-        },
-        {
-          "file": "cat_walkback_2.png",
-          "canvas": [
-            256,
-            168
-          ],
-          "bbox": [
-            64,
-            44,
-            173,
-            161
-          ],
-          "bbox_height": 117,
-          "floor_y": 160,
-          "mean_rgb": [
-            105.002,
-            75.583,
-            52.887
-          ],
-          "magenta_pixels": 188,
-          "ear_tip_y": 44,
-          "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
-          "body_center_x": 128.0,
-          "source_body_span": [
-            43,
-            243
-          ]
-        },
-        {
-          "file": "cat_walkback_3.png",
-          "canvas": [
-            256,
-            168
-          ],
-          "bbox": [
-            61,
-            44,
-            173,
-            161
-          ],
-          "bbox_height": 117,
-          "floor_y": 160,
-          "mean_rgb": [
-            104.999,
-            75.315,
-            52.845
-          ],
-          "magenta_pixels": 233,
-          "ear_tip_y": 44,
-          "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
-          "body_center_x": 128.0,
-          "source_body_span": [
-            50,
-            251
-          ]
-        },
-        {
-          "file": "cat_walkback_4.png",
-          "canvas": [
-            256,
-            168
-          ],
-          "bbox": [
-            49,
-            44,
-            173,
-            161
-          ],
-          "bbox_height": 117,
-          "floor_y": 160,
-          "mean_rgb": [
-            105.001,
-            75.275,
-            52.805
-          ],
-          "magenta_pixels": 246,
-          "ear_tip_y": 44,
-          "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
-          "body_center_x": 128.0,
-          "source_body_span": [
-            76,
-            276
-          ]
-        },
-        {
-          "file": "cat_walkback_5.png",
           "canvas": [
             256,
             168
@@ -792,24 +967,225 @@
           "bbox_height": 117,
           "floor_y": 160,
           "mean_rgb": [
-            104.995,
-            75.58,
-            52.742
+            104.4,
+            55.205,
+            33.186
           ],
-          "magenta_pixels": 201,
+          "magenta_pixels": 0,
           "ear_tip_y": 44,
           "ears_above_floor_px": 116.0,
-          "body_width_px": 90.0,
+          "body_width_px": 91.0,
+          "body_center_x": 128.0,
+          "source_body_span": [
+            94,
+            295
+          ],
+          "mean_fur_rgb": [
+            104.4,
+            55.205,
+            33.186
+          ],
+          "fur_mean_relative_error_to_reference": 0.0006733214775183564,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
+        },
+        {
+          "file": "cat_walkback_1.png",
+          "canvas": [
+            256,
+            168
+          ],
+          "bbox": [
+            53,
+            44,
+            174,
+            161
+          ],
+          "bbox_height": 117,
+          "floor_y": 160,
+          "mean_rgb": [
+            104.391,
+            55.24,
+            33.181
+          ],
+          "magenta_pixels": 0,
+          "ear_tip_y": 44,
+          "ears_above_floor_px": 116.0,
+          "body_width_px": 91.0,
+          "body_center_x": 128.0,
+          "source_body_span": [
+            67,
+            267
+          ],
+          "mean_fur_rgb": [
+            104.391,
+            55.24,
+            33.181
+          ],
+          "fur_mean_relative_error_to_reference": 0.0003522285860264764,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
+        },
+        {
+          "file": "cat_walkback_2.png",
+          "canvas": [
+            256,
+            168
+          ],
+          "bbox": [
+            64,
+            44,
+            174,
+            161
+          ],
+          "bbox_height": 117,
+          "floor_y": 160,
+          "mean_rgb": [
+            104.381,
+            55.343,
+            33.208
+          ],
+          "magenta_pixels": 0,
+          "ear_tip_y": 44,
+          "ears_above_floor_px": 116.0,
+          "body_width_px": 91.0,
+          "body_center_x": 128.0,
+          "source_body_span": [
+            43,
+            243
+          ],
+          "mean_fur_rgb": [
+            104.381,
+            55.343,
+            33.208
+          ],
+          "fur_mean_relative_error_to_reference": 0.001835008798885012,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
+        },
+        {
+          "file": "cat_walkback_3.png",
+          "canvas": [
+            256,
+            168
+          ],
+          "bbox": [
+            61,
+            44,
+            174,
+            161
+          ],
+          "bbox_height": 117,
+          "floor_y": 160,
+          "mean_rgb": [
+            104.383,
+            55.228,
+            33.379
+          ],
+          "magenta_pixels": 0,
+          "ear_tip_y": 44,
+          "ears_above_floor_px": 116.0,
+          "body_width_px": 91.0,
+          "body_center_x": 128.0,
+          "source_body_span": [
+            50,
+            251
+          ],
+          "mean_fur_rgb": [
+            104.383,
+            55.228,
+            33.379
+          ],
+          "fur_mean_relative_error_to_reference": 0.005610420721560366,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
+        },
+        {
+          "file": "cat_walkback_4.png",
+          "canvas": [
+            256,
+            168
+          ],
+          "bbox": [
+            49,
+            44,
+            174,
+            161
+          ],
+          "bbox_height": 117,
+          "floor_y": 160,
+          "mean_rgb": [
+            104.364,
+            55.235,
+            33.204
+          ],
+          "magenta_pixels": 0,
+          "ear_tip_y": 44,
+          "ears_above_floor_px": 116.0,
+          "body_width_px": 91.0,
+          "body_center_x": 128.0,
+          "source_body_span": [
+            76,
+            276
+          ],
+          "mean_fur_rgb": [
+            104.364,
+            55.235,
+            33.204
+          ],
+          "fur_mean_relative_error_to_reference": 0.00034557667728774645,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
+        },
+        {
+          "file": "cat_walkback_5.png",
+          "canvas": [
+            256,
+            168
+          ],
+          "bbox": [
+            40,
+            44,
+            174,
+            161
+          ],
+          "bbox_height": 117,
+          "floor_y": 160,
+          "mean_rgb": [
+            104.399,
+            55.288,
+            33.177
+          ],
+          "magenta_pixels": 0,
+          "ear_tip_y": 44,
+          "ears_above_floor_px": 116.0,
+          "body_width_px": 91.0,
           "body_center_x": 128.0,
           "source_body_span": [
             95,
             295
-          ]
+          ],
+          "mean_fur_rgb": [
+            104.399,
+            55.288,
+            33.177
+          ],
+          "fur_mean_relative_error_to_reference": 0.0008257714115321097,
+          "measured_body_width_px": 91,
+          "measured_body_center_x": 128.0
         }
       ],
       "height_spread_px": 0,
-      "mean_rgb_max_relative_spread": 0.004081308138764381
+      "mean_rgb_max_relative_spread": 0.006080216720595928
     }
   },
-  "limitations": []
+  "reference_fur_mean_rgb": [
+    104.38663508044615,
+    55.2420787681374,
+    33.192478531240745
+  ],
+  "limitations": [
+    "Anatomical landmark measurements use manually annotated source-sheet landmarks. Pixel bounds, colour, baseline and transparency are measured from saved PNGs.",
+    "Generated painted artwork has subtle stripe-detail variation; not a rigged model. Runtime indexed palette conversion remains a separate build step."
+  ]
 }

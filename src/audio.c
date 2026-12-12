@@ -118,6 +118,14 @@ void audio_sfx(int which)
     play[best].gain = which == SFX_CLICK ? 0.35f : which == SFX_STATIC ? 0.3f : which >= SFX_JUMP && which <= SFX_BUMP ? 0.4f : 0.55f;
 }
 
+static struct { const short *pcm; int len, pos; float gain; } onesh[3];
+void audio_play_pcm(const short *pcm, int len, float gain)
+{
+    int i, best = 0;
+    for (i = 0; i < 3; i++) if (!onesh[i].pcm) { best = i; break; }
+    onesh[best].pcm = pcm; onesh[best].len = len; onesh[best].pos = 0; onesh[best].gain = gain;
+}
+
 void audio_mix(short *out, int frames)
 {
     static float L[4096], R[4096];
@@ -127,6 +135,14 @@ void audio_mix(short *out, int frames)
     memset(L, 0, frames * sizeof(float));
     memset(R, 0, frames * sizeof(float));
     if (!actl.mute) music_render(L, R, frames, rate);
+    for (p = 0; p < 3; p++) {                 /* one-shot speech */
+        if (!onesh[p].pcm) continue;
+        for (i = 0; i < frames && onesh[p].pos < onesh[p].len; i++) {
+            float v = onesh[p].pcm[onesh[p].pos++] / 32768.0f * onesh[p].gain;
+            L[i] += v; R[i] += v;
+        }
+        if (onesh[p].pos >= onesh[p].len) onesh[p].pcm = NULL;
+    }
 
     bg = powf(10.0f, (actl.bass - 0.5f) * 24 / 20);       /* +-12 dB shelves */
     tg = powf(10.0f, (actl.treble - 0.5f) * 24 / 20);

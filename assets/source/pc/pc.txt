@@ -1,0 +1,203 @@
+# Dandy PC disk contents.  Packed into XMAS.DAT as 'pctext' by tools/build_assets.py
+# (lines are wrapped to the PC screen at build time).
+# #P title = a poem (line breaks kept)   #S title = a story (paragraphs re-flowed)
+# #G title | bpm = a sing-along song: NOTE:eighths:word[=how to say it] ...
+# Poems are public domain (published before 1931); the stories are original.
+
+#P A Visit from St. Nicholas (Clement C. Moore, 1823)
+'Twas the night before Christmas, when all through the house
+Not a creature was stirring, not even a mouse;
+The stockings were hung by the chimney with care,
+In hopes that St. Nicholas soon would be there;
+
+The children were nestled all snug in their beds,
+While visions of sugar-plums danced in their heads;
+And mamma in her 'kerchief, and I in my cap,
+Had just settled our brains for a long winter's nap,
+
+When out on the lawn there arose such a clatter,
+I sprang from the bed to see what was the matter.
+Away to the window I flew like a flash,
+Tore open the shutters and threw up the sash.
+
+The moon on the breast of the new-fallen snow
+Gave the lustre of mid-day to objects below,
+When, what to my wondering eyes should appear,
+But a miniature sleigh, and eight tiny reindeer,
+
+With a little old driver, so lively and quick,
+I knew in a moment it must be St. Nick.
+More rapid than eagles his coursers they came,
+And he whistled, and shouted, and called them by name;
+
+"Now, Dasher! now, Dancer! now, Prancer and Vixen!
+On, Comet! on, Cupid! on, Donder and Blitzen!
+To the top of the porch! to the top of the wall!
+Now dash away! dash away! dash away all!"
+
+As dry leaves that before the wild hurricane fly,
+When they meet with an obstacle, mount to the sky,
+So up to the house-top the coursers they flew,
+With the sleigh full of toys, and St. Nicholas too.
+
+And then, in a twinkling, I heard on the roof
+The prancing and pawing of each little hoof.
+As I drew in my head, and was turning around,
+Down the chimney St. Nicholas came with a bound.
+
+He was dressed all in fur, from his head to his foot,
+And his clothes were all tarnished with ashes and soot;
+A bundle of toys he had flung on his back,
+And he looked like a peddler just opening his pack.
+
+His eyes -- how they twinkled! his dimples how merry!
+His cheeks were like roses, his nose like a cherry!
+His droll little mouth was drawn up like a bow,
+And the beard of his chin was as white as the snow;
+
+The stump of a pipe he held tight in his teeth,
+And the smoke it encircled his head like a wreath;
+He had a broad face and a little round belly,
+That shook, when he laughed, like a bowlful of jelly.
+
+He was chubby and plump, a right jolly old elf,
+And I laughed when I saw him, in spite of myself;
+A wink of his eye and a twist of his head,
+Soon gave me to know I had nothing to dread;
+
+He spoke not a word, but went straight to his work,
+And filled all the stockings; then turned with a jerk,
+And laying his finger aside of his nose,
+And giving a nod, up the chimney he rose;
+
+He sprang to his sleigh, to his team gave a whistle,
+And away they all flew like the down of a thistle.
+But I heard him exclaim, ere he drove out of sight,
+"Happy Christmas to all, and to all a good-night."
+
+#P Christmas Bells (Henry W. Longfellow, 1863)
+I heard the bells on Christmas Day
+Their old, familiar carols play,
+  And wild and sweet
+  The words repeat
+Of peace on earth, good-will to men!
+
+And thought how, as the day had come,
+The belfries of all Christendom
+  Had rolled along
+  The unbroken song
+Of peace on earth, good-will to men!
+
+And in despair I bowed my head;
+"There is no peace on earth," I said;
+  "For hate is strong,
+  And mocks the song
+Of peace on earth, good-will to men!"
+
+Then pealed the bells more loud and deep:
+"God is not dead, nor doth He sleep;
+  The Wrong shall fail,
+  The Right prevail,
+With peace on earth, good-will to men."
+
+#P Stopping by Woods on a Snowy Evening (Robert Frost, 1923)
+Whose woods these are I think I know.
+His house is in the village though;
+He will not see me stopping here
+To watch his woods fill up with snow.
+
+My little horse must think it queer
+To stop without a farmhouse near
+Between the woods and frozen lake
+The darkest evening of the year.
+
+He gives his harness bells a shake
+To ask if there is some mistake.
+The only other sound's the sweep
+Of easy wind and downy flake.
+
+The woods are lovely, dark and deep,
+But I have promises to keep,
+And miles to go before I sleep,
+And miles to go before I sleep.
+
+#P In the Bleak Midwinter (Christina Rossetti, 1872)
+In the bleak midwinter, frosty wind made moan,
+Earth stood hard as iron, water like a stone;
+Snow had fallen, snow on snow, snow on snow,
+In the bleak midwinter, long ago.
+
+What can I give Him, poor as I am?
+If I were a shepherd, I would bring a lamb;
+If I were a Wise Man, I would do my part;
+Yet what I can I give Him: give my heart.
+
+#P Ring Out, Wild Bells (Alfred Tennyson, 1850)
+Ring out, wild bells, to the wild sky,
+The flying cloud, the frosty light:
+The year is dying in the night;
+Ring out, wild bells, and let him die.
+
+Ring out the old, ring in the new,
+Ring, happy bells, across the snow:
+The year is going, let him go;
+Ring out the false, ring in the true.
+
+#S The Cat Who Guarded Christmas
+There was once a tabby cat who slept on a red rug in front of a brick fireplace, and who believed, with her whole heart, that she was in charge of Christmas.
+
+Every evening she checked the room. The tree lights: blinking. The stockings: hung. The Santa lamp and the snowman lamp: glowing, and not to be trusted. The pictures on the string above the mantel: all six, present and correct.
+
+One night a picture fell. Then another. By midnight the whole string had come down, and the cat knew what she had to do. She took the best one in her mouth, the one with the kitten in it, carried it off to a secret place, and came back with a different one, because a guard must never be seen to play favourites.
+
+Then she walked in a circle, lay down, and put one paw on the photograph. "Mine now," she said, which in cat means "safe now."
+
+In the morning the people hung the pictures back up. The cat let them. She had already counted the presents, and one of them rattled like a bag of treats.
+
+Christmas was in order. She went back to sleep.
+
+#S The Snowman at the Window
+The children built him at four o'clock, when the light was going blue. They gave him a top hat that had belonged to nobody for years, a red scarf, a carrot, and two sticks for arms, and then they were called in for supper and forgot him, as children do.
+
+The snowman did not mind. From where he stood he could see straight through the window into the living room. He saw the fire. He saw the tree. He saw a cat, asleep, and a television showing a church in the snow, which he thought was a very good programme.
+
+Late that night the window swung open, all by itself, and the wind carried a handful of his own snow into the room. It drifted across the wall and over the mantel and melted before it reached the rug.
+
+"So that is what warm is," thought the snowman. "It is where snow goes to rest."
+
+High above the trees a sleigh went by, small as a toy. The snowman lifted one stick arm, as well as a snowman can.
+
+In the room, the cat opened one eye, looked at the window, and closed it again. Somebody was on watch out there. That was enough.
+
+#S The Tape That Would Not Rewind
+In the wooden rack by the television there lived nine cassettes, and eight of them were very proud. One played Christmas like a music box. One played it like a video game, one like a rock band, one like a restaurant with a fish tank.
+
+The ninth tape did not play music at all. The ninth tape talked.
+
+"Merry Christmas," it would say, in a voice like a polite refrigerator. "Why did the snowman look in the bag of carrots? He was picking his nose."
+
+The other tapes groaned. But the ninth tape noticed something. Whenever it was in the deck, the people in the room stopped what they were doing and listened, and somebody always laughed, and somebody always said, "Play that one again."
+
+So when the deck tried to rewind it that night, the ninth tape held on by its reels. It had one more thing to say, and it said it slowly, so the whole room could hear:
+
+"Thank you for listening. I am only a tape. But I was thinking of you the whole time I was wound up."
+
+Then it let go, and rewound, and waited for next Christmas.
+
+#G Jingle Bells | 132
+E4:2:Jin=jing E4:2:gle=gull E4:4:bells E4:2:jin=jing E4:2:gle=gull E4:4:bells E4:2:jin=jing G4:2:gle=gull C4:3:all D4:1:the E4:8:way
+F4:2:Oh F4:2:what F4:3:fun F4:1:it F4:2:is E4:2:to E4:2:ride E4:1:in E4:1:a E4:2:one D4:2:horse D4:2:o=oh E4:2:pen D4:4:sleigh G4:4:hey
+E4:2:Jin=jing E4:2:gle=gull E4:4:bells E4:2:jin=jing E4:2:gle=gull E4:4:bells E4:2:jin=jing G4:2:gle=gull C4:3:all D4:1:the E4:8:way
+F4:2:Oh F4:2:what F4:3:fun F4:1:it F4:2:is E4:2:to E4:2:ride E4:1:in E4:1:a G4:2:one G4:2:horse F4:2:o=oh D4:2:pen C4:8:sleigh
+
+#G We Wish You a Merry Christmas | 150
+G4:2:We=wee G4:2:wish G4:1:you A4:1:a=uh G4:1:mer=mare F#4:1:ry=ree E4:2:Christ=kriss E4:2:mas=muss E4:2:we=wee
+A4:2:wish A4:1:you B4:1:a=uh A4:1:mer=mare G4:1:ry=ree F#4:2:Christ=kriss D4:2:mas=muss D4:2:we=wee
+B4:2:wish B4:1:you C5:1:a=uh B4:1:mer=mare A4:1:ry=ree G4:2:Christ=kriss E4:2:mas=muss D4:1:and D4:1:a=uh
+E4:2:hap A4:2:py=pee F#4:2:new G4:6:year
+
+#G Deck the Halls | 126
+G4:3:Deck F4:1:the E4:2:halls D4:2:with C4:2:boughs D4:2:of E4:2:hol=hall C4:2:ly=lee
+D4:1:fa E4:1:la F4:1:la D4:1:la E4:3:la D4:1:la C4:2:la B3:2:la C4:4:la
+G4:3:'Tis=tiz F4:1:the E4:2:sea=see D4:2:son=zun C4:2:to D4:2:be E4:2:jol=jahl C4:2:ly=lee
+D4:1:fa E4:1:la F4:1:la D4:1:la E4:3:la D4:1:la C4:2:la B3:2:la C4:4:la

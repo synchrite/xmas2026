@@ -3,13 +3,22 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
+#include <go32.h>
+#include <sys/farptr.h>
 #include <pc.h>
 #include <crt0.h>
 #include <keys.h>
 #include <process.h>
 #include <unistd.h>
 #include "xmas.h"
+
+/* leave out parts of the C runtime the program never uses (saves floppy space):
+   no wildcard expansion of the command line, no DJGPP.ENV file */
+char **__crt0_glob_function(char *arg) { (void)arg; return 0; }
+void __crt0_load_environment_file(char *progname) { (void)progname; }
+/* no C++ exception frames to register */
+void __register_frame_info(const void *a, void *b) { (void)a; (void)b; }
+void *__deregister_frame_info(const void *a) { (void)a; return 0; }
 
 int _crt0_startup_flags = _CRT0_FLAG_LOCK_MEMORY;
 
@@ -62,6 +71,7 @@ static void demo_step(double t)
 
 static const Asset *cur_arrow, *cur_hand, *cur_eye;
 static const Asset *cursor;
+static int pcdemo = 0;
 static int cur_x = -100, cur_y = -100, kb_click = 0;
 
 static Rect cursor_rect(const Asset *c, int x, int y)
@@ -78,6 +88,7 @@ static void compose(const Rect *r)
     crt_draw(r);
     rack_draw(r);
     games_draw(r);
+    pc_draw(r);
     menu_draw(r);
     if (rect_overlap(r, &cr)) {
         gfx_clip(r);
@@ -147,28 +158,6 @@ int main(int argc, char **argv)
         if (!s) s = strrchr(exe_dir, '/');
         if (s) s[1] = 0; else exe_dir[0] = 0;
     }
-    for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/talktest")) {
-        int n = 0; double t1, t2; short *pcm;
-        printf("talker_init: %d\n", talker_init(exe_dir));
-        t1 = now_seconds();
-        pcm = talker_say("Merry Christmas twenty twenty six, from the Dandy Radio living room.", 22050, &n);
-        t2 = now_seconds();
-        printf("samples at 22050: %d (%.2f s of audio) in %.2f s\n", n, n / 22050.0, t2 - t1);
-        free(pcm);
-        {
-            int v[5], k, sp;
-            talker_params(v, 0);
-            printf("params: %d %d %d %d %d\n", v[0], v[1], v[2], v[3], v[4]);
-            for (sp = 1; sp <= 9; sp += 4) {
-                int w[5]; for (k = 0; k < 5; k++) w[k] = v[k];
-                w[0] = 0; w[1] = 0; w[2] = 5; w[3] = 5; w[4] = sp; talker_params(w, 1);
-                pcm = talker_say("Merry Christmas twenty twenty six, from the Dandy Radio living room.", 22050, &n);
-                printf("speed %d: %.2f s\n", sp, n / 22050.0); free(pcm);
-            }
-        }
-        talker_shutdown();
-        return 0;
-    }
     cfg_set_path(argv[0]);
     have_cfg = cfg_load();
     if ((!have_cfg && !demo_on) || force_setup) {
@@ -189,9 +178,10 @@ int main(int argc, char **argv)
             if ((f = fopen(path, "rb")) != NULL) { fclose(f); dat = path; }
         }
     }
-    srand((unsigned)time(NULL));
+    srand((unsigned)(now_seconds() * 1000) ^ (unsigned)_farpeekl(_dos_ds, 0x46C));      /* BIOS tick count, not the C library clock */
     printf("XMAS 2026 - loading...\n");
     dat_load(dat);
+    for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/pcdemo")) pcdemo = 1;
     for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/musbench")) {
         /* how much faster than real time each tape's music renders (needs to stay well above 1) */
         static float bl[1024], br[1024];
@@ -260,12 +250,15 @@ int main(int argc, char **argv)
             if (menu_is_open()) { menu_key(k == K_F10 || k == K_F1 ? K_Escape : k); continue; }
             if (games_is_open()) { games_key(k == K_Escape ? 27 : (k == K_Return || k == 13) ? 13 : k); continue; }
             if (k == K_F10 || k == K_F1) { menu_open(); continue; }
+            if (pc_is_open()) { pc_key(k); continue; }
             if (k == K_Escape) {
                 if (rack_is_open()) rack_close();
                 else if (deck_is_open()) deck_close();
                 else menu_open();
             } else if (kb_cursor && (k == K_Return || k == ' ')) {
                 kb_click = 1;
+            } else if ((k == 'c' || k == 'C') && !rack_is_open() && !deck_is_open()) {
+                pc_open();
             } else if ((k == 'd' || k == 'D') && !rack_is_open()) {
                 if (deck_is_open()) deck_close(); else deck_open();
             } else if ((k == 't' || k == 'T') && !deck_is_open()) {
@@ -274,7 +267,7 @@ int main(int argc, char **argv)
         }
 
         mouse_poll();
-        if (kb_cursor && !games_is_open()) {
+        if (kb_cursor && !games_is_open() && !pc_is_open()) {
             /* arrow keys move the pointer, Enter/Space click */
             static float kx = SCR_W / 2, ky = SCR_H / 2, sp = 0;
             int dx = key_state[SC_RIGHT] - key_state[SC_LEFT], dy = key_state[SC_DOWN] - key_state[SC_UP];
@@ -289,10 +282,19 @@ int main(int argc, char **argv)
             if (kb_click) { mouse.pressed = 1; kb_click = 0; }
         }
         demo_step(t);
+        if (pcdemo) {      /* /pcdemo: walk through the Dandy PC by itself (for testing) */
+            static const struct { float at; int k; } pk[] = {{12, '1'}, {15.5f, K_Return}, {17, K_PageDown}, {18.5f, K_Escape}, {19, K_Escape},
+                {20, '3'}, {24, K_Escape}, {25, '5'}, {28.5f, 'H'}, {28.7f, 'i'}, {28.9f, '!'}, {30, K_F2}, {33, K_Escape}, {34, K_Escape}, {35, '4'}, {38.5f, K_Return}, {0, 0}};
+            static int pi = -1;
+            if (pi < 0) { pc_open(); pi = 0; }
+            while (pk[pi].k && t >= pk[pi].at) pc_key(pk[pi++].k);
+        }
         if (quit_at < 0) {
             if (menu_is_open()) { menu_hover(mouse.x, mouse.y); menu_mouse(); }
+            else if (pc_is_open()) pc_mouse();
             else if (games_is_open()) games_mouse();
             else if (rack_is_open()) rack_mouse();
+            else if ((mouse.pressed & 1) && crt_hit(mouse.x, mouse.y)) pc_open();      /* the talking monitor leads to the big PC */
             else if (deck_is_open()) deck_mouse();
             else if (mouse.pressed & 1) room_click(mouse.x, mouse.y);
             if (mouse.pressed) room_activity();
@@ -302,6 +304,7 @@ int main(int argc, char **argv)
         deck_update(t, dt);
         rack_update(t, dt);
         games_update(dt);
+        pc_update(t, dt);
         crt_update();
         sb_update();
 
@@ -331,12 +334,14 @@ int main(int argc, char **argv)
         }
 
         hov = menu_is_open() ? menu_hover(mouse.x, mouse.y) || 1
+            : pc_is_open() ? pc_hover(mouse.x, mouse.y)
             : games_is_open() ? games_hover(mouse.x, mouse.y)
+            : (!rack_is_open() && crt_hit(mouse.x, mouse.y)) ? 1
             : rack_is_open() ? rack_hover(mouse.x, mouse.y)
             : deck_is_open() ? deck_hover(mouse.x, mouse.y)
             : room_hover(mouse.x, mouse.y);
         want = hov ? cur_hand : cur_arrow;
-        if (!menu_is_open() && !games_is_open() && !deck_is_open() && !rack_is_open() && room_over_window(mouse.x, mouse.y) && cur_eye) want = cur_eye;
+        if (!menu_is_open() && !pc_is_open() && !games_is_open() && !deck_is_open() && !rack_is_open() && room_over_window(mouse.x, mouse.y) && cur_eye) want = cur_eye;
         if (mouse.x != cur_x || mouse.y != cur_y || want != cursor) {
             Rect a = cursor_rect(cursor, cur_x, cur_y);
             Rect b;

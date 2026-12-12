@@ -130,6 +130,7 @@ extern AudioCtl actl;
 void audio_init(int rate);
 void audio_mix(short *out, int frames); /* stereo interleaved */
 void audio_sfx(int which);
+void audio_play_pcm(const short *pcm, int len, float gain);   /* mono 22050 Hz one-shot (the PC's singing) */
 enum { SFX_CLICK, SFX_KEY, SFX_CHIME, SFX_STATIC, SFX_PURR, SFX_GONG, SFX_WHOOSH, SFX_CLUNK,
        SFX_JUMP, SFX_COIN, SFX_STOMP, SFX_POWER, SFX_DIE, SFX_LINE, SFX_CHOMP, SFX_SHOOT, SFX_BOOM,
        SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_COUNT };
@@ -182,6 +183,17 @@ const char *cfg_label(int item);
 int  room_over_window(int x, int y);
 void window_click(void);
 void room_activity(void);
+
+/* ---- the Dandy PC ---- */
+void pc_open(void);
+void pc_close(void);
+int  pc_is_open(void);
+void pc_update(double t, double dt);
+void pc_draw(const Rect *clip);
+void pc_key(int k);
+void pc_mouse(void);
+int  pc_hover(int x, int y);
+int  crt_hit(int x, int y);              /* the talk tape's little monitor: click it to open the PC */
 void room_zzz(void);
 void window_santa(void);
 

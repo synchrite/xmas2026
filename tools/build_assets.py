@@ -795,6 +795,11 @@ def main():
         hot.append((f'cat_fur{i}', (idx, 0, 1, 1)))
 
     # ---- wall cards and picture: sprite + wall patch
+    bare_fn = os.path.join(SRC, 'room', 'room_nowallcards.png')
+    BARE_WALL = None
+    if os.path.exists(bare_fn):
+        BARE_WALL = np.asarray(Image.open(bare_fn).convert('RGB').resize((SCREEN_W, SCREEN_H), Image.LANCZOS)).astype(np.float32)
+        print('room art: room_nowallcards.png (bare wall behind the cards and painting)')
     for k in WALL_ITEMS:
         x, y, w, h = sbox(ROOM_HOT[k])
         mg = 9 if k == 'frame' else 3
@@ -814,7 +819,14 @@ def main():
         dmask[:2] = dmask[-2:] = False; dmask[:, :2] = dmask[:, -2:] = False
         hole = shadow if k == 'frame' else np.asarray(Image.fromarray((dmask * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 128
         hole[:2] = hole[-2:] = False; hole[:, :2] = hole[:, -2:] = False
-        wall2 = inpaint(reg, hole, 500)
+        if BARE_WALL is not None:         # the painted bare wall (Codex), instead of a computed in-fill
+            wall2 = BARE_WALL[y:y + h, x:x + w].copy()
+            ring = ~hole
+            if ring.sum() > 20:           # match its brightness to the wall around the hole
+                wall2 += (reg[ring].mean(0) - wall2[ring].mean(0))
+            wall2 = np.clip(wall2, 0, 255)
+        else:
+            wall2 = inpaint(reg, hole, 500)
         wall2[~hole] = reg[~hole]
         assets.append(Asset('wb_' + k, quantize(Image.fromarray(wall2.astype(np.uint8)), pal_img), x, y))
         assets.append(Asset('w_' + k, quantize(Image.fromarray(reg.astype(np.uint8)), pal_img, (dmask * 255).astype(np.uint8)),
@@ -1070,6 +1082,25 @@ def main():
     assert len(blob) < 65536, 'song book too large for one entry'
     assets.append(Asset('songs', np.frombuffer(blob, np.uint8).reshape(1, -1).copy(), 0, 0))
     print(f'song book: {len(blob)} bytes of text')
+    # the Dandy PC's disks: poems, stories and sing-along songs, wrapped to its 58-column screen
+    import textwrap
+    out_l, kind = [], ''
+    for raw in open(os.path.join(SRC, 'pc', 'pc.txt'), encoding='utf8').read().split('\n'):
+        if raw.startswith('#') and raw[1:2] in 'PSG' and raw[2:3] == ' ':
+            kind = raw[1]; out_l.append(raw.replace(' | ', '|'))
+        elif raw.startswith('#') or not kind:
+            continue
+        elif kind == 'G':
+            if raw.strip(): out_l.append(raw.strip())
+        elif not raw.strip():
+            if out_l and out_l[-1] != '' and not out_l[-1].startswith('#'): out_l.append('')
+        else:
+            ind = len(raw) - len(raw.lstrip())
+            out_l += textwrap.wrap(raw.strip(), 57 - ind, initial_indent=' ' * ind, subsequent_indent=' ' * (ind + (4 if kind == 'P' else 0))) 
+    while out_l and out_l[-1] == '': out_l.pop()
+    pct = ('\n'.join(out_l) + '\n').encode('ascii')
+    assets.append(Asset('pctext', np.frombuffer(pct, np.uint8).reshape(1, -1).copy(), 0, 0))
+    print(f'PC disks: {len(pct)} bytes of text')
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
 

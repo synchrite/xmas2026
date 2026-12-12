@@ -68,13 +68,23 @@ static void songs_init(void)
             t = &tunes[ntunes++];
             memset(t, 0, sizeof *t);
             t->name = p + 1; t->bpm = 120; t->bar8 = 8;
-            if (q) { *q++ = 0; sscanf(q, "%d|%d|%d|%d|%d", &t->bpm, &t->bar8, &t->key, &t->minor, &t->flavor); }
+            if (q) {
+                int *f[5], k;
+                f[0] = &t->bpm; f[1] = &t->bar8; f[2] = &t->key; f[3] = &t->minor; f[4] = &t->flavor;
+                *q++ = 0;
+                for (k = 0; k < 5 && *q; k++) { *f[k] = (int)strtol(q, &q, 10); if (*q == '|') q++; }
+            }
         } else if (t && p[1] == ' ' && *p == 'M') t->melody = p + 2;
         else if (t && p[1] == ' ' && *p == 'C') t->chords = p + 2;
         else if (t && p[1] == ' ' && *p == 'R') t->riff = p + 2;
         else if (*p == '@') {
             int tp, sd, n[5];
-            if (sscanf(p + 1, "%d %d %d %d %d %d %d", &tp, &sd, &n[0], &n[1], &n[2], &n[3], &n[4]) == 7 && tp >= 0 && tp < NUM_TAPES - 1 && sd >= 0 && sd < 2) {
+            char *q = p + 1;
+            int k2, got = 0, v7[7];
+            for (k2 = 0; k2 < 7; k2++) { char *e2; v7[k2] = (int)strtol(q, &e2, 10); if (e2 == q) break; q = e2; got++; }
+            tp = v7[0]; sd = v7[1];
+            for (k2 = 0; k2 < 5; k2++) n[k2] = v7[k2 + 2];
+            if (got == 7 && tp >= 0 && tp < NUM_TAPES - 1 && sd >= 0 && sd < 2) {
                 int k;
                 for (k = 0; k < 5; k++) tape_list[tp][sd][k] = (short)((n[k] < 100 && n[k] >= ntunes) ? PENTA(k + 1) : n[k]);
             }

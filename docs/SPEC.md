@@ -201,16 +201,24 @@ Running record of what the program must do, collected from the project brief
 - Not added: the two supplied polaroids ("Peach Claus", "Santa Mario") show
   Nintendo characters, so they stay out of the published program.
 
-### Dandy PC (requested, not started)
-- A larger early-90s desktop PC on an oak desk, superimposed in front of the
-  living room, based on the XMAS TALK monitor: horizontal desktop case, large CRT.
-- Boots with DOS-style boot screens, then a DANDY PC XMAS '26 splash, then boots
-  the selected floppy:
-  1. Christmas poems (a list to read)
-  2. Christmas stories
-  3. A simple paint program
-  4. Songs sung in the Dr. Sbaitso voice
-  5. "Write a letter to Santa": export to an attached printer, with fun borders
-     and graphics (the cat, the polaroid pictures, a decorative ASCII-art border)
-- Open question: disk space. The floppy has about 2.5 KB free, so this needs a
-  second disk, compressing the program (UPX, needs a download), or web-only.
+### Dandy PC (first version built, 11 Dec)
+- `src/pc.c`. Opens with the C key, or by clicking the little monitor shown while
+  the XMAS TALK tape plays. Power button on the case or Esc at the menu closes it. **done**
+- Oak desk, horizontal desktop case, large CRT, keyboard, mouse, dot-matrix printer
+  and five floppies, in front of the living room. Drawn in code for now (colours
+  come out pinkish); Codex is painting proper artwork (`assets/source/pc/`). **art pending**
+- Boots: BIOS screen with memory count, DANDY-DOS, `C:\>XMAS26`, then the
+  DANDY PC XMAS '26 splash, then the disk menu (keys, mouse, or click a floppy). **done**
+- Disks (contents in `assets/source/pc/pc.txt`, packed into XMAS.DAT as `pctext`):
+  1. Christmas poems: five public-domain poems, scrolling reader. **done**
+  2. Christmas stories: three original short stories. **done**
+  3. Dandy Paint: 14 colours, brush sizes, snow spray, clear. **done**
+  4. Sing with Dr. Sbaitso: every syllable is spoken by SBTALKER and re-pitched to
+     its note, with the lyrics on screen (Jingle Bells, We Wish You, Deck the Halls). **done, not heard**
+  5. Letter to Santa: editor; F2 prints to LPT1 if a printer is ready and always
+     saves LETTER.TXT with an ASCII-art border, cat and polaroid; on-screen page with
+     holly border, polaroids and the cat. **done; letterhead sprites pending (Codex)**
+- `XMAS.EXE /pcdemo` walks through the PC by itself (testing).
+- Space: the C runtime was trimmed (no wildcard/env/exception-frame code, no
+  scanf or ctime) which freed about 33 KB; the PC uses about 25 KB of it. Painted
+  PC art will not fit on the floppy and is planned as an optional PC.DAT.

@@ -34,10 +34,12 @@ static void fill_round(int x, int y, int w, int h, int r, int c)
     }
 }
 
+int crt_hit(int x, int y) { return shown && rect_hit(&r_mon, x, y); }
+
 void crt_update(void)
 {
     const char *text; float prog, level; int aside;
-    int on = music_talk_status(&text, &prog, &level, &aside) && !games_is_open();
+    int on = music_talk_status(&text, &prog, &level, &aside) && !games_is_open() && !pc_is_open();
     Rect r = r_mon;
     r.h += 14;
     glow += ((on ? level : 0) - glow) * 0.35f;
