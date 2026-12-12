@@ -42,6 +42,14 @@ static const struct { int style; float tempo, swing; int lead; } tapes[NUM_TAPES
     {ST_WALTZBELL, 1.0f, 0, 79}, {ST_CHIP, 1.08f, 0, 76}, {ST_16BIT, 1.0f, 0, 74}, {ST_80S, 1.0f, 0, 74},
     {ST_CNY, 1.0f, 0, 76}, {ST_LOUNGE, 0.8f, 0, 64}, {ST_SWING, 1.05f, 1.0f, 72}, {ST_ROCK, 1.08f, 0, 67}, {ST_TALK, 1.0f, 0, 60},
 };
+/* The FM tune (Winter Harvest, played by fm.c on the card's OPL chip) opens side A of the
+   16-bit tape when the card has FM; the entry itself is silent and only keeps time. */
+#define FMT 300
+#define FM_TAPE 2
+#define FM_SECONDS 155.0
+#ifndef __DJGPP__
+#define fm_ready() 0
+#endif
 static short tape_list[NUM_TAPES][2][5] = {
     {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}},
     {{TALK(0), TALK(1), TALK(2), TALK(3), TALK(4)}, {TALK(5), TALK(6), TALK(7), TALK(8), TALK(9)}},
@@ -1044,7 +1052,16 @@ void music_talk_script(const char *path)
             line = e;
             while (*e && !((*e == '.' || *e == '!' || *e == '?') && (e[1] == ' ' || !e[1]))) e++;
             if (*e) { e++; if (*e) *e++ = 0; }
-            if (*line && talk_nsent[sec] < MAXSENT) { talk_aside[sec][talk_nsent[sec]] = (unsigned char)aside; talk_sent[sec][talk_nsent[sec]++] = line; }
+            while (*line && talk_nsent[sec] < MAXSENT) {
+                /* SBTALKER's buffer holds about 7.7 s (some 105 letters): cut longer sentences at the comma nearest the middle */
+                int len = (int)strlen(line), mid = len / 2, best = -1, k;
+                if (len > 100)
+                    for (k = 20; k < len - 20; k++)
+                        if ((line[k] == ',' || line[k] == ';' || line[k] == ':') && line[k + 1] == ' ' && (best < 0 || abs(k - mid) < abs(best - mid))) best = k;
+                talk_aside[sec][talk_nsent[sec]] = (unsigned char)aside; talk_sent[sec][talk_nsent[sec]++] = line;
+                if (best < 0) break;
+                line[best + 1] = 0; line += best + 2;
+            }
             line = e;
         }
         }
@@ -1107,7 +1124,9 @@ static void load_entry(const Entry *e)
     const char *melody, *chords = NULL, *riff = NULL;
     int key = 0, minor = 0, bar8 = 8, flavor = 0;
     talk_live = 0; talk_done = 0; talk_voice = NULL;
-    if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
+    if (e->tune == FMT) {                   /* the FM tune: this entry only keeps time */
+        talk_cur = -1; melody = "R:32"; chords = "C:32";
+    } else if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
         talk_cur = e->tune - 200; talk_live = 1; talk_idx = 0; talk_next = 1.0;
         melody = "R:32"; chords = "C:32 Am:32 F:32 G:32";
     } else if (e->tune >= 200) {
@@ -1152,11 +1171,14 @@ static void build_side(int tp, int side)
     for (i = 0; i < (single_tune >= 0 ? 1 : 5); i++) {
         Entry *e = &ent_[nent];
         int tune = single_tune >= 0 ? single_tune : tape_list[tp][side][i], total = 0, n = 0, k;
+        if (single_tune < 0 && tp == FM_TAPE && side == 0 && i == 0 && fm_ready()) tune = FMT;
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
         e->tune = tune;
-        if (tune >= 200 && talker_available() && talk_nsent[tune - 200]) {
+        if (tune == FMT) {
+            e->bpm = 105; e->reps = 1; one = FM_SECONDS;
+        } else if (tune >= 200 && talker_available() && talk_nsent[tune - 200]) {
             e->bpm = 60; e->transpose = 0;
             one = talk_estimate(tune - 200);
             e->reps = 1000;                 /* the pad loops until the last sentence ends */
@@ -1207,9 +1229,9 @@ static void build_side(int tp, int side)
     /* keep a side at five minutes or less (a live spoken side runs as long as its script) */
     for (i = 0; i < nent; i++) if (ent_[i].reps == 1000) { side_len = t; return; }
     while (t > 300) {
-        int longest = 0;
-        for (i = 1; i < nent; i++) if (ent_[i].dur > ent_[longest].dur) longest = i;
-        if (ent_[longest].reps <= 1) break;
+        int longest = -1;
+        for (i = 0; i < nent; i++) if (ent_[i].reps > 1 && (longest < 0 || ent_[i].dur > ent_[longest].dur)) longest = i;
+        if (longest < 0) break;
         ent_[longest].reps--;
         ent_[longest].dur = ent_[longest].one * ent_[longest].reps + ent_[longest].extra;
         t = 0;
@@ -1217,7 +1239,9 @@ static void build_side(int tp, int side)
     }
     /* still over five minutes (long songs played once): take the tempo up a little */
     if (t > 300) {
-        double music = t - GAP * nent, f = music / (300 - GAP * nent);
+        double music = t - GAP * nent, fixed = 0, f;
+        for (i = 0; i < nent; i++) if (ent_[i].tune >= 200) fixed += ent_[i].dur;
+        f = (music - fixed) / (300 - GAP * nent - fixed);
         t = 0;
         for (i = 0; i < nent; i++) {
             Entry *e = &ent_[i];
@@ -1230,6 +1254,17 @@ static void build_side(int tp, int side)
 }
 
 static int in_gap_flag(void) { return in_gap; }
+
+#ifdef __DJGPP__
+/* keep the FM driver in step with the tape (called once a frame) */
+void music_fm_service(void)
+{
+    int want = playing && !ended && !in_gap && cur >= 0 && ent_[cur_ent].tune == FMT;
+    double pos = 0;
+    if (want) pos = (tick - (tick_len[0] > 0 ? sample_in_tick / tick_len[0] : 0)) / 4.0 * 60.0 / ent_[cur_ent].bpm;
+    fm_service(want, pos < 0 ? 0 : pos, music_tempo_ratio());
+}
+#endif
 
 static void start_entry(int i)
 {
@@ -1269,6 +1304,7 @@ const char *music_song_title(void)
     const Entry *e;
     if (cur < 0 || ended) return "";
     e = &ent_[cur_ent];
+    if (e->tune == FMT) return "Winter Harvest";
     if (e->tune >= 200) return "XMAS TALK";
     if (e->tune >= 100) { static char b[32]; sprintf(b, "ORIGINAL TUNE #%d", e->tune - 100); return b; }
     return tunes[e->tune].name;
@@ -1343,7 +1379,7 @@ void music_render(float *L, float *R, int frames, int rate)
                         in_gap = 1; gap_left = (long)(GAP * rate_hz);
                         for (k2 = 0; k2 < NV; k2++) v[k2].released = 1;
                     } else {
-                        on_tick(tick);
+                        if (ent_[cur_ent].tune != FMT) on_tick(tick);
                         sample_in_tick += (long)tick_len[tick & 3];
                         tick++;
                     }

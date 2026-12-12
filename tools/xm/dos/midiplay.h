@@ -20,6 +20,8 @@ void mid_stop(void);
 void mid_update(unsigned long usec);       /* call often with the time since the last call;
                                               one call advances at most 100 ms of music     */
 int  mid_playing(void);
+void mid_seek(unsigned long ms);           /* after mid_play: jump, silently             */
+unsigned mid_pulse(void);                  /* note-on velocities since the last call     */
 
 #define MID_GM MID_MPU     /* General MIDI is the plain MPU-401 device */
 

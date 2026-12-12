@@ -10,17 +10,17 @@ static int is_open = 0, sel = 0, action = MENU_NONE;
 static char status[64];
 static Rect r_panel;
 
-#define ROW_H 22
-static Rect row_rect(int i) { Rect r; r.x = r_panel.x + 12; r.y = r_panel.y + 40 + i * ROW_H; r.w = r_panel.w - 24; r.h = ROW_H - 2; return r; }
+#define ROW_H 18        /* the whole panel fits the 480x300 window VGA 320x200 zooms to */
+static Rect row_rect(int i) { Rect r; r.x = r_panel.x + 12; r.y = r_panel.y + 32 + i * ROW_H; r.w = r_panel.w - 24; r.h = ROW_H - 1; return r; }
 
 void menu_init(void)
 {
-    r_panel.w = 440; r_panel.h = 40 + M_COUNT * ROW_H + 34;
+    r_panel.w = 440; r_panel.h = 32 + M_COUNT * ROW_H + 30;
     r_panel.x = (SCR_W - r_panel.w) / 2; r_panel.y = (SCR_H - r_panel.h) / 2;
 }
 
-void menu_open(void) { if (!is_open) { is_open = 1; sel = 0; status[0] = 0; audio_sfx(SFX_CLICK); dirty_all(); } }
-void menu_close(void) { if (is_open) { is_open = 0; dirty_all(); } }
+void menu_open(void) { if (!is_open) { is_open = 1; sel = 0; status[0] = 0; audio_sfx(SFX_CLICK); vid_zoom(1); dirty_all(); } }
+void menu_close(void) { if (is_open) { is_open = 0; vid_zoom(0); dirty_all(); } }
 int menu_is_open(void) { return is_open; }
 int menu_take_action(void) { int a = action; action = MENU_NONE; return a; }
 void menu_status(const char *s) { strncpy(status, s, sizeof status - 1); dirty_addr(&r_panel); }
@@ -29,10 +29,10 @@ static void activate(int i, int dir)
 {
     if (item_cfg[i] >= 0) {
         cfg_cycle(item_cfg[i], dir);
-        cfg_save();
         if (i == M_GFX) action = MENU_GFX;
         else if (i == M_MOUSE) action = MENU_MOUSE;
         else menu_status("Choose Apply sound settings to restart the card");
+        if (!cfg_save()) menu_status("Could not save XMAS.CFG (disk write-protected?)");
         audio_sfx(SFX_CLICK);
     } else switch (i) {
         case M_RESUME: menu_close(); break;
@@ -93,7 +93,7 @@ void menu_draw(const Rect *clip)
     gfx_fill(r_panel.x, r_panel.y + r_panel.h - 2, r_panel.w, 2, PAL_AMBER);
     gfx_fill(r_panel.x, r_panel.y, 2, r_panel.h, PAL_AMBER);
     gfx_fill(r_panel.x + r_panel.w - 2, r_panel.y, 2, r_panel.h, PAL_AMBER);
-    gfx_text(r_panel.x + 14, r_panel.y + 12, "XMAS 2026  -  MENU", PAL_AMBER);
+    gfx_text(r_panel.x + 14, r_panel.y + 8, "XMAS 2026  -  MENU", PAL_AMBER);
     for (i = 0; i < M_COUNT; i++) {
         Rect r = row_rect(i);
         static const char *names[M_COUNT] = {"Resume", "", "", "", "", "", "", "Apply sound settings", "",
@@ -101,7 +101,7 @@ void menu_draw(const Rect *clip)
         if (i == sel) gfx_fill(r.x, r.y, r.w, r.h, PAL_DGRAY);
         if (item_cfg[i] >= 0) sprintf(line, "%-15s < %s >", cfg_label(item_cfg[i]), cfg_value(item_cfg[i]));
         else strcpy(line, names[i]);
-        gfx_text(r.x + 8, r.y + 2, line, i == sel ? PAL_WHITE : PAL_LGRAY);
+        gfx_text(r.x + 8, r.y + 1, line, i == sel ? PAL_WHITE : PAL_LGRAY);
     }
-    gfx_text(r_panel.x + 14, r_panel.y + r_panel.h - 26, status[0] ? status : "Arrows/Enter or mouse.  Esc/F10 resumes.", PAL_GRAY);
+    gfx_text(r_panel.x + 14, r_panel.y + r_panel.h - 22, status[0] ? status : "Arrows/Enter or mouse.  Esc/F10 resumes.", PAL_GRAY);
 }

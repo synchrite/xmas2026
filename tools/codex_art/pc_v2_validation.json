@@ -1,0 +1,96 @@
+{
+  "layout": {
+    "screen": [
+      160,
+      36,
+      480,
+      304
+    ],
+    "drive_slot": [
+      369,
+      428,
+      103,
+      6
+    ],
+    "drive_led": [
+      371,
+      438,
+      8,
+      3
+    ],
+    "power_button": [
+      600,
+      427,
+      31,
+      22
+    ],
+    "power_lamp": [
+      643,
+      435,
+      15,
+      5
+    ],
+    "turbo_button": [
+      541,
+      396,
+      19,
+      17
+    ],
+    "turbo_led": [
+      569,
+      400,
+      9,
+      4
+    ],
+    "speed_display": [
+      590,
+      391,
+      34,
+      20
+    ],
+    "hdd_led": [
+      648,
+      400,
+      9,
+      4
+    ],
+    "printer_paper_slot": [
+      22,
+      386,
+      80,
+      7
+    ],
+    "disk_area": [
+      700,
+      462,
+      100,
+      138
+    ],
+    "keyboard": [
+      128,
+      482,
+      468,
+      110
+    ],
+    "mouse": [
+      612,
+      494,
+      78,
+      96
+    ],
+    "case": [
+      118,
+      372,
+      564,
+      94
+    ]
+  },
+  "alpha_values": [
+    0,
+    255
+  ],
+  "opaque_pixels": 364335,
+  "other_pc_files_unchanged": true,
+  "screen_flat": true,
+  "speed_display_flat": true
+}

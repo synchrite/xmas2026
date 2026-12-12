@@ -270,6 +270,8 @@ static unsigned ppq;
 static unsigned long tempo, wait;                   /* us per quarter; ticks to the next event */
 static unsigned long long acc;                      /* elapsed us x ppq not yet consumed */
 static int running, looping, playing;
+static int muted;                                   /* seeking: skip note-ons */
+static unsigned pulse;                              /* note-on velocities since mid_pulse() */
 
 static unsigned long varlen(void)
 {
@@ -285,6 +287,7 @@ static unsigned long varlen(void)
 static void channel_msg(int st, int a, int b)
 {
     int ch = st & 0x0F, kind = st & 0xF0;
+    if (kind == 0x90 && b) { if (muted) return; pulse += b; }
     if (dev == MID_OPL2 || dev == MID_OPL3) {
         if (kind == 0x90 && b) opl_note_on(ch, a, b);
         else if (kind == 0x80 || kind == 0x90) opl_note_off(ch, a);
@@ -438,6 +441,27 @@ void mid_update(unsigned long usec)
         step();
     }
 }
+
+/* Jump to a position (milliseconds from the start) without sounding the notes on the way;
+   programs, volumes and tempo changes are applied so the tune continues correctly. */
+void mid_seek(unsigned long ms)
+{
+    unsigned long long target = (unsigned long long)ms * 1000 * ppq, at = 0;
+    long budget = 400000;
+    if (dev == MID_NONE || !seq_start) return;
+    mid_stop();
+    rewind_song();
+    playing = 1; muted = 1;
+    while (playing && budget-- > 0 && at + (unsigned long long)wait * tempo <= target) {
+        at += (unsigned long long)wait * tempo;
+        step();
+    }
+    muted = 0;
+    acc = playing ? target - at : 0;
+}
+
+/* sum of note-on velocities since the last call: a cheap level for meters */
+unsigned mid_pulse(void) { unsigned p = pulse; pulse = 0; return p; }
 
 int mid_playing(void)
 {

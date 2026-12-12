@@ -54,6 +54,7 @@ extern unsigned char *back;                   /* SCR_W*SCR_H back buffer */
 enum { MODE_EGA, MODE_VGA, MODE_SVGA, MODE_COUNT };
 int  vid_init(int mode);
 int  vid_mode(void);
+void vid_zoom(int on);
 void vid_leave(void);
 int  vid_screenshot(const char *path);
 void vid_shutdown(void);
@@ -121,6 +122,12 @@ void sb_shutdown(void);
 void sb_update(void);
 void sb_prefill(void);                   /* call often: mixes finished halves */
 int  sb_present(void);
+void sb_fm_volume(float l, float r);    /* FM channel of the card's mixer, 0..1 */
+void fm_init(void);
+void fm_shutdown(void);
+int  fm_ready(void);
+void fm_service(int want, double pos, double ratio);
+void music_fm_service(void);
 
 typedef struct {
     float volume, bass, treble, balance; /* 0..1, 0.5 = flat / centre */
@@ -176,7 +183,7 @@ extern Config cfg;
 enum { CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MOUSE, CFG_ITEMS };
 void cfg_set_path(const char *exe_path);
 int  cfg_load(void);
-void cfg_save(void);
+int  cfg_save(void);                 /* 0 if the file could not be written */
 int  cfg_setup_screen(void);
 void cfg_cycle(int item, int dir);
 const char *cfg_value(int item);
@@ -196,6 +203,7 @@ int  games_covers(const Rect *r);
 void pc_update(double t, double dt);
 void pc_draw(const Rect *clip);
 void pc_key(int k);
+int  pc_wants_pointer(void);
 void pc_mouse(void);
 int  pc_hover(int x, int y);
 int  crt_hit(int x, int y);              /* the talk tape's little monitor: click it to open the PC */

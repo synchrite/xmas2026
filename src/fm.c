@@ -1,0 +1,77 @@
+/* FM music: the Winter Harvest MIDI file played on the sound card's OPL chip.
+ *
+ * The tape engine (music.c) keeps the clock: the tune is one silent entry on the
+ * 16-bit tape, and each frame it tells us whether that entry is playing and where
+ * it is.  We follow with the MIDI driver, so PLAY, PAUSE, F.FWD, REW, the counter
+ * and the end of the side all work as for any other song.  FM sound does not pass
+ * through the mixer, so volume and balance go to the card's FM mixer channel and
+ * the VU meters follow the notes; BASS and TREBLE do not affect it.
+ */
+#include "xmas.h"
+#include "../tools/xm/dos/midiplay.h"
+
+static int ready = 0, on = 0;
+static double fm_pos = 0, fm_off = 0, last_t = 0;
+static float level = 0;
+
+int fm_ready(void) { return ready; }
+
+void fm_init(void)
+{
+    const Asset *a = dat_find("wharvest");
+    int d;
+    ready = on = 0;
+    if (!cfg.sound || !a || !a->pix) return;
+    d = mid_detect_opl();
+    if (!d || !mid_open(d, 0)) return;
+    if (!mid_play(a->pix, (unsigned long)a->w * a->h, 0)) { mid_close(); return; }
+    mid_stop();
+    ready = 1;
+}
+
+void fm_shutdown(void)
+{
+    if (ready) mid_close();
+    ready = on = 0;
+}
+
+/* want: the FM entry is audible now; pos: seconds into it; ratio: tempo multiplier */
+void fm_service(int want, double pos, double ratio)
+{
+    double t = now_seconds(), dt = t - last_t;
+    last_t = t;
+    if (!ready) return;
+    if (!want || actl.mute) {
+        if (on) { mid_stop(); on = 0; }
+        level *= 0.8f;
+        return;
+    }
+    if (dt < 0) dt = 0;
+    if (dt > 0.25) dt = 0.25;
+    if (on) {
+        /* the tape clock is ahead of us by the sound buffer; only a real jump (F.FWD, REW) resyncs */
+        double d = pos - fm_pos - fm_off;
+        if (d > 0.6 || d < -0.6 || !mid_playing()) on = 0;
+    }
+    if (!on) {
+        fm_pos = pos < 0.4 ? 0 : pos;
+        fm_off = pos - fm_pos;
+        mid_seek((unsigned long)(fm_pos * 1000));
+        on = 1;
+        if (!mid_playing()) return;         /* past the end of the tune: the entry's last second is silence */
+    } else {
+        mid_update((unsigned long)(dt * ratio * 1e6));
+        fm_pos += dt * ratio;
+    }
+    {   /* volume, balance and meters */
+        float v = actl.volume * actl.volume * 1.3f, l, r, p;
+        l = actl.balance < 0.5f ? v : v * (1 - actl.balance) * 2;
+        r = actl.balance > 0.5f ? v : v * actl.balance * 2;
+        sb_fm_volume(l, r);
+        p = mid_pulse() / 260.0f;
+        if (p > 1) p = 1;
+        level = p > level ? p : level * 0.90f + 0.035f * (level > 0.3f);
+        if (level * l > actl.vu_l) actl.vu_l = level * (l > 1 ? 1 : l);
+        if (level * r > actl.vu_r) actl.vu_r = level * (r > 1 ? 1 : r);
+    }
+}

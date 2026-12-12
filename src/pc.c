@@ -14,9 +14,12 @@
 
 #define COLS 60
 #define ROWS 19
-static const Rect R_BEZ = {120, 8, 560, 372}, R_SCR = {160, 36, 480, 304}, R_CASE = {130, 384, 540, 62};
-static const Rect R_DESK = {0, 440, 800, 160};
-static Rect R_PWR = {618, 404, 30, 22}, R_PRN = {8, 376, 116, 78};
+static const Rect R_BEZ = {134, 8, 532, 366}, R_SCR = {160, 36, 480, 304};
+static Rect R_CASE = {118, 372, 564, 94}, R_DESK = {0, 456, 800, 144};
+static Rect R_PWR = {640, 426, 30, 22}, R_PRN = {0, 372, 114, 86};
+static Rect R_TURBO = {560, 392, 30, 14}, R_TLED = {596, 396, 8, 6}, R_SPEED = {516, 388, 34, 20}, R_HDD = {610, 396, 8, 6};
+static Rect R_KBD = {128, 482, 468, 110}, R_MOU = {612, 494, 78, 96}, R_MPWR = {598, 346, 33, 19}, R_MLAMP = {641, 355, 10, 6};
+static int mon_on = 1;
 /* painted artwork (PC.DAT, optional): the desk scene, floppies and letterhead pieces */
 static const Asset *a_desk, *a_disk[5], *a_slot, *a_led, *a_paper;
 static Rect r_disk[5];
@@ -28,23 +31,22 @@ static const char *app_note[NAPP] = {"five poems for the fireside", "three short
 static const char *disk_tag[NAPP] = {"POEMS", "STORY", "PAINT", "SING", "SANTA"};
 
 static int open_ = 0, st = ST_BOOT, app = 0, sel = 0, inited = 0, scr_dirty = 1;
-static double t0 = 0, now_t = 0;
+static double t0 = 0, now_t = 0, real_t = 0;     /* now_t is the PC's own clock: it runs at half speed with TURBO off */
+static int turbo = 1;
+static int c_key, c_key2, c_well, c_leg, c_navy, c_night, c_cream, c_cream_d, c_brick, c_pine, c_brown, c_hill, c_skin, c_gold;
 static int c_beige, c_beige_d, c_beige_l, c_oak, c_oak_d, c_oak_l, c_scr, c_dim, c_paper, c_ink, c_disk[5];
 
 /* ---- text screen ---- */
-static char tx[ROWS][COLS + 1];
-static unsigned char tcol[ROWS];
+/* The PC's text screen: a character, a foreground and a background for every cell, like the real
+   thing.  Character DFh (upper half block) with two colours gives a 60x38 picture for the mail film. */
+static unsigned char tx[ROWS][COLS], tfg[ROWS][COLS], tbg[ROWS][COLS];      /* tbg 0 = the glass */
 static int hi_row = -1;
-static void cls(void) { int r; for (r = 0; r < ROWS; r++) { tx[r][0] = 0; tcol[r] = PAL_GREEN; } hi_row = -1; scr_dirty = 1; }
+static void cls(void) { memset(tx, 0, sizeof tx); memset(tbg, 0, sizeof tbg); memset(tfg, PAL_GREEN, sizeof tfg); hi_row = -1; scr_dirty = 1; }
 static void put(int r, int c, const char *s, int col)
 {
-    int n;
     if (r < 0 || r >= ROWS) return;
-    n = (int)strlen(tx[r]);
-    while (n < c && n < COLS) tx[r][n++] = ' ';
-    tx[r][n] = 0;
-    strncpy(tx[r] + c, s, COLS - c); tx[r][COLS] = 0;
-    tcol[r] = (unsigned char)col; scr_dirty = 1;
+    for (; *s; s++, c++) if (c >= 0 && c < COLS) { tx[r][c] = (unsigned char)*s; tfg[r][c] = (unsigned char)col; }
+    scr_dirty = 1;
 }
 static void center(int r, const char *s, int col) { int c = (COLS - (int)strlen(s)) / 2; put(r, c < 0 ? 0 : c, s, col); }
 
@@ -176,19 +178,20 @@ static void sing_show(void)
         center(10, b, PAL_AMBER);
     } else {
         int cur = -1, ln, row = 5, k;
-        double e = now_t - sg_t0, at = 0;
+        double e = real_t - sg_t0, at = 0;
         for (i = 0; i < nsyl; i++) { if (e >= at) cur = i; at += syl[i].len8 * 30.0 / sg_bpm; }
         center(2, items[sg_song].title, PAL_CYAN);
         ln = cur >= 0 ? syl[cur].line : 0;
         for (k = ln - 1; k <= ln + 2; k++, row += 2) {            /* previous, current and coming lines */
-            char b[COLS + 2]; int c = 0;
+            int c = 0, w = 0, n;
             if (k < 0) continue;
-            b[0] = 0;
-            for (i = 0; i < nsyl; i++) if (syl[i].line == k && c + (int)strlen(syl[i].word) + 2 < COLS - 2) {
-                if (k == ln && i == cur) { strcat(b, ">"); c++; }
-                strcat(b, syl[i].word); strcat(b, " "); c += (int)strlen(syl[i].word) + 1;
+            for (i = 0; i < nsyl; i++) if (syl[i].line == k) { n = (int)strlen(syl[i].word); w += n + (syl[i].word[n - 1] != '-'); }
+            c = w < COLS ? (COLS - w) / 2 : 0;
+            for (i = 0; i < nsyl; i++) if (syl[i].line == k) {      /* "mer-" + "ry" reads as one word */
+                n = (int)strlen(syl[i].word);
+                put(row, c, syl[i].word, k == ln && i == cur ? PAL_YELLOW : k == ln ? PAL_WHITE : PAL_GREEN);
+                c += n + (syl[i].word[n - 1] != '-');
             }
-            if (b[0]) center(row, b, k == ln ? PAL_WHITE : PAL_GREEN);
         }
         center(ROWS - 1, sg_state == 3 ? "Bravo!   Enter = again   Esc = song list" : "Esc = stop", PAL_AMBERDIM);
     }
@@ -260,18 +263,168 @@ static void sing_make(int i)      /* speak one syllable and bend it to its note 
 #define LROWS 12
 #define LCOLS 46
 static char let[LROWS][LCOLS + 1];
-static int l_r = 2, l_c = 0, l_mode = 0, l_printed = 0;      /* mode 0 writing, 1 printed-page preview */
+static int l_r = 2, l_c = 0, l_mode = 0, l_printed = 0;      /* mode 0 writing, 1 printed-page preview, 2 the mail film */
 static char l_msg[48];
+static double l_t0 = 0;
+static int l_scene = -1, l_typed = 0;
 static void letter_show(void)
 {
     int i;
-    char b[COLS + 1];
     cls();
     center(0, "LETTER TO SANTA", PAL_YELLOW);
-    for (i = 0; i < LROWS; i++) { sprintf(b, "%-46s", let[i]); put(2 + i, 6, b, PAL_WHITE); }
+    for (i = 0; i < LROWS; i++) put(2 + i, 6, let[i], PAL_WHITE);
     put(2 + l_r, 4, ">", PAL_AMBER);
     center(ROWS - 3, l_msg, PAL_CYAN);
-    center(ROWS - 1, "Type your letter.   F2 = print it   Esc = back to the disks", PAL_AMBERDIM);
+    put(ROWS - 1, 2, "[F2 PRINT]", PAL_YELLOW);
+    put(ROWS - 1, 15, "[F3 MAIL TO SANTA]", PAL_YELLOW);
+    put(ROWS - 1, 37, "Esc = back to the disks", PAL_AMBERDIM);
+}
+
+/* ---- the mail film: text mode, half-block pixels ---- */
+static void mfill(int c) { memset(tx, 0xDF, sizeof tx); memset(tfg, c, sizeof tfg); memset(tbg, c, sizeof tbg); }
+static void mpx(int x, int y, int c)
+{
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS * 2) return;
+    if (y & 1) tbg[y >> 1][x] = (unsigned char)c; else tfg[y >> 1][x] = (unsigned char)c;
+}
+static void mrect(int x, int y, int w, int h, int c) { int i, j; for (j = 0; j < h; j++) for (i = 0; i < w; i++) mpx(x + i, y + j, c); }
+static void mtext(int row, int col, const char *s, int fg) { put(row, col, s, fg); }
+static void mtri(int cx, int y0, int rows, int grow, int c)       /* a triangle, apex up, widening by 'grow' a row */
+{
+    int j;
+    for (j = 0; j < rows; j++) mrect(cx - j * grow, y0 + j, j * grow * 2 + 1, 1, c);
+}
+static void mstars(float e)
+{
+    int i;
+    for (i = 0; i < 24; i++) {
+        int tw = (i + (int)(e * 3)) % 7;
+        mtext((i * 5) % 9, (i * 37 + 11) % COLS, tw == 0 ? "+" : tw < 3 ? "\xF9" : ".", tw < 2 ? PAL_WHITE : PAL_GRAY);
+    }
+}
+static void menvelope(int x, int y, int w, int h)
+{
+    int i;
+    mrect(x, y, w, h, c_cream);
+    for (i = 0; i < w / 2; i++) { mpx(x + i, y + i * h / w, c_cream_d); mpx(x + w - 1 - i, y + i * h / w, c_cream_d); }
+}
+static void mail_frame(float e)
+{
+    static const char *addr[4] = {"SANTA CLAUS", "THE WORKSHOP", "1 REINDEER LANE", "NORTH POLE  H0H 0H0"};
+    int scene = e < 3.4f ? 0 : e < 8.2f ? 1 : e < 14.6f ? 2 : 3, x, y, i;
+    if (scene != l_scene) {
+        l_scene = scene; l_typed = 0;
+        audio_sfx(scene == 0 ? SFX_RATTLE : scene == 2 ? SFX_WHOOSH : SFX_TING);
+    }
+    if (scene == 0) {                                   /* the letter slides into its envelope */
+        float k = e / 2.2f;
+        int py = 2 + 2 * (int)((k > 1 ? 1 : k) * 8);
+        mfill(c_navy); mstars(e);
+        mrect(14, 20, 32, 14, c_cream_d);
+        if (e < 2.4f) {
+            mtri(30, 12, 8, 2, c_cream_d);
+            mrect(20, py, 20, 16, PAL_WHITE);
+            for (i = 0; i < 6 && py / 2 + 1 + i < 12; i++) {
+                char b[20];
+                sprintf(b, "%.18s", let[i]);
+                mtext(py / 2 + 1 + i, 21, b, c_ink);
+            }
+        }
+        mrect(14, 24, 32, 10, c_cream);
+        for (i = 0; i < 16; i++) { mpx(14 + i, 33 - i * 6 / 15, c_cream_d); mpx(45 - i, 33 - i * 6 / 15, c_cream_d); }
+        if (e >= 2.4f) {
+            for (y = 0; y < 8; y++) { mrect(14 + y * 2, 24 + y, 32 - y * 4, 1, c_cream); mpx(14 + y * 2, 24 + y, c_cream_d); mpx(45 - y * 2, 24 + y, c_cream_d); }
+            if (e > 2.8f) { mrect(29, 29, 3, 3, PAL_RED); if (!l_typed) { l_typed = 1; audio_sfx(SFX_CLUNK); } }
+        }
+        mtext(17, 11, e < 2.4f ? "Folding your letter into an envelope..." : "        Sealed with a kiss.            ", PAL_YELLOW);
+    } else if (scene == 1) {                            /* the address goes on */
+        float f = e - 3.4f;
+        int n = (int)(f * 17), done = 0;
+        mfill(c_navy);
+        mrect(5, 5, 50, 26, c_cream);
+        for (x = 5; x < 55; x++) { int c = ((x - 5) / 2) % 3; c = c == 0 ? PAL_RED : c == 1 ? c_cream : PAL_BLUE; mpx(x, 5, c); mpx(x, 30, c); }
+        for (y = 5; y < 31; y++) { int c = ((y - 5) / 2) % 3; c = c == 0 ? PAL_RED : c == 1 ? c_cream : PAL_BLUE; mpx(5, y, c); mpx(54, y, c); }
+        mrect(44, 8, 8, 8, PAL_WHITE); mrect(45, 9, 6, 6, PAL_RED);           /* the stamp: a little tree */
+        mrect(47, 10, 2, 1, PAL_GREEN); mrect(46, 11, 4, 1, PAL_GREEN); mrect(47, 12, 2, 1, PAL_GREEN); mrect(46, 13, 4, 1, PAL_GREEN);
+        mtext(4, 8, "from: the living room", c_ink);
+        for (i = 0; i < 4; i++) {
+            char b[24];
+            int len = (int)strlen(addr[i]), k = n - done;
+            if (k > 0) { sprintf(b, "%.*s", k > len ? len : k, addr[i]); mtext(8 + i, 18, b, c_ink); }
+            done += len;
+        }
+        if (n < done && n / 2 != l_typed) { l_typed = n / 2; audio_sfx(SFX_KEY); }
+        if (f > 3.5f) {
+            if (l_typed != -1) { l_typed = -1; audio_sfx(SFX_CLUNK); }
+            mtext(4, 33, "~~~~~~~~~", c_ink); mtext(5, 33, "(DEC  24)", PAL_RED); mtext(6, 33, "~~~~~~~~~", c_ink);
+        }
+        mtext(17, 16, "To: Santa Claus, North Pole", PAL_YELLOW);
+    } else if (scene == 2) {                            /* over the hills */
+        float f = e - 8.2f, sc = f * 14;
+        int ex = 24 + (int)(4 * sinf(f * 0.9f)), ey = 12 + (int)(2.5f * sinf(f * 3)), wing = (int)(f * 8) & 1;
+        mfill(c_night); mstars(e);
+        for (y = -4; y <= 4; y++) for (x = -4; x <= 4; x++)
+            if (x * x + y * y <= 17 && (x + 2) * (x + 2) + y * y > 11) mpx(48 + x, 7 + y, PAL_SNOW2);
+        for (x = 0; x < COLS; x++) { int h = 25 + (int)(3 * sinf((x + sc * 0.4f) * 0.18f)); mrect(x, h, 1, 38 - h, c_hill); }
+        for (x = 0; x < COLS; x++) { int h = 31 + (int)(2.5f * sinf((x + sc) * 0.3f)); mrect(x, h, 1, 38 - h, PAL_SNOW); }
+        for (i = 0; i < 4; i++) {
+            int px = ((i * 23 - (int)sc) % 92 + 92) % 92 - 16, h = 31 + (int)(2.5f * sinf((px + sc) * 0.3f));
+            mtri(px, h - 7, 3, 1, c_pine); mtri(px, h - 5, 4, 1, c_pine); mrect(px, h - 1, 1, 2, c_brown);
+            mpx(px, h - 7, PAL_SNOW);
+        }
+        if (f > 4.2f) {                                 /* the signpost comes by */
+            int px = 66 - (int)((f - 4.2f) * 14);
+            mrect(px, 22, 1, 10, c_brown);
+            for (i = 0; i < 12; i++) if (px - 6 + i >= 0 && px - 6 + i < COLS) { tx[11][px - 6 + i] = (unsigned char)" NORTH POLE "[i]; tfg[11][px - 6 + i] = PAL_WHITE; tbg[11][px - 6 + i] = (unsigned char)c_brown; }
+        }
+        for (i = 0; i < 4; i++) mtext(ey / 2 + (i & 1), ex - 3 - i * 2, ((i + (int)(f * 6)) & 1) ? "*" : ".", PAL_YELLOW);
+        menvelope(ex, ey, 8, 5);
+        mrect(ex - 2, ey - wing * 2, 2, 1, PAL_WHITE); mrect(ex + 8, ey - wing * 2, 2, 1, PAL_WHITE);
+        mpx(ex - 1, ey + 1 - wing, PAL_WHITE); mpx(ex + 8, ey + 1 - wing, PAL_WHITE);
+        for (i = 0; i < 22; i++) mpx((i * 31 + 600 - (int)(f * 5)) % COLS, (i * 13 + (int)(f * (8 + i % 4 * 3))) % 38, PAL_WHITE);
+        mtext(18, 10, "Over the snowy hills to the North Pole...", c_ink);
+    } else {                                            /* Santa's workshop */
+        float f = e - 14.6f;
+        mfill(c_night); mstars(e);
+        mrect(0, 30, COLS, 8, PAL_SNOW);
+        for (x = 0; x < COLS; x++) if ((x * 7) % 11 < 4) mpx(x, 29, PAL_SNOW);
+        for (y = 14; y < 30; y++) mrect(8, y, 2, 1, (y / 2) & 1 ? PAL_RED : PAL_WHITE);      /* the Pole itself */
+        mrect(7, 12, 4, 2, c_gold);
+        mrect(38, 7, 3, 7, c_brick); mrect(37, 6, 5, 1, PAL_SNOW);
+        for (i = 0; i < 3; i++) mtext(2 - i, 39 + i + (int)(1.5f * sinf(f * 2 + i)), i ? "\xB0" : "\xB1", PAL_LGRAY);
+        mrect(18, 17, 26, 13, c_brick);
+        for (y = 0; y < 9; y++) mrect(31 - y * 2 - 1, 8 + y, y * 4 + 3, 1, y == 8 ? c_brown : PAL_SNOW);
+        for (i = 0; i < 2; i++) mrect(21 + i * 16, 21, 4, 4, ((int)(f * 5) + i * 3) % 7 ? PAL_YELLOW : PAL_AMBER);
+        mrect(29, 22, 5, 8, c_brown); mpx(32, 26, c_gold);
+        mtext(9, 23, "SANTA'S WORKSHOP", PAL_YELLOW);
+        mtri(51, 14, 4, 1, c_pine); mtri(51, 17, 5, 1, c_pine); mtri(51, 21, 6, 1, c_pine); mrect(51, 27, 1, 3, c_brown); mpx(51, 14, PAL_SNOW);
+        mrect(12, 24, 5, 4, PAL_BLUE); mrect(14, 28, 1, 2, c_brown); mrect(12, 23, 5, 1, PAL_SNOW);     /* the mailbox */
+        if (f < 2.2f) {
+            menvelope(40 - (int)(f / 2.2f * 27), 4 + (int)(f / 2.2f * 17), 6, 4);
+            mpx(17, 26, PAL_RED);
+            mtext(17, 14, "Arriving at Santa's workshop...", c_ink);
+        } else {
+            if (!l_typed) { l_typed = 1; audio_sfx(SFX_JINGLE); audio_sfx(SFX_CHIME); }
+            mrect(17, 22, 1, 3, PAL_RED);                                    /* flag up */
+            if (f > 3.2f) {                                                  /* Santa comes out and waves */
+                int w = (int)(f * 4) & 1;
+                mrect(30, 20, 3, 1, PAL_RED); mpx(33, 20, PAL_WHITE); mrect(30, 21, 3, 1, PAL_WHITE);
+                mrect(30, 22, 3, 1, c_skin); mrect(30, 23, 3, 1, PAL_WHITE);
+                mrect(29, 24, 5, 4, PAL_RED); mrect(29, 26, 5, 1, PAL_BLACK); mpx(31, 26, c_gold);
+                mrect(29, 28, 2, 2, PAL_BLACK); mrect(32, 28, 2, 2, PAL_BLACK);
+                mpx(34, 24 - w, PAL_RED); mpx(35, 23 - w * 2, PAL_WHITE);
+                if (f > 4.2f) mrect(26, 24, 3, 2, c_cream);
+                mtext(17, 10, "Santa has your letter.  Merry Christmas!", c_ink);
+                if (f > 4.6f && ((int)(f * 2) & 1)) mtext(18, 24, "press any key", PAL_BLUE);
+            } else mtext(17, 25, "Delivered!", c_ink);
+        }
+    }
+    scr_dirty = 1;
+}
+static void letter_mail(void)
+{
+    l_mode = 2; l_t0 = now_t; l_scene = -1;
+    mail_frame(0);
 }
 static void letter_start(void)
 {
@@ -309,24 +462,154 @@ static void letter_print(void)
     if (f) { for (i = 0; i < n; i++) fprintf(f, "%s\r\n", page[i]); fclose(f); }
     lpt = printer_ready();
     if (lpt) {
-        __dpmi_regs r;
-        for (i = 0; i < n; i++) {
-            const char *p = page[i];
-            for (;; p++) {
-                memset(&r, 0, sizeof r);
-                r.h.ah = 0; r.h.al = *p ? *p : '\r'; r.x.dx = 0; __dpmi_int(0x17, &r);
-                if (!*p) { memset(&r, 0, sizeof r); r.h.ah = 0; r.h.al = '\n'; r.x.dx = 0; __dpmi_int(0x17, &r); break; }
+        /* one byte at a time through the BIOS; a time-out, I/O error or out-of-paper stops the job */
+        for (i = 0; i <= n && lpt == 1; i++) {
+            const char *p = i < n ? page[i] : "\f";
+            for (; lpt == 1; p++) {
+                int c = *p ? *p : (i < n ? '\r' : 0), pass;
+                for (pass = 0; pass < 2 && c; pass++) {
+                    __dpmi_regs r;
+                    memset(&r, 0, sizeof r);
+                    r.h.ah = 0; r.h.al = c; r.x.dx = 0; __dpmi_int(0x17, &r);
+                    if (r.h.ah & 0x29) { lpt = 2; break; }
+                    if (*p) break;
+                    c = '\n';
+                }
+                if (!*p) break;
             }
         }
-        memset(&r, 0, sizeof r); r.h.ah = 0; r.h.al = 12; r.x.dx = 0; __dpmi_int(0x17, &r);     /* form feed */
     }
-    sprintf(l_msg, "%s", lpt ? "Printed on LPT1 and saved as LETTER.TXT" : f ? "No printer found: saved as LETTER.TXT" : "Could not save the letter");
+    sprintf(l_msg, "%s", lpt == 1 ? "Printed on LPT1 and saved as LETTER.TXT" : lpt == 2 ? "The printer stopped: saved as LETTER.TXT"
+                         : f ? "No printer found: saved as LETTER.TXT" : "Could not save the letter");
     l_mode = 1; l_printed = 1;
     audio_sfx(SFX_RATTLE);
     scr_dirty = 1; dirty_addr(&R_PRN);
 }
 
 /* ---- state changes ---- */
+/* ---- the keyboard on the desk: every key is drawn by the program, so a click or a real
+        key press can show it going down ---- */
+typedef struct { short x, y, w, h, code; char lab[4]; unsigned char gray; } Key;
+static Key keys[112];
+static int nkeys = 0, k_shift = 0, k_caps = 0, k_flash = -1, m_btn = 0;
+static double k_flash_t = 0;
+/* Key positions follow the painted keyboard: three clusters (main block, cursor block, number
+   pad), each a slight trapezoid because the desk is seen from above.  All relative to R_KBD. */
+static void key_add(int cl, float ux, int row, float uw, const char *lab, int code, int gray, int tall)
+{
+    static const short ys[7] = {26, 39, 51, 64, 76, 90};                 /* row edges, rows 1-5 */
+    static const struct { float l0, r0, l1, r1, units; } C[3] = {       /* left/right at y=14 and y=83 */
+        {35, 298, 20, 302, 15}, {309, 360, 313, 367, 3}, {370, 431, 378, 450, 4}};
+    Key *k = &keys[nkeys++];
+    int y0 = row ? ys[row - 1] : 6, y1 = row ? ys[row + tall] : 22;
+    float t = ((y0 + y1) * 0.5f - 14) / 69.0f, L = C[cl].l0 + (C[cl].l1 - C[cl].l0) * t, R = C[cl].r0 + (C[cl].r1 - C[cl].r0) * t;
+    float u = (R - L) / C[cl].units;
+    k->x = (short)(R_KBD.x + (int)(L + ux * u + 0.5f)); k->w = (short)((int)(L + (ux + uw) * u + 0.5f) - (int)(L + ux * u + 0.5f) - 1);
+    k->y = (short)(R_KBD.y + y0); k->h = (short)(y1 - y0 - 1);
+    strncpy(k->lab, lab, 3); k->lab[3] = 0;
+    k->code = (short)code; k->gray = (unsigned char)gray;
+}
+static void keys_build(void)
+{
+    static const char *rows[4] = {"`1234567890-=", "qwertyuiop[]", "asdfghjkl;'", "zxcvbnm,./"};
+    static const float rx[4] = {0, 1.5f, 1.75f, 2.25f}, fx[3] = {2, 6.6f, 11.1f};
+    static const char *nav[9] = {"PS", "SL", "Pa", "In", "Hm", "PU", "De", "En", "PD"};
+    static const short navc[9] = {0, 0, 0, 0, K_Home, K_PageUp, K_Delete, K_End, K_PageDown};
+    int i, j;
+    char b[4];
+    nkeys = 0;
+    key_add(0, 0, 0, 1, "Es", K_Escape, 1, 0);
+    for (i = 0; i < 12; i++) { sprintf(b, i < 9 ? "F%d" : "%d", i + 1); key_add(0, fx[i / 4] + i % 4, 0, 1, b, i < 10 ? K_F1 + i : K_F11 + i - 10, 1, 0); }
+    for (j = 0; j < 4; j++)
+        for (i = 0; rows[j][i]; i++) { b[0] = rows[j][i]; b[1] = 0; key_add(0, rx[j] + i, j + 1, 1, b, rows[j][i], 0, 0); }
+    key_add(0, 13, 1, 2, "\x1B", K_BackSpace, 1, 0);
+    key_add(0, 0, 2, 1.5f, "Tab", K_Tab, 1, 0); key_add(0, 13.5f, 2, 1.5f, "\\", '\\', 0, 0);
+    key_add(0, 0, 3, 1.75f, "Cap", -2, 1, 0); key_add(0, 12.75f, 3, 2.25f, "Ent", K_Return, 1, 0);
+    key_add(0, 0, 4, 2.25f, "Shf", -1, 1, 0); key_add(0, 12.25f, 4, 2.75f, "Shf", -1, 1, 0);
+    key_add(0, 0, 5, 1.45f, "Ct", 0, 1, 0); key_add(0, 1.45f, 5, 1.1f, "", 0, 1, 0); key_add(0, 2.55f, 5, 1.5f, "Al", 0, 1, 0);
+    key_add(0, 4.05f, 5, 7.05f, "", ' ', 0, 0);
+    key_add(0, 11.1f, 5, 1.4f, "Al", 0, 1, 0); key_add(0, 12.5f, 5, 1.15f, "", 0, 1, 0); key_add(0, 13.65f, 5, 1.35f, "Ct", 0, 1, 0);
+    for (i = 0; i < 9; i++) key_add(1, i % 3, i / 3, 1, nav[i], navc[i], 1, 0);
+    key_add(1, 1, 4, 1, "\x18", K_Up, 1, 0); key_add(1, 0, 5, 1, "\x1B", K_Left, 1, 0);
+    key_add(1, 1, 5, 1, "\x19", K_Down, 1, 0); key_add(1, 2, 5, 1, "\x1A", K_Right, 1, 0);
+    key_add(2, 0, 1, 1, "NL", 0, 1, 0); key_add(2, 1, 1, 1, "/", '/', 1, 0); key_add(2, 2, 1, 1, "*", '*', 1, 0); key_add(2, 3, 1, 1, "-", '-', 1, 0);
+    for (i = 0; i < 9; i++) { b[0] = (char)('7' - (i / 3) * 3 + i % 3); b[1] = 0; key_add(2, i % 3, 2 + i / 3, 1, b, b[0], 0, 0); }
+    key_add(2, 3, 2, 1, "+", '+', 1, 1); key_add(2, 3, 4, 1, "En", K_Return, 1, 1);
+    key_add(2, 0, 5, 2, "0", '0', 0, 0); key_add(2, 2, 5, 1, ".", '.', 0, 0);
+}
+static void key_dirty(int i) { if (i >= 0) { Rect q = {keys[i].x, keys[i].y, keys[i].w, keys[i].h}; dirty_addr(&q); } }
+static const char *k_sh = "~!@#$%^&*()_+{}|:\"<>?", *k_un = "`1234567890-=[]\\;',./";
+static void key_flash(int code)                 /* show the key for this code going down */
+{
+    int i, c = code;
+    const char *q;
+    if (c >= 'A' && c <= 'Z') c += 32;
+    else if (c > 32 && c < 127 && (q = strchr(k_sh, c)) != NULL) c = k_un[q - k_sh];
+    if (c <= 0) return;
+    for (i = 0; i < nkeys; i++) if (keys[i].code == c) { key_dirty(k_flash); k_flash = i; k_flash_t = real_t; key_dirty(i); return; }
+}
+static int key_at(int x, int y)
+{
+    int i;
+    for (i = 0; i < nkeys; i++) if (x >= keys[i].x && y >= keys[i].y && x < keys[i].x + keys[i].w && y < keys[i].y + keys[i].h) return i;
+    return -1;
+}
+static void key_click(int i)                    /* a key pressed with the mouse */
+{
+    int c = keys[i].code;
+    const char *q;
+    audio_sfx(SFX_KEY);
+    if (c == -1) { k_shift ^= 1; dirty_addr(&R_KBD); return; }
+    if (c == -2) { k_caps ^= 1; dirty_addr(&R_KBD); return; }
+    key_dirty(k_flash); k_flash = i; k_flash_t = real_t; key_dirty(i);
+    if (!c) return;
+    if (c >= 'a' && c <= 'z') { if (k_shift ^ k_caps) c -= 32; }
+    else if (k_shift && c > 32 && c < 127 && (q = strchr(k_un, c)) != NULL) c = k_sh[q - k_un];
+    if (k_shift) { k_shift = 0; dirty_addr(&R_KBD); }
+    i = k_flash; pc_key(c); k_flash = i;        /* pc_key flashes by code; keep the key that was clicked */
+}
+static void keys_draw(const Rect *clip)
+{
+    int i;
+    if (!rect_overlap(clip, &R_KBD)) return;
+    if (!a_desk) gfx_fill(R_KBD.x + 16, R_KBD.y + 3, R_KBD.w - 30, R_KBD.h - 18, c_well);
+    for (i = 0; i < nkeys; i++) {
+        const Key *k = &keys[i];
+        int down = i == k_flash || (k->code == -1 && k_shift) || (k->code == -2 && k_caps), o = down ? 1 : 0;
+        if (a_desk) {                                   /* painted keys: darken the top of one that is down */
+            if (down) { gfx_fill(k->x + 2, k->y + 2, k->w - 3, k->h - 4, c_key2); gfx_fill(k->x + 2, k->y + k->h - 3, k->w - 3, 1, c_beige_d); }
+            continue;
+        }
+        int face = down ? c_beige_d : k->gray ? c_key2 : c_key;
+        gfx_fill(k->x, k->y, k->w, k->h, c_beige_d);
+        gfx_fill(k->x + o, k->y + o, k->w - 1, k->h - 2, face);
+        if (!down) gfx_fill(k->x, k->y, k->w - 1, 1, c_beige_l);
+        if (k->lab[0] && k->w >= (int)strlen(k->lab) * 8 + 1)
+            gfx_text8(k->x + o + (k->w - (int)strlen(k->lab) * 8) / 2, k->y + o + (k->h - 9) / 2, k->lab, c_leg);
+    }
+}
+/* seven-segment speed display */
+static void speed_draw(void)
+{
+    static const unsigned char seg[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+    int d, v = turbo ? 66 : 33;
+    for (d = 0; d < 2; d++) {
+        int m = seg[d ? v % 10 : v / 10], x = R_SPEED.x + 4 + d * 14, y = R_SPEED.y + 3, w = 10, h = R_SPEED.h - 6, c = PAL_RED;
+        if (m & 1) gfx_fill(x + 1, y, w - 2, 2, c);
+        if (m & 2) gfx_fill(x + w - 2, y + 1, 2, h / 2 - 1, c);
+        if (m & 4) gfx_fill(x + w - 2, y + h / 2, 2, h / 2 - 1, c);
+        if (m & 8) gfx_fill(x + 1, y + h - 2, w - 2, 2, c);
+        if (m & 16) gfx_fill(x, y + h / 2, 2, h / 2 - 1, c);
+        if (m & 32) gfx_fill(x, y + 1, 2, h / 2 - 1, c);
+        if (m & 64) gfx_fill(x + 1, y + h / 2 - 1, w - 2, 2, c);
+    }
+}
+static int hdd_lit(void)
+{
+    float e = (float)(now_t - t0);
+    return ((st == ST_BOOT && e > 2.9f && e < 6.4f) || st == ST_LOAD) && ((int)(e * 11) & 1);
+}
+
 static void show_menu(void)
 {
     int i;
@@ -375,9 +658,13 @@ void pc_open(void)
         c_beige = pal_nearest(206, 196, 170); c_beige_d = pal_nearest(150, 140, 118); c_beige_l = pal_nearest(232, 224, 200);
         c_oak = pal_nearest(176, 120, 62); c_oak_d = pal_nearest(132, 86, 42); c_oak_l = pal_nearest(208, 154, 88);
         c_scr = pal_nearest(8, 20, 12); c_dim = pal_nearest(60, 60, 60); c_paper = pal_nearest(244, 240, 228); c_ink = pal_nearest(40, 40, 60);
+        c_key = pal_nearest(224, 216, 192); c_key2 = pal_nearest(184, 176, 154); c_well = pal_nearest(92, 86, 74); c_leg = pal_nearest(48, 44, 40);
+        c_navy = pal_nearest(14, 20, 64); c_night = pal_nearest(6, 8, 30); c_cream = pal_nearest(240, 228, 196); c_cream_d = pal_nearest(190, 170, 128);
+        c_brick = pal_nearest(150, 44, 36); c_pine = pal_nearest(20, 84, 44); c_brown = pal_nearest(104, 64, 30); c_hill = pal_nearest(60, 78, 130);
+        c_skin = pal_nearest(240, 184, 150); c_gold = pal_nearest(232, 184, 56);
         for (i = 0; i < 5; i++) c_disk[i] = pal_nearest(dc[i][0], dc[i][1], dc[i][2]);
         for (i = 0; i < 14; i++) pcol[i] = pal_nearest(pc[i][0], pc[i][1], pc[i][2]);
-        for (i = 0; i < 5; i++) { r_disk[i].x = 690 + (i % 2) * 52 + (i == 4 ? 26 : 0); r_disk[i].y = 452 + (i / 2) * 46; r_disk[i].w = 46; r_disk[i].h = 42; }
+        for (i = 0; i < 5; i++) { r_disk[i].x = 704 + (i % 2) * 48 + (i == 4 ? 24 : 0); r_disk[i].y = 464 + (i / 2) * 45; r_disk[i].w = 46; r_disk[i].h = 42; }
         load_text();
         a_desk = dat_find("pc_desk"); a_slot = dat_find("pc_slot"); a_led = dat_find("pc_led"); a_paper = dat_find("pc_paper");
         for (i = 0; i < 5; i++) { char nm[12]; sprintf(nm, "pc_disk%d", i); a_disk[i] = dat_find(nm); }
@@ -385,15 +672,22 @@ void pc_open(void)
             const Asset *pw = dat_find("pc_pwr");
             if (pw) { R_PWR.x = pw->x - 3; R_PWR.y = pw->y - 3; R_PWR.w = pw->w + 6; R_PWR.h = pw->h + 6; }
             if (a_paper) { R_PRN.x = a_paper->x - 8; R_PRN.y = a_paper->y - 44; R_PRN.w = a_paper->w + 16; R_PRN.h = 56; }
+            {   /* the rest of the painted layout */
+                static const char *nm[9] = {"pc_turbo", "pc_tled", "pc_speed", "pc_hdd", "pc_kbd", "pc_mouse", "pc_case", "pc_mpwr", "pc_mlamp"};
+                Rect *rr[9] = {&R_TURBO, &R_TLED, &R_SPEED, &R_HDD, &R_KBD, &R_MOU, &R_CASE, &R_MPWR, &R_MLAMP};
+                for (i = 0; i < 9; i++) { const Asset *h = dat_find(nm[i]); if (h) { rr[i]->x = h->x; rr[i]->y = h->y; rr[i]->w = h->w; rr[i]->h = h->h; } }
+            }
         }
+        keys_build();
     }
-    open_ = 1; st = ST_BOOT; t0 = now_t = now_seconds(); app = 0;
+    open_ = 1; st = ST_BOOT; t0 = now_t; real_t = now_seconds(); app = 0; k_flash = -1; mon_on = 1;
     cls();
     audio_sfx(SFX_CLUNK);
     dirty_all();
 }
 void pc_close(void) { if (!open_) return; open_ = 0; sing_free(); audio_sfx(SFX_CLICK); dirty_all(); }
 int pc_is_open(void) { return open_; }
+int pc_wants_pointer(void) { return open_ && st == ST_APP && app == APP_PAINT; }    /* Dandy Paint: the arrow-key pointer draws */
 int pc_covers(const Rect *r) { return open_ && r->x >= R_SCR.x && r->y >= R_SCR.y && r->x + r->w <= R_SCR.x + R_SCR.w && r->y + r->h <= R_SCR.y + R_SCR.h; }
 
 /* ---- update ---- */
@@ -401,7 +695,7 @@ void pc_update(double t, double dt)
 {
     static const struct { float at; const char *s; int col; } boot[] = {
         {0.3f, "DANDY BIOS v2.6      (C) 1991 Dandy Radio Corp.", PAL_WHITE},
-        {0.8f, "80486DX-33 CPU       Math coprocessor: present", PAL_GREEN},
+        {0.8f, "80486DX2-66 CPU      Math coprocessor: present", PAL_GREEN},
         {1.3f, "", PAL_GREEN},
         {2.9f, "Fixed disk C: 120 MB      Floppy A: 1.44 MB", PAL_GREEN},
         {3.4f, "Mouse found.  Cat notified.", PAL_GREEN},
@@ -410,9 +704,13 @@ void pc_update(double t, double dt)
     };
     static int last_n = -1, last_k = -1;
     float e;
-    (void)dt;
     if (!open_) return;
-    now_t = t; e = (float)(t - t0);
+    real_t = t;
+    now_t += (dt > 0.25 ? 0.25 : dt) * (turbo ? 1.0 : 0.5);
+    e = (float)(now_t - t0);
+    if (k_flash >= 0 && t - k_flash_t > 0.14) { key_dirty(k_flash); k_flash = -1; }
+    if ((mouse.buttons & 3) != m_btn) { m_btn = mouse.buttons & 3; dirty_addr(&R_MOU); }
+    { static int hl = 0; int h = hdd_lit(); if (h != hl) { hl = h; dirty_addr(&R_HDD); } }
     switch (st) {
     case ST_BOOT: {
         int n = 0, i, mem = e < 1.3f ? 0 : e > 2.7f ? 4096 : (int)((e - 1.3f) / 1.4f * 4096) / 64 * 64, typed;
@@ -429,7 +727,7 @@ void pc_update(double t, double dt)
             }
             if (typed >= 0) { sprintf(b, "C:\\>%.*s%s", typed > 6 ? 6 : typed, "XMAS26", ((int)(e * 3) & 1) ? "_" : ""); put(10, 1, b, PAL_WHITE); }
         }
-        if (e > 6.6f) { st = ST_SPLASH; t0 = t; cls(); audio_sfx(SFX_CHIME); last_n = last_k = -1; }
+        if (e > 6.6f) { st = ST_SPLASH; t0 = now_t; cls(); audio_sfx(SFX_CHIME); last_n = last_k = -1; }
         break; }
     case ST_SPLASH:
         scr_dirty = 1;
@@ -453,6 +751,8 @@ void pc_update(double t, double dt)
             for (i = 0; i < nsyl; i++) { if (t - sg_t0 >= at) cur = i; at += syl[i].len8 * 30.0 / sg_bpm; }
             while (sg_i <= cur) { if (syl[sg_i].pcm) audio_play_pcm(syl[sg_i].pcm, syl[sg_i].n, 0.9f); sg_i++; sing_show(); }
             if (t - sg_t0 > at + 0.6) { sg_state = 3; sing_show(); }
+        } else if (app == APP_LETTER && l_mode == 2) {
+            mail_frame((float)(now_t - l_t0));
         } else if (app == APP_PAINT) {
             int x = mouse.x - R_SCR.x, y = mouse.y - R_SCR.y;
             if ((mouse.buttons & 1) && x >= 0 && y >= 0 && x < CW && y < CH) {
@@ -470,6 +770,7 @@ void pc_update(double t, double dt)
 void pc_key(int k)
 {
     if (!open_) return;
+    key_flash(k);
     if (st == ST_BOOT || st == ST_SPLASH) { if (k == K_Escape) pc_close(); else { sel = 0; app = 0; to_menu(); } return; }
     if (st == ST_MENU) {
         if (k == K_Escape) pc_close();
@@ -510,9 +811,11 @@ void pc_key(int k)
         } else if (sg_state == 3 && k == K_Return) { sg_state = 2; sg_t0 = now_seconds() + 0.3; sg_i = 0; sing_show(); }
         break;
     case APP_LETTER:
+        if (l_mode == 2) { l_mode = 0; strcpy(l_msg, "Your letter is on its way to the North Pole!"); audio_sfx(SFX_CLICK); letter_show(); break; }
         if (l_mode == 1) { l_mode = 0; letter_show(); break; }
         if (k == K_Escape) to_menu();
         else if (k == K_F2) letter_print();
+        else if (k == K_F3) letter_mail();
         else {
             int n = (int)strlen(let[l_r]);
             if (l_c > n) l_c = n;
@@ -538,7 +841,9 @@ void pc_key(int k)
 int pc_hover(int x, int y)
 {
     int i;
-    if (rect_hit(&R_PWR, x, y)) return 1;
+    if (rect_hit(&R_PWR, x, y) || rect_hit(&R_TURBO, x, y) || rect_hit(&R_MPWR, x, y) || key_at(x, y) >= 0) return 1;
+    if (rect_hit(&R_MOU, x, y) && y < R_MOU.y + R_MOU.h * 3 / 10) return 1;
+    if (st == ST_APP && app == APP_LETTER && l_mode == 0 && rect_hit(&R_SCR, x, y) && (y - R_SCR.y) / 16 == ROWS - 1 && (x - R_SCR.x) / 8 < 33) return 1;
     for (i = 0; i < 5; i++) if (rect_hit(&r_disk[i], x, y)) return 1;
     if (st == ST_MENU && rect_hit(&R_SCR, x, y)) { int r = (y - R_SCR.y) / 16; return r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1); }
     return st == ST_APP && app == APP_PAINT && rect_hit(&R_SCR, x, y) && y >= R_SCR.y + CH;
@@ -549,6 +854,14 @@ void pc_mouse(void)
     int x = mouse.x, y = mouse.y, i;
     if (!(mouse.pressed & 1)) return;
     if (rect_hit(&R_PWR, x, y)) { pc_close(); return; }
+    if (rect_hit(&R_TURBO, x, y)) { turbo ^= 1; audio_sfx(SFX_CLICK); dirty_addr(&R_CASE); return; }
+    if (rect_hit(&R_MPWR, x, y)) { mon_on ^= 1; audio_sfx(mon_on ? SFX_TING : SFX_CLICK); dirty_addr(&R_BEZ); return; }
+    if ((i = key_at(x, y)) >= 0) { key_click(i); return; }
+    if (rect_hit(&R_MOU, x, y) && y < R_MOU.y + R_MOU.h * 3 / 10) {     /* the mouse on the desk: left = Enter, right = Esc */
+        audio_sfx(SFX_CLICK);
+        pc_key(x < R_MOU.x + R_MOU.w * 41 / 100 ? K_Return : K_Escape);
+        return;
+    }
     if (st == ST_BOOT || st == ST_SPLASH) return;
     for (i = 0; i < 5; i++) if (rect_hit(&r_disk[i], x, y)) { sing_free(); boot_disk(i); return; }
     if (!rect_hit(&R_SCR, x, y)) return;
@@ -566,7 +879,11 @@ void pc_mouse(void)
         int r = (y - R_SCR.y) / 16;
         if (rd_item < 0) { if (r >= 4 && (r - 4) / 2 < rd_n && !((r - 4) & 1)) { sel = (r - 4) / 2; rd_item = rd_list[sel]; rd_top = 0; reader_show(); } }
         else reader_scroll(r < ROWS / 2 ? -(ROWS - 4) : ROWS - 4);
-    } else if (st == ST_APP && app == APP_LETTER && l_mode == 1) { l_mode = 0; letter_show(); }
+    } else if (st == ST_APP && app == APP_LETTER && l_mode) pc_key(' ');
+    else if (st == ST_APP && app == APP_LETTER && (y - R_SCR.y) / 16 == ROWS - 1) {
+        int c = (x - R_SCR.x) / 8;
+        if (c >= 2 && c < 12) letter_print(); else if (c >= 15 && c < 33) letter_mail();
+    }
 }
 
 /* ---- drawing ---- */
@@ -660,10 +977,23 @@ static void draw_screen(void)
         return;
     }
     for (r = 0; r < ROWS; r++) {
-        if (r == hi_row) gfx_fill(R_SCR.x + 4, R_SCR.y + r * 16, R_SCR.w - 8, 16, pal_nearest(20, 70, 30));
-        if (tx[r][0]) gfx_text(R_SCR.x, R_SCR.y + r * 16, tx[r], r == hi_row ? PAL_WHITE : tcol[r]);
+        int c = 0, y = R_SCR.y + r * 16;
+        if (r == hi_row) gfx_fill(R_SCR.x + 4, y, R_SCR.w - 8, 16, pal_nearest(20, 70, 30));
+        while (c < COLS) {
+            char run[COLS + 1];
+            int n = 0, fg = tfg[r][c], x = R_SCR.x + c * 8;
+            if (tx[r][c] == 0xDF) {                      /* half blocks: two flat colours */
+                gfx_fill(x, y, 8, 8, fg); gfx_fill(x, y + 8, 8, 8, tbg[r][c]);
+                c++; continue;
+            }
+            if (tbg[r][c]) gfx_fill(x, y, 8, 16, tbg[r][c]);
+            if (tx[r][c] <= 32) { c++; continue; }
+            while (c < COLS && tx[r][c] > 32 && tx[r][c] != 0xDF && tfg[r][c] == fg && (!n || !tbg[r][c])) run[n++] = (char)tx[r][c++];
+            run[n] = 0;
+            gfx_text(x, y, run, r == hi_row ? PAL_WHITE : fg);
+        }
     }
-    if (st == ST_APP && app == APP_LETTER && ((int)(now_t * 3) & 1))
+    if (st == ST_APP && app == APP_LETTER && l_mode == 0 && ((int)(real_t * 3) & 1))
         gfx_fill(R_SCR.x + (6 + l_c) * 8, R_SCR.y + (2 + l_r) * 16 + 13, 8, 2, PAL_AMBER);       /* cursor */
 }
 
@@ -675,7 +1005,7 @@ static void screen_clipped(const Rect *clip)
     if (sc.y < clip->y) { sc.h -= clip->y - sc.y; sc.y = clip->y; }
     if (sc.x + sc.w > clip->x + clip->w) sc.w = clip->x + clip->w - sc.x;
     if (sc.y + sc.h > clip->y + clip->h) sc.h = clip->y + clip->h - sc.y;
-    if (sc.w > 0 && sc.h > 0) { gfx_clip(&sc); draw_screen(); gfx_clip(clip); }
+    if (sc.w > 0 && sc.h > 0 && mon_on) { gfx_clip(&sc); draw_screen(); gfx_clip(clip); }
 }
 
 void pc_draw(const Rect *clip)
@@ -697,6 +1027,13 @@ void pc_draw(const Rect *clip)
         }
         if (st >= ST_LOAD && a_slot) gfx_fill(a_slot->x + 6, a_slot->y, a_slot->w - 12, a_slot->h, c_disk[app]);
         if (loading && a_led) gfx_fill(a_led->x, a_led->y, a_led->w, a_led->h, PAL_AMBER);
+        if (turbo) gfx_fill(R_TLED.x, R_TLED.y, R_TLED.w, R_TLED.h, PAL_AMBER);
+        if (hdd_lit()) gfx_fill(R_HDD.x, R_HDD.y, R_HDD.w, R_HDD.h, PAL_RED);
+        speed_draw();
+        keys_draw(clip);
+        if (m_btn & 1) gfx_fill(R_MOU.x + 14, R_MOU.y + 6, 15, 15, c_key2);
+        if (m_btn & 2) gfx_fill(R_MOU.x + 35, R_MOU.y + 5, 14, 15, c_key2);
+        if (!mon_on) gfx_fill(R_MLAMP.x, R_MLAMP.y, R_MLAMP.w, R_MLAMP.h, c_pine);
         screen_clipped(clip);
         return;
     }
@@ -706,12 +1043,13 @@ void pc_draw(const Rect *clip)
         for (i = 0; i < 26; i++) gfx_fill((i * 211) % 700 - 40, R_DESK.y + 10 + (i * 37) % 146, 180 + (i * 53) % 260, 1, (i & 3) ? c_oak_d : c_oak_l);
         gfx_fill(0, R_DESK.y, 800, 3, c_oak_l); gfx_fill(0, R_DESK.y + 3, 800, 2, c_oak_d);
         /* keyboard */
-        round_box(214, 500, 372, 78, 6, c_beige_d); round_box(214, 496, 372, 76, 6, c_beige);
-        for (i = 0; i < 5 * 22; i++) gfx_fill(224 + (i % 22) * 16, 504 + (i / 22) * 12, 13, 9, (i == 88 + 6) ? c_beige_d : c_beige_l);
-        gfx_fill(224 + 6 * 16, 504 + 48, 9 * 16 - 3, 9, c_beige_l);
+        round_box(R_KBD.x, R_KBD.y + 4, R_KBD.w, R_KBD.h, 6, c_beige_d); round_box(R_KBD.x, R_KBD.y, R_KBD.w, R_KBD.h, 6, c_beige);
+        keys_draw(clip);
         /* mouse and its cable */
-        round_box(610, 520, 34, 50, 10, c_beige_d); round_box(610, 516, 34, 50, 10, c_beige);
-        gfx_fill(626, 518, 2, 18, c_beige_d); gfx_fill(626, 470, 2, 46, c_beige_d);
+        round_box(R_MOU.x + 14, R_MOU.y + 4, R_MOU.w - 28, R_MOU.h - 8, 12, c_beige_d); round_box(R_MOU.x + 14, R_MOU.y, R_MOU.w - 28, R_MOU.h - 8, 12, c_beige);
+        gfx_fill(R_MOU.x + R_MOU.w / 2 - 1, R_MOU.y + 2, 2, R_MOU.h / 3, c_beige_d); gfx_fill(R_MOU.x + R_MOU.w / 2 - 1, R_DESK.y, 2, R_MOU.y - R_DESK.y, c_beige_d);
+        if (m_btn & 1) gfx_fill(R_MOU.x + 18, R_MOU.y + 6, R_MOU.w / 2 - 22, R_MOU.h / 4, c_beige_d);
+        if (m_btn & 2) gfx_fill(R_MOU.x + R_MOU.w / 2 + 3, R_MOU.y + 6, R_MOU.w / 2 - 22, R_MOU.h / 4, c_beige_d);
         /* the box of floppies */
         for (i = 0; i < 5; i++) {
             const Rect *d = &r_disk[i];
@@ -739,9 +1077,15 @@ void pc_draw(const Rect *clip)
         gfx_fill(R_CASE.x + 300, R_CASE.y + 38, 150, 12, c_beige_d);                   /* 5.25" bay */
         for (i = 0; i < 9; i++) gfx_fill(R_CASE.x + 26 + i * 10, R_CASE.y + 14, 4, 34, c_beige_d);   /* vents */
         gfx_text8(R_CASE.x + 136, R_CASE.y + 18, "DANDY PC", PAL_DGRAY);
-        gfx_text8(R_CASE.x + 136, R_CASE.y + 32, "486DX-33", c_beige_d);
+        gfx_text8(R_CASE.x + 136, R_CASE.y + 32, "486DX2-66", c_beige_d);
+        gfx_fill(R_SPEED.x - 2, R_SPEED.y - 2, R_SPEED.w + 4, R_SPEED.h + 4, c_beige_d); gfx_fill(R_SPEED.x, R_SPEED.y, R_SPEED.w, R_SPEED.h, PAL_BLACK);
+        speed_draw();
+        gfx_fill(R_TURBO.x, R_TURBO.y, R_TURBO.w, R_TURBO.h, c_beige_d); gfx_fill(R_TURBO.x + 2, R_TURBO.y + 2, R_TURBO.w - 4, R_TURBO.h - 5, c_beige_l);
+        gfx_text8(R_TURBO.x - 6, R_TURBO.y + R_TURBO.h + 4, "TURBO", c_beige_d);
+        gfx_fill(R_TLED.x, R_TLED.y, R_TLED.w, R_TLED.h, turbo ? PAL_AMBER : c_beige_d);
+        gfx_fill(R_HDD.x, R_HDD.y, R_HDD.w, R_HDD.h, hdd_lit() ? PAL_RED : c_beige_d);
         gfx_fill(R_PWR.x, R_PWR.y, R_PWR.w, R_PWR.h, c_beige_d); gfx_fill(R_PWR.x + 2, R_PWR.y + 2, R_PWR.w - 4, R_PWR.h - 6, c_beige_l);
-        gfx_fill(R_PWR.x - 16, R_PWR.y + 8, 8, 5, PAL_GREEN);                           /* power lamp */
+        gfx_fill(R_PWR.x - 14, R_PWR.y + 8, 8, 5, PAL_GREEN);                           /* power lamp */
     }
     /* monitor */
     if (rect_overlap(clip, &R_BEZ)) {
@@ -752,7 +1096,8 @@ void pc_draw(const Rect *clip)
         round_box(R_SCR.x - 14, R_SCR.y - 12, R_SCR.w + 28, R_SCR.h + 24, 12, c_beige_d);
         round_box(R_SCR.x - 8, R_SCR.y - 6, R_SCR.w + 16, R_SCR.h + 12, 10, c_scr);
         gfx_text8(R_BEZ.x + 24, R_BEZ.y + R_BEZ.h - 22, "DANDY VGA", PAL_DGRAY);
-        gfx_fill(R_BEZ.x + R_BEZ.w - 40, R_BEZ.y + R_BEZ.h - 21, 10, 5, PAL_GREEN);
+        gfx_fill(R_MLAMP.x, R_MLAMP.y, R_MLAMP.w, R_MLAMP.h, mon_on ? PAL_GREEN : c_pine);
+        gfx_fill(R_MPWR.x, R_MPWR.y, R_MPWR.w, R_MPWR.h, c_beige_d); gfx_fill(R_MPWR.x + 2, R_MPWR.y + 2, R_MPWR.w - 4, R_MPWR.h - 5, c_beige_l);
         screen_clipped(clip);
     }
 }

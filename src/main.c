@@ -11,6 +11,8 @@
 #include <process.h>
 #include <unistd.h>
 #include <sys/exceptn.h>
+#include <dpmi.h>
+#include <go32.h>
 #include "xmas.h"
 
 /* leave out parts of the C runtime the program never uses (saves floppy space):
@@ -26,49 +28,7 @@ int _crt0_startup_flags = _CRT0_FLAG_LOCK_MEMORY;
 extern Rect dirty[];
 extern int ndirty;
 
-/* /demo: scripted clicks through the hotspots (attract mode and test aid) */
-static const struct { double t; const char *hot; } demo[] = {
-    {4, "h_tv"}, {7, "h_tv"}, {10, "h_tv"}, {13, "h_tv"}, {16, "h_tv"}, {19, "h_star1"},
-    {20, "h_orn_red"}, {21, "h_fire"}, {16, "@SANTA"}, {19, "h_window"}, {27, "h_cat"}, {26, "h_rack"},
-    {29, "tape5"}, {35, "nk_volume"}, {36, "nk_volume"}, {38, "nk_bass"}, {41, "k_stop"},
-    {43, "tape_esc"}, {45, "h_tree"}, {48, "h_gift1"}, {49, "h_gift0"}, {50, "h_card2"},
-    {52, "h_nes"}, {54, "h_pad"}, {56, "@ENT"}, {60, "@R+"}, {61, "@Z"}, {62.5, "@Z"}, {64, "@Z"}, {65.5, "@Z"},
-    {67, "@R-"}, {67.5, "@ESC"}, {68, "@DN"}, {68.5, "@ENT"}, {69, "@L+"}, {69.6, "@L-"}, {70, "@Z"},
-    {74, "@ESC"}, {74.5, "@DN"}, {75, "@ENT"}, {77, "@U+"}, {78, "@U-"}, {78.5, "@L+"},
-    {81, "@L-"}, {81.5, "@ESC"}, {82, "@DN"}, {82.5, "@ENT"}, {83, "@U+"}, {83.5, "@Z"}, {84, "@Z"}, {84.5, "@Z"},
-    {86, "@U-"}, {88, "@ESC"}, {88.5, "@ESC"},
-    {90, "h_orn_plad"}, {90.5, "h_orn_slvr"}, {91, "h_orn_red2"}, {91.5, "h_orn_appl2"}, {92, "h_orn_house"}, {92.5, "h_star1"},
-    {94, "h_card0"}, {94.5, "h_card1"}, {95, "h_card2"}, {95.5, "h_card3"}, {96, "h_card4"}, {96.5, "h_card5"},
-    {97, "h_frame"}, {0, NULL}
-};
-static int demo_on = 0, demo_i = 0, demo_release = 0;
-static double demo_release_t = 0;
-
-static void demo_step(double t)
-{
-    Rect r;
-    if (demo_release && t >= demo_release_t) { key_state[demo_release] = 0; demo_release = 0; }
-    if (!demo_on || !demo[demo_i].hot || t < demo[demo_i].t) return;
-    if (demo[demo_i].hot[0] == '@') {
-        const char *h = demo[demo_i].hot + 1;
-        static const struct { const char *n; int sc; } km[] = {{"R", SC_RIGHT}, {"L", SC_LEFT}, {"U", SC_UP}, {"D", SC_DOWN}, {"Z", SC_Z}, {NULL, 0}};
-        int k;
-        if (!strcmp(h, "SANTA")) window_santa();
-        else if (!strcmp(h, "ENT")) games_key(13);
-        else if (!strcmp(h, "ESC")) games_key(27);
-        else if (!strcmp(h, "DN")) { key_state[SC_DOWN] = 1; demo_release = SC_DOWN; demo_release_t = t + 0.1; }
-        else if (!strcmp(h, "Z")) { key_state[SC_Z] = 1; demo_release = SC_Z; demo_release_t = t + 0.25; }
-        else for (k = 0; km[k].n; k++)
-            if (h[0] == km[k].n[0]) key_state[km[k].sc] = h[1] == '+';
-    } else if (!strcmp(demo[demo_i].hot, "tape_esc")) {
-        if (deck_is_open()) deck_close();
-    } else {
-        r = dat_hot(demo[demo_i].hot);
-        mouse.x = r.x + r.w * 3 / 4; mouse.y = r.y + r.h / 2;
-        mouse.pressed = 1; mouse.buttons = 1;
-    }
-    demo_i++;
-}
+static int demo_on = 0;      /* 2 while a /script runs (skips first-run setup) */
 
 /* /script FILE: timed input script (test aid).  One step per line: "seconds command [arg]".
    click HOTSPOT | xy X,Y | key NAME | hold NAME | rel NAME | shot FILE | quit */
@@ -80,7 +40,7 @@ static int key_named(const char *a, int scan)
     static const struct { const char *n; int k, sc; } km[] = {
         {"esc", K_Escape, 1}, {"enter", K_Return, 0x1C}, {"space", ' ', 0x39}, {"bksp", K_BackSpace, 0x0E},
         {"up", K_Up, SC_UP}, {"down", K_Down, SC_DOWN}, {"left", K_Left, SC_LEFT}, {"right", K_Right, SC_RIGHT},
-        {"pgup", K_PageUp, 0}, {"pgdn", K_PageDown, 0}, {"f1", K_F1, 0}, {"f2", K_F2, 0}, {"f10", K_F10, 0},
+        {"pgup", K_PageUp, 0}, {"pgdn", K_PageDown, 0}, {"f1", K_F1, 0}, {"f2", K_F2, 0}, {"f3", K_F3, 0}, {"f10", K_F10, 0},
         {"z", 'z', SC_Z}, {NULL, 0, 0}};
     int i;
     for (i = 0; km[i].n; i++) if (!strcmp(a, km[i].n)) return scan ? km[i].sc : km[i].k;
@@ -132,7 +92,6 @@ static void script_step(double t)
 static const Asset *cur_arrow, *cur_hand, *cur_tap, *cur_grab, *cur_fist;
 static double tap_t0 = -9;
 static const Asset *cursor;
-static int pcdemo = 0;
 static int cur_x = -100, cur_y = -100, kb_click = 0;
 
 static Rect cursor_rect(const Asset *c, int x, int y)
@@ -190,6 +149,19 @@ static void exe_file(char *out, const char *name)
     strcpy(out, exe_dir); strcat(out, name);
 }
 
+/* A write-protected or missing disk must not put DOS's Abort/Retry/Fail prompt over the picture:
+   a three-byte real-mode handler answers "fail", and the file call simply returns an error. */
+static void quiet_critical_errors(void)
+{
+    static const unsigned char stub[3] = {0xB0, 0x03, 0xCF};       /* mov al,3 ; iret */
+    int sel, seg = __dpmi_allocate_dos_memory(1, &sel);
+    __dpmi_raddr v;
+    if (seg < 0) return;
+    dosmemput(stub, 3, seg * 16);
+    v.segment = (unsigned short)seg; v.offset16 = 0;
+    __dpmi_set_real_mode_interrupt_vector(0x24, &v);
+}
+
 /* use the mouse driver; if none is loaded, load the bundled CuteMouse (CTMOUSE.EXE) */
 static void setup_mouse(void)
 {
@@ -222,7 +194,6 @@ int main(int argc, char **argv)
     __djgpp_set_ctrl_c(0);                 /* Ctrl+C must not drop to DOS with the screen and sound card still set up */
     const char *dat = "XMAS.DAT";
     for (i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "/demo") || !strcmp(argv[i], "-demo")) demo_on = 1;
         if (!stricmp(argv[i], "/setup") || !stricmp(argv[i], "-setup")) force_setup = 1;
         if (!stricmp(argv[i], "/script") && i + 1 < argc) { script_load(argv[i + 1]); demo_on = scr_n > 0 ? 2 : 0; }
     }
@@ -258,32 +229,17 @@ int main(int argc, char **argv)
     printf("XMAS 2026 - loading...\n");
     dat_load(dat);
     { char p2[300]; exe_file(p2, "PC.DAT"); dat_load_extra(p2); }      /* optional: the painted Dandy PC */
-    for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/pcdemo")) pcdemo = 1;
-    for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/musbench")) {
-        /* how much faster than real time each tape's music renders (needs to stay well above 1) */
-        static float bl[1024], br[1024];
-        FILE *f = fopen("MUSBENCH.LOG", "w");
-        int tp, k;
-        for (tp = 0; tp < NUM_TAPES - 1; tp++) {
-            double t1;
-            music_render(bl, br, 1, 22050);
-            music_load_side(tp, 0); music_seek(40); music_play(1);
-            t1 = now_seconds();
-            for (k = 0; k < 20 * 22050 / 1024; k++) music_render(bl, br, 1024, 22050);
-            fprintf(f, "tape %d: 20 s of music in %.2f s\n", tp, now_seconds() - t1);
-        }
-        fclose(f);
-        return 0;
-    }
     {   /* live voice for the XMAS TALK tape (SBTALKER + our capture driver), loaded in text mode */
         char p[300];
         exe_file(p, "XMASTALK.TXT");
         music_talk_script(p);
         if (talker_init(exe_dir)) printf("SBTALKER voice ready.\n");
     }
+    quiet_critical_errors();
     if (!sb_init() && cfg.sound) printf("Sound Blaster not found at %Xh - running silent.\n", cfg.port);
 
     vid_init(cfg.gfx);
+    cfg.gfx = vid_mode();           /* VGA if the card has no SVGA mode */
     gfx_load_font();
     {
         static unsigned char black[768];
@@ -349,7 +305,7 @@ int main(int argc, char **argv)
         }
 
         mouse_poll();
-        if (kb_cursor && !games_is_open() && !pc_is_open()) {
+        if (kb_cursor && !games_is_open() && (!pc_is_open() || pc_wants_pointer())) {
             /* arrow keys move the pointer, Enter/Space click */
             static float kx = SCR_W / 2, ky = SCR_H / 2, sp = 0;
             int dx = key_state[SC_RIGHT] - key_state[SC_LEFT], dy = key_state[SC_DOWN] - key_state[SC_UP];
@@ -361,21 +317,14 @@ int main(int argc, char **argv)
             if (kx > SCR_W - 1) kx = SCR_W - 1;
             if (ky > SCR_H - 1) ky = SCR_H - 1;
             if (!mouse_present() || cfg.mouse) { mouse.x = (int)kx; mouse.y = (int)ky; mouse.buttons = 0; mouse.pressed = 0; }
+            if (pc_wants_pointer() && key_state[0x39]) mouse.buttons = 1;      /* hold Space to paint */
             { static int kb_down = 0;       /* a keyboard click is a press followed by a release */
               if (kb_click) { mouse.pressed = 1; mouse.buttons = 1; kb_down = 1; kb_click = 0; }
               else if (kb_down) { mouse.released = 1; kb_down = 0; } }
         }
-        if (demo_on == 1) demo_step(t);
         script_step(t);
         if (scr_n) { mouse.x = scr_mx; mouse.y = scr_my; }
         if (scr_quit && quit_at < 0) quit_at = t;
-        if (pcdemo) {      /* /pcdemo: walk through the Dandy PC by itself (for testing) */
-            static const struct { float at; int k; } pk[] = {{12, '1'}, {15.5f, K_Return}, {17, K_PageDown}, {18.5f, K_Escape}, {19, K_Escape},
-                {20, '3'}, {24, K_Escape}, {25, '5'}, {28.5f, 'H'}, {28.7f, 'i'}, {28.9f, '!'}, {30, K_F2}, {33, K_Escape}, {34, K_Escape}, {35, '4'}, {38.5f, K_Return}, {0, 0}};
-            static int pi = -1;
-            if (pi < 0) { pc_open(); pi = 0; }
-            while (pk[pi].k && t >= pk[pi].at) pc_key(pk[pi++].k);
-        }
         if (quit_at < 0) {
             if (menu_is_open()) { menu_hover(mouse.x, mouse.y); menu_mouse(); }
             else if (pc_is_open()) pc_mouse();
@@ -401,7 +350,8 @@ int main(int argc, char **argv)
         switch (menu_take_action()) {
         case MENU_GFX:
             vid_leave(); vid_init(cfg.gfx); mouse_ranges(); dirty_all();
-            menu_status(cfg.gfx == MODE_SVGA ? "SVGA 800x600" : "Graphics mode changed");
+            if (vid_mode() != cfg.gfx) { cfg.gfx = vid_mode(); cfg_save(); menu_status("This card has no SVGA 800x600: using VGA"); }
+            else menu_status(cfg.gfx == MODE_SVGA ? "SVGA 800x600" : "Graphics mode changed");
             break;
         case MENU_SOUND:
             sb_shutdown();
@@ -418,6 +368,7 @@ int main(int argc, char **argv)
             break; }
         case MENU_RESET:
             kb_shutdown(); sb_shutdown(); vid_shutdown(); talker_shutdown();
+            if (ctmouse_loaded) { char p[300]; exe_file(p, "CTMOUSE.EXE"); spawnl(P_WAIT, p, p, "/U", NULL); }   /* the new copy loads its own */
             execv(argv[0], argv);
             return 1;
         case MENU_QUIT: menu_close(); quit_at = t; break;
@@ -454,10 +405,10 @@ int main(int argc, char **argv)
         if (perf_log) audio_start = now_seconds();
         sb_update();
         music_talk_service();
+        music_fm_service();
         if (perf_log) {
             audio_ms += now_seconds() - audio_start;
             fprintf(perf_log, "%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lu,%lu,%d\n", t, raw_dt, update_ms*1000, audio_ms*1000, perf_compose*1000, perf_palette*1000, perf_sync*1000, perf_present*1000, perf_rects, perf_pixels, vid_using_lfb());
-            if (demo_on == 1 && t >= 105) running = 0;
         }
     }
     if (perf_log) fclose(perf_log);

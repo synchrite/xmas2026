@@ -87,15 +87,15 @@ int cfg_load(void)
     return 1;
 }
 
-void cfg_save(void)
+int cfg_save(void)
 {
     FILE *f = fopen(cfg_path, "w");
-    if (!f) return;
+    if (!f) return 0;
     fprintf(f, "; XMAS 2026 settings - edit here or run XMAS /SETUP\n");
     fprintf(f, "graphics=%s\n; svga, vga or ega\n", gfx_keys[cfg.gfx]);
     fprintf(f, "sound=%d\nport=%X\nirq=%d\ndma=%d\nhdma=%d\n", cfg.sound, cfg.port, cfg.irq, cfg.dma, cfg.hdma);
     fprintf(f, "mouse=%d\n; 0 mouse driver (CuteMouse if none), 1 arrow-key cursor\n", cfg.mouse);
-    fclose(f);
+    return fclose(f) == 0;
 }
 
 static int idx_of(const int *list, int n, int v) { int i; for (i = 0; i < n; i++) if (list[i] == v) return i; return 0; }

@@ -537,7 +537,10 @@ def build_pc_dat(pal_img, palette):
                    ('lt_polaroid', 'letter_polaroid.png'), ('lt_seal', 'letter_seal.png')):
         add(nm, L(fn), dither=False)
     lay = json.load(open(os.path.join(d, 'pc_layout.json')))
-    for key, nm in (('drive_slot', 'pc_slot'), ('drive_led', 'pc_led'), ('power_button', 'pc_pwr'), ('printer_paper_slot', 'pc_paper')):
+    for key, nm in (('drive_slot', 'pc_slot'), ('drive_led', 'pc_led'), ('power_button', 'pc_pwr'), ('printer_paper_slot', 'pc_paper'),
+                    ('turbo_button', 'pc_turbo'), ('turbo_led', 'pc_tled'), ('speed_display', 'pc_speed'), ('hdd_led', 'pc_hdd'),
+                    ('keyboard', 'pc_kbd'), ('mouse', 'pc_mouse'), ('case', 'pc_case'),
+                    ('monitor_power', 'pc_mpwr'), ('monitor_lamp', 'pc_mlamp')):
         if key in lay: hot.append((nm, tuple(lay[key])))
     write_dat(assets, hot, palette, np.zeros((256, 4), np.uint8), os.path.join(OUT, 'PC.DAT'))
     write_previews(assets, palette, 'pc_')
@@ -1207,6 +1210,8 @@ def main():
     assert len(blob) < 65536, 'song book too large for one entry'
     assets.append(Asset('songs', np.frombuffer(blob, np.uint8).reshape(1, -1).copy(), 0, 0))
     print(f'song book: {len(blob)} bytes of text')
+    mid = open(os.path.join(ROOT, 'assets', 'source', 'music', 'midi', 'winter_harvest.mid'), 'rb').read()
+    assets.append(Asset('wharvest', np.frombuffer(mid, np.uint8).reshape(1, -1).copy(), 0, 0))
     # the Dandy PC's disks: poems, stories and sing-along songs, wrapped to its 58-column screen
     import textwrap
     out_l, kind = [], ''

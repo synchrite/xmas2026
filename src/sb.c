@@ -8,6 +8,7 @@
 #include <go32.h>
 #include <pc.h>
 #include <sys/nearptr.h>
+#include <math.h>
 #include "xmas.h"
 
 #define RATE 22050
@@ -131,6 +132,41 @@ static void fill_half(int half)
 
 int sb_present(void) { return ok; }
 
+/* FM (OPL) level in the card's mixer.  SB16: 2 dB steps on registers 34h/35h; SB Pro: 26h. */
+static int fm_saved[2] = {-1, -1}, fm_last = -1, pro_saved = -1, pic_saved[2];
+static int mixer_read(int reg) { outportb(sb_base + 4, reg); return inportb(sb_base + 5); }
+static void mixer_write(int reg, int val) { outportb(sb_base + 4, reg); outportb(sb_base + 5, val); }
+void sb_fm_volume(float l, float r)
+{
+    int a, b;
+    if (!ok || dspver < 0x300) return;
+    if (dspver >= 0x400) {
+        a = l < 0.003f ? 0 : (int)(31.5f + 10 * log10f(l));      /* 20 log10 / 2 dB per step */
+        b = r < 0.003f ? 0 : (int)(31.5f + 10 * log10f(r));
+        a = a < 0 ? 0 : a > 31 ? 31 : a;
+        b = b < 0 ? 0 : b > 31 ? 31 : b;
+        if (((a << 8) | b) == fm_last) return;
+        if (fm_saved[0] < 0) { fm_saved[0] = mixer_read(0x34); fm_saved[1] = mixer_read(0x35); }
+        mixer_write(0x34, a << 3); mixer_write(0x35, b << 3);
+    } else {
+        a = (int)(15.5f * sqrtf(l > 1 ? 1 : l)); b = (int)(15.5f * sqrtf(r > 1 ? 1 : r));
+        a = a > 15 ? 15 : a;
+        b = b > 15 ? 15 : b;
+        if (((a << 8) | b) == fm_last) return;
+        if (fm_saved[0] < 0) fm_saved[0] = mixer_read(0x26);
+        mixer_write(0x26, (a << 4) | b);
+    }
+    fm_last = (a << 8) | b;
+}
+static void fm_volume_restore(void)
+{
+    if (fm_saved[0] >= 0) {
+        if (dspver >= 0x400) { mixer_write(0x34, fm_saved[0]); mixer_write(0x35, fm_saved[1]); }
+        else mixer_write(0x26, fm_saved[0]);
+    }
+    fm_saved[0] = fm_saved[1] = fm_last = -1;
+}
+
 int sb_init(void)
 {
     int seg, need, i, rate = RATE;
@@ -179,6 +215,7 @@ int sb_init(void)
     if (_go32_dpmi_allocate_iret_wrapper(&new_isr)) return 0;
     _go32_dpmi_set_protected_mode_interrupt_vector(isr_vec, &new_isr);
     isr_installed = 1;
+    pic_saved[0] = inportb(0x21); pic_saved[1] = inportb(0xA1);
     if (sb_irq < 8) outportb(0x21, inportb(0x21) & ~(1 << sb_irq));
     else { outportb(0xA1, inportb(0xA1) & ~(1 << (sb_irq - 8))); outportb(0x21, inportb(0x21) & ~4); }
 
@@ -189,13 +226,20 @@ int sb_init(void)
         dsp_write(0xB6);                         /* 16-bit, DAC, auto-init, FIFO */
         dsp_write(stereo ? 0x30 : 0x10);         /* signed, stereo/mono */
         dsp_write((samples - 1) & 0xFF); dsp_write(((samples - 1) >> 8) & 0xFF);
+    } else if (dspver >= 0x400) {
+        /* SB16 with no high DMA channel: its own 8-bit command (the SB Pro's stereo switch does not exist on it) */
+        dsp_write(0xD1);
+        dsp_write(0x41); dsp_write(rate >> 8); dsp_write(rate & 0xFF);
+        dsp_write(0xC6);                         /* 8-bit, DAC, auto-init, FIFO */
+        dsp_write(stereo ? 0x20 : 0x00);         /* unsigned, stereo/mono */
+        dsp_write((half_bytes - 1) & 0xFF); dsp_write(((half_bytes - 1) >> 8) & 0xFF);
     } else {
         int tc;
         int bytes = half_bytes;
         dsp_write(0xD1);                         /* speaker on */
         if (stereo) {
             /* SB Pro: stereo via mixer, time constant for 2x rate */
-            outportb(sb_base + 4, 0x0E); outportb(sb_base + 5, inportb(sb_base + 5) | 2);
+            outportb(sb_base + 4, 0x0E); pro_saved = inportb(sb_base + 5); outportb(sb_base + 5, pro_saved | 2);
             tc = 256 - 1000000 / (rate * 2);
         } else tc = 256 - 1000000 / rate;
         dsp_write(0x40); dsp_write(tc);
@@ -206,6 +250,7 @@ int sb_init(void)
     mixed = LEAD;
     irq_count = 0;
     ok = 1;
+    fm_init();
     return 1;
 }
 
@@ -233,16 +278,20 @@ void sb_prefill(void)
 
 void sb_shutdown(void)
 {
+    fm_shutdown();
     if (!ok) return;
+    fm_volume_restore();
     ok = 0;
     if (bits16) { dsp_write(0xD9); dsp_write(0xD5); }
     else { dsp_write(0xDA); dsp_write(0xD0); dsp_write(0xD3); }
     dsp_reset();
+    if (pro_saved >= 0) { outportb(sb_base + 4, 0x0E); outportb(sb_base + 5, pro_saved); pro_saved = -1; }   /* SB Pro stereo switch */
     if (bits16) outportb(0xD4, 4 | (sb_dma16 & 3));
     else outportb(0x0A, 4 | (sb_dma8 & 3));
     if (isr_installed) {
-        if (sb_irq < 8) outportb(0x21, inportb(0x21) | (1 << sb_irq));
-        else outportb(0xA1, inportb(0xA1) | (1 << (sb_irq - 8)));
+        /* the interrupt line goes back to how it was found (it may belong to something else) */
+        if (sb_irq < 8) outportb(0x21, (inportb(0x21) & ~(1 << sb_irq)) | (pic_saved[0] & (1 << sb_irq)));
+        else outportb(0xA1, (inportb(0xA1) & ~(1 << (sb_irq - 8))) | (pic_saved[1] & (1 << (sb_irq - 8))));
         _go32_dpmi_set_protected_mode_interrupt_vector(isr_vec, &old_isr);
         _go32_dpmi_free_iret_wrapper(&new_isr);
         isr_installed = 0;

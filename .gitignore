@@ -5,3 +5,6 @@ capture/
 CWSDPMI.SWP
 __pycache__/
 build/hold/
+tools/page*.png
+tools/*.pdf
+tools/codex_art/python_packages/

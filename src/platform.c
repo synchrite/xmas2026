@@ -61,14 +61,14 @@ static int svga_init(void)
     dosmemput(&vi, sizeof vi, __tb);
     memset(&r, 0, sizeof r);
     r.x.ax = 0x4F00; r.x.es = __tb >> 4; r.x.di = __tb & 15;
-    if (!vbe_call(&r)) fatal("VESA BIOS not found - an SVGA card with VBE is required");
+    if (!vbe_call(&r)) return 0;
     dosmemget(__tb, sizeof vi, &vi);
 
     memset(&r, 0, sizeof r);
     r.x.ax = 0x4F01; r.x.cx = 0x103; r.x.es = __tb >> 4; r.x.di = __tb & 15;
-    if (!vbe_call(&r)) fatal("VESA mode 103h (800x600x256) not available");
+    if (!vbe_call(&r)) return 0;
     dosmemget(__tb, sizeof mi, &mi);
-    if (!(mi.attr & 1)) fatal("VESA mode 103h not supported by this card/monitor");
+    if (!(mi.attr & 1)) return 0;
 
     pitch = mi.pitch ? mi.pitch : SCR_W;
     win_gran = mi.gran ? mi.gran : 64;
@@ -89,11 +89,11 @@ static int svga_init(void)
     memset(&r, 0, sizeof r);
     r.x.ax = 0x4F02; r.x.bx = 0x103 | (use_lfb ? 0x4000 : 0);
     if (!vbe_call(&r)) {
-        if (!use_lfb) fatal("cannot set VESA mode 103h");
+        if (!use_lfb) return 0;
         use_lfb = 0;
         memset(&r, 0, sizeof r);
         r.x.ax = 0x4F02; r.x.bx = 0x103;
-        if (!vbe_call(&r)) fatal("cannot set VESA mode 103h");
+        if (!vbe_call(&r)) return 0;
     }
     vmode_set = 1;
     return 1;
@@ -134,7 +134,10 @@ int vid_init(int mode)
     if (!nearptr_on) { if (!__djgpp_nearptr_enable()) fatal("cannot enable near pointers"); nearptr_on = 1; }
     cur_mode = mode;
     map_dirty = 1;
-    if (mode == MODE_SVGA) return svga_init();
+    if (mode == MODE_SVGA) {
+        if (svga_init()) return 1;
+        cur_mode = mode = MODE_VGA;         /* no VESA 800x600x256 here: every VGA card has mode 13h */
+    }
     memset(&r, 0, sizeof r);
     r.x.ax = mode == MODE_VGA ? 0x13 : 0x10;
     __dpmi_int(0x10, &r);
@@ -155,21 +158,29 @@ static void mode_size(int *w, int *h)
     }
 }
 
+/* In VGA 320x200 the menu would be unreadable at 2.5:1, so while it is open the middle
+   480x300 of the picture is shown instead (1.5:1). */
+static int zoom = 0;
+void vid_zoom(int on) { zoom = on; }
+
 static void present_converted(const Rect *rc)
 {
-    int W, H, x0, y0, x1, y1, x, y;
+    int W, H, x0, y0, x1, y1, x, y, sx = 0, sy = 0, sw = SCR_W, sh = SCR_H;
     unsigned char *mem = (unsigned char *)__djgpp_conventional_base;
     mode_size(&W, &H);
     if (map_dirty) build_maps();
-    x0 = rc->x * W / SCR_W; y0 = rc->y * H / SCR_H;
-    x1 = ((rc->x + rc->w) * W + SCR_W - 1) / SCR_W; y1 = ((rc->y + rc->h) * H + SCR_H - 1) / SCR_H;
+    if (zoom && cur_mode == MODE_VGA) { sx = 160; sy = 150; sw = 480; sh = 300; }
+    x0 = (rc->x - sx) * W / sw; y0 = (rc->y - sy) * H / sh;
+    x1 = ((rc->x + rc->w - sx) * W + sw - 1) / sw; y1 = ((rc->y + rc->h - sy) * H + sh - 1) / sh;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
     if (x1 > W) x1 = W;
     if (y1 > H) y1 = H;
     if (cur_mode == MODE_VGA) {
         unsigned char *v = mem + 0xA0000;
         for (y = y0; y < y1; y++) {
-            const unsigned char *src = back + (y * SCR_H / H) * SCR_W;
-            for (x = x0; x < x1; x++) v[y * 320 + x] = src[x * SCR_W / W];
+            const unsigned char *src = back + (sy + y * sh / H) * SCR_W + sx;
+            for (x = x0; x < x1; x++) v[y * 320 + x] = src[x * sw / W];
         }
     } else if (cur_mode == MODE_EGA) {
         unsigned char *v = mem + 0xA0000;
