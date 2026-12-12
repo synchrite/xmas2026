@@ -1,0 +1,59 @@
+{
+  "title": "Winter Harvest",
+  "source": "assets/source/music/midi/src/winter_harvest.mid",
+  "notes": "The owner's song, as arranged from the stems by build_mid.py. No Christmas layer, no ritard. The balance follows the owner's own mix: each stem's loudness relative to the vocal (measured), because on FM the melody came out 17 dB under the arpeggio instead of 8.",
+  "style": "16bit",
+  "restyle": "light",
+  "melody": 1,
+  "bass": 4,
+  "tape": 2,
+  "side": "A",
+  "slot": 1,
+  "approved": true,
+  "max_seconds": 200,
+  "christmas": {
+    "amount": 0,
+    "ritard": 0,
+    "hold": 0
+  },
+  "mix": {
+    "part3": 8,
+    "bass": 6,
+    "drums": 5,
+    "part5": 4,
+    "part2": -2
+  },
+  "targets": {
+    "sc55": {
+      "parts": {
+        "lead": {
+          "bank": 1
+        },
+        "part5": {
+          "reverb": 90,
+          "chorus": 40,
+          "pan": 64
+        },
+        "part3": {
+          "pan": 40
+        },
+        "part2": {
+          "pan": 88
+        }
+      }
+    },
+    "mt32": {
+      "parts": {
+        "part3": {
+          "pan": 40
+        },
+        "part2": {
+          "pan": 88
+        },
+        "part5": {
+          "pan": 64
+        }
+      }
+    }
+  }
+}

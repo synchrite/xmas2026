@@ -1,0 +1,54 @@
+{
+  "title": "Winter Harvest",
+  "source": "assets/source/music/midi/src/winter_harvest.mid",
+  "notes": "Preview only: Winter Harvest with the Christmas layer, for the owner to compare with the plain one.",
+  "style": "16bit",
+  "restyle": "light",
+  "melody": 1,
+  "bass": 4,
+  "approved": false,
+  "max_seconds": 200,
+  "christmas": {
+    "amount": 0.8
+  },
+  "mix": {
+    "part3": 8,
+    "bass": 6,
+    "drums": 5,
+    "part5": 4,
+    "part2": -2
+  },
+  "targets": {
+    "sc55": {
+      "parts": {
+        "lead": {
+          "bank": 1
+        },
+        "part5": {
+          "reverb": 90,
+          "chorus": 40,
+          "pan": 64
+        },
+        "part3": {
+          "pan": 40
+        },
+        "part2": {
+          "pan": 88
+        }
+      }
+    },
+    "mt32": {
+      "parts": {
+        "part3": {
+          "pan": 40
+        },
+        "part2": {
+          "pan": 88
+        },
+        "part5": {
+          "pan": 64
+        }
+      }
+    }
+  }
+}

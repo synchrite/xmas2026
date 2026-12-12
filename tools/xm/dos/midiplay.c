@@ -10,9 +10,30 @@
  * original recording):
  *   - two-operator voices; on OPL3 an instrument's second, detuned voice too
  *   - the instrument set expects notes one octave above the standard mapping
+ *   - on OPL2 a two-voice instrument's single voice is played louder to make up (bank 'boost')
  *   - loudness = velocity x channel volume x expression on the General MIDI curve
  *   - pitch bend (+-2 semitones) and the sustain pedal are honoured; other controllers are ignored
- *   - when voices run out: reuse the one released longest ago, else the oldest
+ *   - MIDI channel number is priority: channel 1 matters most, 16 least (the tune files are
+ *     written that way: melody, bass, doubling, ... drums on 10, pads and extras above).
+ *     On the drum channel kick and snare (notes up to 40) rank with channel 3, and the
+ *     decorations from note 82 up (sleigh bells) just below the rest of the kit.
+ *     When voices run out: reuse the one released longest ago; else take a sounding voice
+ *     from the least important channel that is no more important than the new note (oldest
+ *     first); if every voice holds something more important, the new note is not played.
+ *     An instrument's second voice (OPL3) is a luxury: it only ever takes a free voice and
+ *     is the first to be taken away.
+ *   - pan (controller 10) on OPL3: below 43 left speaker, above 85 right, else both
+ *
+ * Per-device set-up.  A tune file may open with one block per device: a sequencer-specific
+ * meta event (FF 7F) holding
+ *     'X' 'M' device kit rv_mode rv_time rv_level
+ *     then 10 bytes per part:  channel out flags program bank volume pan reverb chorus transpose+64
+ *     then FF, then pairs  drum-note new-note  (new-note 0 = leave it out)
+ * device is the MID_ number (1 AdLib/OPL2, 2 OPL3, 3 General MIDI / SC-55, 4 MT-32).  The block
+ * for the open device gives every part its instrument, level, place and effects on that device,
+ * the device channel it plays on (out; 7F = not played there) and an octave shift; from then on
+ * program, bank, volume, pan and effect messages in the file are ignored.  flags bit 0 on OPL3:
+ * the instrument's two voices go one to each speaker.  A file with no block plays as before.
  */
 #include <pc.h>
 #include "midiplay.h"
@@ -32,14 +53,23 @@ static int nvoices;
 static const unsigned char op_slot[9] = {0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12};
 
 typedef struct {
-    unsigned char on, held, ch, note, vel, bf;
+    unsigned char on, held, ch, note, vel, bf, prio, boost;
     short fi;                                       /* pitch in 1/32 semitones, before pitch bend */
     const unsigned char *patch;
     unsigned long stamp;
 } Voice;
 static Voice voice[18];
 static unsigned long stamp;
-static unsigned char ch_prog[16], ch_vol[16], ch_expr[16], ch_sustain[16];
+static unsigned char ch_prog[16], ch_vol[16], ch_expr[16], ch_sustain[16], ch_pan[16];
+static unsigned char ch_out[16], ch_wide[16], drum_to[128];
+static signed char ch_tr[16];
+static int mapped;                                  /* a set-up block for this device is in force */
+#ifdef MID_STATS
+unsigned long mid_stats[5];                         /* notes, first voices taken, notes not played, second voices skipped or taken, most voices on */
+#define STAT(i) (mid_stats[i]++)
+#else
+#define STAT(i) ((void)0)
+#endif
 static signed char ch_bend[16];                     /* 1/32 semitones, +-2 semitones full scale */
 
 static void opl_write(int reg, int val)
@@ -108,8 +138,9 @@ static void opl_set_level(int v)                    /* velocity x volume x expre
     int set = v >= 9 ? 0x100 : 0, c = v % 9, m = op_slot[c], car = m + 3, lv;
     const unsigned char *p = voice[v].patch;
     int ch = voice[v].ch;
-    int att = opl_att[voice[v].vel] + opl_att[ch_vol[ch]] + opl_att[ch_expr[ch]];
+    int att = opl_att[voice[v].vel] + opl_att[ch_vol[ch]] + opl_att[ch_expr[ch]] - voice[v].boost;
     if (att > 63) att = 63;
+    if (att < 0) att = 0;
     if (p[10] & 1) {                                /* additive: both operators are heard */
         lv = (p[2] & 0x3F) + att; if (lv > 63) lv = 63;
         opl_write(set + 0x40 + m, (p[2] & 0xC0) | lv);
@@ -134,25 +165,31 @@ static void opl_set_pitch(int v, int keyon)
     opl_write(set + 0xB0 + c, (keyon ? 0x20 : 0) | voice[v].bf);
 }
 
-static int opl_alloc(void)
+/* prio: MIDI channel, +16 for a second voice.  Returns -1 when the note must not be played. */
+static int opl_alloc(int prio)
 {
     int i, best = -1;
     for (i = 0; i < nvoices; i++)
         if (!voice[i].on && (best < 0 || voice[i].stamp < voice[best].stamp)) best = i;
-    if (best >= 0) return best;
-    for (best = 0, i = 1; i < nvoices; i++)
-        if (voice[i].stamp < voice[best].stamp) best = i;
-    opl_key_off(best);
+    if (best >= 0 || prio >= 16) return best;
+    for (i = 0; i < nvoices; i++)
+        if (voice[i].prio >= prio && (best < 0 || voice[i].prio > voice[best].prio ||
+            (voice[i].prio == voice[best].prio && voice[i].stamp < voice[best].stamp))) best = i;
+    if (best >= 0) { STAT(voice[best].prio >= 16 ? 3 : 1); opl_key_off(best); }
     return best;
 }
 
-static void opl_voice_on(int ch, int key, const unsigned char *p, int note, int tune, int vel)
+static int opl_voice_on(int ch, int key, const unsigned char *p, int note, int tune, int vel, int second, int boost)
 {
-    int v = opl_alloc();
-    int set = v >= 9 ? 0x100 : 0, c = v % 9, m = op_slot[c], car = m + 3;
+    int prio = (ch != 9 ? ch : key <= 40 ? 2 : key >= 82 ? 10 : 9) + (second ? 16 : 0);
+    int v = opl_alloc(prio);
+    int set, c, m, car;
     int wmask = dev == MID_OPL3 ? 7 : 3;
 
+    if (v < 0) { STAT(second ? 3 : 2); return -1; }
+    set = v >= 9 ? 0x100 : 0; c = v % 9; m = op_slot[c]; car = m + 3;
     voice[v].ch = ch; voice[v].note = key; voice[v].vel = vel; voice[v].patch = p;
+    voice[v].prio = prio; voice[v].boost = boost;
     if (note < 0) note = 0;
     voice[v].fi = (note + 12) * 32 + tune / 2;      /* one octave up (see top) */
     opl_write(set + 0xB0 + c, 0);
@@ -165,10 +202,14 @@ static void opl_voice_on(int ch, int key, const unsigned char *p, int note, int 
     opl_write(set + 0x80 + car, p[7]);
     opl_write(set + 0xE0 + m, p[8] & wmask);
     opl_write(set + 0xE0 + car, p[9] & wmask);
-    opl_write(set + 0xC0 + c, (p[10] & 0x0F) | (dev == MID_OPL3 ? 0x30 : 0));
+    opl_write(set + 0xC0 + c, (p[10] & 0x0F) | (dev == MID_OPL3 ? ch_pan[ch] : 0));
     opl_set_pitch(v, 1);
     voice[v].on = 1; voice[v].held = 0;
     voice[v].stamp = stamp++;
+#ifdef MID_STATS
+    { unsigned long n = 0; int i; for (i = 0; i < nvoices; i++) n += voice[i].on; if (n > mid_stats[4]) mid_stats[4] = n; }
+#endif
+    return v;
 }
 
 static void opl_note_off(int ch, int key)
@@ -189,9 +230,18 @@ static void opl_note_on(int ch, int key, int vel)
         ins = &opl_bank[0];                         /* program not in the table: use the first one that is */
     if (!ins) return;
     note = ins->fixed ? ins->fixed : key;
-    opl_voice_on(ch, key, ins->v1, note + ins->off1, 0, vel);
-    if (dev == MID_OPL3 && ins->two)
-        opl_voice_on(ch, key, ins->v2, note + ins->off2, ins->tune, vel);
+    STAT(0);
+    /* A two-voice instrument was balanced with both voices sounding.  On OPL2 only the first
+       plays, so it gets back what the second would have added (measured per instrument). */
+    {
+        int a = opl_voice_on(ch, key, ins->v1, note + ins->off1, 0, vel, 0, dev != MID_OPL3 ? ins->boost : 0), b = -1;
+        if (dev == MID_OPL3 && ins->two && a >= 0)
+            b = opl_voice_on(ch, key, ins->v2, note + ins->off2, ins->tune, vel, 1, 0);
+        if (b >= 0 && ch_wide[ch]) {                /* one voice to each speaker */
+            opl_write((a >= 9 ? 0x100 : 0) + 0xC0 + a % 9, (ins->v1[10] & 0x0F) | 0x10);
+            opl_write((b >= 9 ? 0x100 : 0) + 0xC0 + b % 9, (ins->v2[10] & 0x0F) | 0x20);
+        }
+    }
 }
 
 static void opl_all_off(void)
@@ -254,6 +304,28 @@ int mid_detect_mpu(int port)
     return ok;
 }
 
+/* Roland system-exclusive "data set": model 42h = GS (SC-55), 16h = MT-32 */
+static void mpu_roland(int model, int a0, int a1, int a2, const unsigned char *d, int n)
+{
+    int i, sum = a0 + a1 + a2;
+    mpu_out(0xF0); mpu_out(0x41); mpu_out(0x10); mpu_out(model); mpu_out(0x12);
+    mpu_out(a0); mpu_out(a1); mpu_out(a2);
+    for (i = 0; i < n; i++) { mpu_out(d[i]); sum += d[i]; }
+    mpu_out((128 - sum % 128) % 128); mpu_out(0xF7);
+}
+
+static void mpu_device_reset(void)                  /* at open and at close: the synth back to its power-on state */
+{
+    static const unsigned char zero = 0;
+    if (dev == MID_MT32) mpu_roland(0x16, 0x7F, 0x00, 0x00, &zero, 1);
+    else {
+        static const unsigned char gm_on[6] = {0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7};
+        int i;
+        for (i = 0; i < 6; i++) mpu_out(gm_on[i]);              /* any General MIDI synth */
+        mpu_roland(0x42, 0x40, 0x00, 0x7F, &zero, 1);           /* GS reset: an SC-55 */
+    }
+}
+
 static void mpu_all_off(void)
 {
     int ch;
@@ -284,9 +356,47 @@ static unsigned long varlen(void)
     return v;
 }
 
+static void cc_out(int ch, int cc, int v) { mpu_out(0xB0 | ch); mpu_out(cc); mpu_out(v); }
+
+static void apply_block(const unsigned char *d, unsigned long len)
+{
+    unsigned long i;
+    int ch;
+    mapped = 1;
+    for (ch = 0; ch < 16; ch++) ch_out[ch] = 0x7F;
+    if (dev == MID_MT32 && d[4] != 0xFF) mpu_roland(0x16, 0x10, 0x00, 0x01, d + 4, 3);     /* reverb mode, time, level */
+    for (i = 7; i + 10 <= len && d[i] != 0xFF; i += 10) {
+        const unsigned char *r = d + i;
+        int o = r[1];
+        ch = r[0] & 15;
+        ch_out[ch] = o; ch_wide[ch] = r[2] & 1; ch_tr[ch] = (signed char)(r[9] - 64);
+        if (o == 0x7F) continue;
+        if (dev == MID_OPL2 || dev == MID_OPL3) {
+            ch_prog[ch] = r[3]; ch_vol[ch] = r[5];
+            ch_pan[ch] = r[6] < 43 ? 0x10 : r[6] > 85 ? 0x20 : 0x30;
+        } else if (dev == MID_MT32) {
+            if (o != 9) { mpu_out(0xC0 | o); mpu_out(r[3]); cc_out(o, 10, 127 - r[6]); }  /* an MT-32 pans the other way */
+            cc_out(o, 7, r[5]);
+        } else {
+            if (o != 9) { cc_out(o, 0, r[4]); cc_out(o, 32, 0); }
+            mpu_out(0xC0 | o); mpu_out(o == 9 ? d[3] : r[3]);
+            cc_out(o, 7, r[5]); cc_out(o, 10, r[6]); cc_out(o, 91, r[7]); cc_out(o, 93, r[8]);
+        }
+    }
+    for (i++; i + 2 <= len; i += 2) drum_to[d[i] & 127] = d[i + 1];
+}
+
 static void channel_msg(int st, int a, int b)
 {
     int ch = st & 0x0F, kind = st & 0xF0;
+    if (mapped) {
+        if (ch_out[ch] == 0x7F) return;
+        if (kind == 0xC0 || (kind == 0xB0 && (a == 0 || a == 32 || a == 7 || a == 10 || a == 91 || a == 93))) return;
+        if (kind == 0x80 || kind == 0x90) {
+            if (ch == 9) { a = drum_to[a]; if (!a) return; }
+            else { a += ch_tr[ch]; if (a < 0 || a > 127) return; }
+        }
+    }
     if (kind == 0x90 && b) { if (muted) return; pulse += b; }
     if (dev == MID_OPL2 || dev == MID_OPL3) {
         if (kind == 0x90 && b) opl_note_on(ch, a, b);
@@ -301,6 +411,8 @@ static void channel_msg(int st, int a, int b)
             if (a == 7 || a == 11) {                /* volume, expression */
                 if (a == 7) ch_vol[ch] = b; else ch_expr[ch] = b;
                 for (i = 0; i < nvoices; i++) if (voice[i].on && voice[i].ch == ch) opl_set_level(i);
+            } else if (a == 10) {                   /* pan: OPL3 has left, both, right */
+                ch_pan[ch] = b < 43 ? 0x10 : b > 85 ? 0x20 : 0x30;
             } else if (a == 64) {                   /* sustain pedal */
                 ch_sustain[ch] = b >= 64;
                 if (!ch_sustain[ch])
@@ -313,7 +425,8 @@ static void channel_msg(int st, int a, int b)
         }
         return;
     }
-    if (dev == MID_MT32) {
+    if (mapped) st = kind | ch_out[ch];
+    else if (dev == MID_MT32) {
         /* an MT-32 listens on channels 2-9 and 10 (rhythm); it has no bank select or effect sends */
         if (ch < 8) ch++; else if (ch != 9) return;
         if (kind == 0xC0) a = gm_to_mt32[a];
@@ -326,6 +439,10 @@ static void channel_msg(int st, int a, int b)
 
 static void rewind_song(void)
 {
+    int i;
+    mapped = 0;
+    for (i = 0; i < 128; i++) drum_to[i] = i;
+    for (i = 0; i < 16; i++) { ch_out[i] = i; ch_wide[i] = 0; ch_tr[i] = 0; }
     seq_p = seq_start;
     running = 0;
     tempo = 500000;
@@ -343,6 +460,8 @@ static void step(void)                              /* handle the event at seq_p
         unsigned long len = varlen();
         if (type == 0x51 && len == 3)
             tempo = ((unsigned long)seq_p[0] << 16) | (seq_p[1] << 8) | seq_p[2];
+        if (type == 0x7F && len >= 8 && seq_p[0] == 'X' && seq_p[1] == 'M' && seq_p[2] == dev)
+            apply_block(seq_p, len);
         seq_p += len;
         if (type == 0x2F) {
             if (looping) { rewind_song(); return; }
@@ -370,7 +489,7 @@ int mid_open(int device, int mpu_port)
 {
     int i;
     mid_close();
-    for (i = 0; i < 16; i++) { ch_prog[i] = 0; ch_vol[i] = 100; ch_expr[i] = 127; ch_bend[i] = 0; ch_sustain[i] = 0; }
+    for (i = 0; i < 16; i++) { ch_prog[i] = 0; ch_vol[i] = 100; ch_expr[i] = 127; ch_bend[i] = 0; ch_sustain[i] = 0; ch_pan[i] = 0x30; }
     if (device == MID_OPL2 || device == MID_OPL3) {
         dev = device;
         nvoices = device == MID_OPL3 ? 18 : 9;
@@ -381,6 +500,7 @@ int mid_open(int device, int mpu_port)
         mpu = mpu_port ? mpu_port : 0x330;
         if (!mpu_reset()) return 0;
         dev = device;
+        mpu_device_reset();
         return 1;
     }
     return 0;
@@ -400,7 +520,7 @@ void mid_close(void)
     if (dev == MID_OPL2 || dev == MID_OPL3) {
         opl_reset();
         if (dev == MID_OPL3) opl_write(0x105, 0x00);
-    }
+    } else mpu_device_reset();
     dev = MID_NONE;
 }
 
@@ -460,6 +580,19 @@ void mid_seek(unsigned long ms)
     acc = playing ? target - at : 0;
 }
 
+/* Overall level (0..127) and balance (0 left .. 64 centre .. 127 right) on the MIDI port.  An
+   SC-55 has both (GS master volume and pan); an MT-32 has master volume only.  FM: the caller
+   uses the card's mixer instead. */
+void mid_master(int vol, int pan)
+{
+    unsigned char v;
+    if (dev == MID_MT32) { v = (unsigned char)(vol * 100 / 127); mpu_roland(0x16, 0x10, 0x00, 0x16, &v, 1); }
+    else if (dev == MID_MPU) {
+        v = (unsigned char)vol; mpu_roland(0x42, 0x40, 0x00, 0x04, &v, 1);
+        v = (unsigned char)(pan < 1 ? 1 : pan); mpu_roland(0x42, 0x40, 0x00, 0x06, &v, 1);
+    }
+}
+
 /* sum of note-on velocities since the last call: a cheap level for meters */
 unsigned mid_pulse(void) { unsigned p = pulse; pulse = 0; return p; }
 
@@ -467,3 +600,14 @@ int mid_playing(void)
 {
     return playing;
 }
+
+int mid_device(void) { return dev; }
+
+#ifdef MID_STATS
+int mid_voices_on(void)                             /* voices still keyed on: 0 after a tune that ended cleanly */
+{
+    int i, n = 0;
+    for (i = 0; i < 18; i++) n += voice[i].on;
+    return n;
+}
+#endif
