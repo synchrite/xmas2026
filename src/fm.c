@@ -1,16 +1,19 @@
-/* FM music: the Winter Harvest MIDI file played on the sound card's OPL chip.
+/* FM music: MIDI files from XMAS.DAT played on the sound card's OPL2/OPL3 chip.
  *
- * The tape engine (music.c) keeps the clock: the tune is one silent entry on the
- * 16-bit tape, and each frame it tells us whether that entry is playing and where
- * it is.  We follow with the MIDI driver, so PLAY, PAUSE, F.FWD, REW, the counter
+ * The tape engine (music.c) keeps the clock: each FM tune is a silent entry on a
+ * tape, and each frame music.c tells us which tune it is (fm_select), whether it
+ * is playing and where it is.  We follow with the MIDI driver, so PLAY, PAUSE, F.FWD, REW, the counter
  * and the end of the side all work as for any other song.  FM sound does not pass
  * through the mixer, so volume and balance go to the card's FM mixer channel and
  * the VU meters follow the notes; BASS and TREBLE do not affect it.
  */
+#include <string.h>
 #include "xmas.h"
+#include "fm.h"
 #include "../tools/xm/dos/midiplay.h"
 
-static int ready = 0, on = 0;
+static int ready = 0, on = 0, loaded = 0;
+static char cur_asset[17];
 static double fm_pos = 0, fm_off = 0, last_t = 0;
 static float level = 0;
 
@@ -18,21 +21,32 @@ int fm_ready(void) { return ready; }
 
 void fm_init(void)
 {
-    const Asset *a = dat_find("wharvest");
     int d;
-    ready = on = 0;
-    if (!cfg.sound || !a || !a->pix) return;
+    ready = on = loaded = 0;
+    cur_asset[0] = 0;
+    if (!cfg.sound) return;
     d = mid_detect_opl();
     if (!d || !mid_open(d, 0)) return;
-    if (!mid_play(a->pix, (unsigned long)a->w * a->h, 0)) { mid_close(); return; }
-    mid_stop();
     ready = 1;
+}
+
+/* choose the tune the next fm_service calls play */
+void fm_select(const char *asset)
+{
+    const Asset *a;
+    if (!ready || !asset || !strcmp(asset, cur_asset)) return;
+    if (on) { mid_stop(); on = 0; }
+    strncpy(cur_asset, asset, 16); cur_asset[16] = 0;
+    a = dat_find(asset);
+    loaded = a && a->pix && mid_play(a->pix, (unsigned long)a->w * a->h, 0);
+    mid_stop();
 }
 
 void fm_shutdown(void)
 {
     if (ready) mid_close();
-    ready = on = 0;
+    ready = on = loaded = 0;
+    cur_asset[0] = 0;
 }
 
 /* want: the FM entry is audible now; pos: seconds into it; ratio: tempo multiplier */
@@ -41,7 +55,7 @@ void fm_service(int want, double pos, double ratio)
     double t = now_seconds(), dt = t - last_t;
     last_t = t;
     if (!ready) return;
-    if (!want || actl.mute) {
+    if (!want || actl.mute || !loaded) {
         if (on) { mid_stop(); on = 0; }
         level *= 0.8f;
         return;

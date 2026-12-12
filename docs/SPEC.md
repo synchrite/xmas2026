@@ -108,16 +108,47 @@ sound has only been checked by meters and measurement, never by ear.
   (47 songs: public-domain carols and hits, eight mash-ups, nine originals) in each
   tape's style. Copyrighted hits are not used. **done; the owner is choosing which
   songs stay (Restaurant tape is kept as is). awaiting picks**
-- Winter Harvest (the owner's song) is the first song on side A of the 16-bit tape
-  whenever the card has an FM chip (OPL2/OPL3): `src/fm.c` plays the MIDI file
-  (`assets/source/music/midi/winter_harvest.mid`, packed into `XMAS.DAT`) with the
-  driver `tools/xm/dos/midiplay.c`. The tape engine keeps the clock, so PLAY, PAUSE,
-  F.FWD, REW, the counter and the track title work as for any song. FM sound does
-  not pass through our mixer: VOLUME and BALANCE drive the card's FM mixer channel,
-  the VU meters follow the notes, BASS and TREBLE do not affect it. Without an FM
-  chip (or with sound off) the tape keeps its synth songs. The XM module and the
-  pipeline (`tools/xm`, `docs/XM_TUNES.md`) stay in the repo. **done; title, counter,
-  meters, pause and winding checked in DOSBox-X; not heard**
+- FM tunes: Standard MIDI Files played on the card's OPL2/OPL3 chip by `src/fm.c` with the
+  driver `tools/xm/dos/midiplay.c`. Each tune has a settings file in `tools/xm/tunes`
+  and is built by one command (`python tools/xm/xmasify.py FILE.json`: clean-up, a band
+  in the tape's style, a Christmas layer of sleigh bells, glockenspiel, tubular bells,
+  pad, ritard and held last chord, voice budget for 9 and 18 voices, levels); the
+  pipeline, settings and instruments are in `docs/XM_TUNES.md`. Approved tunes are
+  packed into `XMAS.DAT` with a table (`fmtunes`) of title, length, tape, side and
+  place; with an FM chip a tune replaces the synth song in its place, and the tape
+  engine keeps the clock, so PLAY, PAUSE, F.FWD, REW, the counter and the title work
+  as for any song. FM sound does not pass through our mixer: VOLUME and BALANCE drive
+  the card's FM mixer channel, the VU meters follow the notes, BASS and TREBLE do not
+  affect it. Without an FM chip (or with sound off, and in the browser song player)
+  the tape keeps its synth songs. **done**
+- Shipped FM tune: **Winter Harvest** (the owner's song), first on side A of the
+  16-bit tape, 15,112 bytes, 2 min 34 s. Its balance was corrected on 12 Dec 2026:
+  measured alone the melody was 17 dB under the arpeggio on FM; it now sits where the
+  owner's stems put it (8 dB under), on a new square-lead instrument. **done; awaiting
+  the owner's ears**
+- Built and previewed but **not packed until the owner approves each one**
+  (`"approved": true` in its settings file): Silent Night (classic, Christmas 2026 A4),
+  Deck the Halls (8-bit A2), Carol of the Bells (16-bit A2), Hark the Herald Angels
+  Sing (80s B4), Xin Nian Hao (Chinese New Year A1), God Rest Ye Merry Gentlemen
+  (Jazz A2), Joy to the World (Rock A3), and Winter Harvest with the Christmas layer
+  (preview only). All public domain or the owner's own. The owner's own MIDI files go
+  in `assets/source/music/midi/incoming/`. **awaiting the owner**
+- Verified by measurement: every tune plays to its end through the real driver on
+  both chips with no stuck notes, no clipping, within 9 / 18 voices, and also after a
+  jump to the middle (`python tools/xm/fm_check.py --all`); all tunes are within about
+  1 dB of one loudness (Joy to the World is 2.6 dB quieter on OPL2); in DOSBox-X
+  (Sound Blaster 16, OPL3) a scripted run showed the Winter Harvest title, the counter
+  and meters moving, PAUSE freezing both, F.FWD reaching the next FM tune and REW
+  returning, and the captured sound matches the host render (spectrum correlation
+  0.98-1.00); FM tunes and synth tapes captured there are within about 3 dB of each
+  other. **Only the owner's ears can confirm**: that the arrangements and the FM
+  instruments (sleigh bells and square lead are our own, never heard) sound good, the
+  amount of Christmas layer, and the FM-against-synth level on a real card. Nothing
+  has been run on real hardware.
+- Floppy space (bytes free, 12 Dec 2026): 155,136 before this work; 154,624 as shipped
+  (Winter Harvest only); 151,040 with Silent Night, Deck the Halls and Carol of the
+  Bells added; 145,920 with all eight placed tunes. A tune costs about 1-6 KB packed.
+- The XM module of Winter Harvest and its pipeline stay in the repo (not played).
 - XMAS Talk: Creative's SBTALKER speaks the script live through our mixer via our
   capture driver `XMASCAP.DRV`; about 20 % slower than its default; dad-joke
   interruptions; a CRT shows the words as they are spoken and glows with the voice.
@@ -172,6 +203,9 @@ sound has only been checked by meters and measurement, never by ear.
   `hold NAME`, `rel NAME`, `shot FILE.BMP`, `quit`) and saves real frames.
 - `/perf` logs frame timings to `PERF.CSV`. (The older `/demo`, `/pcdemo` and
   `/musbench` switches are gone; scripts replace them.)
+- DOSBox-X started with `-silent` has no Sound Blaster at all (the program then runs
+  mute and FM tunes never appear on the tapes): run sound tests with a normal window.
+  `DX-CAPTURE /A XMAS.EXE /script FILE` records the sound to the `captures` folder.
 - `tools/dosbox-xmas.conf` (the desktop shortcut) sends LPT1 to the Windows printer
   "Microsoft Print to PDF".
 - Web version: the pointer follows the browser's mouse (no pointer lock, no

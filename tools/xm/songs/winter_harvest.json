@@ -59,7 +59,7 @@
   },
 
   "midi": {
-    "output": "assets/source/music/midi/winter_harvest.mid",
+    "output": "assets/source/music/midi/src/winter_harvest.mid",
     "ppq": 480,
     "xg": true,
     "drums": {"kick": 36, "snare": 38, "clap": 39, "hat": 42, "crash": 49},

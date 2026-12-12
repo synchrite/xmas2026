@@ -35,6 +35,12 @@ def run(mid, mode, full=False):
     return [struct.unpack_from("<IHBB", raw, i) for i in range(0, len(raw), 8)]
 
 
+def raw_sysex(mid):
+    """number of system-exclusive messages in the file"""
+    import smf as _smf
+    return _smf.read(mid).sysex
+
+
 def parse_stream(recs):
     """MPU data bytes -> [(usec, status, a, b)], sysex as (usec, 0xF0, bytes, None)."""
     out, status, need, buf, sysex = [], 0, 0, [], None
@@ -85,7 +91,7 @@ def general_midi_checks():
     for prog in range(128):
         ev += [(t, bytes([0xC0, prog])), (t, bytes([0x90, 60, 100])), (t + 200, bytes([0x80, 60, 0]))]
         t += 240
-    for drum in range(35, 82):
+    for drum in range(35, 84):
         ev += [(t, bytes([0x99, drum, 100])), (t + 100, bytes([0x89, drum, 0]))]
         t += 240
     path = os.path.join(OUT, "t_all.mid")
@@ -94,7 +100,7 @@ def general_midi_checks():
     keyon = [us for us, reg, val in w if 0xB0 <= (reg & 0xFF) <= 0xB8 and val & 0x20]
     slots = sorted(set(us // 250000 for us in keyon))          # 240 ticks at 120 BPM = 250 ms per note
     have = sum(1 for line in open(os.path.join(HERE, "oplbank_gm.h")) if line.startswith("    {") and "0x" in line)
-    print("gm   full set: %d of the %d instruments in the table keyed the chip (128 programs + drums 35-81; "
+    print("gm   full set: %d of the %d instruments in the table keyed the chip (128 programs + drums 35-81 and 83; "
           "the source set has no drum 69)" % (len(slots), have))
     ok &= len(slots) == have and have >= 174
     w2 = [(us, reg, val) for us, reg, val, k in run(path, "opl2") if k == 2]
@@ -160,7 +166,7 @@ def main(mid):
             ", ".join("%d: %d" % (c + 1, p + 1) for c, p in sorted(progs.items())), len(sysex)))
         ok &= same and offs == len(exp) and -2000 <= early and late <= 2000
         if mode == "mpu":
-            ok &= len(sysex) == 2
+            ok &= len(sysex) == raw_sysex(mid)       # every reset message in the file reaches the synth
         else:
             ok &= len(sysex) == 0 and 0 not in set(c for _, c, _, _ in ons)
     for mode in ("opl3", "opl2"):
@@ -170,7 +176,9 @@ def main(mid):
         chans = set(reg for _, reg, _ in keyon)
         print("%-4s %d register writes, %d key-ons on %d chip channels%s" % (
             mode, len(w), len(keyon), len(chans), "" if mode == "opl3" else " (first voice of each instrument only)"))
-        ok &= len(chans) <= (18 if mode == "opl3" else 9) and len(keyon) >= len(m.notes)
+        # On OPL2 a note may be left out when all nine voices hold more important parts (channel
+        # priority, see midiplay.c): allow 2 %.  An OPL3 plays every note.
+        ok &= len(chans) <= (18 if mode == "opl3" else 9) and len(keyon) >= len(m.notes) * (1.0 if mode == "opl3" else 0.98)
         if mode == "opl2":
             ok &= all(reg < 0x100 for _, reg, _ in w)
     # a clock that jumps must not make the tune run away

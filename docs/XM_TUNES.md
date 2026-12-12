@@ -1,14 +1,230 @@
-# XM tunes for the cassettes
+# Tape music: FM tunes (MIDI on the sound card) and the XM module
+
+**Direction (decided 11 Dec 2026): straight MIDI played by the sound card's FM chip.** The tapes
+play Standard MIDI Files on the OPL2/OPL3 chip; the built-in synth song book is the fallback when
+the card has no FM chip. The first part of this document is that pipeline as it stands. The rest
+(from "XM module" on) is the earlier sample-based XM work on **Winter Harvest**, kept because the
+XM build is where Winter Harvest's MIDI comes from.
+
+No AI in this project can hear. Everything below marked "measured" is a number from a render;
+whether a tune or an instrument sounds good is the owner's call from the MP3 previews.
+
+## FM tunes on the tapes
+
+### One command per tune
+
+```
+python tools/xm/xmasify.py tools/xm/tunes/silent_night.json   # one tune: MIDI file, report, two MP3s
+python tools/xm/xmasify.py --all                              # every tune
+python tools/xm/xmasify.py --inspect some.mid                 # what is in a supplied MIDI file
+python tools/xm/fm_check.py --all                             # host tests, every tune
+python tools/xm/fm_table.py --all                             # what goes on which tape
+```
+
+Input: any format 0 or 1 MIDI file and a small settings file `tools/xm/tunes/<name>.json`.
+Output: `assets/source/music/midi/<name>.mid` (format 0, 96 ticks per quarter, what the DOS driver
+plays), `build/preview/fm/<name>_opl3.mp3` and `_opl2.mp3` (the same file played by the real driver
+into the chip emulator with 18 and with 9 voices), and `<name>_report.txt`.
+
+A supplied MIDI goes in `assets/source/music/midi/incoming/` (or `src/`); copy a settings file,
+point `source` at it, run the command, read the report, listen.
+
+What the pipeline does, in order:
+
+1. **Clean-up.** Tracks merged; the sustain pedal folded into note lengths; pitch bend, every
+   controller and all system messages dropped (the report counts them); empty bars at the start
+   removed; the tempo map kept. The report prints any text in the file and flags copyright or
+   credit notices: the repository is public, so only public-domain tunes or the owner's own ship.
+2. **Roles.** The melody (the high, mostly one-note-at-a-time part, or the channel named in the
+   settings), the bass, and a chord for every half bar (every bar in 3/4), found from the notes.
+3. **Band.** `"restyle": "full"` (the default when the file is only a melody and chords) replaces
+   the accompaniment with one in the tape's style and plays several verses that build up, with a
+   two-bar introduction made from the tune's last line. `"light"` (the default for a full
+   arrangement) keeps the supplied parts and instruments as they are.
+4. **Christmas layer**, each amount 0-1 in the settings: sleigh bells on the beat, glockenspiel or
+   celesta doubling the melody an octave up, tubular bells on phrase starts and the last chord, a
+   warm string pad, a ritard through the last bar and a held last chord with a rising bell figure.
+5. **Voices.** MIDI channel number is priority in the driver (channel 1 most important). Our own
+   arrangements never need more than 9 notes at once on the essential parts (melody, bass,
+   doubling, bells, accompaniment, drum kit), so an OPL2 plays all of those; pad and other extras
+   sit on channels 12 and up and an OPL2 plays them only when a voice is free. An OPL3 plays
+   everything, plus each instrument's second voice when a voice is spare. A supplied arrangement
+   is not thinned; on an OPL2 the priorities decide (melody and bass first, kick and snare next).
+6. **Levels.** Each part is rendered alone through the driver and emulator on both chips and set
+   to the style's mix (dB below the melody), then the whole tune is brought to the same loudness
+   as every other tune (-28.8 on `fmtools.loudness`, Winter Harvest's level) with the peak at
+   least 6 dB under full scale on both chips.
+7. **Checks** (in the report and in `fm_check.py`): see "Checks" below.
+
+### Settings file
+
+```json
+{
+  "title": "SILENT NIGHT",
+  "source": "assets/source/music/midi/src/silent.mid",
+  "style": "classic",
+  "tape": 0, "side": "A", "slot": 4,
+  "approved": false,
+  "christmas": {"amount": 1.0}
+}
+```
+
+| Key | Meaning | Default |
+| --- | --- | --- |
+| `title` | Shown on the deck (at most 39 characters) | required |
+| `source` | The supplied MIDI file | required |
+| `style` | The tape's character: `classic`, `chip`, `16bit`, `80s`, `cny`, `jazz`, `rock` (table below) | `classic` |
+| `tape`, `side`, `slot` | Where it goes: tape 0-7 (0 Christmas 2026, 1 8-bit, 2 16-bit, 3 80s, 4 Chinese New Year, 5 Restaurant, 6 Jazz, 7 Rock), side A or B, place 1-5. It replaces the synth song in that place when the card has FM | not on a tape |
+| `approved` | `true` once the owner has said yes. Only approved tunes are packed into `XMAS.DAT` | `false` |
+| `christmas` | `amount` scales the whole layer (0 = none, 1 = the style's normal amount). `sleigh`, `glock`, `bells`, `pad` set one ingredient (0-1) instead of the style's value; `ritard` and `hold` (0-1, or more) the ending | amount 1, ritard 1, hold 1 |
+| `restyle` | `full`, `light` or `auto` (see step 3) | `auto` |
+| `melody`, `bass` | Channel number (1-16) when the automatic choice is wrong; `"bass": null` for none | `auto` |
+| `mix` | Level of named parts in dB relative to the melody, e.g. `{"bass": 6, "drums": 5}`; part names are in the report | the style's mix |
+| `verses`, `intro_bars` | Full restyle: how many times through, and the introduction | by length; 2 bars |
+| `transpose`, `tempo`, `lead_octave` | Semitones; tempo factor; move the melody by octaves | 0, 1.0, 0 |
+| `max_seconds` | A light arrangement longer than this is cut at a phrase end; a full one gets fewer verses | 170 |
+| `phrase_bars` | Phrase length for bells and cuts | 8 |
+| `beats_per_bar` | Bar length in quarter notes if the file's time signature is missing or wrong | from the file |
+| `level` | dB louder or quieter than the common loudness | 0 |
+| `stereo` | OPL3 only: accompaniment left, doubling right (the chip has left, both, right) | false |
+| `asset` | Name of the entry in `XMAS.DAT` (at most 15 characters) | `fm_` + file name |
+| `notes` | Free text for people | |
+
+Styles (programs are General MIDI numbers, 1-based as in the reports):
+
+| Style | Tape | Lead | Bass | Accompaniment | Drums | Doubling |
+| --- | --- | --- | --- | --- | --- | --- |
+| `classic` | Christmas 2026 | flute 74 | acoustic bass 33 on the down beats | harp 47 in running eighths, strings 49 | none (sleigh bells) | glockenspiel 10 |
+| `chip` | XMAS 8-bit | square 81 | synth bass 39, octave bounce | one square voice running the chord in sixteenths | kick, snare, hat | the melody again a dotted eighth later (echo); no pad |
+| `16bit` | Christmas 16-bit | saw 82 | fingered bass 34 in eighths | electric piano 5 on the off beats, synth strings 51 | kit with fills | glockenspiel |
+| `80s` | Christmas 80s | synth brass 64 | synth bass 39 in eighths | FM electric piano 6 held, synth strings 51 | electric snare with claps, tom fills | glockenspiel, more bells |
+| `cny` | Chinese New Year | violin 41 | acoustic bass | koto 108: root, fifth, octave only | wood blocks, a Chinese cymbal on verse starts | glockenspiel, light |
+| `jazz` | XMAS Jazz | vibraphone 12 | walking acoustic bass | electric piano, Charleston rhythm | ride and pedal hat, swung | celesta 9, light |
+| `rock` | XMAS Rock | distortion guitar 31 | picked bass 35 in eighths | power chords (root and fifth) in eighths | rock kit with crashes and fills | glockenspiel |
+
+The Restaurant tape has no style: it stays on the synth as it is.
+
+### Instruments
+
+`tools/xm/fm_patches.py` is the instrument set: the Freedoom General MIDI set
+(`tools/xm/freedoom_bank.json`, BSD 3-clause, notice below) with the project's own on top.
+`tools/xm/make_opl_bank.py` writes `tools/xm/dos/oplbank.h` (only what the packed tunes use: what
+ships) and `oplbank_gm.h` (everything; the host tools use it). `tools/build_assets.py` runs it, so
+the program's table always matches the tunes.
+
+Every instrument has a two-operator voice an OPL2 plays alone. Most also have a second voice
+(detuned or an octave apart) that an OPL3 adds. Measured with both voices an instrument is up to
+9 dB louder than with one, which would change the balance between the chips, so the bank carries
+a per-instrument make-up level (`boost`, 0.75 dB steps, from `bank_levels.json`) that the driver
+adds when only the first voice plays. After it the two chips are within about 1 dB for most
+instruments; at full volume there is no headroom left for it, so the quietest single voices
+(distortion guitar, koto) stay 3-4 dB down on OPL2.
+
+```
+python tools/xm/bank_check.py 9 14 d83      # measure programs (0-based) and drums (d + note)
+python tools/xm/bank_check.py --demo        # build/preview/fm_instruments_opl3.mp3 / _opl2.mp3: a listening sheet
+python tools/xm/bank_check.py --levels      # after changing an instrument: re-measure all, rebuild the bank
+```
+
+Review by measurement (note C5, velocity 100; level = loudest 50 ms in dBFS on OPL2 / OPL3; ring =
+ms to fall 20 dB after the strike or the release; centroid = brightness):
+
+| Instrument (GM, 1-based) | Level | Attack | Ring | Centroid | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| Celesta 9 | -30.7 / -30.7 | 0 ms | 716 ms | 1.0 kHz | Freedoom's, kept |
+| Glockenspiel 10 | -30.5 / -30.5 | 0 | 547 | 2.3 kHz | Freedoom's, kept (our own attempt rang only 90 ms) |
+| Music box 11 | -31.9 / -31.6 | 0 | 720 / 272 | 2.0 kHz | kept |
+| Vibraphone 12 | -29.3 / -29.5 | 0 | 183 after release | 0.8 kHz | kept |
+| Tubular bells 15 | -35.7 / -35.6 | 0 | 1450 | 2.6 kHz | kept |
+| Harp 47 | -31.3 / -30.7 | 0 | 713 | 1.4 kHz | kept |
+| Strings 49 | -44.3 / -45.8 | 35-47 | 315 | 2.0 / 4.3 kHz | kept; quiet, the mix makes up for it |
+| Slow strings 50 | -39.8 / -40.8 | 281-307 | 634 | 1.9 / 4.0 kHz | kept |
+| Synth strings 51 | -37.1 / -37.7 | 22-29 | 686 | 1.4 / 2.0 kHz | kept |
+| Choir 53 | -35.7 / -35.6 | 84-122 | 358 | 1.2 kHz | kept; on OPL3 it fades 12 dB while held |
+| Church organ 20 | -34.5 / -34.8 | 20 | 177 | 1.3 kHz | kept |
+| Brass 62, synth brass 64 | -32.0, -33.2 | 0, 36 | 96 | 2.8 / 1.7 kHz | kept; synth brass 63 is 8 dB quieter, not used |
+| Flute 74 | -31.5 | 40 | 13 | 1.1 kHz | kept |
+| Square lead 81 | -25.8 / -25.7 | 0 | 97 | 1.6 kHz | **own**: Freedoom's was 10-14 dB quieter than everything else and buried Winter Harvest's melody. Soft pulse wave with vibrato; odd harmonics only (third -10 dB, fifth -7, seventh -20) |
+| Saw lead 82 | -33.2 | 1 | 13 | 6.3 kHz | kept |
+| Electric pianos 5, 6 | -30.1, -37.5 | 0 | 47, 718 | 1.5-2.1 kHz | kept |
+| Distortion guitar 31 | -37.9 / -33.4 | 2-4 | 23-66 | 5-6 kHz | kept; weaker on OPL2 |
+| Basses 33, 34, 35, 39 | -32.0, -30.6, -35.6, -32.0 | 0 | 11-275 | 1.4-1.7 kHz | kept |
+| Violin 41, koto 108 | -33.9, -37.3 / -34.4 | 41, 4 | 195, 712 | 1.3, 5.6 kHz | kept; fiddle 111 measured 11 kHz centroid and is not used |
+| Sleigh bells, drum 83 | -33.3 / -33.1 | 0 | 155 | 8-10 kHz | **own**: the Freedoom kit stops at note 81. A burst of high inharmonic partials; the second voice is another cluster a minor third lower |
+| Kick 36, snare 38, electric snare 40 | -33.5, -32.1, -32.4 | 0 | 45-96 | 1.4-2.2 kHz | kept |
+| Closed hat 42, crash 49, ride 51 | -41.3, -36.8, -42.3 | 0 | 105, 668, 351 | 7.7 kHz | kept; hat and ride are quiet |
+
+Pitch was checked for every pitched instrument above: within 0.11 semitone of the note.
+
+### In the program
+
+- `tools/xm/fm_table.py` reads the settings files; `tools/build_assets.py` packs each approved
+  tune into `XMAS.DAT` under its asset name and writes the `fmtunes` entry, one line per tune:
+  `asset|TITLE|seconds|tape|side|slot`. `XMAS_FM_ALL=1 sh build.sh` packs unapproved tunes too
+  (for testing only).
+- `src/music.c` reads the table. When the card has an FM chip, a tune replaces the synth song in
+  its place on the tape; its entry is silent and only keeps time (length = the tune + 1.5 s for
+  the last notes to ring), so PLAY, PAUSE, F.FWD, REW, the counter, the title and the end of the
+  side work as for any song. Sides stay at five minutes: FM tunes are never shortened, synth
+  songs on the same side lose repeats first; `fm_table.py` refuses a side whose FM tunes alone
+  would not fit. Without an FM chip, with sound off, and in the browser song player, nothing
+  changes: the synth song book plays.
+- `src/fm.c` plays the selected tune with the driver; `src/fm.h` declares `fm_select`.
+- Cost on the floppy: a tune is 5-24 KB of MIDI but packs to about 1-6 KB inside `XMAS.DAT`
+  (repeated verses compress well). See `docs/SPEC.md` for bytes free.
+
+### Checks
+
+`python tools/xm/fm_check.py` (packed tunes, with the instrument table the program ships) and
+`--all` (every tune). For each tune, on both chips, through the real driver: the file is format 0
+and re-reads with the same notes; every program and drum has an instrument; the driver reaches
+the end at the right time, starts every note, leaves no voice keyed on, never uses more voices
+than the chip has and never clips; an OPL3 refuses or cuts no note; starting from the middle
+(what winding does) also ends cleanly and makes sound; the output is silent two seconds after the
+end. Per side: the FM tunes fit in five minutes. `python tools/xm/dos/hosttest.py FILE.mid` still
+checks the driver's MIDI-port output, MT-32 mode and the General MIDI controllers.
+
+### What the tools need
+
+Python with numpy, `zig cc`, ffmpeg, and one thing that is deliberately not in the repository:
+**Nuked-OPL3** (LGPL 2.1), `opl3.c` and `opl3.h` from `github.com/nukeykt/Nuked-OPL3`, in
+`build/third_party/nuked-opl3/`. `tools/xm/fmrender.c` links it with the real driver. The Freedoom
+instrument data is in the repository (`freedoom_bank.json`), so the Freedoom download described
+under "FM preview" is only needed by the older `opl_preview.py`.
+
+### Tunes built so far
+
+Only Winter Harvest is approved and packed. The carols are public domain; their melodies and
+chords come from the song book (`python tools/xm/carols.py SILENT DECK ...` writes plain source
+files to `assets/source/music/midi/src/`). Numbers from `fm_check.py --all`:
+
+| Tune | Style | Would go on | MIDI bytes | Packed about | Length | Notes | OPL2 notes dropped |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Winter Harvest | owner's arrangement, rebalanced | 16-bit A1 (**approved, shipped**) | 15,112 | 5.2 KB | 2:34 | 1947 | 3 |
+| Winter Harvest with the Christmas layer | preview only | - | 19,888 | 6.6 KB | 2:38 | 2601 | 315 (all decoration) |
+| Silent Night | classic | Christmas 2026 A4 | 5,430 | 0.9 KB | 1:49 | 667 | 6 (pad) |
+| Deck the Halls | chip | 8-bit A2 | 23,441 | 1.1 KB | 2:07 | 3039 | 0 |
+| Carol of the Bells | 16bit | 16-bit A2 | 23,763 | 1.4 KB | 1:57 | 3218 | 233 (pad) |
+| Hark the Herald Angels Sing | 80s | 80s B4 | 18,192 | 1.4 KB | 2:16 | 2521 | 170 (pad) |
+| Xin Nian Hao | cny | Chinese New Year A1 | about 8,100 | 0.8 KB | 1:14 | 1038 | 16 (pad) |
+| God Rest Ye Merry Gentlemen | jazz | Jazz A2 | 12,044 | 1.1 KB | 1:55 | 1629 | 0 |
+| Joy to the World | rock | Rock A3 | 20,780 | 1.4 KB | 1:56 | 2872 | 2 |
+
+Winter Harvest's balance: measured alone, its melody played 17 dB below the arpeggio on FM (the
+Freedoom square lead is that quiet). In the owner's stems the vocal is 8 dB below the synth
+arpeggio, 6 below the bass, 5 below the drums, 4 below the keyboard and 2 above the woodwinds
+(`fmtools.loudness` of each stem). The tune's `mix` now sets exactly those, with the new square
+lead. Nothing else in it changed: same notes, no Christmas layer, no ritard.
+
+Known limits: bar lines come from the file's first time signature (no changes of metre); a tune
+that starts with a pick-up needs its file to start with the rest of that bar; 6/8 is treated as
+three quarter beats; pitch bends are dropped; one tempo for a full restyle.
+
+## XM module
 
 Real FastTracker II modules for the tape deck, built from a song's MIDI parts and audio stems.
-The first one is **Winter Harvest**, for the CHRISTMAS 16-BIT cassette.
-
-**Direction (decided 11 Dec 2026): straight MIDI played by the sound card.** The same pipeline now
-also writes a Standard MIDI File, `assets/source/music/midi/winter_harvest.mid`; see
-"Straight MIDI" below. The XM module stays as the sample-based version (web or second disk).
-
-Nothing here is wired into the DOS program yet. `src/music.c` still plays the built-in song book;
-see "What the DOS program needs" below.
+The first one is Winter Harvest. Not played by the DOS program (see "What the DOS program needs
+to play XM"); it stays as the sample-based version.
 
 ## Files
 
@@ -22,7 +238,7 @@ see "What the DOS program needs" below.
 | `tools/xm/build_mid.py` | Builds the Standard MIDI File from the same song file |
 | `tools/xm/opl_preview.py`, `opl_render.c` | Renders the MIDI as OPL3 / OPL2 FM for listening (needs two downloads, see "FM preview") |
 | `assets/source/music/xm/winter_harvest.xm` | The module |
-| `assets/source/music/midi/winter_harvest.mid` | The MIDI file for sound-card playback |
+| `assets/source/music/midi/src/winter_harvest.mid` | The MIDI file from this pipeline; `xmasify.py` makes the tape's `midi/winter_harvest.mid` from it |
 | `build/preview/winter_harvest_xm.mp3` and `_report.txt` | Preview and measurement report (not in git) |
 
 Needs only what is already on the machine: Python with numpy and scipy, and an ffmpeg built with
@@ -71,7 +287,8 @@ python tools/xm/build_mid.py tools/xm/songs/winter_harvest.json
 ```
 
 `build_mid.py` runs the same arrangement as the XM build and writes it as a format 0 Standard MIDI
-File, so one song file gives both. The `midi` block in the song file maps arrangement channels to
+File, so one song file gives both. It now writes to `assets/source/music/midi/src/winter_harvest.mid`,
+the source that `xmasify.py` turns into the tape's file (see "FM tunes on the tapes"). The `midi` block in the song file maps arrangement channels to
 MIDI channels, General MIDI programs, volume, pan, reverb and chorus.
 
 Winter Harvest as MIDI: 15,349 bytes (6,109 after zlib), 1947 notes, 12 tempo events, 2 min 34 s.
@@ -138,8 +355,9 @@ floppy's 3.5 KB free still does not hold it without giving something up.
 python tools/xm/opl_preview.py tools/xm/songs/winter_harvest.json
 ```
 
-Plays the MIDI file through a small General MIDI FM driver (in `opl_preview.py`) into an OPL3
-chip emulator and writes `build/preview/winter_harvest_opl3.mp3` and `..._opl2.mp3`. It is a
+(Older tool, superseded by `xmasify.py` and `fmrender.c`, which use the real driver.) Plays the
+MIDI file through a small General MIDI FM driver (in `opl_preview.py`) into an OPL3 chip emulator
+and writes `build/preview/winter_harvest_opl3.mp3` and `..._opl2.mp3`. It is a
 preview tool for the build machine, not the DOS driver, but the driver logic is the same job.
 
 It needs two things that are deliberately not in the repository. Fetch them into
@@ -179,14 +397,13 @@ Things learned that the DOS driver must copy:
 
 ## DOS driver
 
-`tools/xm/dos/` holds the player for the real DOS program. It is kept out of `src/` on purpose:
-`build.sh` compiles every file in `src/`, so dropping it there would change the floppy build
-before anyone has decided what to give up for it.
+`tools/xm/dos/` holds the player; `build.sh` compiles `midiplay.c` into `XMAS.EXE` and
+`src/fm.c` drives it.
 
 | File | What |
 | --- | --- |
 | `midiplay.c`, `midiplay.h` | The driver: format 0 MIDI sequencer, OPL2/OPL3 FM, MPU-401 output |
-| `oplbank.h`, `oplbank_gm.h` | Generated FM instruments and tables (`python tools/xm/make_opl_bank.py "assets/source/music/midi/*.mid"`): the first holds only what the project's tunes use, the second the whole General MIDI set. Both contain Freedoom data; keep the notice |
+| `oplbank.h`, `oplbank_gm.h` | Generated FM instruments and tables (`python tools/xm/make_opl_bank.py`): the first holds only what the packed tunes use, the second the whole set. Both contain Freedoom data; keep the notice |
 | `midtest.c` | `MIDTEST.EXE file.mid [opl2\|opl3\|gm\|mt32] [port]`, a stand-alone DOS player for testing |
 | `hosttest.py`, `hosttest.c`, `mock/pc.h` | Runs the driver on the build machine against fake ports and checks every byte it writes |
 
@@ -203,8 +420,11 @@ Devices (`mid_open`):
 
 - On the MIDI port every channel message goes through untouched (programs, controllers, pitch
   bend, notes), so any General MIDI device plays the file as written.
-- On FM the driver follows program changes, volume, expression, pitch bend (+-2 semitones), the
-  sustain pedal, all-notes-off and reset-controllers. Built with `-DMID_FULL_GM` it carries all
+- On FM the driver follows program changes, volume, expression, pan (OPL3: left, both, right),
+  pitch bend (+-2 semitones), the sustain pedal, all-notes-off and reset-controllers. When voices
+  run out, MIDI channel number is priority (1 highest; on the drum channel kick and snare rank
+  with channel 3, sleigh bells just below the kit): a note takes a voice only from a part that is
+  no more important, else it is not played. A second voice only ever takes a free voice. Built with `-DMID_FULL_GM` it carries all
   128 programs and drums 35-81 (the Freedoom set has no drum 69) and can play any General MIDI
   file; without it only the instruments the project's own tunes use, and a program that is not in
   the table falls back to the first one that is.

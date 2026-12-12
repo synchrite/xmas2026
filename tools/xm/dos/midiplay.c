@@ -10,9 +10,19 @@
  * original recording):
  *   - two-operator voices; on OPL3 an instrument's second, detuned voice too
  *   - the instrument set expects notes one octave above the standard mapping
+ *   - on OPL2 a two-voice instrument's single voice is played louder to make up (bank 'boost')
  *   - loudness = velocity x channel volume x expression on the General MIDI curve
  *   - pitch bend (+-2 semitones) and the sustain pedal are honoured; other controllers are ignored
- *   - when voices run out: reuse the one released longest ago, else the oldest
+ *   - MIDI channel number is priority: channel 1 matters most, 16 least (the tune files are
+ *     written that way: melody, bass, doubling, ... drums on 10, pads and extras above).
+ *     On the drum channel kick and snare (notes up to 40) rank with channel 3, and the
+ *     decorations from note 82 up (sleigh bells) just below the rest of the kit.
+ *     When voices run out: reuse the one released longest ago; else take a sounding voice
+ *     from the least important channel that is no more important than the new note (oldest
+ *     first); if every voice holds something more important, the new note is not played.
+ *     An instrument's second voice (OPL3) is a luxury: it only ever takes a free voice and
+ *     is the first to be taken away.
+ *   - pan (controller 10) on OPL3: below 43 left speaker, above 85 right, else both
  */
 #include <pc.h>
 #include "midiplay.h"
@@ -32,14 +42,20 @@ static int nvoices;
 static const unsigned char op_slot[9] = {0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12};
 
 typedef struct {
-    unsigned char on, held, ch, note, vel, bf;
+    unsigned char on, held, ch, note, vel, bf, prio, boost;
     short fi;                                       /* pitch in 1/32 semitones, before pitch bend */
     const unsigned char *patch;
     unsigned long stamp;
 } Voice;
 static Voice voice[18];
 static unsigned long stamp;
-static unsigned char ch_prog[16], ch_vol[16], ch_expr[16], ch_sustain[16];
+static unsigned char ch_prog[16], ch_vol[16], ch_expr[16], ch_sustain[16], ch_pan[16];
+#ifdef MID_STATS
+unsigned long mid_stats[5];                         /* notes, first voices taken, notes not played, second voices skipped or taken, most voices on */
+#define STAT(i) (mid_stats[i]++)
+#else
+#define STAT(i) ((void)0)
+#endif
 static signed char ch_bend[16];                     /* 1/32 semitones, +-2 semitones full scale */
 
 static void opl_write(int reg, int val)
@@ -108,8 +124,9 @@ static void opl_set_level(int v)                    /* velocity x volume x expre
     int set = v >= 9 ? 0x100 : 0, c = v % 9, m = op_slot[c], car = m + 3, lv;
     const unsigned char *p = voice[v].patch;
     int ch = voice[v].ch;
-    int att = opl_att[voice[v].vel] + opl_att[ch_vol[ch]] + opl_att[ch_expr[ch]];
+    int att = opl_att[voice[v].vel] + opl_att[ch_vol[ch]] + opl_att[ch_expr[ch]] - voice[v].boost;
     if (att > 63) att = 63;
+    if (att < 0) att = 0;
     if (p[10] & 1) {                                /* additive: both operators are heard */
         lv = (p[2] & 0x3F) + att; if (lv > 63) lv = 63;
         opl_write(set + 0x40 + m, (p[2] & 0xC0) | lv);
@@ -134,25 +151,31 @@ static void opl_set_pitch(int v, int keyon)
     opl_write(set + 0xB0 + c, (keyon ? 0x20 : 0) | voice[v].bf);
 }
 
-static int opl_alloc(void)
+/* prio: MIDI channel, +16 for a second voice.  Returns -1 when the note must not be played. */
+static int opl_alloc(int prio)
 {
     int i, best = -1;
     for (i = 0; i < nvoices; i++)
         if (!voice[i].on && (best < 0 || voice[i].stamp < voice[best].stamp)) best = i;
-    if (best >= 0) return best;
-    for (best = 0, i = 1; i < nvoices; i++)
-        if (voice[i].stamp < voice[best].stamp) best = i;
-    opl_key_off(best);
+    if (best >= 0 || prio >= 16) return best;
+    for (i = 0; i < nvoices; i++)
+        if (voice[i].prio >= prio && (best < 0 || voice[i].prio > voice[best].prio ||
+            (voice[i].prio == voice[best].prio && voice[i].stamp < voice[best].stamp))) best = i;
+    if (best >= 0) { STAT(voice[best].prio >= 16 ? 3 : 1); opl_key_off(best); }
     return best;
 }
 
-static void opl_voice_on(int ch, int key, const unsigned char *p, int note, int tune, int vel)
+static void opl_voice_on(int ch, int key, const unsigned char *p, int note, int tune, int vel, int second, int boost)
 {
-    int v = opl_alloc();
-    int set = v >= 9 ? 0x100 : 0, c = v % 9, m = op_slot[c], car = m + 3;
+    int prio = (ch != 9 ? ch : key <= 40 ? 2 : key >= 82 ? 10 : 9) + (second ? 16 : 0);
+    int v = opl_alloc(prio);
+    int set, c, m, car;
     int wmask = dev == MID_OPL3 ? 7 : 3;
 
+    if (v < 0) { STAT(second ? 3 : 2); return; }
+    set = v >= 9 ? 0x100 : 0; c = v % 9; m = op_slot[c]; car = m + 3;
     voice[v].ch = ch; voice[v].note = key; voice[v].vel = vel; voice[v].patch = p;
+    voice[v].prio = prio; voice[v].boost = boost;
     if (note < 0) note = 0;
     voice[v].fi = (note + 12) * 32 + tune / 2;      /* one octave up (see top) */
     opl_write(set + 0xB0 + c, 0);
@@ -165,10 +188,13 @@ static void opl_voice_on(int ch, int key, const unsigned char *p, int note, int 
     opl_write(set + 0x80 + car, p[7]);
     opl_write(set + 0xE0 + m, p[8] & wmask);
     opl_write(set + 0xE0 + car, p[9] & wmask);
-    opl_write(set + 0xC0 + c, (p[10] & 0x0F) | (dev == MID_OPL3 ? 0x30 : 0));
+    opl_write(set + 0xC0 + c, (p[10] & 0x0F) | (dev == MID_OPL3 ? ch_pan[ch] : 0));
     opl_set_pitch(v, 1);
     voice[v].on = 1; voice[v].held = 0;
     voice[v].stamp = stamp++;
+#ifdef MID_STATS
+    { unsigned long n = 0; int i; for (i = 0; i < nvoices; i++) n += voice[i].on; if (n > mid_stats[4]) mid_stats[4] = n; }
+#endif
 }
 
 static void opl_note_off(int ch, int key)
@@ -189,9 +215,12 @@ static void opl_note_on(int ch, int key, int vel)
         ins = &opl_bank[0];                         /* program not in the table: use the first one that is */
     if (!ins) return;
     note = ins->fixed ? ins->fixed : key;
-    opl_voice_on(ch, key, ins->v1, note + ins->off1, 0, vel);
+    STAT(0);
+    /* A two-voice instrument was balanced with both voices sounding.  On OPL2 only the first
+       plays, so it gets back what the second would have added (measured per instrument). */
+    opl_voice_on(ch, key, ins->v1, note + ins->off1, 0, vel, 0, dev != MID_OPL3 ? ins->boost : 0);
     if (dev == MID_OPL3 && ins->two)
-        opl_voice_on(ch, key, ins->v2, note + ins->off2, ins->tune, vel);
+        opl_voice_on(ch, key, ins->v2, note + ins->off2, ins->tune, vel, 1, 0);
 }
 
 static void opl_all_off(void)
@@ -301,6 +330,8 @@ static void channel_msg(int st, int a, int b)
             if (a == 7 || a == 11) {                /* volume, expression */
                 if (a == 7) ch_vol[ch] = b; else ch_expr[ch] = b;
                 for (i = 0; i < nvoices; i++) if (voice[i].on && voice[i].ch == ch) opl_set_level(i);
+            } else if (a == 10) {                   /* pan: OPL3 has left, both, right */
+                ch_pan[ch] = b < 43 ? 0x10 : b > 85 ? 0x20 : 0x30;
             } else if (a == 64) {                   /* sustain pedal */
                 ch_sustain[ch] = b >= 64;
                 if (!ch_sustain[ch])
@@ -370,7 +401,7 @@ int mid_open(int device, int mpu_port)
 {
     int i;
     mid_close();
-    for (i = 0; i < 16; i++) { ch_prog[i] = 0; ch_vol[i] = 100; ch_expr[i] = 127; ch_bend[i] = 0; ch_sustain[i] = 0; }
+    for (i = 0; i < 16; i++) { ch_prog[i] = 0; ch_vol[i] = 100; ch_expr[i] = 127; ch_bend[i] = 0; ch_sustain[i] = 0; ch_pan[i] = 0x30; }
     if (device == MID_OPL2 || device == MID_OPL3) {
         dev = device;
         nvoices = device == MID_OPL3 ? 18 : 9;
@@ -467,3 +498,12 @@ int mid_playing(void)
 {
     return playing;
 }
+
+#ifdef MID_STATS
+int mid_voices_on(void)                             /* voices still keyed on: 0 after a tune that ended cleanly */
+{
+    int i, n = 0;
+    for (i = 0; i < 18; i++) n += voice[i].on;
+    return n;
+}
+#endif

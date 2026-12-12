@@ -1218,8 +1218,16 @@ def main():
     assert len(blob) < 65536, 'song book too large for one entry'
     assets.append(Asset('songs', np.frombuffer(blob, np.uint8).reshape(1, -1).copy(), 0, 0))
     print(f'song book: {len(blob)} bytes of text')
-    mid = open(os.path.join(ROOT, 'assets', 'source', 'music', 'midi', 'winter_harvest.mid'), 'rb').read()
-    assets.append(Asset('wharvest', np.frombuffer(mid, np.uint8).reshape(1, -1).copy(), 0, 0))
+    # FM tunes: one entry per MIDI file, and the table src/music.c reads (tools/xm/fm_table.py)
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'xm'))
+    import fm_table, make_opl_bank
+    fm_rows = fm_table.table()
+    for r_ in fm_rows:
+        assets.append(Asset(r_['asset'], np.frombuffer(r_['data'], np.uint8).reshape(1, -1).copy(), 0, 0))
+    assets.append(Asset('fmtunes', np.frombuffer(fm_table.text(fm_rows).encode('ascii'), np.uint8).reshape(1, -1).copy(), 0, 0))
+    make_opl_bank.main([], quiet=True)       # the instrument table in the program covers exactly these tunes
+    print('FM tunes: %d, %d bytes of MIDI (%s)' % (len(fm_rows), sum(len(r_['data']) for r_ in fm_rows),
+                                                  ', '.join(r_['name'] for r_ in fm_rows)))
     # the Dandy PC's disks: poems, stories and sing-along songs, wrapped to its 58-column screen
     import textwrap
     out_l, kind = [], ''
