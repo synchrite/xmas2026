@@ -80,6 +80,27 @@ static Rect overlay_rect(void) { return rect_union(&r_panel, &r_caption); }
 void deck_open(void) { if (!is_open) { is_open = 1; audio_sfx(SFX_CLICK); dirty_all(); } }
 void deck_close(void) { if (is_open) { is_open = 0; drag = -1; key_held = -1; dirty_all(); } }
 int deck_is_open(void) { return is_open; }
+/* the largest rectangle of the deck picture, found by shrinking from its edges, that has no transparent pixel */
+int deck_opaque(Rect *o)
+{
+    static Rect in;
+    static int done = 0;
+    if (!is_open) return 0;
+    if (!done) {
+        int x0 = 0, y0 = 0, x1 = a_deck->w, y1 = a_deck->h, changed = 1, x, y;
+        done = 1;
+        while (changed && x1 - x0 > 8 && y1 - y0 > 8) {
+            changed = 0;
+            for (x = x0; x < x1; x++) if (!a_deck->pix[y0 * a_deck->w + x]) { y0++; changed = 1; break; }
+            for (x = x0; x < x1; x++) if (!a_deck->pix[(y1 - 1) * a_deck->w + x]) { y1--; changed = 1; break; }
+            for (y = y0; y < y1; y++) if (!a_deck->pix[y * a_deck->w + x0]) { x0++; changed = 1; break; }
+            for (y = y0; y < y1; y++) if (!a_deck->pix[y * a_deck->w + x1 - 1]) { x1--; changed = 1; break; }
+        }
+        in.x = a_deck->x + x0; in.y = a_deck->y + y0; in.w = x1 - x0; in.h = y1 - y0;
+    }
+    *o = in;
+    return 1;
+}
 
 static void dirty_all_parts(void) { Rect r = overlay_rect(); dirty_addr(&r); }
 

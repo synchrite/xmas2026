@@ -153,9 +153,6 @@ XMAS.EXE
         z.writestr('XMAS.CFG', cfg)
         for nm, data in extras:
             z.writestr(nm, data)
-        window = os.path.join(DIST, 'WINDOW.DAT')
-        if os.path.isfile(window):
-            z.write(window, 'WINDOW.DAT')
     shutil.copy(os.path.join(DIST, 'XMAS2026.IMG'), os.path.join(DOCS, 'XMAS2026.IMG'))
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))

@@ -103,14 +103,29 @@ static Rect cursor_rect(const Asset *c, int x, int y)
 static void compose(const Rect *r)
 {
     Rect cr = cursor_rect(cursor, cur_x, cur_y);
+    Rect o;
+    if (perf_on) perf_mark = now_seconds();
     if (!games_covers(r) && !pc_covers(r)) {      /* skip everything hidden behind a full overlay */
-        room_draw(r);
+        if ((games_opaque(&o) || pc_opaque(&o) || deck_opaque(&o)) && rect_overlap(r, &o)) {
+            /* a close-up hides part of this rectangle: draw the room only in the strips around it */
+            Rect s;
+            int rx1 = r->x + r->w, ry1 = r->y + r->h, ox1 = o.x + o.w, oy1 = o.y + o.h;
+            int ty = r->y > o.y ? r->y : o.y, by = ry1 < oy1 ? ry1 : oy1;
+            if (r->y < o.y) { s.x = r->x; s.y = r->y; s.w = r->w; s.h = o.y - r->y; room_draw(&s); }
+            if (ry1 > oy1) { s.x = r->x; s.y = oy1; s.w = r->w; s.h = ry1 - oy1; room_draw(&s); }
+            if (r->x < o.x) { s.x = r->x; s.y = ty; s.w = o.x - r->x; s.h = by - ty; room_draw(&s); }
+            if (rx1 > ox1) { s.x = ox1; s.y = ty; s.w = rx1 - ox1; s.h = by - ty; room_draw(&s); }
+        } else room_draw(r);
         deck_draw(r);
+        PERF(6);
         crt_draw(r);
         rack_draw(r);
+        PERF(7);
     }
     games_draw(r);
+    PERF(8);
     pc_draw(r);
+    PERF(9);
     menu_draw(r);
     if (rect_overlap(r, &cr)) {
         gfx_clip(r);
@@ -120,6 +135,8 @@ static void compose(const Rect *r)
 
 static FILE *perf_log;
 static double perf_compose, perf_palette, perf_sync, perf_present;
+int perf_on = 0;
+double perf_stage[12], perf_mark;
 static unsigned long perf_pixels, perf_rects;
 
 static void frame(double t)
@@ -259,7 +276,7 @@ int main(int argc, char **argv)
     kb_init();
 
     for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/perf")) {
-        perf_log = fopen("PERF.CSV", "w");
+        perf_log = fopen("PERF.CSV", "w"); perf_on = perf_log != NULL;
         if (perf_log) fprintf(perf_log, "time,dt,update_ms,audio_ms,compose_ms,palette_ms,sync_ms,present_ms,rects,pixels,lfb\n");
     }
     dirty_all();
@@ -408,7 +425,9 @@ int main(int argc, char **argv)
         music_fm_service();
         if (perf_log) {
             audio_ms += now_seconds() - audio_start;
-            fprintf(perf_log, "%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lu,%lu,%d\n", t, raw_dt, update_ms*1000, audio_ms*1000, perf_compose*1000, perf_palette*1000, perf_sync*1000, perf_present*1000, perf_rects, perf_pixels, vid_using_lfb());
+            fprintf(perf_log, "%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lu,%lu,%d", t, raw_dt, update_ms*1000, audio_ms*1000, perf_compose*1000, perf_palette*1000, perf_sync*1000, perf_present*1000, perf_rects, perf_pixels, vid_using_lfb());
+            for (i = 0; i < 12; i++) { fprintf(perf_log, ",%.3f", perf_stage[i] * 1000); perf_stage[i] = 0; }
+            fprintf(perf_log, "\n");
         }
     }
     if (perf_log) fclose(perf_log);

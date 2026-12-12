@@ -688,6 +688,7 @@ void pc_open(void)
 void pc_close(void) { if (!open_) return; open_ = 0; sing_free(); audio_sfx(SFX_CLICK); dirty_all(); }
 int pc_is_open(void) { return open_; }
 int pc_wants_pointer(void) { return open_ && st == ST_APP && app == APP_PAINT; }    /* Dandy Paint: the arrow-key pointer draws */
+int pc_opaque(Rect *o) { if (open_) *o = R_SCR; return open_; }
 int pc_covers(const Rect *r) { return open_ && r->x >= R_SCR.x && r->y >= R_SCR.y && r->x + r->w <= R_SCR.x + R_SCR.w && r->y + r->h <= R_SCR.y + R_SCR.h; }
 
 /* ---- update ---- */
@@ -1013,6 +1014,13 @@ void pc_draw(const Rect *clip)
     int i, loading = st == ST_LOAD && ((int)((now_t - t0) * 8) & 1);
     if (!open_) return;
     gfx_clip(clip);
+    if (a_desk && clip->x >= R_SCR.x && clip->y >= R_SCR.y && clip->x + clip->w <= R_SCR.x + R_SCR.w && clip->y + clip->h <= R_SCR.y + R_SCR.h) {
+        /* only the screen changed: the glass is one flat colour, no need to go through the painting */
+        gfx_clip(clip);
+        gfx_fill(clip->x, clip->y, clip->w, clip->h, a_desk->pix[(R_SCR.y + 8 - a_desk->y) * a_desk->w + R_SCR.x + 8 - a_desk->x]);
+        screen_clipped(clip);
+        return;
+    }
     if (a_desk) {            /* the painted PC */
         gfx_blit(a_desk, a_desk->x, a_desk->y);
         if (l_printed && a_paper) {                               /* the letter, coming out of the printer */

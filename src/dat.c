@@ -75,10 +75,7 @@ static void validate(void)
     }
 }
 
-unsigned char dat_palette2[768];
-int dat_has_window = 0;
-
-/* extra data file (WINDOW.DAT): its assets are appended, its palette kept separately */
+/* extra data file (PC.DAT): its assets are appended; it shares the main palette */
 int dat_load_extra(const char *path)
 {
     FILE *fp = fopen(path, "rb");
@@ -92,7 +89,6 @@ int dat_load_extra(const char *path)
     fclose(fp);
     if (memcmp(buf, "XM26", 4)) { free(buf); return 0; }
     { int ver = rd16(buf + 4); n = rd16(buf + 6);
-    memcpy(dat_palette2, buf + 8, 768);
     p = buf + 8 + 768 + 1024;
     assets = realloc(assets, (nassets + n) * sizeof(Asset));
     for (i = 0; i < n; i++) {
@@ -114,7 +110,6 @@ int dat_load_extra(const char *path)
     }
     nassets += n;
     free(buf);
-    dat_has_window = dat_find("wv_plate") != NULL;
     return 1;
 }
 

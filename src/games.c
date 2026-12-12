@@ -955,6 +955,7 @@ int games_is_open(void) { return is_open; }
 /* is this rectangle entirely behind the game's TV?  (then nothing under it needs drawing) */
 int games_covers(const Rect *r) { return is_open && r->x >= r_bezel.x && r->y >= r_bezel.y && r->x + r->w <= r_bezel.x + r_bezel.w && r->y + r->h <= r_bezel.y + r_bezel.h; }
 int games_has_frame(void) { return has_frame; }
+int games_opaque(Rect *o) { if (is_open) *o = r_bezel; return is_open; }
 void games_open(void) { if (!is_open) { is_open = 1; acc = 0; read_pad(); render(); dirty_all(); } }
 void games_close(void) { if (is_open) { is_open = 0; dirty_all(); } }
 
@@ -1019,7 +1020,8 @@ void games_draw(const Rect *clip)
     ov = rect_union(&r_bezel, &r_cap);
     if (!rect_overlap(clip, &ov)) return;
     gfx_clip(clip);
-    /* TV bezel */
+    if (clip->x < SX || clip->y < SY || clip->x + clip->w > SX + GW * 2 || clip->y + clip->h > SY + GH * 2) {
+    /* TV bezel (not needed when only the picture is being redrawn) */
     gfx_fill(r_bezel.x, r_bezel.y, r_bezel.w, r_bezel.h, PAL_DGRAY);
     gfx_fill(r_bezel.x + 3, r_bezel.y + 3, r_bezel.w - 6, 2, PAL_GRAY);
     gfx_fill(r_bezel.x + 10, r_bezel.y + 10, r_bezel.w - 20, r_bezel.h - 20, PAL_BLACK);
@@ -1030,6 +1032,7 @@ void games_draw(const Rect *clip)
         gfx_fill(r_cap.x + 2, r_cap.y + 2, gfx_text_w(line) + 10, 19, PAL_BLACK);
         gfx_text(r_cap.x + 7, r_cap.y + 4, line, PAL_AMBER);
     }
+    }
     x0 = clip->x > SX ? clip->x : SX;
     y0 = clip->y > SY ? clip->y : SY;
     x1 = clip->x + clip->w < SX + GW * 2 ? clip->x + clip->w : SX + GW * 2;
@@ -1037,8 +1040,11 @@ void games_draw(const Rect *clip)
     for (y = y0; y < y1; y++) {
         const unsigned char *src = fb + ((y - SY) >> 1) * GW;
         unsigned char *dst = back + y * SCR_W;
-        int dark = ((y - SY) & 1);
-        for (x = x0; x < x1; x++) dst[x] = src[(x - SX) >> 1];
-        (void)dark;
+        /* each game pixel is 2x2: the second line of a pair is a copy of the first */
+        if (y > y0 && ((y - SY) & 1)) { memcpy(dst + x0, dst - SCR_W + x0, x1 - x0); continue; }
+        x = x0;
+        if ((x - SX) & 1) { dst[x] = src[(x - SX) >> 1]; x++; }
+        for (; x + 1 < x1; x += 2) dst[x] = dst[x + 1] = src[(x - SX) >> 1];
+        if (x < x1) dst[x] = src[(x - SX) >> 1];
     }
 }

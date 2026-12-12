@@ -13,6 +13,8 @@
   #dos { width: 800px; height: 600px; max-width: 100vw; max-height: 75vw; margin: 12px auto; background: #000; }
   a { color: #ffcf6a; }
   .keys { color: #b9a07a; font-size: 13px; }
+  button { font: inherit; padding: 4px 12px; background: #3a2a1c; color: #ffcf6a; border: 1px solid #8a6a3a; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
@@ -25,8 +27,60 @@ On the NES: arrows, Z, X, Enter.</p>
 <p><a href="player.html">Song player</a>: preview every tape in your browser.</p>
 <p>Want the real thing? <a href="XMAS2026.IMG">Download the 1.44 MB floppy image</a> and run XMAS.BAT
 from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
+<p><button id="printbtn" disabled>Print the letter to Santa (PDF)</button>
+<span class="keys" id="printmsg">Write a letter on the Dandy PC and choose Print: your browser's print window opens, where you can save it as a PDF.</span></p>
+<iframe id="printframe" style="position:absolute;width:0;height:0;border:0;visibility:hidden" title="letter"></iframe>
 <script>
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=c708cef2", autoStart: true, kiosk: true });
+(function () {
+  // The DOS program saves the printed letter as LETTER.TXT.  The page watches that file inside
+  // the emulator and hands a new letter to the browser's own print window (Save as PDF).
+  let ci = null, lastLetter = null, watching = false;
+  const btn = document.getElementById("printbtn"), msg = document.getElementById("printmsg");
+  async function readLetter() {
+    if (!ci || !ci.fsTree || !ci.fsReadFile) return null;
+    try {
+      // asking for a file that is not there never answers, so look in the file list first
+      const tree = await ci.fsTree();
+      const node = (tree.nodes || []).find((n) => n.name.toUpperCase() === "LETTER.TXT");
+      if (!node) return null;
+      const bytes = await ci.fsReadFile(node.name);
+      return bytes && bytes.length ? new TextDecoder("latin1").decode(bytes) : null;
+    } catch (e) { return null; }
+  }
+  function printLetter(text) {
+    const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const doc = document.getElementById("printframe").contentWindow.document;
+    doc.open();
+    doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Letter to Santa</title><style>' +
+      '@page { size: letter portrait; margin: 18mm; } body { margin: 0; font-family: "Courier New", monospace; color: #1e2a3a; }' +
+      'h1 { text-align: center; font-size: 20pt; letter-spacing: 4px; color: #a01818; margin: 0 0 4mm; }' +
+      'p { text-align: center; color: #1c6b34; margin: 0 0 8mm; font-size: 11pt; }' +
+      'pre { font-size: 11.5pt; line-height: 1.25; margin: 0 auto; width: max-content; }' +
+      '</style></head><body><h1>MERRY CHRISTMAS 2026</h1><p>* a letter from the Dandy PC *</p><pre>' + esc + '</pre></body></html>');
+    doc.close();
+    setTimeout(() => { const w = document.getElementById("printframe").contentWindow; w.focus(); w.print(); }, 150);
+  }
+  async function watch() {
+    if (watching) return;
+    watching = true;
+    try {
+      const text = await readLetter();
+      if (text !== null) {
+        btn.disabled = false;
+        if (text !== lastLetter) printLetter(text);       // the baseline was read before the watch began
+        lastLetter = text;
+      }
+    } finally { watching = false; }
+  }
+  btn.onclick = async () => { const t = await readLetter(); if (t) printLetter(t); else msg.textContent = "No letter yet: write one on the Dandy PC and choose Print."; };
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=90907b89", autoStart: true, kiosk: true,
+    onEvent: (event, arg) => {
+      if (event === "ci-ready") {
+        ci = arg; window.xmasDos = ci;
+        readLetter().then((t) => { lastLetter = t; if (t) btn.disabled = false; setInterval(watch, 2000); });
+      }
+    } });
+})();
 </script>
 </body>
 </html>

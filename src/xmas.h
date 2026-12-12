@@ -40,8 +40,6 @@ typedef struct {
 
 int  dat_load(const char *path);
 int  dat_load_extra(const char *path);
-extern unsigned char dat_palette2[768];
-extern int dat_has_window;
 const Asset *dat_get(const char *name);       /* fatal if missing */
 const Asset *dat_find(const char *name);      /* NULL if missing */
 Rect dat_hot(const char *name);               /* hotspot rect, fatal if missing */
@@ -65,6 +63,7 @@ int  vid_using_lfb(void);
 
 /* ---- drawing (all clipped to the current clip rect) ---- */
 void gfx_clip(const Rect *r);
+const Rect *gfx_clip_rect(void);
 void gfx_blit(const Asset *a, int x, int y);          /* honours index 0 = transparent */
 void gfx_blit_opaque(const Asset *a, int x, int y);
 void gfx_blit_region(const Asset *a, int x, int y, const Rect *sub); /* opaque sub-rect */
@@ -122,6 +121,10 @@ void sb_shutdown(void);
 void sb_update(void);
 void sb_prefill(void);                   /* call often: mixes finished halves */
 int  sb_present(void);
+/* /perf: time spent per drawing stage this frame (seconds) */
+extern int perf_on;
+extern double perf_stage[12], perf_mark;
+#define PERF(i) do { if (perf_on) { double n_ = now_seconds(); perf_stage[i] += n_ - perf_mark; perf_mark = n_; } } while (0)
 void sb_fm_volume(float l, float r);    /* FM channel of the card's mixer, 0..1 */
 void fm_init(void);
 void fm_shutdown(void);
@@ -199,6 +202,9 @@ void pc_open(void);
 void pc_close(void);
 int  pc_is_open(void);
 int  pc_covers(const Rect *r);
+int  pc_opaque(Rect *o);              /* the part of the screen an open close-up hides completely */
+int  games_opaque(Rect *o);
+int  deck_opaque(Rect *o);
 int  games_covers(const Rect *r);
 void pc_update(double t, double dt);
 void pc_draw(const Rect *clip);

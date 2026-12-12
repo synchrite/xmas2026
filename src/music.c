@@ -1387,6 +1387,7 @@ void music_render(float *L, float *R, int frames, int rate)
                 sample_in_tick--;
             }
         }
+        if (playing && !in_gap && ent_[cur_ent].tune == FMT) continue;     /* the FM chip is playing: nothing to mix */
         for (k = 0; k < NV; k++) {
             Voice *x = &v[k];
             float s;

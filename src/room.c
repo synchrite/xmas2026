@@ -86,11 +86,18 @@ static void fire_step(void)
 static void fire_draw(void)
 {
     int x, y, i;
-    for (y = seed_row - 1; y >= 0; y--) {
+    const Rect *c = gfx_clip_rect();
+    int x0 = c->x - r_fire.x, x1 = c->x + c->w - r_fire.x, y0 = c->y - r_fire.y, y1 = c->y + c->h - r_fire.y;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > fw) x1 = fw;
+    if (y1 > seed_row) y1 = seed_row;
+    for (y = y0; y < y1; y++) {
         const unsigned char *row = heat + y * fw;
-        for (x = 0; x < fw; x++) {
+        unsigned char *d = back + (r_fire.y + y) * SCR_W + r_fire.x;
+        for (x = x0; x < x1; x++) {
             int v = row[x];
-            if (v >= 5) gfx_pixel(r_fire.x + x, r_fire.y + y, PAL_FIRE0 + v);
+            if (v >= 5) d[x] = (unsigned char)(PAL_FIRE0 + v);
         }
     }
     gfx_blit(logs, logs->x, logs->y);
@@ -290,6 +297,7 @@ static void blit_visible(const Asset *a, int x0, int y0)
 }
 
 /* one sash, swung out on its hinge and seen at an angle */
+static unsigned char *win_cache = NULL;      /* open window: outside view + sashes, r_open sized, 0 = room shows */
 static void draw_sash(const Rect *s, int hinge_left)
 {
     float ang = win_ang * 1.35f;                     /* up to ~77 degrees */
@@ -303,8 +311,9 @@ static void draw_sash(const Rect *s, int hinge_left)
         int x = hinge_left ? s->x + dx : s->x + w - 1 - dx;
         for (dy = 0; dy < hv; dy++) {
             int sy = dy * h / hv, y = top + dy;
+            if (y < r_open.y || y >= r_open.y + r_open.h || x < r_open.x || x >= r_open.x + r_open.w) continue;
             if (!w_msk->pix[(y - r_open.y) * w_msk->w + (x - r_open.x)]) continue;
-            gfx_pixel(x, y, room->pix[(s->y + sy) * SCR_W + s->x + sx]);
+            win_cache[(y - r_open.y) * r_open.w + (x - r_open.x)] = room->pix[(s->y + sy) * SCR_W + s->x + sx];
         }
     }
 }
@@ -312,14 +321,30 @@ static void draw_sash(const Rect *s, int hinge_left)
 static void window_draw(const Rect *clip)
 {
     if (win_ang > 0 && rect_overlap(clip, &r_open)) {
-        int x, y;
-        for (y = 0; y < r_open.h; y++)
-            for (x = 0; x < r_open.w; x++)
-                if (w_msk->pix[y * w_msk->w + x]) gfx_pixel(r_open.x + x, r_open.y + y, w_out->pix[y * w_out->w + x]);
+        /* The outside view with the swung sashes is kept in a buffer and only rebuilt while they move. */
+        static float cache_ang = -1;
+        int x, y, x0 = clip->x - r_open.x, x1 = clip->x + clip->w - r_open.x, y0 = clip->y - r_open.y, y1 = clip->y + clip->h - r_open.y;
+        if (!win_cache) win_cache = malloc(r_open.w * r_open.h);
+        if (win_cache && cache_ang != win_ang) {
+            cache_ang = win_ang;
+            for (y = 0; y < r_open.h; y++)
+                for (x = 0; x < r_open.w; x++)
+                    win_cache[y * r_open.w + x] = w_msk->pix[y * w_msk->w + x] ? w_out->pix[y * w_out->w + x] : 0;
+            draw_sash(&r_sashl, 1); draw_sash(&r_sashr, 0);
+        }
+        if (x0 < 0) x0 = 0;
+        if (y0 < 0) y0 = 0;
+        if (x1 > r_open.w) x1 = r_open.w;
+        if (y1 > r_open.h) y1 = r_open.h;
+        if (win_cache)
+            for (y = y0; y < y1; y++) {
+                const unsigned char *s = win_cache + y * r_open.w;
+                unsigned char *d = back + (r_open.y + y) * SCR_W + r_open.x;
+                for (x = x0; x < x1; x++) if (s[x]) d[x] = s[x];
+            }
     }
     if (sl_x > -900) blit_visible(sleigh[((int)(now_seconds() * 8)) % nsleigh], (int)sl_x, (int)sl_y);
     snow_draw();
-    if (win_ang > 0) { draw_sash(&r_sashl, 1); draw_sash(&r_sashr, 0); }
 }
 
 static void gust_draw(void)
@@ -765,7 +790,8 @@ void room_update(double t, double dt)
     tv_idle(t, dt);
     glow_update(t, dt);
     if (channel == CH_GAME) game_update(dt);
-    if (channel == CH_GAME && nes_on && games_has_frame()) dirty_addr(&r_screen);
+    /* a game left on the cartridge shows its last frame on the TV: a still picture, so nothing to redraw each frame
+       (closing the big game screen redraws the whole room) */
     tv_acc += dt;
     if (tv_acc > 1.0 / 25) {
         tv_acc = 0;
@@ -795,12 +821,17 @@ void room_draw(const Rect *clip)
 {
     gfx_clip(clip);
     gfx_blit_opaque(room, 0, 0);
+    PERF(0);
     props_draw(clip, 0);
+    PERF(1);
     gfx_clip(clip);
     { const Asset *pi = dat_find("pc_icon"); if (pi) gfx_blit(pi, pi->x, pi->y); }      /* the little Dandy PC on its shelf */
     if (rect_overlap(clip, &r_fire)) fire_draw();
+    PERF(2);
     if (rect_overlap(clip, &r_win)) window_draw(clip);
+    PERF(3);
     if (rect_overlap(clip, &r_screen)) tv_draw(now_seconds(), clip);
+    PERF(4);
     props_draw(clip, 1);
     gfx_clip(clip);
     sparkles_draw();
@@ -808,6 +839,7 @@ void room_draw(const Rect *clip)
     zzz_draw(now_seconds());
     if (hint_t > 0 && rect_overlap(clip, &r_hint)) gfx_text_shadow(r_hint.x + 2, r_hint.y + 1, hint, PAL_WHITE);
     if (!nes_on) { const Asset *led = dat_find("nes_led_off"); if (led) gfx_blit(led, led->x, led->y); }
+    PERF(5);
     if (toast_t > 0 && rect_overlap(clip, &r_toast)) {
         gfx_fill(r_toast.x, r_toast.y, r_toast.w, r_toast.h, PAL_BLACK);
         gfx_fill(r_toast.x, r_toast.y, r_toast.w, 1, PAL_AMBER);

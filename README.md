@@ -25,8 +25,8 @@ scripts, LZMA-compressed), `PC.DAT` (Dandy PC art), the SBTALKER voice files, an
 In DOSBox-X: `dosbox-x -conf tools/dosbox-xmas.conf` (run from `tools/`).
 On real hardware: a VBE 1.2+ SVGA card with mode 103h (or pick VGA/EGA in setup),
 a mouse driver (or the arrow-key cursor), and a Sound Blaster (runs silent without).
-Switches: `/setup`, `/demo`, `/script FILE` (timed input script that saves
-screenshots, used for testing), `/pcdemo`, `/musbench`, `/perf`.
+Switches: `/setup`, `/script FILE` (timed input script that saves
+screenshots, used for testing), `/perf` (frame timings to PERF.CSV).
 
 ## Controls
 
@@ -49,7 +49,8 @@ close-up or opens the menu (`F10` too). In the games: arrows, Z, X, Enter.
 | `src/games.c` / `src/pc.c` / `src/crt.c` | the 4-in-1 cartridge, the Dandy PC and its five disks, the talk-tape monitor |
 | `src/menu.c` / `src/config.c` | Esc menu, first-run setup, `XMAS.CFG` |
 | `tools/build_songs.py`, `tools/package.py`, `tools/build_player.py` | song book, floppy image + web bundle, browser song player |
-| `tools/xm/` | Winter Harvest XM/MIDI pipeline and the DOS MIDI driver (not linked into the program yet) |
+| `src/fm.c` + `tools/xm/dos/midiplay.c` | Winter Harvest on the card's FM chip (first song of the 16-bit tape) |
+| `tools/xm/` | Winter Harvest XM/MIDI pipeline |
 
 Palette: 0 transparent, 1-15 UI, 16-47 fire, 48-63 embers, 64-87 tree bulbs, 88-95 CRT,
 96-111 TV/NES, 112-255 scene colours (108 general, 30 lit by the hearth, 6 by the star).

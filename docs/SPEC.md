@@ -34,18 +34,23 @@ sound has only been checked by meters and measurement, never by ear.
   Save screenshot, Reset, Quit. Arrow keys + Enter or the mouse; a pointer resting on
   a row no longer takes the selection back from the keys. **done, checked**
 - Graphics modes: SVGA 800×600×256, VGA 320×200×256, EGA 640×350×16 (dithered); the
-  scene is always drawn at 800×600 and converted. Live switching checked.
-  **done; known: menu text is unreadable in VGA 320×200**
+  scene is always drawn at 800×600 and converted. Live switching checked. A card with
+  no VESA 800×600×256 mode gets VGA instead of an error exit, and the setting follows.
+  In VGA 320×200 the menu is shown zoomed (1:1 across, 1.5:1 down) so it can be read.
+  **done; zoomed menu checked in DOSBox-X; the fallback has not been seen on a card
+  without SVGA**
 - Screenshot: `XMASnnnn.BMP` next to the EXE. **done, checked**
 - Reset restarts the program. **done, checked**
 - Without a mouse (or when chosen) arrow keys move the pointer, Enter/Space click
-  (press and release). The pointer does not move inside the PC view, so Dandy Paint
-  needs a mouse. **partial**
+  (press and release). Inside the PC the keys belong to the PC, except in Dandy Paint,
+  where the arrows move the pointer and holding Space paints. **done, not yet tried by hand**
 - CuteMouse: loaded on start and unloaded on exit if `CTMOUSE.EXE` sits next to the
   EXE and no driver is present. **partial – CTMOUSE.EXE (GPL) not bundled; needs the
   owner's OK to download, plus licence/source notice. Untested.**
 - `XMAS.CFG` values outside the menu's lists fall back to a listed value. **done**
 - Ctrl+C no longer drops to DOS with the screen and sound card still set up. **done**
+- Disk errors (write-protected or missing floppy) fail quietly instead of raising
+  DOS's Abort/Retry/Fail prompt; the menu says when `XMAS.CFG` could not be saved. **done, untested on a real floppy**
 
 ## The room
 - Fixed 1980s living room at night, fire-lit render as the base. **done**
@@ -99,11 +104,16 @@ sound has only been checked by meters and measurement, never by ear.
   (47 songs: public-domain carols and hits, eight mash-ups, nine originals) in each
   tape's style. Copyrighted hits are not used. **done; the owner is choosing which
   songs stay (Restaurant tape is kept as is). awaiting picks**
-- Winter Harvest (the owner's song) for the 16-bit tape: the XM module, the MIDI
-  file, the pipeline (`tools/xm`, `docs/XM_TUNES.md`) and a 4.4 KB DOS MIDI driver
-  for OPL2/OPL3/MPU-401 (`tools/xm/dos/midiplay.c`) are merged. The driver plays the
-  tune in DOSBox-X in its own test program. **Not linked into XMAS.EXE and not on a
-  tape yet. todo**
+- Winter Harvest (the owner's song) is the first song on side A of the 16-bit tape
+  whenever the card has an FM chip (OPL2/OPL3): `src/fm.c` plays the MIDI file
+  (`assets/source/music/midi/winter_harvest.mid`, packed into `XMAS.DAT`) with the
+  driver `tools/xm/dos/midiplay.c`. The tape engine keeps the clock, so PLAY, PAUSE,
+  F.FWD, REW, the counter and the track title work as for any song. FM sound does
+  not pass through our mixer: VOLUME and BALANCE drive the card's FM mixer channel,
+  the VU meters follow the notes, BASS and TREBLE do not affect it. Without an FM
+  chip (or with sound off) the tape keeps its synth songs. The XM module and the
+  pipeline (`tools/xm`, `docs/XM_TUNES.md`) stay in the repo. **done; title, counter,
+  meters, pause and winding checked in DOSBox-X; not heard**
 - XMAS Talk: Creative's SBTALKER speaks the script live through our mixer via our
   capture driver `XMASCAP.DRV`; about 20 % slower than its default; dad-joke
   interruptions; a CRT shows the words as they are spoken and glows with the voice.
@@ -122,11 +132,28 @@ sound has only been checked by meters and measurement, never by ear.
 - Oak desk, horizontal desktop, large CRT, keyboard, mouse, printer, five floppies
   in front of the room (painted art in `PC.DAT`; drawn with plain shapes without it).
   BIOS screen, DANDY-DOS, splash, disk menu. Power button or Esc at the menu closes. **done, checked**
+- Second painting (Codex, touched up by `tools/codex_art/fix_pc_v2.py`; the first is
+  in `assets/source/archive/pc_v1`): slightly narrower monitor, taller case, keyboard
+  and mouse filling the desk. On the case: TURBO button (works: lamp, two-digit speed
+  display 66/33, and with turbo off the PC's own clock runs at half speed), hard-disk
+  lamp, key lock, POWER (closes the PC). On the monitor: thumb wheels under the bezel
+  and a power button that blanks the screen. **done, checked**
+- Every key of the painted keyboard can be clicked and types on the PC; Shift and
+  Caps latch; a key pressed on the real keyboard or with the mouse is shown going
+  down. The mouse on the desk: left button = Enter, right = Esc, and its buttons dip
+  when the real mouse is clicked. Key positions follow the painting by measurement;
+  the middle rows may be off by part of a key. **done, spot-checked**
+- The screen is a 60×19 text screen with a colour per cell.
 - Disks: 1 poems (five public-domain poems), 2 stories (three originals), 3 Dandy
   Paint, 4 Sing with Dr. Sbaitso (needs SBTALKER; says so if missing; the tape
-  resumes afterwards), 5 Letter to Santa (F2 shows the letterhead page, always saves
-  `LETTER.TXT`, prints to LPT1 if a printer is ready). **done, checked; printing to a
-  real printer untested; singing not heard**
+  resumes afterwards), 5 Letter to Santa: type the letter, then **Print** (F2 or click: letterhead page on
+  screen, `LETTER.TXT` saved, sent to LPT1 if a printer is ready; a printer error
+  stops the job) or **Mail** (F3 or click: a text-mode film in half-block characters –
+  the letter goes into an envelope, is addressed to Santa Claus at the North Pole
+  and stamped, flies over the snowy hills, and arrives at Santa's workshop). **done,
+  checked; printing to a real printer untested; singing not heard**
+- Sing-along lyrics join syllables into words (mer-ry) and show the one being sung
+  in yellow. **done, checked**
 
 ## Art pipeline
 - Source art in `assets/source/` is never modified; superseded art goes to
@@ -139,23 +166,42 @@ sound has only been checked by meters and measurement, never by ear.
 - `XMAS.EXE /script FILE` plays a timed input script (one step per line: `seconds
   command [arg]`; commands `click HOTSPOT`, `xy X,Y`, `move X,Y`, `key NAME`,
   `hold NAME`, `rel NAME`, `shot FILE.BMP`, `quit`) and saves real frames.
-- `XMAS.EXE /demo` clicks through the room; `/pcdemo` walks the PC; `/musbench`
-  times the music engine; `/perf` logs frame timings.
+- `/perf` logs frame timings to `PERF.CSV`. (The older `/demo`, `/pcdemo` and
+  `/musbench` switches are gone; scripts replace them.)
+- `tools/dosbox-xmas.conf` (the desktop shortcut) sends LPT1 to the Windows printer
+  "Microsoft Print to PDF".
+- Web version: the page watches `LETTER.TXT` inside the emulator; when the Letter to
+  Santa is printed it opens the browser's print window (Save as PDF), and a button
+  prints the last letter again. **done; checked end to end on a local copy of the
+  page (the print call itself was stubbed, so the browser's print window was not seen)**
 
-## Known issues (from the audit, not fixed)
-- VGA 320×200: the menu and captions are unreadable at that size.
-- A graphics mode is saved before it is tried; on a card that cannot do it the
-  program exits and keeps failing until `XMAS /SETUP`.
-- Write-protected floppy: settings, screenshots and LETTER.TXT fail silently, and DOS
-  may show its critical-error prompt over the graphics screen.
-- Letter printing sends about 1300 characters through the BIOS without checking
-  the printer status; a printer going offline mid-page stalls the program.
-- On exit the SB Pro stereo mixer bit and the original interrupt mask are not
-  restored; an SB16 with High DMA set to none takes the SB Pro path, which a
-  DSP 4.xx card may not honour. Untested on hardware.
-- Reset leaves a loaded CuteMouse resident and nests one program copy per reset.
-- SBTALKER capture holds about 7.7 s; the longest script sentences are near that.
-- Sing-along lyrics are shown split into syllables; one poem title is cut off at
-  the screen edge.
-- Unused code left in place: WINDOW.DAT loader, snow level, star burst, a few
-  music helpers used only by the player.
+## Speed
+Measured with `/perf` in DOSBox-X at a fixed 60 000 cycles (roughly a Pentium 100),
+frames per second before and after the December optimisation pass:
+
+| View | Before | After |
+|---|---|---|
+| Room, idle | 60 | 60 |
+| Deck close-up, music playing | 17-20 | 32-43 |
+| NES game full screen | 8 | 16 |
+| Window open, snow blowing in | 9 | 21 |
+| Dandy PC booting | 8 | 18 |
+
+What changed: sprites are copied four pixels at a time; the room is no longer drawn
+where a close-up hides it; the game picture is scaled a line pair at a time and its
+bezel is not redrawn every frame; the open window's view and sashes are kept in a
+buffer; the fire is drawn only inside the changed rectangle; a redraw of the PC's
+screen skips the desk painting; the synth does no work while the FM tune plays; the
+room's TV is not redrawn for a still game frame. The synth still takes about a
+quarter of a Pentium 100 while a tape plays.
+
+## Known issues
+- VGA 320×200: captions in the room are still too small to read (the menu is zoomed).
+- Reset starts a fresh copy of the program from inside the old one (memory use grows
+  a little with each reset).
+- FM music (Winter Harvest) ignores BASS and TREBLE, and its level against the
+  sampled sound depends on the card's mixer.
+- Clicks on the painted keyboard's middle rows can land on a neighbouring key.
+- Nothing has been run on real hardware: sound cards other than DOSBox-X's SB16, a
+  real floppy drive, a real printer and CuteMouse are untested.
+- `midiplay.c` trusts the lengths in a MIDI file (ours is known good).

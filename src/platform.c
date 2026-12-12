@@ -158,8 +158,8 @@ static void mode_size(int *w, int *h)
     }
 }
 
-/* In VGA 320x200 the menu would be unreadable at 2.5:1, so while it is open the middle
-   480x300 of the picture is shown instead (1.5:1). */
+/* In VGA 320x200 the menu would be unreadable at 2.5:1, so while it is open the part of the
+   picture holding the menu's text (320x300) is shown instead: 1:1 across, 1.5:1 down. */
 static int zoom = 0;
 void vid_zoom(int on) { zoom = on; }
 
@@ -169,7 +169,7 @@ static void present_converted(const Rect *rc)
     unsigned char *mem = (unsigned char *)__djgpp_conventional_base;
     mode_size(&W, &H);
     if (map_dirty) build_maps();
-    if (zoom && cur_mode == MODE_VGA) { sx = 160; sy = 150; sw = 480; sh = 300; }
+    if (zoom && cur_mode == MODE_VGA) { sx = 184; sy = 150; sw = 320; sh = 300; }      /* 1:1 across, so no letter loses a column */
     x0 = (rc->x - sx) * W / sw; y0 = (rc->y - sy) * H / sh;
     x1 = ((rc->x + rc->w - sx) * W + sw - 1) / sw; y1 = ((rc->y + rc->h - sy) * H + sh - 1) / sh;
     if (x0 < 0) x0 = 0;
@@ -180,6 +180,10 @@ static void present_converted(const Rect *rc)
         unsigned char *v = mem + 0xA0000;
         for (y = y0; y < y1; y++) {
             const unsigned char *src = back + (sy + y * sh / H) * SCR_W + sx;
+            if (sw == 320 && (y & 1)) {         /* zoomed menu: every third line is skipped; fold it into the line above */
+                for (x = x0; x < x1; x++) v[y * 320 + x] = src[x] != PAL_BLACK && src[x] != PAL_DGRAY ? src[x] : src[x + SCR_W];
+                continue;
+            }
             for (x = x0; x < x1; x++) v[y * 320 + x] = src[x * sw / W];
         }
     } else if (cur_mode == MODE_EGA) {

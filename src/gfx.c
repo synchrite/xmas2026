@@ -8,6 +8,8 @@ extern unsigned char rom_font[256 * 16];
 extern unsigned char rom_font8[256 * 8];
 static Rect clip = {0, 0, SCR_W, SCR_H};
 
+const Rect *gfx_clip_rect(void) { return &clip; }
+
 void gfx_clip(const Rect *r)
 {
     clip = *r;
@@ -76,7 +78,18 @@ void gfx_blit(const Asset *a, int x, int y)
     for (row = 0; row < h; row++) {
         unsigned char *d = back + (y + row) * SCR_W + x;
         const unsigned char *s = a->pix + (sy + row) * a->w + sx;
-        for (col = 0; col < w; col++) {
+        /* four pixels at a time: sprites are mostly runs of solid or of empty pixels */
+        for (col = 0; col + 4 <= w; col += 4) {
+            unsigned long v;
+            memcpy(&v, s + col, 4);
+            if (!v) continue;
+            if (((v - 0x01010101UL) & ~v & 0x80808080UL) == 0) { memcpy(d + col, &v, 4); continue; }     /* no zero byte */
+            if (s[col]) d[col] = s[col];
+            if (s[col + 1]) d[col + 1] = s[col + 1];
+            if (s[col + 2]) d[col + 2] = s[col + 2];
+            if (s[col + 3]) d[col + 3] = s[col + 3];
+        }
+        for (; col < w; col++) {
             unsigned char c = s[col];
             if (c) d[col] = c;
         }
