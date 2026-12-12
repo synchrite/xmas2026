@@ -40,11 +40,11 @@ sound has only been checked by meters and measurement, never by ear.
   **done; zoomed menu checked in DOSBox-X; the fallback has not been seen on a card
   without SVGA**
 - Screenshot: `XMASnnnn.BMP` next to the EXE. **done, checked**
-- On exit: a shareware-style 80x25 colour text page (`src/endscr.c`) with the title in
-  block letters, a text-mode computer, mock ordering details for a "full version", a
-  mock BBS listing and http://www.synchrite.net; the DOS prompt appears under it.
-  The phone numbers are 555 numbers and the address is the North Pole; the last line
-  says it is a joke and the program is free. **done, checked in DOSBox-X**
+- On exit: an 80x25 colour text page in the style of a scene release note
+  (`src/endscr.c`): black page, shaded block-letter logo, a small text-mode computer,
+  and a short list – mock BBS (The Dandy Den, SysOp Dan J.), synchrite.net, a mock
+  "full version" offer – with greets; the DOS prompt appears under it. The phone
+  number is a 555 number and a dim last line says it is a joke. **done, checked in DOSBox-X**
 - Reset restarts the program. **done, checked**
 - Without a mouse (or when chosen) arrow keys move the pointer, Enter/Space click
   (press and release). Inside the PC the keys belong to the PC, except in Dandy Paint,
