@@ -112,18 +112,6 @@ def main():
             print('floppy: leaving out', dropped[0], '-', e)
     open(os.path.join(DIST, 'XMAS2026.IMG'), 'wb').write(img)
     print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk)' % free)
-    # The gift floppy: the same disk plus the owner's private photos.  It stays in dist/ (not in the
-    # repository) and is never copied to docs/, so nothing private reaches the public site.
-    gift = os.path.join(DIST, 'XMAS2026_GIFT.IMG')
-    if os.path.exists(gift): os.remove(gift)
-    ph = os.path.join(DIST, 'PHOTOS.DAT')
-    if os.path.exists(ph):
-        try:
-            gimg, gfree = fat12_image(files + [('PHOTOS.DAT', open(ph, 'rb').read())])
-            open(gift, 'wb').write(gimg)
-            print('gift floppy:  dist/XMAS2026_GIFT.IMG (%d bytes free; includes PHOTOS.DAT; not published)' % gfree)
-        except SystemExit as e:
-            print('gift floppy: does not fit -', e)
 
     # js-dos bundle for the browser: preset config so it goes straight in (SVGA + SB16)
     cfg = b"graphics=svga\r\nsound=1\r\nport=220\r\nirq=7\r\ndma=1\r\nhdma=5\r\nmouse=0\r\n"

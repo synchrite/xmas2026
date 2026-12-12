@@ -244,7 +244,6 @@ int main(int argc, char **argv)
     printf("XMAS 2026 - loading...\n");
     dat_load(dat);
     { char p2[300]; exe_file(p2, "PC.DAT"); dat_load_extra(p2); }      /* optional: the painted Dandy PC */
-    { char p2[300]; exe_file(p2, "PHOTOS.DAT"); dat_load_extra(p2); }  /* optional: the owner's own photos for the cat to bring */
     {   /* live voice for the XMAS TALK tape (SBTALKER + our capture driver), loaded in text mode */
         char p[300];
         exe_file(p, "XMASTALK.TXT");

@@ -510,12 +510,10 @@ def pc_samples(rng):
     return out
 
 def build_photos_dat(pal_img, palette):
-    """PHOTOS.DAT: the owner's own photos for the cat to bring back (assets/private/photo_a.png, photo_b.png).
-    That folder is not in the repository and this file is never packed into the published floppy image or
-    web bundle: it goes only into dist/ and the gift floppy.  Without it the cat brings stock photos."""
-    d = os.path.join(ROOT, 'assets', 'private')
-    out = os.path.join(OUT, 'PHOTOS.DAT')
-    if os.path.exists(out): os.remove(out)
+    """The owner's own two polaroids for the cat to bring back (assets/source/room/photo_a.png, photo_b.png,
+    drawn by the owner), packed into XMAS.DAT as w_photoa and w_photob.  Without them the cat brings the
+    kitten snapshot and the pine-tree polaroid."""
+    d = os.path.join(SRC, 'room')
     assets = []
     for nm, fn in (('w_photoa', 'photo_a.png'), ('w_photob', 'photo_b.png')):
         fp = os.path.join(d, fn)
@@ -536,9 +534,8 @@ def build_photos_dat(pal_img, palette):
         a_ = Asset(nm, quantize(im.convert('RGB'), pal_img, al, dither=False), 0, 0)
         a_.px, a_.py = im.size[0] // 2, im.size[1] // 2
         assets.append(a_)
-    if assets:
-        write_dat(assets, [], palette, np.zeros((256, 4), np.uint8), out)
-        print('private photos: PHOTOS.DAT (%d images) - not for the published build' % len(assets))
+    if assets: print('room art: photo_a.png, photo_b.png (the cat\'s presents)')
+    return assets
 
 def build_pc_dat(pal_img, palette):
     """PC.DAT: the painted Dandy PC (Codex art in assets/source/pc).  Optional at run time:
@@ -1245,7 +1242,7 @@ def main():
         fp_ = os.path.join(SRC, 'room', fn)
         if os.path.exists(fp_):
             print('room art:', fn)
-            return load_rgba(fp_).resize(size, Image.LANCZOS)
+            return Image.open(fp_).convert('RGBA').resize(size, Image.LANCZOS)      # whole canvas: the layers must stay registered
         im_ = Image.new('RGBA', size, (0, 0, 0, 0)); draw(ImageDraw.Draw(im_)); return im_
     CB, CBD, CBL, CIN = (178, 132, 84, 255), (124, 88, 52, 255), (208, 166, 112, 255), (44, 30, 24, 255)
     def d_up(d):
@@ -1288,9 +1285,9 @@ def main():
     q_ += [b_ * SCALE for b_ in TV_QUAD[4:8]] + [TV_QUAD[8]]
     blob_ = struct.pack('<13h', *[int(round(v_ * 16)) for v_ in q_])
     assets.append(Asset('tv_quad', np.frombuffer(blob_, np.uint8).reshape(1, -1).copy(), 0, 0))
+    assets += build_photos_dat(pal_full, palette)
     validate(assets, hot)
     build_pc_dat(pal_full, palette)
-    build_photos_dat(pal_full, palette)
     # the song book rides along as a one-row "image" (LZMA shrinks the text well)
     import build_songs
     blob = build_songs.build()[0]

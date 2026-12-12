@@ -290,14 +290,18 @@ void deck_update(double t, double dt)
     }
     if (power && tape >= 0 && !door_open) {
         if (transport == T_PLAY && !paused) speed = (float)music_tempo_ratio();
-        else if (transport == T_FFWD) speed = 14;
-        else if (transport == T_REW) speed = -14;
+        else if (transport == T_FFWD) speed = 60;         /* a whole side in five seconds */
+        else if (transport == T_REW) speed = -60;
     }
     if (games_music_on()) speed = 0;              /* the cassette stops while a video game is on, and carries on afterwards */
     if (speed != 0) {
         double prev = tpos;
-        tpos += speed * dt;
-        if (tpos <= 0) { tpos = 0; wind_to = -1; set_transport(T_STOP); }
+        /* While playing, the counter follows the music itself (it may be held up, by speech being made or a
+           game on screen); the tape is never yanked to match the clock, which made the talk tape repeat itself. */
+        if (transport == T_PLAY) { double mp = music_pos(); tpos = mp > tpos || mp < tpos - 1.5 ? mp : tpos; }
+        else tpos += speed * dt;
+        if (tpos <= 0 && transport == T_REW) { tpos = 0; wind_to = -1; set_transport(T_STOP); }      /* rewound to the start */
+        if (tpos < 0) tpos = 0;
         if (tpos >= TAPE_LEN) {
             int played_out = transport == T_PLAY;
             tpos = TAPE_LEN; wind_to = -1; set_transport(T_STOP);
@@ -306,14 +310,12 @@ void deck_update(double t, double dt)
         if (wind_to >= 0 && ((transport == T_FFWD && tpos >= wind_to) || (transport == T_REW && tpos <= wind_to))) {
             tpos = wind_to; wind_to = -1; set_transport(T_PLAY);        /* arrived at the chosen track */
         }
-        reel_angle += (float)(speed * dt * 1.6);
+        reel_angle += (float)((speed > 14 ? 14 : speed < -14 ? -14 : speed) * dt * 1.6);      /* the reels blur rather than strobe when winding */
         if (is_open && ((int)(prev * COUNT_RATE * 4) != (int)(tpos * COUNT_RATE * 4))) {
             for (i = 0; i < 3; i++) dirty_addr(&r_dig[i]);
         }
         if (is_open) { dirty_addr(&r_reel[0]); dirty_addr(&r_reel[1]); }
     }
-    if (transport == T_PLAY && !paused && speed > 0 && fabs(music_pos() - tpos) > 0.6)
-        music_seek(tpos);
     /* The end of a side: the deck turns the tape over by itself and plays the other side.
        0.0 stop, 0.4 door opens, 0.5-1.5 the cassette lifts, turns over and drops back, 1.7 door shuts, 2.1 play. */
     if (transport == T_PLAY && music_ended() && flip_t < 0) { tpos = TAPE_LEN; set_transport(T_STOP); audio_sfx(SFX_CLUNK); flip_t = 0; flip_done = 0; }

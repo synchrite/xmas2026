@@ -1,0 +1,9 @@
+{
+  "mode": "built-in image_gen",
+  "final_prompt": "Adjust this isolated opened gift sprite for exact overlay registration. Preserve painted style, floral wrapping, perspective, colors, empty interior. Shorten both loose red ribbon ends so they drape over the FRONT FACE but end ABOVE the bottom edge of the cardboard box. Nothing may hang or extend below box bottom. Reduce sideways extension of paper flaps: box body occupies 94% of total sprite width so it hides the old closed gift fully. Keep left and right front corners same geometry. Make the box a little taller in proportion, overall sprite width to height 200:165. Retain top opening EMPTY dark cardboard and only little tissue. No closed lid, no tied bow. Transparent background. Tight crop. No ground shadow or anything besides the box.",
+  "raw_selected": "assets/source/room/generated_gift1/open_raw.png",
+  "sprite": "assets/source/room/gift1_open.png",
+  "preview": "tools/codex_art/preview_gift1.png",
+  "registration": {"width": 86, "left": 599, "bottom": 502},
+  "note": "Room reference is 1448x1086; preview resizes it to the intended 800x600 view. Final source sprite is RGBA, not runtime palette indexed."
+}

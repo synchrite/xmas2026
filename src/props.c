@@ -806,7 +806,7 @@ int props_click(int x, int y)
                 return 1;
             }
             if (xp_state[k] == XP_WALL && rect_hit(&q, x, y)) {
-                room_toast(q, "A present from the cat.");
+                room_toast(q, dat_find("w_photoa") ? (k ? "Peach Claus!" : "Santa Mario!") : "A present from the cat.");
                 audio_sfx(SFX_CLICK);
                 return 1;
             }

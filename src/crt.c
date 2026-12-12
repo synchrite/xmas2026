@@ -1,7 +1,9 @@
 /* The talking computer's CRT: a little beige monitor that appears while the
  * XMAS TALK tape plays. The sentence types out word by word as it is spoken,
  * asides (the computer interrupting himself) show in amber, and the phosphor
- * glows with the loudness of the voice. Colours use palette slots 88..95. */
+ * glows with the loudness of the voice. Colours use palette slots 88..95.
+ * Once the Dandy PC has been unwrapped there is a real monitor in the room, so the
+ * words appear on that instead and the pop-up monitor stays away. */
 #include <string.h>
 #include <math.h>
 #include "xmas.h"
@@ -19,6 +21,15 @@ static const Rect r_mon = {534, 4, 260, 122};
 static const Rect r_scr = {552, 16, 224, 80};
 #define COLS 26
 #define ROWS 9
+/* the glass of the little PC on the floor (its sprite's screen area) */
+static Rect pc_glass(void)
+{
+    const Asset *pi = dat_find("pc_icon");
+    Rect q = {0, 0, 0, 0};
+    if (pi) { q.x = pi->x + 13; q.y = pi->y + 6; q.w = 82; q.h = 52; }
+    return q;
+}
+static int on_pc(void) { return room_boxes_out() && pc_glass().w > 0; }
 static int shown = 0;
 static float glow = 0;
 static const char *last_text = NULL;
@@ -34,7 +45,7 @@ static void fill_round(int x, int y, int w, int h, int r, int c)
     }
 }
 
-int crt_hit(int x, int y) { return shown && rect_hit(&r_mon, x, y); }
+int crt_hit(int x, int y) { return shown && !on_pc() && rect_hit(&r_mon, x, y); }
 
 void crt_update(void)
 {
@@ -42,6 +53,7 @@ void crt_update(void)
     int on = music_talk_status(&text, &prog, &level, &aside) && !games_is_open() && !pc_is_open();
     Rect r = r_mon;
     r.h += 14;
+    if (on_pc()) r = pc_glass();
     glow += ((on ? level : 0) - glow) * 0.35f;
     if (on || shown) dirty_addr(&r);
     if (on != shown) { shown = on; dirty_all(); }
@@ -64,16 +76,51 @@ void crt_palette(unsigned char *pal)
 #undef SET
 }
 
+/* the sentence so far, word-wrapped to cols and scrolled so its last rows fit in `rows` */
+static void crt_words(int x0, int y0, int cols, int rows, const char *text, float prog, int aside)
+{
+    int n = (int)strlen(text), upto = (int)(prog * n * 1.06f) + 1, i, col, row, word_start, cur_end, pass, first = 0;
+    char ch[2] = {0, 0};
+    if (upto > n) upto = n;
+    while (upto < n && text[upto] != ' ') upto++;            /* whole words */
+    cur_end = upto;
+    word_start = upto - 1;
+    while (word_start > 0 && text[word_start - 1] != ' ') word_start--;
+    for (pass = 0; pass < 2; pass++) {                       /* first count the rows, then draw the last ones */
+        col = row = 0; i = 0;
+        while (i < upto) {
+            int ws = i, we = i;
+            while (we < n && text[we] != ' ') we++;
+            if (col + (we - ws) > cols && col > 0) { row++; col = 0; }
+            for (; i < we && i < upto; i++, col++) {
+                if (col >= cols) { row++; col = 0; }
+                if (pass && row >= first) {
+                    ch[0] = text[i];
+                    gfx_text8(x0 + col * 8, y0 + (row - first) * 8, ch, aside ? C_ASIDE : (i >= word_start && i < cur_end ? C_TEXT : C_DIM));
+                }
+            }
+            if (i < upto && text[i] == ' ') { i++; col++; }
+            if (col >= cols) { row++; col = 0; }
+        }
+        if (!pass) first = row >= rows ? row - rows + 1 : 0;
+    }
+    if (((int)(now_seconds() * 3)) & 1) gfx_fill(x0 + col * 8, y0 + (row - first) * 8, 7, 8, aside ? C_ASIDE : C_TEXT);     /* block cursor */
+}
+
 void crt_draw(const Rect *clip)
 {
     const char *text; float prog, level; int aside;
     Rect r = r_mon;
-    int n, upto, i, col, row, word_start, cur_end;
-    char line[COLS + 1];
     r.h += 14;
+    if (on_pc()) r = pc_glass();
     if (!shown || !rect_overlap(clip, &r)) return;
     if (!music_talk_status(&text, &prog, &level, &aside)) return;
     gfx_clip(clip);
+    if (on_pc()) {                  /* on the real monitor in the room */
+        gfx_fill(r.x, r.y, r.w, r.h, C_BG);
+        crt_words(r.x + 5, r.y + 4, 9, 5, text, prog, aside);
+        return;
+    }
     /* case, stand and screen */
     fill_round(r_mon.x + 80, r_mon.y + r_mon.h - 2, r_mon.w - 160, 10, 3, C_SHADOW);
     gfx_fill(r_mon.x + 50, r_mon.y + r_mon.h + 6, r_mon.w - 100, 4, C_CASE);
@@ -85,30 +132,6 @@ void crt_draw(const Rect *clip)
     fill_round(r_scr.x, r_scr.y, r_scr.w, r_scr.h, 9, C_BG);
     gfx_text8(r_mon.x + 14, r_mon.y + r_mon.h - 16, "DANDY PC", C_SHADOW);
     gfx_fill(r_mon.x + r_mon.w - 26, r_mon.y + r_mon.h - 14, 8, 4, glow > 0.05f ? PAL_GREEN : C_SHADOW);
-    /* words appear as they are said */
-    n = (int)strlen(text);
-    upto = (int)(prog * n * 1.06f) + 1;
-    if (upto > n) upto = n;
-    while (upto < n && text[upto] != ' ') upto++;            /* whole words */
-    cur_end = upto;
-    word_start = upto - 1;
-    while (word_start > 0 && text[word_start - 1] != ' ') word_start--;
-    col = row = 0; i = 0;
-    while (i < upto && row < ROWS - 1) {
-        /* word wrap */
-        int ws = i, we = i;
-        while (we < n && text[we] != ' ') we++;
-        if (col + (we - ws) > COLS && col > 0) { row++; col = 0; }
-        if (row >= ROWS - 1) break;
-        for (; i < we && i < upto; i++, col++) {
-            line[0] = text[i]; line[1] = 0;
-            gfx_text8(r_scr.x + 6 + col * 8, r_scr.y + 6 + row * 8,
-                      line, aside ? C_ASIDE : (i >= word_start && i < cur_end ? C_TEXT : C_DIM));
-        }
-        if (i < upto && text[i] == ' ') { i++; col++; }
-        if (col >= COLS) { row++; col = 0; }
-    }
-    /* blinking block cursor */
-    if (((int)(now_seconds() * 3)) & 1) gfx_fill(r_scr.x + 6 + col * 8, r_scr.y + 6 + row * 8, 7, 8, aside ? C_ASIDE : C_TEXT);
+    crt_words(r_scr.x + 6, r_scr.y + 6, COLS, ROWS - 1, text, prog, aside);       /* words appear as they are said */
     (void)last_text;
 }

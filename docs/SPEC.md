@@ -93,10 +93,10 @@ sound has only been checked by meters and measurement, never by ear.
   side at the bottom right. A few seconds later the cat gets up, walks over and curls
   up inside the one on its side ("If it fits, she sits"); clicking her rug calls her
   back, clicking the box sends her in again. If every picture is knocked down while
-  she is in the box she comes out to deal with it. The boxes are drawn by the
-  converter for now (plain cardboard); painted ones dropped into `assets/source/room`
-  (`box_upright.png`, `box_side_back.png`, `box_side_front.png`) replace them.
-  **done, checked; boxes are placeholders**
+  she is in the box she comes out to deal with it. The boxes are Codex paintings
+  (`box_upright.png`, and `box_side_back.png` / `box_side_front.png` on one canvas so
+  the cat is drawn between them); without those files the converter draws plain ones.
+  **done, checked**
 - Cursors: pointing hand over usable things, a double tap on click. **done**
 
 ## The cat
@@ -106,12 +106,10 @@ sound has only been checked by meters and measurement, never by ear.
   photo, circles, lies down and guards it. Clicking the photo sends it up onto the
   wall (left and right of the garland). The first two feeds bring a photo each; after
   that she just eats. **done, checked twice through**
-- Which photos: by default the kitten snapshot and the pine-tree polaroid. The owner's
-  own two polaroids (not original characters, for a private gift) go in
-  `assets/private/photo_a.png` and `photo_b.png`; that folder is not in the
-  repository. They are packed into a separate `PHOTOS.DAT`, which is copied only to
-  `dist/` and to `dist/XMAS2026_GIFT.IMG`, never into `docs/` (the public floppy
-  image and web version). **done; the web bundle was checked to hold no PHOTOS.DAT**
+- Which photos: the owner's own two polaroids, drawn by the owner
+  (`assets/source/room/photo_a.png` first, `photo_b.png` second), packed into
+  `XMAS.DAT`. Without those files the cat brings the kitten snapshot and the pine-tree
+  polaroid. **done, checked**
 - Sleeps and breathes (up to 3 px); two Zzz's every 35–65 s; petting gives seven. **done, checked**
 - Eyes open while the window is open and while the pointer is on the closed snack
   present; head turns to the snack bag when the pointer is on it; clicking the bag
@@ -129,6 +127,16 @@ sound has only been checked by meters and measurement, never by ear.
 - Two sides per tape, about five songs each, at most five minutes per music side;
   click the cassette in the open bay to flip it; click below it to change tapes.
 - PLAY with the door open shuts the door and plays. **done, checked**
+
+## Deck transport
+- While a tape plays, the counter follows the music's own position; the deck no
+  longer forces the tape to match its clock. That forcing, and the sound buffer
+  replaying old audio whenever speech synthesis held the program up, made the talk
+  tape repeat itself: a 45-second recording had 25 repeated stretches (4 s) before
+  and none after. **done, measured**
+- F.FWD and REW run at 60 times playing speed (a whole side in five seconds). **done, checked**
+- XMAS TALK text: once the PC is unwrapped the words appear on its monitor on the
+  floor (the pop-up monitor is only used before that). **done, checked**
 
 ## Tape turn-over
 - When a side plays to its end the deck turns the tape over by itself: stop, the door
