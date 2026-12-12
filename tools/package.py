@@ -179,7 +179,7 @@ autolock=true
 
 [dosbox]
 machine=svga_s3
-memsize=32
+memsize=16
 
 [cpu]
 core=auto

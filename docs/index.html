@@ -74,8 +74,32 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     } finally { watching = false; }
   }
   btn.onclick = async () => { const t = await readLetter(); if (t) printLetter(t); else msg.textContent = "No letter yet: write one on the Dandy PC and choose Print."; };
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=b962427f", autoStart: true, kiosk: true, mouseCapture: false,
+  /* The emulator can fall over (js-dos reports "Backend crashed"): say so plainly and offer a restart,
+     so a stuck screen is not the end of the evening. */
+  let crashed = false;
+  function crashPanel() {
+    if (crashed) return;
+    crashed = true;
+    const o = document.createElement("div");
+    o.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;" +
+      "background:rgba(0,0,0,.82);z-index:9999;font-family:monospace;color:#ffd87a;text-align:center";
+    o.innerHTML = '<div style="border:2px solid #ffd87a;padding:24px 32px;background:#1a0f08">' +
+      '<p style="margin:0 0 6px;font-size:20px">The demo stopped.</p>' +
+      '<p style="margin:0 0 18px;color:#cfae7a">DOSBox gave up; nothing is broken on your machine.</p>' +
+      '<button id="restart" style="font:inherit;font-size:18px;padding:10px 26px;cursor:pointer;' +
+      'background:#ffd87a;color:#1a0f08;border:0">Start again</button></div>';
+    document.body.appendChild(o);
+    document.getElementById("restart").onclick = () => location.reload();
+  }
+  const crashy = (t) => /unreachable|Backend crashed|abort\(|RuntimeError/i.test(t || "");
+  addEventListener("error", (e) => { if (crashy(e.message) || crashy(e.error && e.error.message)) crashPanel(); });
+  addEventListener("unhandledrejection", (e) => {
+    const r = e.reason; if (crashy(typeof r === "string" ? r : (r && r.message))) crashPanel();
+  });
+
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=9a50f017", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
+      if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
         ci = arg;
         readLetter().then((t) => { lastLetter = t; if (t) btn.disabled = false; setInterval(watch, 2000); });
