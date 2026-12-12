@@ -542,8 +542,15 @@ def build_pc_dat(pal_img, palette):
     write_dat(assets, hot, palette, np.zeros((256, 4), np.uint8), os.path.join(OUT, 'PC.DAT'))
     write_previews(assets, palette, 'pc_')
 
+# The TV glass, in source-art pixels: a rounded "CRT" outline |x/a|^n + |y/b|^n <= 1 fitted to the
+# painted screen (centre, half-width, half-height, roundness).  Everything shown on the TV is
+# masked to this shape.
+TV_GLASS = (290.0, 642.0, 114.0, 101.0, 4.0)
+
 def main():
     ROOM_HOT.update(ROOM_HOT_EXTRA)
+    gcx, gcy, ga, gb, gn = TV_GLASS
+    ROOM_HOT['tvscreen'] = (int(gcx - ga), int(gcy - gb), int(math.ceil(gcx + ga)), int(math.ceil(gcy + gb)))
     assets = []
     hot = []
     room = build_room()
@@ -1170,6 +1177,26 @@ def main():
             # still cut from the original render; only its window opening is taken from it
             print('deck art: door_window_closed.png (window size only)')
 
+    # a little Dandy PC on a wall shelf at the top right: the way into the big PC view
+    pcd = os.path.join(SRC, 'pc', 'pc_desk.png')
+    if os.path.exists(pcd):
+        mini = Image.open(pcd).convert('RGBA').crop((112, 4, 690, 448)).resize((68, 52), Image.LANCZOS)
+        can = Image.new('RGBA', (80, 62), (0, 0, 0, 0))
+        can.paste(mini, (6, 0), mini)
+        dsh = ImageDraw.Draw(can)
+        dsh.rectangle([0, 52, 79, 56], fill=(126, 78, 36, 255)); dsh.rectangle([0, 52, 79, 53], fill=(176, 118, 60, 255))     # the shelf
+        dsh.polygon([(8, 57), (16, 57), (8, 61)], fill=(96, 58, 28, 255)); dsh.polygon([(71, 57), (63, 57), (71, 61)], fill=(96, 58, 28, 255))
+        al_m = np.asarray(can.split()[-1])
+        assets.append(Asset('pc_icon', quantize(can.convert('RGB'), pal_img, al_m, dither=False), 716, 70))
+        hot.append(('h_pc', (716, 70, 80, 62)))
+    # TV glass mask (supersampled so the edge is as round as the pixels allow)
+    tx_, ty_, tw_, th_ = sbox(ROOM_HOT['tvscreen'])
+    ss_ = 4
+    my_, mx_ = np.mgrid[0:th_ * ss_, 0:tw_ * ss_]
+    sx_ = ((mx_ + 0.5) / ss_ + tx_) / SCALE; sy_ = ((my_ + 0.5) / ss_ + ty_) / SCALE
+    inside = (np.abs((sx_ - TV_GLASS[0]) / TV_GLASS[2]) ** TV_GLASS[4] + np.abs((sy_ - TV_GLASS[1]) / TV_GLASS[3]) ** TV_GLASS[4]) <= 1
+    cover = inside.reshape(th_, ss_, tw_, ss_).mean((1, 3))
+    assets.append(Asset('tv_mask', (cover > 0.5).astype(np.uint8) * PAL_WHITE_IDX, tx_, ty_))
     validate(assets, hot)
     build_pc_dat(pal_full, palette)
     # the song book rides along as a one-row "image" (LZMA shrinks the text well)

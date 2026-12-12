@@ -380,7 +380,12 @@ static const char *scroll_msg = "     MERRY CHRISTMAS 2026  *  HAPPY HOLIDAYS FR
 static void tv_init(void)
 {
     int x, y;
+    const Asset *tm = dat_find("tv_mask");
     tv_mask = calloc(r_screen.w * r_screen.h, 1);
+    if (tm && tm->pix && tm->w == r_screen.w && tm->h == r_screen.h) {      /* the glass outline from the converter */
+        memcpy(tv_mask, tm->pix, r_screen.w * r_screen.h);
+        return;
+    }
     for (y = 0; y < r_screen.h; y++)
         for (x = 0; x < r_screen.w; x++) {
             int c = room->pix[(r_screen.y + y) * SCR_W + r_screen.x + x];
@@ -792,6 +797,7 @@ void room_draw(const Rect *clip)
     gfx_blit_opaque(room, 0, 0);
     props_draw(clip, 0);
     gfx_clip(clip);
+    { const Asset *pi = dat_find("pc_icon"); if (pi) gfx_blit(pi, pi->x, pi->y); }      /* the little Dandy PC on its shelf */
     if (rect_overlap(clip, &r_fire)) fire_draw();
     if (rect_overlap(clip, &r_win)) window_draw(clip);
     if (rect_overlap(clip, &r_screen)) tv_draw(now_seconds(), clip);
@@ -832,6 +838,7 @@ static void tv_switch(int ch)
 
 int room_click(int x, int y)
 {
+    { const Asset *pi = dat_find("h_pc"); if (pi && x >= pi->x && y >= pi->y && x < pi->x + pi->w && y < pi->y + pi->h) { pc_open(); return 1; } }
     Rect r;
     int i;
     if (props_click(x, y)) return 1;
@@ -897,6 +904,7 @@ int room_click(int x, int y)
 
 int room_hover(int x, int y)
 {
+    { const Asset *pi = dat_find("h_pc"); if (pi && x >= pi->x && y >= pi->y && x < pi->x + pi->w && y < pi->y + pi->h) return 1; }
     static const char *hs[] = {"h_orn_red", "h_orn_appl", "h_orn_slvr", "h_orn_plad", "h_orn_lamp", "h_orn_fu",
         "h_star1", "h_santa", "h_snowman", "h_cat", "h_deck", "h_rack", "h_nes", "h_pad", "h_tv", "h_fire", "h_window",
         "h_stock_l", "h_stock_r", "h_frame", "h_bow_l", "h_bow_r", "h_card0", "h_card1", "h_card2", "h_card3",

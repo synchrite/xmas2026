@@ -23,7 +23,7 @@ static Rect r_disk[5];
 enum { ST_BOOT, ST_SPLASH, ST_MENU, ST_LOAD, ST_APP };
 enum { APP_POEMS, APP_STORIES, APP_PAINT, APP_SING, APP_LETTER, NAPP };
 static const char *app_name[NAPP] = {"CHRISTMAS POEMS", "CHRISTMAS STORIES", "DANDY PAINT", "SING WITH DR. SBAITSO", "LETTER TO SANTA"};
-static const char *app_note[NAPP] = {"five poems to read by the fire", "three short stories", "draw with the mouse",
+static const char *app_note[NAPP] = {"five poems for the fireside", "three short stories", "draw with the mouse",
                                      "the computer sings carols", "write it, then print it"};
 static const char *disk_tag[NAPP] = {"POEMS", "STORY", "PAINT", "SING", "SANTA"};
 

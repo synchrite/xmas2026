@@ -260,3 +260,14 @@ Running record of what the program must do, collected from the project brief
   may use all 144 scene colours because the light holds still while one is open.
 - Measured against the source render: window/curtains and TV/rack areas slightly
   better than before, tree -0.7 dB, hearth -1.0 dB. Floppy: about 30 KB free.
+
+### Checks and fixes, late 11 Dec
+- TV: everything shown on the TV is masked to a rounded CRT outline fitted to the painted
+  glass (`TV_GLASS` in the converter, `tv_mask` asset). Checked on every channel. **done**
+- A little Dandy PC on a wall shelf at the top right of the room opens the PC view
+  (also the C key, and the talk tape's monitor). **done**
+- Full pass in DOSBox-X: room, TV channels, rack, deck, four games, cards and clean wall,
+  cat walk and guard, PC boot/menu/letter/sing. All working.
+- MIDI: the driver and Winter Harvest MIDI are on `claude/xm-winter-harvest-ad933e`,
+  not merged. Its test player ends the tune after about 2 s under our DOSBox settings
+  (`core=dynamic`, `cycles=max`); reported to that session. **open**
