@@ -155,6 +155,15 @@ XMAS.EXE
     shutil.copy(os.path.join(DIST, 'XMAS2026.IMG'), os.path.join(DOCS, 'XMAS2026.IMG'))
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))
+    # stamp the bundle address in the page so browsers never keep playing an old build
+    import re, zlib
+    page = os.path.join(DOCS, 'index.html')
+    if os.path.exists(page):
+        stamp = '%08x' % zlib.crc32(open(bundle, 'rb').read())
+        html = open(page, encoding='utf8').read()
+        html2 = re.sub(r'url: "xmas\.jsdos[^"]*"', 'url: "xmas.jsdos?v=%s"' % stamp, html)
+        if html2 != html:
+            open(page, 'w', encoding='utf8', newline='\n').write(html2)
 
 
 if __name__ == '__main__':
