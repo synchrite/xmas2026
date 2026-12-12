@@ -249,3 +249,14 @@ Running record of what the program must do, collected from the project brief
 - Song player (`docs/player.html`): an "All songs" library plays any song in any
   tape's style with good / no marks and a pick list. The user keeps the RESTAURANT
   tape and will pick the rest; tapes are unchanged until the picks arrive. **awaiting picks**
+
+### Palette lighting (11 Dec, night)
+- Firelight and starlight are now pure palette work, no pixels redrawn. The converter
+  gives the pixels around the hearth (solid near the fire, thinning out in a fixed
+  ordered-dither pattern) 30 palette entries of their own, and the wall pixels behind
+  the treetop star 6; the program rewrites just those entries each frame, following
+  the real flame level. Hotspots `pz_h1`, `pz_s` carry the index ranges. **done**
+- Art seen in the room is kept off those entries; close-ups (deck, rack, PC, games)
+  may use all 144 scene colours because the light holds still while one is open.
+- Measured against the source render: window/curtains and TV/rack areas slightly
+  better than before, tree -0.7 dB, hearth -1.0 dB. Floppy: about 30 KB free.

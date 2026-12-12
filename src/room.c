@@ -629,71 +629,43 @@ void room_init(void)
     props_init();
 }
 
-/* ---- light painted onto the room: firelight on the hearth, floor and rug; the
-   treetop star on the wall behind the tree.  A whole patch is shifted to warmer,
-   brighter colours at once (solid inside, dithered only at its rim), so it reads
-   as light rather than as scattered dots; the patch grows and shrinks to flicker. ---- */
-static unsigned char warm_map[256], gold_map[256];
-static Rect r_fglow, r_sglow;
-static int fire_glow = 3, star_glow = 3;
-static float glow_acc = 0;
+/* ---- palette light.  The converter gave the pixels around the hearth (an inner and an
+   outer ring) and the wall behind the treetop star their own palette entries.  Firelight and
+   starlight are made by rewriting just those entries every frame: no pixel is redrawn. ---- */
+static unsigned char clamp8(float v);
+static int pz_h1[2], pz_h2[2], pz_s[2];      /* first index, count */
+static float lit_h1 = 1, lit_h2 = 1, lit_s = 1;
 
 static void glow_init(void)
 {
-    const Asset *st = dat_find("treestar");
-    int i;
-    for (i = 0; i < 256; i++) {
-        const unsigned char *p = dat_palette + i * 3;
-        int r1 = p[0] * 120 / 100 + 10, g1 = p[1] * 108 / 100 + 3, b1 = p[2] * 94 / 100;
-        int r2 = p[0] * 126 / 100 + 16, g2 = p[1] * 118 / 100 + 10, b2 = p[2] + 2;
-        warm_map[i] = gold_map[i] = (unsigned char)i;
-        if (i < PAL_GEN0) continue;              /* fire, bulbs, TV and UI colours are left alone */
-        warm_map[i] = (unsigned char)pal_nearest(r1 > 255 ? 255 : r1, g1 > 255 ? 255 : g1, b1);
-        gold_map[i] = (unsigned char)pal_nearest(r2 > 255 ? 255 : r2, g2 > 255 ? 255 : g2, b2 > 255 ? 255 : b2);
-    }
-    r_fglow.w = 470; r_fglow.h = 270;
-    r_fglow.x = r_fire.x + r_fire.w / 2 - r_fglow.w / 2; r_fglow.y = r_fire.y + r_fire.h + 20 - r_fglow.h / 2;
-    r_sglow.w = r_sglow.h = 0;
-    if (st) { r_sglow.w = 170; r_sglow.h = 150; r_sglow.x = st->x + st->w / 2 - 85; r_sglow.y = st->y + st->h / 2 - 60; }
-}
-
-static void glow_apply(const Rect *clip, const Rect *g, int level, const unsigned char *map)
-{
-    static const unsigned char bayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
-    int x0 = clip->x > g->x ? clip->x : g->x, y0 = clip->y > g->y ? clip->y : g->y;
-    int x1 = clip->x + clip->w < g->x + g->w ? clip->x + clip->w : g->x + g->w;
-    int y1 = clip->y + clip->h < g->y + g->h ? clip->y + clip->h : g->y + g->h;
-    int cx = g->x + g->w / 2, cy = g->y + g->h / 2, x, y;
-    long fx = 65536L / (g->w / 2), fy = 65536L / (g->h / 2), lim = 65536L * (level + 1) / 5;
-    if (level <= 0 || !g->w) return;
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > SCR_W) x1 = SCR_W;
-    if (y1 > SCR_H) y1 = SCR_H;
-    for (y = y0; y < y1; y++) {
-        long dy = ((y - cy) * fy) >> 8, dy2 = dy * dy;
-        unsigned char *row = back + y * SCR_W;
-        if (dy2 >= lim) continue;
-        for (x = x0; x < x1; x++) {
-            long dx = ((x - cx) * fx) >> 8, k = (lim - dx * dx - dy2) >> 9;
-            if (k > bayer[(y & 3) * 4 + (x & 3)]) row[x] = map[row[x]];
-        }
-    }
+    const Asset *a;
+    if ((a = dat_find("pz_h1")) != NULL) { pz_h1[0] = a->x; pz_h1[1] = a->w; }
+    if ((a = dat_find("pz_h2")) != NULL) { pz_h2[0] = a->x; pz_h2[1] = a->w; }
+    if ((a = dat_find("pz_s")) != NULL) { pz_s[0] = a->x; pz_s[1] = a->w; }
 }
 
 static void glow_update(double t, double dt)
 {
-    int f = fire_glow, s = star_glow;
-    if (deck_is_open() || rack_is_open() || games_is_open() || menu_is_open() || pc_is_open()) return;   /* hold still under the close-ups */
-    glow_acc += (float)dt;
-    if (glow_acc < 0.16f) return;
-    glow_acc = 0;
-    f += rnd(3) - 1;
-    if (f < (stoke > 0.4f ? 3 : 1)) f = stoke > 0.4f ? 3 : 1;
-    if (f > 4) f = 4;
-    s = star_hold ? 3 + (((int)(t * 4)) & 1) : 3;
-    if (f != fire_glow) { fire_glow = f; dirty_addr(&r_fglow); }
-    if (s != star_glow) { star_glow = s; dirty_addr(&r_sglow); }
+    /* follow the real flames: fire_level is how much heat is in the fire right now */
+    float f = (fire_level - 0.5f) + stoke * 0.5f, k = (float)dt * 14;
+    static float jit = 0, jit_t = 0;
+    float t1;
+    if ((jit_t -= (float)dt) <= 0) { jit = (frnd() - 0.5f) * 0.11f; jit_t = 0.07f + frnd() * 0.12f; }   /* the flames' own restlessness */
+    t1 = 1.04f + 0.75f * f + jit;
+    float t2 = 1.02f + 0.22f * f;
+    float ts = star_hold ? 1.18f + 0.14f * sinf((float)t * 9.0f) : 1.10f + 0.03f * sinf((float)t * 1.3f);
+    if (k > 1) k = 1;
+    if (deck_is_open() || rack_is_open() || games_is_open() || menu_is_open() || pc_is_open()) { t1 = t2 = ts = 1; }   /* steady, and exactly as painted, under close-ups (their art uses these entries too) */
+    lit_h1 += (t1 - lit_h1) * k; lit_h2 += (t2 - lit_h2) * k; lit_s += (ts - lit_s) * k;
+}
+
+static void light_range(unsigned char *pal, const int *z, float m, float warm)
+{
+    int i;
+    for (i = z[0]; i < z[0] + z[1]; i++) {
+        unsigned char *p = pal + i * 3;
+        p[0] = clamp8(p[0] * m * (1 + warm)); p[1] = clamp8(p[1] * (1 + (m - 1) * 0.85f)); p[2] = clamp8(p[2] * (1 + (m - 1) * 0.5f));
+    }
 }
 
 /* Nobody touching anything?  The TV surfs over to the game console now and then
@@ -782,14 +754,12 @@ void room_draw(const Rect *clip)
 {
     gfx_clip(clip);
     gfx_blit_opaque(room, 0, 0);
-    glow_apply(clip, &r_sglow, star_glow, gold_map);          /* starlight on the wall and the tree top */
     props_draw(clip, 0);
     gfx_clip(clip);
     if (rect_overlap(clip, &r_fire)) fire_draw();
     if (rect_overlap(clip, &r_win)) window_draw(clip);
     if (rect_overlap(clip, &r_screen)) tv_draw(now_seconds(), clip);
     props_draw(clip, 1);
-    glow_apply(clip, &r_fglow, fire_glow, warm_map);          /* firelight over hearth, floor, rug and cat */
     gfx_clip(clip);
     sparkles_draw();
     gust_draw();
@@ -951,6 +921,9 @@ void room_palette(unsigned char *pal, double t)
             p[2] = clamp8(p[2] * m * (1 - warm) + tb);
         }
     }
+    light_range(pal, pz_h1, lit_h1, 0.03f);          /* firelight, close to the hearth */
+    light_range(pal, pz_h2, lit_h2, 0.02f);          /* firelight, further out */
+    light_range(pal, pz_s, lit_s, 0.04f);            /* the wall behind the treetop star */
     (void)tree_lvl;
     if (br < 1) for (i = 3; i < 768; i++) pal[i] = (unsigned char)(pal[i] * br);
 }

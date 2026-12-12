@@ -314,9 +314,16 @@ def kmeans(samples, k, iters=14, seed=1):
 
 def quantize(img, pal_img, alpha=None, dither=True):
     """Map RGB image to general palette indices 112..255 (0 where transparent)."""
-    q = img.convert('RGB').quantize(palette=pal_img,
-                                    dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
-    idx = np.asarray(q).astype(np.int32) + GEN0
+    dmode = Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE
+    if isinstance(pal_img, tuple):          # (colours, first index): one group of the scene palette
+        cols, off = pal_img
+        pi = Image.new('P', (1, 1))
+        pi.putpalette([v for c in cols for v in c] + list(cols[0]) * (256 - len(cols)))
+        idx = np.asarray(img.convert('RGB').quantize(palette=pi, dither=dmode)).astype(np.int32)
+        idx[idx >= len(cols)] = 0
+        idx += GEN0 + off
+    else:
+        idx = np.asarray(img.convert('RGB').quantize(palette=pal_img, dither=dmode)).astype(np.int32) + GEN0
     if alpha is not None:
         idx[alpha < 128] = 0
     return idx.astype(np.uint8)
@@ -494,7 +501,7 @@ def build_room_window(room):
 def pc_samples(rng):
     """colour samples from the Dandy PC art (opaque pixels only), if it exists"""
     out = []
-    for fn, n in (('pc_desk.png', 26000), ('pc_disks.png', 2500), ('letter_header.png', 1500), ('letter_cat.png', 1500)):
+    for fn, n in (('pc_desk.png', 10000), ('pc_disks.png', 1500), ('letter_header.png', 800), ('letter_cat.png', 800)):
         fp = os.path.join(SRC, 'pc', fn)
         if not os.path.exists(fp): continue
         a = np.asarray(Image.open(fp).convert('RGBA')).reshape(-1, 4)
@@ -718,29 +725,66 @@ def main():
 
     # ---- palette from weighted samples of everything shown at runtime
     rng = np.random.default_rng(7)
+    # ---- light zones.  Pixels near the hearth (two rings) and the wall behind the treetop star get
+    # their own palette entries, so the program can make firelight and starlight flicker just by
+    # rewriting those entries: no pixel is ever redrawn.  Ring edges are blended with a fixed
+    # ordered-dither mask so the light falls off smoothly.
+    fx_, fy_, fw_, fh_ = sbox(ROOM_HOT['fire'])
+    yy, xx = np.mgrid[0:SCREEN_H, 0:SCREEN_W]
+    bayer = np.array([[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26], [12, 44, 4, 36, 14, 46, 6, 38],
+                      [60, 28, 52, 20, 62, 30, 54, 22], [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25],
+                      [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]], np.float32) / 64 - 0.5
+    th = bayer[yy & 7, xx & 7]
+    dh = np.sqrt(((xx - (fx_ + fw_ / 2)) / 180.0) ** 2 + ((yy - (fy_ + fh_ + 28)) / 112.0) ** 2)
+    zone = np.zeros((SCREEN_H, SCREEN_W), np.uint8)
+    zone[dh < 0.60 + 0.40 * (th + 0.5)] = 1          # solid near the hearth, thinning out in a dither pattern
+    ra_ = np.asarray(room).astype(np.int32)
+    wood = (ra_[..., 0] > ra_[..., 1] * 1.25) & (ra_[..., 0] > ra_[..., 2] * 1.4) & (ra_.sum(2) < 430)
+    ds = np.sqrt((xx - TREE_STAR_AT[0]) ** 2 + (yy - TREE_STAR_AT[1]) ** 2) / 64.0
+    zone[(ds < 1.0 + 0.3 * th) & wood & (zone == 0)] = 3
+    NM, N1, N2, N3 = NGEN - 36, 30, 0, 6
+    def samp_sel(im, sel, n):
+        a = np.asarray(im.convert('RGB')).astype(np.float32)[sel]
+        return a[rng.integers(0, len(a), n)]
     def samp(im, n):
         a = np.asarray(im.convert('RGB')).reshape(-1, 3).astype(np.float32)
         return a[rng.integers(0, len(a), n)]
     samples = np.concatenate([
-        samp(room, 70000), samp(deck_base, 30000), samp(Image.fromarray(d_on.astype(np.uint8)).crop(DECK_PARTS['meters']), 6000),
+        samp_sel(room, zone == 0, 120000), samp(deck_base, 12000), samp(Image.fromarray(d_on.astype(np.uint8)).crop(DECK_PARTS['meters']), 6000),
         samp(Image.fromarray(d_open.astype(np.uint8)).crop(DECK_PARTS['dooropen']), 6000),
-        samp(rack, 30000), samp(Image.fromarray(ROOM_LIT_ARR.astype(np.uint8)).crop((590, 828, 832, 946)), 6000), samp(logs_im, 3000), samp(hub, 3000), samp(dig_full[0], 1000)]
+        samp(rack, 14000), samp(Image.fromarray(ROOM_LIT_ARR.astype(np.uint8)).crop((590, 828, 832, 946)), 6000), samp(logs_im, 3000), samp(hub, 3000), samp(dig_full[0], 1000)]
         + pc_samples(rng))
-    cent = kmeans(samples, NGEN)
-    cent = cent[np.argsort(cent @ np.array([0.3, 0.59, 0.11], np.float32))]
-    gen = [tuple(int(round(c)) for c in v) for v in np.clip(cent, 0, 255)]
+    def group(smp, n):
+        c = kmeans(smp, n)
+        c = c[np.argsort(c @ np.array([0.3, 0.59, 0.11], np.float32))]
+        return [tuple(int(round(q)) for q in v) for v in np.clip(c, 0, 255)]
+    cx0_, cy0_ = min(p_[0] for p_ in CAT_POLY), min(p_[1] for p_ in CAT_POLY)
+    cx1_, cy1_ = max(p_[0] for p_ in CAT_POLY), max(p_[1] for p_ in CAT_POLY)
+    cat_smp = samp(Image.fromarray(ROOM_LIT_ARR.astype(np.uint8)).crop((cx0_, cy0_, cx1_, cy1_)), 8000)
+    g_main = group(samples, NM)
+    g_h1 = group(np.concatenate([samp_sel(room, zone == 1, 30000), samp(logs_im, 3000), cat_smp]), N1)
+    g_h2 = []
+    g_s = group(samp_sel(room, zone == 3, 8000), N3)
+    gen = g_main + g_h1 + g_h2 + g_s
     pal_img = Image.new('P', (1, 1))
     flat = []
     for c in gen:
         flat += list(c)
     flat += [0] * (768 - len(flat))
     pal_img.putpalette(flat)
+    pal_full = pal_img                       # close-ups (deck, rack, PC, games) may use every scene colour:
+                                             # the light holds still while one of them is open
+    pal_main, pal_h1 = (g_main, 0), (g_h1, NM)
+    pal_h2, pal_s = (g_h2, NM + N1), (g_s, NM + N1 + N2)
+    pal_img = pal_main                       # everything else seen in the room stays off the flickering entries
+    hot += [('pz_h1', (GEN0 + NM, 0, N1, 1)), ('pz_h2', (GEN0 + NM + N1, 0, N2, 1)), ('pz_s', (GEN0 + NM + N1 + N2, 0, N3, 1))]
 
     palette = ui_palette() + fire_palette() + ember_palette() + bulb_palette() + tv_palette() + gen
     assert len(palette) == 256, len(palette)
 
     # ---- room image + bulbs
-    room_idx = quantize(room, pal_img)
+    room_idx = np.choose(zone, [quantize(room, pal_main), quantize(room, pal_h1), quantize(room, pal_main), quantize(room, pal_s)]).astype(np.uint8)
+    Image.fromarray(zone * 80).save(os.path.join(PREV, '_zones.png'))
     tx, ty, tw, th = sbox(ROOM_HOT['tree'])
     hsv = np.asarray(room.convert('HSV')).astype(np.int32)
     sub = np.zeros(room_idx.shape, bool)
@@ -819,10 +863,10 @@ def main():
                 patch[band][..., c] = (reg_e[band][..., c] - ev.mean()) / max(ev.std(), 1) * lv.std() + lv.mean()
     # the base room has no cat, so the patch under her is simply the room itself
     patch = room_arr[cy0:cy1, cx0:cx1]
-    assets.append(Asset('cat_bg', quantize(Image.fromarray(patch.astype(np.uint8)), pal_img), cx0, cy0))
+    assets.append(Asset('cat_bg', room_idx[cy0:cy0 + patch.shape[0], cx0:cx0 + patch.shape[1]].copy(), cx0, cy0))     # exactly the floor under her
     # breathing frames: quantize the cat ONCE, then stretch the indexed image by
     # repeating rows, so every pixel keeps its colour and the dither never sparkles
-    cat_idx = quantize(Image.fromarray(reg_l.astype(np.uint8)), pal_img, (m_reg * 255).astype(np.uint8))
+    cat_idx = quantize(Image.fromarray(reg_l.astype(np.uint8)), pal_h1, (m_reg * 255).astype(np.uint8))     # she is lit by the fire too
     ch_, cw_ = m_reg.shape
     seam = int(ch_ * 0.55)            # her back rises above this line as she breathes in
     for f, lift in enumerate((0, 1, 2, 3)):
@@ -904,7 +948,7 @@ def main():
     x, y, w, h = sbox(ROOM_HOT['fire']); excl[y:y + h, x:x + w] = True
 
     # ---- remaining images
-    deck_idx = quantize(deck_base, pal_img, deck_alpha)
+    deck_idx = quantize(deck_base, pal_full, deck_alpha)
     assets.append(Asset('deck', deck_idx, DECK_X, DECK_Y))
     for name, im, x, y in deck_parts + keys + knobs:
         a = door_alpha if name == 'd_doorwin' else None
@@ -913,20 +957,20 @@ def main():
             m = Image.new('L', im.size, 0)
             ImageDraw.Draw(m).ellipse((0, 0, w - 1, w - 1), fill=255)
             a = np.asarray(m)
-        assets.append(Asset(name, quantize(im, pal_img, a), x, y))
+        assets.append(Asset(name, quantize(im, pal_full, a), x, y))
     for name, im in reels:
         a = np.asarray(im.split()[-1])
         m = Image.new('L', im.size, 0)
         ImageDraw.Draw(m).ellipse((0, 0, im.size[0] - 1, im.size[1] - 1), fill=255)
         a = np.minimum(a, np.asarray(m))
-        assets.append(Asset(name, quantize(im, pal_img, a), 0, 0, px=im.size[0] // 2, py=im.size[1] // 2))
+        assets.append(Asset(name, quantize(im, pal_full, a), 0, 0, px=im.size[0] // 2, py=im.size[1] // 2))
     for name, im in digits:
-        assets.append(Asset(name, quantize(im, pal_img, dither=False), 0, 0))
-    assets.append(Asset('rack', quantize(rack, pal_img), RACK_X, RACK_Y))
+        assets.append(Asset(name, quantize(im, pal_full, dither=False), 0, 0))
+    assets.append(Asset('rack', quantize(rack, pal_full), RACK_X, RACK_Y))
     for name, im in labels:
-        assets.append(Asset(name, quantize(im, pal_img), 0, 0))
+        assets.append(Asset(name, quantize(im, pal_full), 0, 0))
     la = np.asarray(logs_im.split()[-1])
-    logs_idx = quantize(logs_im, pal_img, la)
+    logs_idx = quantize(logs_im, pal_h1, la)
     lh = np.asarray(logs_im.convert('HSV')).astype(np.int32)
     ember = (la > 128) & (lh[..., 2] > 150) & (lh[..., 1] > 120) & (lh[..., 0] < 40)
     logs_idx[ember] = EMBER0 + np.clip((lh[..., 2][ember] - 150) * 16 // 106, 0, 15)
@@ -1127,7 +1171,7 @@ def main():
             print('deck art: door_window_closed.png (window size only)')
 
     validate(assets, hot)
-    build_pc_dat(pal_img, palette)
+    build_pc_dat(pal_full, palette)
     # the song book rides along as a one-row "image" (LZMA shrinks the text well)
     import build_songs
     blob = build_songs.build()[0]
