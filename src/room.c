@@ -402,41 +402,47 @@ static float game_x = 0, santa_y = 0, santa_vy = 0;
 static const char *scroll_msg = "     MERRY CHRISTMAS 2026  *  HAPPY HOLIDAYS FROM DANDY RADIO CORP  *  "
                                 "GREETINGS TO EVERYONE STILL RUNNING DOS  *  PEACE ON EARTH  *  ";
 
+/* The TV stands at a slight angle, so its glass is not a rectangle: four corners, each edge bowed
+   outward a little, corners rounded (from the converter, measured on the painting).  Every glass
+   pixel gets the point of the flat picture it shows, so whatever is on the TV sits in the glass
+   the way the painted picture does. */
+static unsigned char *tv_buf, *tv_mu, *tv_mv;      /* the flat picture; per screen pixel, its picture x and y */
+static int tv_stale = 1;
+static void tv_fwd(const float *q, float u, float v, float *x, float *y)
+{
+    float e = 4 * v * (1 - v), f = 4 * u * (1 - u);
+    *x = (q[0] * (1 - u) + q[2] * u) * (1 - v) + (q[6] * (1 - u) + q[4] * u) * v - q[10] * e * (1 - u) + q[11] * e * u;
+    *y = (q[1] * (1 - u) + q[3] * u) * (1 - v) + (q[7] * (1 - u) + q[5] * u) * v - q[8] * f * (1 - v) + q[9] * f * v;
+}
 static void tv_init(void)
 {
-    int x, y;
-    const Asset *tm = dat_find("tv_mask");
-    tv_mask = calloc(r_screen.w * r_screen.h, 1);
-    if (tm && tm->pix && tm->w == r_screen.w && tm->h == r_screen.h) {      /* the glass outline from the converter */
-        memcpy(tv_mask, tm->pix, r_screen.w * r_screen.h);
-        return;
-    }
-    for (y = 0; y < r_screen.h; y++)
-        for (x = 0; x < r_screen.w; x++) {
-            int c = room->pix[(r_screen.y + y) * SCR_W + r_screen.x + x];
-            int r = dat_palette[c * 3], g = dat_palette[c * 3 + 1], b = dat_palette[c * 3 + 2];
-            tv_mask[y * r_screen.w + x] = b > r + 8 || (r + g + b > 560);
+    const Asset *tq = dat_find("tv_quad");
+    int W = r_screen.w, H = r_screen.h, x, y, i;
+    float q[13] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8};
+    tv_mask = calloc(W * H, 1); tv_buf = calloc(W * H, 1); tv_mu = calloc(W * H, 1); tv_mv = calloc(W * H, 1);
+    q[2] = q[4] = (float)W; q[5] = q[7] = (float)H;                     /* without the quad: the plain rectangle */
+    if (tq && tq->pix && tq->w * tq->h >= 26)
+        for (i = 0; i < 13; i++) q[i] = (short)(tq->pix[i * 2] | (tq->pix[i * 2 + 1] << 8)) / 16.0f;
+    for (y = 0; y < H; y++)
+        for (x = 0; x < W; x++) {
+            float px = x + 0.5f, py = y + 0.5f, u = px / W, v = py / H, su, sv;
+            for (i = 0; i < 6; i++) {                                   /* Newton: which (u,v) lands on this pixel */
+                float fx, fy, ax, ay, bx, by, det, ex, ey;
+                tv_fwd(q, u, v, &fx, &fy);
+                tv_fwd(q, u + 0.01f, v, &ax, &ay);
+                tv_fwd(q, u, v + 0.01f, &bx, &by);
+                ax = (ax - fx) * 100; ay = (ay - fy) * 100; bx = (bx - fx) * 100; by = (by - fy) * 100;
+                det = ax * by - bx * ay;
+                if (det > -1e-4f && det < 1e-4f) break;
+                ex = px - fx; ey = py - fy;
+                u += (ex * by - bx * ey) / det; v += (ax * ey - ay * ex) / det;
+            }
+            su = fabsf(2 * u - 1); sv = fabsf(2 * v - 1);
+            if (su > 1 || sv > 1 || powf(su, q[12]) + powf(sv, q[12]) > 1) continue;
+            i = (int)(u * W); tv_mu[y * W + x] = (unsigned char)(i < 0 ? 0 : i >= W ? W - 1 : i);
+            i = (int)(v * H); tv_mv[y * W + x] = (unsigned char)(i < 0 ? 0 : i >= H ? H - 1 : i);
+            tv_mask[y * W + x] = 1;
         }
-    /* fill pinholes inside the glass so channel content is solid */
-    for (y = 1; y < r_screen.h - 1; y++)
-        for (x = 1; x < r_screen.w - 1; x++) {
-            unsigned char *m = tv_mask + y * r_screen.w + x;
-            if (!*m && m[-1] && m[1] && m[-r_screen.w] && m[r_screen.w]) *m = 2;
-        }
-    /* the painted picture has warm lit windows in it: the whole span of each row is glass */
-    for (y = 0; y < r_screen.h; y++) {
-        unsigned char *m = tv_mask + y * r_screen.w;
-        int a = 0, b = r_screen.w - 1;
-        while (a < r_screen.w && !m[a]) a++;
-        while (b > a && !m[b]) b--;
-        for (x = a; x <= b && a < r_screen.w; x++) if (!m[x]) m[x] = 2;
-    }
-    for (x = 0; x < r_screen.w; x++) {
-        int a = 0, b = r_screen.h - 1;
-        while (a < r_screen.h && !tv_mask[a * r_screen.w + x]) a++;
-        while (b > a && !tv_mask[b * r_screen.w + x]) b--;
-        for (y = a; y <= b && a < r_screen.h; y++) if (!tv_mask[y * r_screen.w + x]) tv_mask[y * r_screen.w + x] = 2;
-    }
 }
 
 static void setp(int i, int r, int g, int b) { tvpal[i * 3] = r; tvpal[i * 3 + 1] = g; tvpal[i * 3 + 2] = b; }
@@ -515,46 +521,49 @@ static void game_update(double dt)
     if (santa_y < 0) { santa_y = 0; santa_vy = 0; }
 }
 
-static void tv_draw(double t, const Rect *clip)
+extern unsigned char rom_font[256 * 16];
+static void tv_text(int x, int y, const char *s, int c)      /* ROM font into the flat picture */
 {
-    int x, y, x0, x1, y0, y1;
-    int W = r_screen.w, H = r_screen.h;
+    int W = r_screen.w, H = r_screen.h, row, col;
+    for (; *s; s++, x += 8) {
+        const unsigned char *g = rom_font + (unsigned char)*s * 16;
+        if (x <= -8 || x >= W) continue;
+        for (row = 0; row < 16; row++)
+            if (y + row >= 0 && y + row < H)
+                for (col = 0; col < 8; col++)
+                    if ((g[row] & (0x80 >> col)) && x + col >= 0 && x + col < W) tv_buf[(y + row) * W + x + col] = (unsigned char)c;
+    }
+}
+static void tv_render(double t, int ch)      /* the whole flat picture for this frame */
+{
+    int x, y, W = r_screen.w, H = r_screen.h;
     static float plasma_x[SCR_W], plasma_y[SCR_H];
     static int hills[SCR_W];
     float step_s = sinf(0.049f), step_c = cosf(0.049f);
-    int ti = (int)(t * 60);
-    int ch = static_t > 0 ? -1 : (channel == CH_GAME && !nes_on ? CH_ART : channel);
     int textx = W - (int)(t * 40) % (gfx_text_w(scroll_msg) + W);
-    if (ch == CH_ART) return;
-    x0 = clip->x - r_screen.x; if (x0 < 0) x0 = 0;
-    y0 = clip->y - r_screen.y; if (y0 < 0) y0 = 0;
-    x1 = clip->x + clip->w - r_screen.x; if (x1 > W) x1 = W;
-    y1 = clip->y + clip->h - r_screen.y; if (y1 > H) y1 = H;
     if (ch == CH_PLASMA) {
-        for (x = x0; x < x1; x++) plasma_x[x] = sinf(x * 0.07f + (float)t);
-        for (y = y0; y < y1; y++) plasma_y[y] = sinf(y * 0.09f * 1.3f - (float)t * 1.1f);
+        for (x = 0; x < W; x++) plasma_x[x] = sinf(x * 0.07f + (float)t);
+        for (y = 0; y < H; y++) plasma_y[y] = sinf(y * 0.09f * 1.3f - (float)t * 1.1f);
     } else if (ch == CH_GAME && nes_on && !games_has_frame()) {
-        for (x = x0; x < x1; x++) {
+        for (x = 0; x < W; x++) {
             int wx = x + (int)game_x;
             hills[x] = H * 3 / 4 - 10 + (int)(6 * sinf(wx * 0.05f) + 4 * sinf(wx * 0.11f + 1));
         }
     }
-    for (y = y0; y < y1; y++) {
+    for (y = 0; y < H; y++) {
         float wave_s = 0, wave_c = 0;
+        unsigned char *d = tv_buf + y * W;
         if (ch == CH_PLASMA) {
-            float phase = (x0 * 0.07f + y * 0.09f) * 0.7f + (float)t * 0.6f;
+            float phase = y * 0.09f * 0.7f + (float)t * 0.6f;
             wave_s = sinf(phase); wave_c = cosf(phase);
         }
-        unsigned char *d = back + (r_screen.y + y) * SCR_W + r_screen.x;
-        const unsigned char *m = tv_mask + y * W;
-        for (x = x0; x < x1; x++) {
+        for (x = 0; x < W; x++) {
             int v = 0;
             float wave = wave_s;
             if (ch == CH_PLASMA) {
                 float ns = wave_s * step_c + wave_c * step_s;
                 wave_c = wave_c * step_c - wave_s * step_s; wave_s = ns;
             }
-            if (!m[x]) continue;
             switch (ch) {
             case -1: v = rand() & 15; break;
             case CH_BARS:
@@ -563,8 +572,8 @@ static void tv_draw(double t, const Rect *clip)
                 else v = (x * 4 / W) & 1 ? 13 : 14;
                 break;
             case CH_PLASMA: {
-                float s = plasma_x[x] + plasma_y[y] + wave;
-                v = (int)((s + 3) * 2.5f) % 15;
+                float sm = plasma_x[x] + plasma_y[y] + wave;
+                v = (int)((sm + 3) * 2.5f) % 15;
                 break; }
             case CH_GAME:
                 if (!nes_on) { v = rand() & 15; break; }
@@ -574,26 +583,40 @@ static void tv_draw(double t, const Rect *clip)
                 break;
             case CH_OFF: v = (abs(x - W / 2) < 2 && abs(y - H / 2) < 2 && fmod(t, 1.0) < 0.5) ? 15 : 0; break;
             }
-            if ((y & 1) && v > 1 && ch != CH_OFF) v -= ch == CH_GAME || ch == CH_BARS ? 0 : 1;
             d[x] = (unsigned char)(PAL_TV0 + v);
         }
     }
-    (void)ti;
-    {   /* text on the screen must stay on the screen, whatever is being redrawn around it */
-        Rect tc;
-        tc.x = r_screen.x + x0; tc.y = r_screen.y + y0; tc.w = x1 - x0; tc.h = y1 - y0;
-        if (tc.w <= 0 || tc.h <= 0) return;
-        gfx_clip(&tc);
-    }
     if (ch == CH_PLASMA) {
-        gfx_text(r_screen.x + textx + 1, r_screen.y + H / 2 - 7, scroll_msg, PAL_TV0 + 0);
-        gfx_text(r_screen.x + textx, r_screen.y + H / 2 - 8, scroll_msg, PAL_TV0 + 15);
+        tv_text(textx + 1, H / 2 - 7, scroll_msg, PAL_TV0 + 0);
+        tv_text(textx, H / 2 - 8, scroll_msg, PAL_TV0 + 15);
     } else if (ch == CH_BARS) {
-        gfx_text(r_screen.x + W / 2 - 36, r_screen.y + H * 2 / 3 - 22, "XMAS 2026", PAL_TV0 + 0);
+        tv_text(W / 2 - 36, H * 2 / 3 - 22, "XMAS 2026", PAL_TV0 + 0);
     } else if (ch == CH_GAME && nes_on && !games_has_frame()) {
-        gfx_text(r_screen.x + 6, r_screen.y + 4, "PUSH START", PAL_TV0 + 3);
+        tv_text(6, 4, "PUSH START", PAL_TV0 + 3);
     }
-    gfx_clip(clip);
+}
+static void tv_draw(double t, const Rect *clip)
+{
+    int x, y, x0, x1, y0, y1, W = r_screen.w, H = r_screen.h, lines;
+    int ch = static_t > 0 ? -1 : (channel == CH_GAME && !nes_on ? CH_ART : channel);
+    if (ch == CH_ART) return;
+    if (tv_stale) { tv_stale = 0; tv_render(t, ch); }
+    x0 = clip->x - r_screen.x; if (x0 < 0) x0 = 0;
+    y0 = clip->y - r_screen.y; if (y0 < 0) y0 = 0;
+    x1 = clip->x + clip->w - r_screen.x; if (x1 > W) x1 = W;
+    y1 = clip->y + clip->h - r_screen.y; if (y1 > H) y1 = H;
+    lines = ch == CH_PLASMA || ch == -1 || (ch == CH_GAME && !nes_on);      /* scan lines on the soft pictures */
+    for (y = y0; y < y1; y++) {
+        unsigned char *d = back + (r_screen.y + y) * SCR_W + r_screen.x;
+        const unsigned char *m = tv_mask + y * W, *mu = tv_mu + y * W, *mv = tv_mv + y * W;
+        for (x = x0; x < x1; x++) {
+            int c;
+            if (!m[x]) continue;
+            c = tv_buf[mv[x] * W + mu[x]];
+            if (lines && (y & 1) && c > PAL_TV0 + 1) c--;
+            d[x] = (unsigned char)c;
+        }
+    }
 }
 
 /* -------------------------------------------------- sparkles & misc ---- */
@@ -764,6 +787,7 @@ static void tv_idle(double t, double dt)
 
 void room_update(double t, double dt)
 {
+    tv_stale = 1;
     static double fire_acc = 0, tv_acc = 0, snow_acc = 0;
     int i;
     fire_acc += dt;

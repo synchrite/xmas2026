@@ -545,15 +545,24 @@ def build_pc_dat(pal_img, palette):
     write_dat(assets, hot, palette, np.zeros((256, 4), np.uint8), os.path.join(OUT, 'PC.DAT'))
     write_previews(assets, palette, 'pc_')
 
-# The TV glass, in source-art pixels: a rounded "CRT" outline |x/a|^n + |y/b|^n <= 1 fitted to the
-# painted screen (centre, half-width, half-height, roundness).  Everything shown on the TV is
-# masked to this shape.
-TV_GLASS = (290.0, 642.0, 114.0, 101.0, 4.0)
+# The TV glass, in source-art pixels.  The set stands at a slight angle, so the glass is a quad:
+# corners top-left, top-right, bottom-right, bottom-left; how far the top, bottom, left and right
+# edges bow outward; and the roundness of the corners (|2u-1|^n + |2v-1|^n <= 1 across the glass).
+# Measured on the painting.  The program masks and warps everything shown on the TV to this shape.
+TV_QUAD = ((177, 548), (389, 547), (388, 722), (179, 731), 8, 6, 2, 1, 8)
+
+def tv_fwd(u, v):
+    (ax, ay), (bx, by), (cx, cy), (dx, dy), bt, bb, bl, br, n = TV_QUAD
+    e, f = 4 * v * (1 - v), 4 * u * (1 - u)
+    x = (ax * (1 - u) + bx * u) * (1 - v) + (dx * (1 - u) + cx * u) * v - bl * e * (1 - u) + br * e * u
+    y = (ay * (1 - u) + by * u) * (1 - v) + (dy * (1 - u) + cy * u) * v - bt * f * (1 - v) + bb * f * v
+    return x, y
 
 def main():
     ROOM_HOT.update(ROOM_HOT_EXTRA)
-    gcx, gcy, ga, gb, gn = TV_GLASS
-    ROOM_HOT['tvscreen'] = (int(gcx - ga), int(gcy - gb), int(math.ceil(gcx + ga)), int(math.ceil(gcy + gb)))
+    edge = [tv_fwd(u, v) for k in range(101) for u, v in ((k / 100, 0), (k / 100, 1), (0, k / 100), (1, k / 100))]
+    ROOM_HOT['tvscreen'] = (int(min(p[0] for p in edge)) - 1, int(min(p[1] for p in edge)) - 1,
+                            int(math.ceil(max(p[0] for p in edge))) + 1, int(math.ceil(max(p[1] for p in edge))) + 1)
     assets = []
     hot = []
     room = build_room()
@@ -1193,14 +1202,13 @@ def main():
         al_m = np.asarray(can.split()[-1])
         assets.append(Asset('pc_icon', quantize(can.convert('RGB'), pal_img, al_m, dither=False), 716, 70))
         hot.append(('h_pc', (716, 70, 80, 62)))
-    # TV glass mask (supersampled so the edge is as round as the pixels allow)
+    # TV glass: the quad in screen pixels relative to the TV rectangle, 1/16 pixel units (13 little-endian shorts)
     tx_, ty_, tw_, th_ = sbox(ROOM_HOT['tvscreen'])
-    ss_ = 4
-    my_, mx_ = np.mgrid[0:th_ * ss_, 0:tw_ * ss_]
-    sx_ = ((mx_ + 0.5) / ss_ + tx_) / SCALE; sy_ = ((my_ + 0.5) / ss_ + ty_) / SCALE
-    inside = (np.abs((sx_ - TV_GLASS[0]) / TV_GLASS[2]) ** TV_GLASS[4] + np.abs((sy_ - TV_GLASS[1]) / TV_GLASS[3]) ** TV_GLASS[4]) <= 1
-    cover = inside.reshape(th_, ss_, tw_, ss_).mean((1, 3))
-    assets.append(Asset('tv_mask', (cover > 0.5).astype(np.uint8) * PAL_WHITE_IDX, tx_, ty_))
+    q_ = []
+    for cx_, cy_ in TV_QUAD[:4]: q_ += [cx_ * SCALE - tx_, cy_ * SCALE - ty_]
+    q_ += [b_ * SCALE for b_ in TV_QUAD[4:8]] + [TV_QUAD[8]]
+    blob_ = struct.pack('<13h', *[int(round(v_ * 16)) for v_ in q_])
+    assets.append(Asset('tv_quad', np.frombuffer(blob_, np.uint8).reshape(1, -1).copy(), 0, 0))
     validate(assets, hot)
     build_pc_dat(pal_full, palette)
     # the song book rides along as a one-row "image" (LZMA shrinks the text well)
