@@ -52,6 +52,7 @@ int main(int argc, char **argv)
     if (!strcmp(argv[2], "opl2")) dev = MID_OPL2;
     else if (!strcmp(argv[2], "opl3")) dev = MID_OPL3;
     else if (!strcmp(argv[2], "mt32")) dev = MID_MT32;
+    else if (!strcmp(argv[2], "gm") || !strcmp(argv[2], "mpu")) dev = MID_GM;
     out = fopen(argv[3], "wb");
     uart = 1;                                                /* worst case: left in UART mode by another program */
     if (!mid_open(dev, 0x330)) { fprintf(stderr, "open failed\n"); return 1; }

@@ -10,12 +10,17 @@
  * original recording):
  *   - two-operator voices; on OPL3 an instrument's second, detuned voice too
  *   - the instrument set expects notes one octave above the standard mapping
- *   - loudness = velocity x channel volume on the General MIDI curve
+ *   - loudness = velocity x channel volume x expression on the General MIDI curve
+ *   - pitch bend (+-2 semitones) and the sustain pedal are honoured; other controllers are ignored
  *   - when voices run out: reuse the one released longest ago, else the oldest
  */
 #include <pc.h>
 #include "midiplay.h"
-#include "oplbank.h"
+#ifdef MID_FULL_GM
+#include "oplbank_gm.h"     /* every General MIDI program and drum: plays any General MIDI file */
+#else
+#include "oplbank.h"        /* only the instruments the project's own tunes use: smallest */
+#endif
 
 #define OPL_PORT 0x388
 
@@ -26,12 +31,15 @@ static int nvoices;
 static const unsigned char op_slot[9] = {0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12};
 
 typedef struct {
-    unsigned char on, ch, note, bf;
+    unsigned char on, held, ch, note, vel, bf;
+    short fi;                                       /* pitch in 1/32 semitones, before pitch bend */
+    const unsigned char *patch;
     unsigned long stamp;
 } Voice;
 static Voice voice[18];
 static unsigned long stamp;
-static unsigned char ch_prog[16], ch_vol[16];
+static unsigned char ch_prog[16], ch_vol[16], ch_expr[16], ch_sustain[16];
+static signed char ch_bend[16];                     /* 1/32 semitones, +-2 semitones full scale */
 
 static void opl_write(int reg, int val)
 {
@@ -85,8 +93,39 @@ static void opl_key_off(int v)
     int set = v >= 9 ? 0x100 : 0, c = v % 9;
     if (!voice[v].on) return;
     opl_write(set + 0xB0 + c, voice[v].bf & 0x1F);
-    voice[v].on = 0;
+    voice[v].on = voice[v].held = 0;
     voice[v].stamp = stamp++;
+}
+
+static void opl_set_level(int v)                    /* velocity x volume x expression -> total level */
+{
+    int set = v >= 9 ? 0x100 : 0, c = v % 9, m = op_slot[c], car = m + 3, lv;
+    const unsigned char *p = voice[v].patch;
+    int ch = voice[v].ch;
+    int att = opl_att[voice[v].vel] + opl_att[ch_vol[ch]] + opl_att[ch_expr[ch]];
+    if (att > 63) att = 63;
+    if (p[10] & 1) {                                /* additive: both operators are heard */
+        lv = (p[2] & 0x3F) + att; if (lv > 63) lv = 63;
+        opl_write(set + 0x40 + m, (p[2] & 0xC0) | lv);
+    } else
+        opl_write(set + 0x40 + m, p[2]);
+    lv = (p[3] & 0x3F) + att; if (lv > 63) lv = 63;
+    opl_write(set + 0x40 + car, (p[3] & 0xC0) | lv);
+}
+
+static void opl_set_pitch(int v, int keyon)
+{
+    int set = v >= 9 ? 0x100 : 0, c = v % 9;
+    int fi = voice[v].fi + (voice[v].ch == 9 ? 0 : ch_bend[voice[v].ch]);
+    int block, fnum;
+    if (fi < 0) fi = 0;
+    block = fi / 384 - 1;
+    fnum = opl_fnum[fi % 384];
+    while (block < 0) { fnum >>= 1; block++; }
+    if (block > 7) block = 7;
+    voice[v].bf = (block << 2) | (fnum >> 8);
+    opl_write(set + 0xA0 + c, fnum & 0xFF);
+    opl_write(set + 0xB0 + c, (keyon ? 0x20 : 0) | voice[v].bf);
 }
 
 static int opl_alloc(void)
@@ -101,23 +140,19 @@ static int opl_alloc(void)
     return best;
 }
 
-static void opl_voice_on(int ch, int key, const unsigned char *p, int note, int tune, int att)
+static void opl_voice_on(int ch, int key, const unsigned char *p, int note, int tune, int vel)
 {
     int v = opl_alloc();
     int set = v >= 9 ? 0x100 : 0, c = v % 9, m = op_slot[c], car = m + 3;
     int wmask = dev == MID_OPL3 ? 7 : 3;
-    int fi, block, fnum, lv;
 
+    voice[v].ch = ch; voice[v].note = key; voice[v].vel = vel; voice[v].patch = p;
+    if (note < 0) note = 0;
+    voice[v].fi = (note + 12) * 32 + tune / 2;      /* one octave up (see top) */
     opl_write(set + 0xB0 + c, 0);
     opl_write(set + 0x20 + m, p[0]);
     opl_write(set + 0x20 + car, p[1]);
-    if (p[10] & 1) {                                /* additive: both operators are heard */
-        lv = (p[2] & 0x3F) + att; if (lv > 63) lv = 63;
-        opl_write(set + 0x40 + m, (p[2] & 0xC0) | lv);
-    } else
-        opl_write(set + 0x40 + m, p[2]);
-    lv = (p[3] & 0x3F) + att; if (lv > 63) lv = 63;
-    opl_write(set + 0x40 + car, (p[3] & 0xC0) | lv);
+    opl_set_level(v);
     opl_write(set + 0x60 + m, p[4]);
     opl_write(set + 0x60 + car, p[5]);
     opl_write(set + 0x80 + m, p[6]);
@@ -125,18 +160,8 @@ static void opl_voice_on(int ch, int key, const unsigned char *p, int note, int 
     opl_write(set + 0xE0 + m, p[8] & wmask);
     opl_write(set + 0xE0 + car, p[9] & wmask);
     opl_write(set + 0xC0 + c, (p[10] & 0x0F) | (dev == MID_OPL3 ? 0x30 : 0));
-
-    if (note < 0) note = 0;
-    fi = (note + 12) * 32 + tune / 2;               /* 1/32 semitones, one octave up (see top) */
-    if (fi < 0) fi = 0;
-    block = fi / 384 - 1;
-    fnum = opl_fnum[fi % 384];
-    while (block < 0) { fnum >>= 1; block++; }
-    if (block > 7) block = 7;
-    voice[v].bf = (block << 2) | (fnum >> 8);
-    opl_write(set + 0xA0 + c, fnum & 0xFF);
-    opl_write(set + 0xB0 + c, 0x20 | voice[v].bf);
-    voice[v].on = 1; voice[v].ch = ch; voice[v].note = key;
+    opl_set_pitch(v, 1);
+    voice[v].on = 1; voice[v].held = 0;
     voice[v].stamp = stamp++;
 }
 
@@ -144,20 +169,23 @@ static void opl_note_off(int ch, int key)
 {
     int i;
     for (i = 0; i < nvoices; i++)
-        if (voice[i].on && voice[i].ch == ch && voice[i].note == key) opl_key_off(i);
+        if (voice[i].on && !voice[i].held && voice[i].ch == ch && voice[i].note == key) {
+            if (ch_sustain[ch]) voice[i].held = 1;  /* pedal down: let it ring until the pedal lifts */
+            else opl_key_off(i);
+        }
 }
 
 static void opl_note_on(int ch, int key, int vel)
 {
     const OplIns *ins = opl_find(ch == 9 ? 128 + key : ch_prog[ch]);
-    int att, note;
+    int note;
+    if (!ins && ch != 9 && opl_bank[0].id < 128)
+        ins = &opl_bank[0];                         /* program not in the table: use the first one that is */
     if (!ins) return;
-    att = opl_att[vel] + opl_att[ch_vol[ch]];
-    if (att > 63) att = 63;
     note = ins->fixed ? ins->fixed : key;
-    opl_voice_on(ch, key, ins->v1, note + ins->off1, 0, att);
+    opl_voice_on(ch, key, ins->v1, note + ins->off1, 0, vel);
     if (dev == MID_OPL3 && ins->two)
-        opl_voice_on(ch, key, ins->v2, note + ins->off2, ins->tune, att);
+        opl_voice_on(ch, key, ins->v2, note + ins->off2, ins->tune, vel);
 }
 
 static void opl_all_off(void)
@@ -255,10 +283,24 @@ static void channel_msg(int st, int a, int b)
         if (kind == 0x90 && b) opl_note_on(ch, a, b);
         else if (kind == 0x80 || kind == 0x90) opl_note_off(ch, a);
         else if (kind == 0xC0) ch_prog[ch] = a;
-        else if (kind == 0xB0 && a == 7) ch_vol[ch] = b;
-        else if (kind == 0xB0 && (a == 120 || a == 123)) {
+        else if (kind == 0xE0) {                    /* pitch bend, +-2 semitones */
             int i;
-            for (i = 0; i < nvoices; i++) if (voice[i].on && voice[i].ch == ch) opl_key_off(i);
+            ch_bend[ch] = (signed char)(((((b << 7) | a) - 8192) * 64) / 8192);
+            for (i = 0; i < nvoices; i++) if (voice[i].on && voice[i].ch == ch) opl_set_pitch(i, 1);
+        } else if (kind == 0xB0) {
+            int i;
+            if (a == 7 || a == 11) {                /* volume, expression */
+                if (a == 7) ch_vol[ch] = b; else ch_expr[ch] = b;
+                for (i = 0; i < nvoices; i++) if (voice[i].on && voice[i].ch == ch) opl_set_level(i);
+            } else if (a == 64) {                   /* sustain pedal */
+                ch_sustain[ch] = b >= 64;
+                if (!ch_sustain[ch])
+                    for (i = 0; i < nvoices; i++) if (voice[i].on && voice[i].held && voice[i].ch == ch) opl_key_off(i);
+            } else if (a == 121) {                  /* reset controllers */
+                ch_expr[ch] = 127; ch_bend[ch] = 0; ch_sustain[ch] = 0;
+            } else if (a == 120 || a == 123) {      /* all sound / all notes off */
+                for (i = 0; i < nvoices; i++) if (voice[i].on && voice[i].ch == ch) opl_key_off(i);
+            }
         }
         return;
     }
@@ -319,7 +361,7 @@ int mid_open(int device, int mpu_port)
 {
     int i;
     mid_close();
-    for (i = 0; i < 16; i++) { ch_prog[i] = 0; ch_vol[i] = 100; }
+    for (i = 0; i < 16; i++) { ch_prog[i] = 0; ch_vol[i] = 100; ch_expr[i] = 127; ch_bend[i] = 0; ch_sustain[i] = 0; }
     if (device == MID_OPL2 || device == MID_OPL3) {
         dev = device;
         nvoices = device == MID_OPL3 ? 18 : 9;

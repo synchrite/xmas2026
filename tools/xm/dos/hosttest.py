@@ -23,10 +23,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 OUT = os.path.join(ROOT, "build", "dos")
 
 
-def run(mid, mode):
+def run(mid, mode, full=False):
     os.makedirs(OUT, exist_ok=True)
-    exe = os.path.join(OUT, "hosttest.exe")
-    subprocess.run(["zig", "cc", "-O1", "-I", os.path.join(HERE, "mock"), "-I", HERE,
+    exe = os.path.join(OUT, "hosttest_gm.exe" if full else "hosttest.exe")
+    subprocess.run(["zig", "cc", "-O1"] + (["-DMID_FULL_GM"] if full else []) +
+                   ["-I", os.path.join(HERE, "mock"), "-I", HERE,
                     os.path.join(HERE, "hosttest.c"), os.path.join(HERE, "midiplay.c"), "-o", exe], check=True)
     log = os.path.join(OUT, "host_%s.log" % mode)
     subprocess.run([exe, mid, mode, log], check=True)
@@ -58,6 +59,81 @@ def parse_stream(recs):
             out.append((us, status, buf[0], buf[1] if need == 2 else 0))
             buf = []
     return out
+
+
+def smf(events, ppq=480):
+    """[(tick, bytes)] -> format 0 file at 120 BPM."""
+    trk, last = bytearray(), 0
+    for tick, data in sorted(events, key=lambda e: e[0]):
+        d, v = tick - last, []
+        last = tick
+        v.append(d & 0x7F)
+        d >>= 7
+        while d:
+            v.insert(0, 0x80 | (d & 0x7F))
+            d >>= 7
+        trk += bytes(v) + data
+    trk += b"\x00\xFF\x2F\x00"
+    return b"MThd" + struct.pack(">IHHH", 6, 0, 1, ppq) + b"MTrk" + struct.pack(">I", len(trk)) + bytes(trk)
+
+
+def general_midi_checks():
+    """Things an arbitrary General MIDI file uses that the project's own tune does not."""
+    ok = True
+    # 1. every program and every drum of the full set makes sound
+    ev, t = [], 0
+    for prog in range(128):
+        ev += [(t, bytes([0xC0, prog])), (t, bytes([0x90, 60, 100])), (t + 200, bytes([0x80, 60, 0]))]
+        t += 240
+    for drum in range(35, 82):
+        ev += [(t, bytes([0x99, drum, 100])), (t + 100, bytes([0x89, drum, 0]))]
+        t += 240
+    path = os.path.join(OUT, "t_all.mid")
+    open(path, "wb").write(smf(ev))
+    w = [(us, reg, val) for us, reg, val, k in run(path, "opl2", full=True) if k == 2]
+    keyon = [us for us, reg, val in w if 0xB0 <= (reg & 0xFF) <= 0xB8 and val & 0x20]
+    slots = sorted(set(us // 250000 for us in keyon))          # 240 ticks at 120 BPM = 250 ms per note
+    have = sum(1 for line in open(os.path.join(HERE, "oplbank_gm.h")) if line.startswith("    {") and "0x" in line)
+    print("gm   full set: %d of the %d instruments in the table keyed the chip (128 programs + drums 35-81; "
+          "the source set has no drum 69)" % (len(slots), have))
+    ok &= len(slots) == have and have >= 174
+    w2 = [(us, reg, val) for us, reg, val, k in run(path, "opl2") if k == 2]
+    k2 = sorted(set(us // 250000 for us, reg, val in w2 if 0xB0 <= (reg & 0xFF) <= 0xB8 and val & 0x20))
+    print("gm   small set: %d programs still sound (missing ones fall back to the first instrument in the table); "
+          "%d drums sound" % (sum(1 for x in k2 if x < 128), sum(1 for x in k2 if x >= 128)))
+    ok &= sum(1 for x in k2 if x < 128) == 128
+
+    # 2. expression, pitch bend, sustain pedal on FM
+    ev = [(0, bytes([0xC0, 73])), (0, bytes([0x90, 60, 100])),
+          (480, bytes([0xB0, 11, 40])),                         # expression down
+          (960, bytes([0xE0, 0x00, 0x60])),                     # bend up one semitone
+          (1440, bytes([0xB0, 64, 127])), (1920, bytes([0x80, 60, 0])),   # pedal, then release the key
+          (2880, bytes([0xB0, 64, 0])), (3360, bytes([0x90, 64, 1])), (3400, bytes([0x80, 64, 0]))]
+    path = os.path.join(OUT, "t_ctl.mid")
+    open(path, "wb").write(smf(ev))
+    w = [(us / 1e6, reg, val) for us, reg, val, k in run(path, "opl2", full=True) if k == 2]
+    car = [(t, val & 0x3F) for t, reg, val in w if 0x40 <= reg <= 0x55 and 0.4 < t < 0.9]
+    quieter = any(lv > 20 for t, lv in car)
+    fn0 = [(val, t) for t, reg, val in w if 0xA0 <= reg <= 0xA8 and t < 0.4]
+    fn1 = [(val, t) for t, reg, val in w if 0xA0 <= reg <= 0xA8 and 0.9 < t < 1.4]
+    b1 = [val for t, reg, val in w if 0xB0 <= reg <= 0xB8 and 0.9 < t < 1.4]
+    bent = bool(fn0 and fn1 and b1) and fn1[-1][0] != fn0[-1][0] and bool(b1[-1] & 0x20)
+    offs = [t for t, reg, val in w if 0xB0 <= reg <= 0xB8 and not val & 0x20 and 0.1 < t < 3.4]
+    held = bool(offs) and min(offs) >= 2.99              # key released at 2.0 s, pedal lifted at 3.0 s
+    print("gm   FM controllers: expression lowers the level: %s; pitch bend retunes a sounding note: %s; "
+          "sustain pedal holds the note until it lifts: %s" % (quieter, bent, held))
+    ok &= quieter and bent and held
+
+    # 3. the same file on the MIDI port: every message passes through untouched
+    recs = run(path, "gm")
+    # the driver's own "all notes off / reset controllers" at start and stop are not part of the file
+    got = [(st, a, b) for us, st, a, b in parse_stream(recs)
+           if not (st & 0xF0 == 0xB0 and a in (121, 123))]
+    want = [(d[0], d[1], d[2] if len(d) > 2 else 0) for _, d in ev]
+    print("gm   MIDI port: %d of %d channel messages (program, controllers, pitch bend, notes) passed through unchanged"
+          % (sum(1 for g, x in zip(got, want) if g == x), len(want)))
+    ok &= got == want
+    return ok
 
 
 def main(mid):
@@ -97,6 +173,7 @@ def main(mid):
         ok &= len(chans) <= (18 if mode == "opl3" else 9) and len(keyon) >= len(m.notes)
         if mode == "opl2":
             ok &= all(reg < 0x100 for _, reg, _ in w)
+    ok &= general_midi_checks()
     print("RESULT:", "pass" if ok else "FAIL")
     return 0 if ok else 1
 

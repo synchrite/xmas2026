@@ -186,8 +186,8 @@ before anyone has decided what to give up for it.
 | File | What |
 | --- | --- |
 | `midiplay.c`, `midiplay.h` | The driver: format 0 MIDI sequencer, OPL2/OPL3 FM, MPU-401 output |
-| `oplbank.h` | Generated FM instruments and tables (`python tools/xm/make_opl_bank.py "assets/source/music/midi/*.mid"`); contains Freedoom data, keep its notice |
-| `midtest.c` | `MIDTEST.EXE file.mid [opl2\|opl3\|mpu\|mt32] [port]`, a stand-alone DOS player for testing |
+| `oplbank.h`, `oplbank_gm.h` | Generated FM instruments and tables (`python tools/xm/make_opl_bank.py "assets/source/music/midi/*.mid"`): the first holds only what the project's tunes use, the second the whole General MIDI set. Both contain Freedoom data; keep the notice |
+| `midtest.c` | `MIDTEST.EXE file.mid [opl2\|opl3\|gm\|mt32] [port]`, a stand-alone DOS player for testing |
 | `hosttest.py`, `hosttest.c`, `mock/pc.h` | Runs the driver on the build machine against fake ports and checks every byte it writes |
 
 Devices (`mid_open`):
@@ -196,8 +196,22 @@ Devices (`mid_open`):
 | --- | --- | --- |
 | `MID_OPL3` | Sound Blaster Pro 2, 16, AWE; Yamaha OPL3 cards | 18 FM voices, both voices of two-voice instruments |
 | `MID_OPL2` | AdLib, Sound Blaster 1.x / 2.0 / Pro | 9 FM voices, first voice only |
-| `MID_MPU` | Roland SC-55, Yamaha XG, any General MIDI module; Sound Blaster Live and AWE through their DOS drivers | Sends the file's bytes, reset messages included, to the MPU-401 port |
+| `MID_GM` (same as `MID_MPU`) | Any General MIDI synth or module; Roland SC-55, Yamaha XG; Sound Blaster Live and AWE through their DOS drivers | Sends the file's bytes, reset messages included, to the MPU-401 port |
 | `MID_MT32` | Roland MT-32 and compatibles | Same port; channels moved up one (an MT-32 listens on 2-9 and 10), programs translated to MT-32 presets, reset messages and effect sends dropped |
+
+**General MIDI.** The tune files are General MIDI, and the driver plays General MIDI two ways:
+
+- On the MIDI port every channel message goes through untouched (programs, controllers, pitch
+  bend, notes), so any General MIDI device plays the file as written.
+- On FM the driver follows program changes, volume, expression, pitch bend (+-2 semitones), the
+  sustain pedal, all-notes-off and reset-controllers. Built with `-DMID_FULL_GM` it carries all
+  128 programs and drums 35-81 (the Freedoom set has no drum 69) and can play any General MIDI
+  file; without it only the instruments the project's own tunes use, and a program that is not in
+  the table falls back to the first one that is.
+
+Limits: format 0 files only (what `build_mid.py` writes; most downloaded files are format 1 and
+would need converting), pitch bend range fixed at two semitones, pan and effect sends ignored on
+FM.
 
 Not covered: Gravis UltraSound. It has no FM chip and no MIDI port of its own; playing MIDI on it
 means loading instrument samples from the user's patch directory into the card and driving its
@@ -208,8 +222,9 @@ How to use it from the program: `mid_detect_opl()` and `mid_detect_mpu(port)` sa
 often with the time that has passed (main loop or timer interrupt), and `mid_close()` at exit.
 It allocates nothing and has no timer of its own.
 
-Size: 4.4 KB of code and tables as compiled by DJGPP (`-Os`), of which 1.3 KB is tables; plus
-28 bytes per FM instrument (280 bytes for this tune) and 16 bytes of state per voice.
+Size as compiled by DJGPP (`-Os`): 4.8 KB with the project's own instruments (10 of them,
+280 bytes), 9.4 KB with the whole General MIDI set (174 instruments, 4.9 KB). About 0.5 KB of
+state.
 
 Verified:
 
@@ -217,7 +232,10 @@ Verified:
   on the MIDI port the driver sends exactly the file's 1947 notes, each within 1 ms of its time,
   with the two reset messages; in MT-32 mode the same notes on channels 2-6 and 10 with MT-32
   program numbers and no reset messages; it recovers when the port was left in UART mode. FM
-  writes stay within 18 (OPL3) and 9 (OPL2) chip channels.
+  writes stay within 18 (OPL3) and 9 (OPL2) chip channels. General MIDI checks: all 174
+  instruments of the full set key the chip; expression lowers the level, pitch bend retunes a
+  sounding note and the sustain pedal holds it; on the MIDI port a file with those messages comes
+  out unchanged.
 - **In DOSBox-X**: `MIDTEST.EXE` built with DJGPP detected the chip (OPL3 on a Sound Blaster 16,
   OPL2 on a Sound Blaster 2.0), played the whole tune and exited. The captured audio matches the
   emulated preview: long-term spectrum correlation 0.99 for both, pitch content 0.93 (OPL3) and
