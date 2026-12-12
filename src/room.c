@@ -397,7 +397,11 @@ static void lights_update(double t, double dt)
 }
 
 /* ------------------------------------------------------------- TV ---- */
-enum { CH_ART, CH_BARS, CH_PLASMA, CH_GAME, CH_OFF, CH_COUNT };
+#define NMOV 9          /* the movie channels: rough pixel cartoons drawn in code (tvmov.c) */
+enum { CH_ART, CH_BARS, CH_PLASMA, CH_GAME, CH_MOV0, CH_OFF = CH_MOV0 + NMOV, CH_COUNT };
+#define IS_MOV(c) ((c) >= CH_MOV0 && (c) < CH_OFF)
+void tvmov_palette(int m, unsigned char *pal, float *level, float *col);
+void tvmov_render(int m, double t, unsigned char *buf, int w, int h);
 static int channel = CH_ART, next_channel = -1, nes_on = 0;
 static int pc_out = 0;              /* the PC has been unwrapped */
 static float pc_pop = 0;            /* seconds left of its hop out of the box */
@@ -460,6 +464,7 @@ static void tv_palette(double t)
 {
     int i;
     int ch = static_t > 0 ? -1 : (channel == CH_GAME && !nes_on ? CH_ART : channel);
+    if (IS_MOV(ch)) { tvmov_palette(ch - CH_MOV0, tvpal, &tv_level, tv_col); return; }
     switch (ch) {
     case -1:
         for (i = 0; i < 16; i++) setp(i, i * 16, i * 16, i * 17);
@@ -568,6 +573,7 @@ static void tv_render(double t, int ch)      /* the whole flat picture for this 
     static int hills[SCR_W];
     float step_s = sinf(0.049f), step_c = cosf(0.049f);
     int textx = W - (int)(t * 40) % (gfx_text_w(scroll_msg) + W);
+    if (IS_MOV(ch)) { tvmov_render(ch - CH_MOV0, t, tv_buf, W, H); return; }
     if (ch == CH_PLASMA) {
         for (x = 0; x < W; x++) plasma_x[x] = sinf(x * 0.07f + (float)t);
         for (y = 0; y < H; y++) plasma_y[y] = sinf(y * 0.09f * 1.3f - (float)t * 1.1f);
@@ -866,7 +872,8 @@ static void tv_idle(double t, double dt)
 {
     if (surf_to < 0) {
         if (t < idle_next || games_is_open() || pc_is_open()) return;
-        surf_to = channel == CH_GAME ? CH_ART : CH_GAME;
+        /* idle: the game console, then a film, then back to the snowy scene, round and round */
+        surf_to = channel == CH_GAME ? CH_MOV0 + rand() % NMOV : IS_MOV(channel) ? CH_ART : CH_GAME;
         idle_next = t + (surf_to == CH_GAME ? 50 : 45);
         surf_wait = 0;
     }
@@ -880,7 +887,10 @@ static void tv_idle(double t, double dt)
         surf_to = -1;
         return;
     }
-    if ((surf_wait -= (float)dt) <= 0) { tv_switch((channel + 1) % CH_COUNT); surf_wait = 0.9f; }
+    if ((surf_wait -= (float)dt) <= 0) {            /* flick through at most three channels on the way */
+        int d = (surf_to - channel + CH_COUNT) % CH_COUNT;
+        tv_switch(d > 3 ? (surf_to - 2 + CH_COUNT) % CH_COUNT : (channel + 1) % CH_COUNT); surf_wait = 0.9f;
+    }
 }
 
 void room_update(double t, double dt)
@@ -1132,7 +1142,7 @@ int room_click(int x, int y)
     }
     if (rect_hit(&r_tv, x, y)) {
         int ch = ((next_channel >= 0 ? next_channel : channel) + 1) % CH_COUNT;
-        if (ch == CH_GAME && !nes_on) ch = CH_OFF;
+        if (ch == CH_GAME && !nes_on) ch = CH_MOV0;
         tv_switch_ex(ch, 1); return 1;
     }
     if (rect_hit(&r_fire, x, y)) { stoke = 1.5f; audio_sfx(SFX_WHOOSH); return 1; }

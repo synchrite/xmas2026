@@ -429,3 +429,15 @@ Steps 1, 4 and 5 together would free roughly 200-300 KB.
   palettes, text, music data) plus a tool that applies them to the owner's own file at
   build time. The patched game goes only onto the gift floppy, which is not published.
 - The existing built-in games stay as they are.
+
+## TV movie channels
+
+Nine extra channels sit between the game console and "off": very rough pixel cartoons, each three
+or four 8-second shots on a loop, drawn entirely in code (`src/tvmov.c`, no artwork on the disk,
+about 11 KB of floppy). They are our own doodles meant to remind you of well-loved films, with no
+names, logos or dialogue: an old black-and-white Christmas film (bridge and angel, main street,
+the bell on the tree), a kid left at home (burglars, hands on cheeks, paint can), a spooky mystery
+cartoon (van, corridor chase, unmasking), a great ship (night, bow at sunset, iceberg), toys that
+come alive, a green clay fellow and his pony, a robot who comes alive, a space adventure (crawl,
+chase, duel, the round station) and kids after pirate treasure. Clicking the TV steps through them;
+when the room is idle the TV goes game console, then a random film, then the snowy scene.
