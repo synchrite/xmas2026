@@ -57,9 +57,12 @@ void menu_key(int k)
 
 int menu_hover(int x, int y)
 {
-    int i;
+    static int lx = -1, ly = -1;
+    int i, moved = x != lx || y != ly;
+    lx = x; ly = y;
     if (!rect_hit(&r_panel, x, y)) return 0;
-    for (i = 0; i < M_COUNT; i++) { Rect r = row_rect(i); if (rect_hit(&r, x, y)) { if (sel != i) { sel = i; dirty_addr(&r_panel); } return 1; } }
+    /* a pointer resting on a row must not take the selection back from the arrow keys */
+    for (i = 0; i < M_COUNT; i++) { Rect r = row_rect(i); if (rect_hit(&r, x, y)) { if (sel != i && moved) { sel = i; dirty_addr(&r_panel); } return 1; } }
     return 0;
 }
 

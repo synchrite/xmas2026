@@ -45,6 +45,8 @@ void cfg_set_path(const char *exe_path)
     if (s) strcpy(s + 1, "XMAS.CFG"); else strcpy(cfg_path, "XMAS.CFG");
 }
 
+static int idx_of(const int *list, int n, int v);
+
 int cfg_load(void)
 {
     FILE *f = fopen(cfg_path, "r");
@@ -78,6 +80,10 @@ int cfg_load(void)
     }
     fclose(f);
     if (cfg.gfx < 0 || cfg.gfx >= MODE_COUNT) cfg.gfx = MODE_SVGA;
+    cfg.port = sb_ports[idx_of(sb_ports, 4, cfg.port)];     /* a hand-edited value outside the lists falls back to the first */
+    cfg.irq = sb_irqs[idx_of(sb_irqs, 5, cfg.irq)];
+    cfg.dma = sb_dmas[idx_of(sb_dmas, 3, cfg.dma)];
+    cfg.hdma = sb_hdmas[idx_of(sb_hdmas, 4, cfg.hdma)];
     return 1;
 }
 
@@ -171,11 +177,15 @@ int cfg_setup_screen(void)
             if (k == K_Up) sel = (sel + n - 1) % n;
             else if (k == K_Down) sel = (sel + 1) % n;
             else if ((k == K_Left || k == K_Right) && sel < CFG_ITEMS) cfg_cycle(sel, k == K_Left ? -1 : 1);
-            else if (k == K_Escape) return 0;
+            else if (k == K_Escape) { sel = n - 1; goto leave; }
             else if (k == K_Return) {
                 if (sel < CFG_ITEMS) cfg_cycle(sel, 1);
-                else if (sel == CFG_ITEMS) { cfg_save(); return 1; }
-                else return 0;
+                else {
+leave:
+                    memset(&r, 0, sizeof r); r.x.ax = 0x0003; __dpmi_int(0x10, &r);      /* clear the screen, cursor back */
+                    if (sel == CFG_ITEMS) { cfg_save(); return 1; }
+                    return 0;
+                }
             }
         }
     }

@@ -843,9 +843,9 @@ int room_click(int x, int y)
     int i;
     if (props_click(x, y)) return 1;
     r = dat_hot("h_santa");
-    if (rect_hit(&r, x, y)) { santa_glow = !santa_glow; audio_sfx(SFX_CLICK); return 1; }
+    if (rect_hit(&r, x, y)) { santa_glow = !santa_glow; audio_sfx(SFX_JINGLE); add_sparkle(r); room_toast(r, "Ho ho ho!"); return 1; }
     r = dat_hot("h_snowman");
-    if (rect_hit(&r, x, y)) { snowman_glow = !snowman_glow; audio_sfx(SFX_CLICK); return 1; }
+    if (rect_hit(&r, x, y)) { snowman_glow = !snowman_glow; audio_sfx(SFX_CHIME); add_sparkle(r); room_toast(r, "The snowman glows a little prouder."); return 1; }
     r = dat_hot("h_deck");
     if (rect_hit(&r, x, y)) { deck_open(); return 1; }
     r = dat_hot("h_rack");

@@ -10,6 +10,7 @@
 #include <keys.h>
 #include <process.h>
 #include <unistd.h>
+#include <sys/exceptn.h>
 #include "xmas.h"
 
 /* leave out parts of the C runtime the program never uses (saves floppy space):
@@ -67,6 +68,65 @@ static void demo_step(double t)
         mouse.pressed = 1; mouse.buttons = 1;
     }
     demo_i++;
+}
+
+/* /script FILE: timed input script (test aid).  One step per line: "seconds command [arg]".
+   click HOTSPOT | xy X,Y | key NAME | hold NAME | rel NAME | shot FILE | quit */
+static struct { float t; char cmd; char arg[19]; } scr[320];
+static int scr_n = 0, scr_i = 0, scr_key = 0, scr_shot = -1, scr_quit = 0, scr_mx = 400, scr_my = 300;
+
+static int key_named(const char *a, int scan)
+{
+    static const struct { const char *n; int k, sc; } km[] = {
+        {"esc", K_Escape, 1}, {"enter", K_Return, 0x1C}, {"space", ' ', 0x39}, {"bksp", K_BackSpace, 0x0E},
+        {"up", K_Up, SC_UP}, {"down", K_Down, SC_DOWN}, {"left", K_Left, SC_LEFT}, {"right", K_Right, SC_RIGHT},
+        {"pgup", K_PageUp, 0}, {"pgdn", K_PageDown, 0}, {"f1", K_F1, 0}, {"f2", K_F2, 0}, {"f10", K_F10, 0},
+        {"z", 'z', SC_Z}, {NULL, 0, 0}};
+    int i;
+    for (i = 0; km[i].n; i++) if (!strcmp(a, km[i].n)) return scan ? km[i].sc : km[i].k;
+    return scan ? 0 : (unsigned char)a[0];
+}
+
+static void script_load(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    char line[80];
+    if (!f) return;
+    while (scr_n < 320 && fgets(line, sizeof line, f)) {
+        char *q = line, *e;
+        int tenths;
+        if (line[0] < '0' || line[0] > '9') continue;
+        tenths = (int)strtol(q, &q, 10) * 10;
+        if (*q == '.') { tenths += q[1] - '0'; q += 2; }
+        while (*q == ' ') q++;
+        scr[scr_n].t = tenths / 10.0f;
+        scr[scr_n].cmd = *q;
+        while (*q && *q != ' ' && *q != '\n') q++;
+        while (*q == ' ') q++;
+        e = q + strlen(q);
+        while (e > q && (e[-1] == '\n' || e[-1] == '\r' || e[-1] == ' ')) *--e = 0;
+        strncpy(scr[scr_n].arg, q, sizeof scr[0].arg - 1);
+        scr_n++;
+    }
+    fclose(f);
+}
+
+static void script_step(double t)
+{
+    while (scr_i < scr_n && t >= scr[scr_i].t && !scr_key && scr_shot < 0) {
+        const char *a = scr[scr_i].arg;
+        switch (scr[scr_i].cmd) {
+        case 'c': { Rect r = dat_hot(a); scr_mx = r.x + r.w / 2; scr_my = r.y + r.h / 2; mouse.pressed = 1; mouse.buttons = 1; } break;
+        case 'x': scr_mx = atoi(a); scr_my = atoi(strchr(a, ',') ? strchr(a, ',') + 1 : "0"); mouse.pressed = 1; mouse.buttons = 1; break;
+        case 'm': scr_mx = atoi(a); scr_my = atoi(strchr(a, ',') ? strchr(a, ',') + 1 : "0"); break;
+        case 'k': scr_key = key_named(a, 0); break;
+        case 'h': key_state[key_named(a, 1)] = 1; break;
+        case 'r': key_state[key_named(a, 1)] = 0; break;
+        case 's': scr_shot = scr_i; break;
+        case 'q': scr_quit = 1; break;
+        }
+        scr_i++;
+    }
 }
 
 static const Asset *cur_arrow, *cur_hand, *cur_tap, *cur_grab, *cur_fist;
@@ -159,10 +219,12 @@ int main(int argc, char **argv)
 {
     double t0, t, last, quit_at = -1;
     int running = 1, i, force_setup = 0, have_cfg;
+    __djgpp_set_ctrl_c(0);                 /* Ctrl+C must not drop to DOS with the screen and sound card still set up */
     const char *dat = "XMAS.DAT";
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "/demo") || !strcmp(argv[i], "-demo")) demo_on = 1;
         if (!stricmp(argv[i], "/setup") || !stricmp(argv[i], "-setup")) force_setup = 1;
+        if (!stricmp(argv[i], "/script") && i + 1 < argc) { script_load(argv[i + 1]); demo_on = scr_n > 0 ? 2 : 0; }
     }
     {
         char *s;
@@ -245,7 +307,7 @@ int main(int argc, char **argv)
         if (perf_log) fprintf(perf_log, "time,dt,update_ms,audio_ms,compose_ms,palette_ms,sync_ms,present_ms,rects,pixels,lfb\n");
     }
     dirty_all();
-    t0 = now_seconds(); last = 0;
+    now_reset(); t0 = 0; last = 0;
     while (running) {
         double dt, raw_dt, update_start = 0, update_ms = 0, audio_ms = 0, audio_start = 0;
         int hov;
@@ -264,8 +326,9 @@ int main(int argc, char **argv)
             if (room_brightness <= 0) { room_brightness = 0; running = 0; }
         }
 
-        while (kbhit()) {
-            int k = getkey();
+        while (scr_key || kbhit()) {
+            int k = scr_key ? scr_key : getkey();
+            scr_key = 0;
             if (menu_is_open()) { menu_key(k == K_F10 || k == K_F1 ? K_Escape : k); continue; }
             if (games_is_open()) { games_key(k == K_Escape ? 27 : (k == K_Return || k == 13) ? 13 : k); continue; }
             if (k == K_F10 || k == K_F1) { menu_open(); continue; }
@@ -298,9 +361,14 @@ int main(int argc, char **argv)
             if (kx > SCR_W - 1) kx = SCR_W - 1;
             if (ky > SCR_H - 1) ky = SCR_H - 1;
             if (!mouse_present() || cfg.mouse) { mouse.x = (int)kx; mouse.y = (int)ky; mouse.buttons = 0; mouse.pressed = 0; }
-            if (kb_click) { mouse.pressed = 1; kb_click = 0; }
+            { static int kb_down = 0;       /* a keyboard click is a press followed by a release */
+              if (kb_click) { mouse.pressed = 1; mouse.buttons = 1; kb_down = 1; kb_click = 0; }
+              else if (kb_down) { mouse.released = 1; kb_down = 0; } }
         }
-        demo_step(t);
+        if (demo_on == 1) demo_step(t);
+        script_step(t);
+        if (scr_n) { mouse.x = scr_mx; mouse.y = scr_my; }
+        if (scr_quit && quit_at < 0) quit_at = t;
         if (pcdemo) {      /* /pcdemo: walk through the Dandy PC by itself (for testing) */
             static const struct { float at; int k; } pk[] = {{12, '1'}, {15.5f, K_Return}, {17, K_PageDown}, {18.5f, K_Escape}, {19, K_Escape},
                 {20, '3'}, {24, K_Escape}, {25, '5'}, {28.5f, 'H'}, {28.7f, 'i'}, {28.9f, '!'}, {30, K_F2}, {33, K_Escape}, {34, K_Escape}, {35, '4'}, {38.5f, K_Return}, {0, 0}};
@@ -382,13 +450,14 @@ int main(int argc, char **argv)
             dirty_addr(&a); dirty_addr(&b);
         }
         frame(t);
+        if (scr_shot >= 0) { vid_screenshot(scr[scr_shot].arg); scr_shot = -1; }
         if (perf_log) audio_start = now_seconds();
         sb_update();
         music_talk_service();
         if (perf_log) {
             audio_ms += now_seconds() - audio_start;
             fprintf(perf_log, "%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lu,%lu,%d\n", t, raw_dt, update_ms*1000, audio_ms*1000, perf_compose*1000, perf_palette*1000, perf_sync*1000, perf_present*1000, perf_rects, perf_pixels, vid_using_lfb());
-            if (demo_on && t >= 105) running = 0;
+            if (demo_on == 1 && t >= 105) running = 0;
         }
     }
     if (perf_log) fclose(perf_log);

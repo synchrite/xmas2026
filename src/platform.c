@@ -435,7 +435,9 @@ void mouse_poll(void)
 }
 
 /* ---------------------------------------------------------- time ---- */
+static uclock_t clock_base = 0;
+void now_reset(void) { clock_base = uclock(); }      /* the main loop's time starts here */
 double now_seconds(void)
 {
-    return (double)uclock() / UCLOCKS_PER_SEC;
+    return (double)(uclock() - clock_base) / UCLOCKS_PER_SEC;
 }

@@ -126,6 +126,8 @@ void audio_play_pcm(const short *pcm, int len, float gain)
     onesh[best].pcm = pcm; onesh[best].len = len; onesh[best].pos = 0; onesh[best].gain = gain;
 }
 
+void audio_stop_pcm(void) { int i; for (i = 0; i < 3; i++) onesh[i].pcm = NULL; }
+
 void audio_mix(short *out, int frames)
 {
     static float L[4096], R[4096];

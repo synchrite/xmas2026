@@ -982,6 +982,7 @@ void games_key(int k)
         else games_close();
     } else if (k == 13) {
         if (game == -1) start_game(menu_sel);
+        else if (game == 0 && (pst == PS_OVER || pst == PS_WIN)) game = -1;
         else { paused = !paused; audio_sfx(SFX_CLICK); }
     }
     dirty_addr(&r_cap);

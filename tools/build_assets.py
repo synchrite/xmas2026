@@ -1127,7 +1127,8 @@ def main():
                 add_rgba(nm, im, px=im.size[0] // 2, py=im.size[1] - 1)
             else:   # curled poses: same footprint as the sleeping cat
                 im = im.resize((cbw, int(im.size[1] * cbw / im.size[0])), Image.LANCZOS)
-                add_rgba(nm, im, cbx, cby + cbh - im.size[1])
+                # same firelit palette entries as the sleeping cat, so she is lit (and flickers) the same
+                assets.append(Asset(nm, quantize(im.convert('RGB'), pal_h1, np.asarray(im.split()[-1])), cbx, cby + cbh - im.size[1]))
             print('room art:', fn)
         # photos: fitted onto garland cards (tilt from the card's own shape), plus the kitten photo
         def card_fit(k, photo):

@@ -1130,7 +1130,7 @@ static void load_entry(const Entry *e)
     cur_bar8 = bar8;
     parse_song(&cur_song);
     if (!chords) harmonize(key, minor, bar8);
-    if (e->tune >= 200) { song_ticks = chd[nchd - 1].start + chd[nchd - 1].len; }
+    if (e->tune >= 200) { song_ticks = (int)(e->one * 4 * e->bpm / 60 + 0.5); }      /* as long as the spoken segment */
     if (talk_live) song_ticks = 128;
     body_reps = e->reps;
     intro_ticks = outro_ticks = 0;
@@ -1204,7 +1204,8 @@ static void build_side(int tp, int side)
         t += e->dur + GAP;
         nent++;
     }
-    /* keep a side at five minutes or less */
+    /* keep a side at five minutes or less (a live spoken side runs as long as its script) */
+    for (i = 0; i < nent; i++) if (ent_[i].reps == 1000) { side_len = t; return; }
     while (t > 300) {
         int longest = 0;
         for (i = 1; i < nent; i++) if (ent_[i].dur > ent_[longest].dur) longest = i;
@@ -1252,7 +1253,11 @@ void music_load(int tp) { music_load_side(tp, 0); }
 void music_load_one(int tp, int tune) { single_tune = tune; music_load_side(tp, 0); single_tune = -1; }
 int music_tune_count(void) { songs_init(); return ntunes; }
 const char *music_tune_name(int i) { songs_init(); return i >= 0 && i < ntunes ? tunes[i].name : ""; }
-void music_set_tempo(int bpm) { tempo_override = bpm; if (cur >= 0) compute_tick_len(); }
+void music_set_tempo(int bpm)
+{
+    if (cur >= 0 && tapes[cur].style == ST_TALK) bpm = 0;       /* speech keeps its own pace */
+    tempo_override = bpm; if (cur >= 0) compute_tick_len();
+}
 double music_tempo_ratio(void) { return tempo_override && cur >= 0 && !ended ? (double)tempo_override / ent_[cur_ent].bpm : 1.0; }
 
 void music_play(int on) { playing = on && cur >= 0 && !ended; if (!playing) { int i; for (i = 0; i < NV; i++) v[i].released = 1; } }

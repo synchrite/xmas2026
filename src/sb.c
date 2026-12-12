@@ -199,6 +199,7 @@ int sb_init(void)
             tc = 256 - 1000000 / (rate * 2);
         } else tc = 256 - 1000000 / rate;
         dsp_write(0x40); dsp_write(tc);
+        audio_init(1000000 / (256 - tc) / (stereo ? 2 : 1));       /* the rate the card really plays at */
         dsp_write(0x48); dsp_write((bytes - 1) & 0xFF); dsp_write(((bytes - 1) >> 8) & 0xFF);
         dsp_write(dspver >= 0x201 ? 0x90 : 0x1C); /* high-speed or normal auto-init 8-bit */
     }

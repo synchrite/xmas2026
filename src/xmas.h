@@ -113,6 +113,7 @@ void kb_shutdown(void);
 
 /* ---- timing ---- */
 double now_seconds(void);
+void now_reset(void);
 
 /* ---- audio ---- */
 int  sb_init(void);
@@ -128,6 +129,7 @@ typedef struct {
 } AudioCtl;
 extern AudioCtl actl;
 void audio_init(int rate);
+void audio_stop_pcm(void);
 void audio_mix(short *out, int frames); /* stereo interleaved */
 void audio_sfx(int which);
 void audio_play_pcm(const short *pcm, int len, float gain);   /* mono 22050 Hz one-shot (the PC's singing) */

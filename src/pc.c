@@ -141,9 +141,17 @@ static struct { short *pcm; int n, note, len8, line; const char *word; } syl[MAX
 static int nsyl = 0, sg_state = 0, sg_i = 0, sg_bpm = 120, sg_song = -1;   /* 0 list, 1 loading, 2 singing, 3 done */
 static double sg_t0 = 0;
 static int sg_list[6], sg_n = 0;
-static char sg_words[MAXSYL][12];
+static char sg_words[MAXSYL][20];
+static int sg_resume = 0;
 
-static void sing_free(void) { int i; for (i = 0; i < nsyl; i++) { free(syl[i].pcm); syl[i].pcm = NULL; } nsyl = 0; }
+static void sing_free(void)
+{
+    int i;
+    audio_stop_pcm();                               /* nothing may still be playing from these buffers */
+    for (i = 0; i < nsyl; i++) { free(syl[i].pcm); syl[i].pcm = NULL; }
+    nsyl = 0;
+    if (sg_resume) { music_play(1); sg_resume = 0; }   /* the tape carries on */
+}
 static void sing_show(void)
 {
     int i;
@@ -198,13 +206,14 @@ static void sing_begin(int item)
             int note, k = 0;
             while (*p == ' ') p++;
             if (!*p) break;
+            if (*p < 'A' || *p > 'G') { while (*p && *p != ' ') p++; continue; }      /* not a note: skip the token */
             note = pcs[*p - 'A']; p++;
             if (*p == '#') { note++; p++; }
             note += 12 * (*p++ - '0' + 1);
             if (*p == ':') p++;
             syl[nsyl].len8 = (int)strtol(p, (char **)&p, 10);
             if (*p == ':') p++;
-            while (*p && *p != ' ' && k < 11) sg_words[nsyl][k++] = *p++;
+            while (*p && *p != ' ') { if (k < 19) sg_words[nsyl][k++] = *p; p++; }
             sg_words[nsyl][k] = 0;
             syl[nsyl].note = note; syl[nsyl].line = ln; syl[nsyl].word = sg_words[nsyl]; syl[nsyl].pcm = NULL; syl[nsyl].n = 0;
             if (note < lo) lo = note;
@@ -213,12 +222,13 @@ static void sing_begin(int item)
         }
     }
     for (ln = 0; ln < nsyl; ln++) syl[ln].note -= (lo + hi) / 2;      /* semitones from the middle of the tune */
+    if (music_playing()) sg_resume = 1;
     music_play(0);                                                       /* the tape steps aside for the singer */
     sing_show();
 }
 static void sing_make(int i)      /* speak one syllable and bend it to its note */
 {
-    char say[12], *eq;
+    char say[20], *eq;
     short *pcm, *out;
     int n = 0, a = 0, b, k, on, maxn;
     float ratio = powf(2.0f, syl[i].note / 12.0f);

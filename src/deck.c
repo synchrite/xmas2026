@@ -129,7 +129,10 @@ static void press_key(int k)
         audio_sfx(SFX_CLUNK);
         break;
     case K_STOP: set_transport(T_STOP); break;
-    case K_PLAY: if (ready) set_transport(T_PLAY); break;
+    case K_PLAY:
+        if (power && tape >= 0 && door_open) { door_open = 0; auto_close = 0; audio_sfx(SFX_CLUNK); ready = 1; }   /* PLAY shuts the door first */
+        if (ready) set_transport(T_PLAY);
+        break;
     case K_REW: if (ready) set_transport(transport == T_REW ? T_STOP : T_REW); break;
     case K_FFWD: if (ready) set_transport(transport == T_FFWD ? T_STOP : T_FFWD); break;
     case K_PAUSE:
