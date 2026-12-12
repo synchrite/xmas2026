@@ -1,0 +1,26 @@
+XMAS 2026 tune test page: third-party parts in this folder
+
+tune.wasm
+  This project's DOS MIDI driver (tools/xm/dos/midiplay.c) with the Nuked-OPL3 chip emulator.
+  Nuked-OPL3, Copyright (C) 2013-2020 Nuke.YKT, GNU Lesser General Public License 2.1
+  (LICENSE-nuked-opl3.txt).  Source: https://github.com/nukeykt/Nuked-OPL3 ; the glue and build
+  script are in this repository (tools/xm/web/tune_glue.c, tools/xm/build_tunes_page.py), so the
+  module can be rebuilt with a changed emulator.
+  FM instrument data from the Freedoom project, Copyright (c) 2001-2024 Contributors to the
+  Freedoom project, BSD 3-clause (text in docs/XM_TUNES.md).
+
+mt32.wasm
+  libmt32emu from the Munt project 2.8.6, Copyright (C) 2003-2026 Dean Beeler, Jerome Fisher,
+  Sergey V. Mikayev, GNU Lesser General Public License 2.1 or later (LICENSE-munt.txt).
+  Source: https://github.com/munt/munt ; glue: tools/xm/web/mt32_glue.cpp.  It contains no ROM
+  data.  The MT-32 ROM files are the property of Roland Corporation and are not distributed here.
+
+spessasynth_core.js, rolldown-runtime-*.js
+  spessasynth_core 4.4.16 by Spessasus, Apache License 2.0 (LICENSE-spessasynth.txt), unmodified.
+  Source: https://github.com/spessasus/spessasynth_core
+
+GeneralUser-GS.sf2
+  GeneralUser GS by S. Christian Collins, unmodified, under its own licence
+  (LICENSE-GeneralUser-GS.txt).  Source: https://github.com/mrbumpy409/GeneralUser-GS
+
+This project is not affiliated with or endorsed by Roland Corporation, Creative Technology or AdLib.

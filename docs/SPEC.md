@@ -21,6 +21,13 @@ sound has only been checked by meters and measurement, never by ear.
   address so browsers load the current build. F10 opens the menu there (Esc frees
   the browser's mouse). **done**
 - Song player: `docs/player.html` (the music engine as WebAssembly). **done**
+- Tune test page: `docs/tunes.html` plays every tape tune on all four sound devices
+  in the browser, using the program's own MIDI driver compiled to WebAssembly: FM
+  through a chip emulator, the SC-55 version through a General MIDI SoundFont, the
+  MT-32 version through an emulator that needs the visitor's own MT-32 ROM files
+  (not on the site). Built by `python tools/xm/build_tunes_page.py`; details in
+  `docs/XM_TUNES.md`, "Tune test page". **done; FM and SoundFont checked in a
+  browser and by measurement, MT-32 untested for lack of ROM files**
 - Built with DJGPP: `sh build.sh` (`--no-assets` skips the art converter).
 - Image quality is not traded for space: full resolution, Floyd-Steinberg dithering.
   Space comes from LZMA (own decoder), knob ring stored once + 16 cap frames, a
@@ -153,10 +160,12 @@ sound has only been checked by meters and measurement, never by ear.
 - Also shipped, approved by the owner on 12 Dec 2026 from the FM previews (all public
   domain): Silent Night (classic style, Christmas 2026 A4), Deck the Halls (8-bit A2),
   Carol of the Bells (16-bit B1; moved from A2 because with Winter Harvest that side
-  would not fit five minutes), Hark the Herald Angels Sing (80s B4), Xin Nian Hao
-  (Chinese New Year A1), God Rest Ye Merry Gentlemen (Jazz A2), Joy to the World
-  (Rock A3). Each replaces the synth version of the same song in its place when a
-  music device is present. Winter Harvest with the Christmas layer is a preview only.
+  would not fit five minutes), Hark the Herald Angels Sing (80s B4), God Rest Ye Merry Gentlemen (Jazz A2), Joy to the World (Rock A3).
+  Xin Nian Hao was approved with them and withdrawn the same day (too sleepy; the
+  owner wants exciting tunes, with only the Restaurant tape corny). Each replaces the synth version of the same song in its place when a
+  music device is present. Previews not on a tape yet: Jingle Bells / Korobeiniki, In the Hall of the Mountain
+  King, God Rest Ye Mountain King, Deck the Halls Can-Can (public-domain pieces the
+  8-bit and 16-bit era made famous) and Winter Harvest with the Christmas layer.
   The owner's own MIDI files go in `assets/source/music/midi/incoming/`. **done;
   the owner's MIDI files awaited**
 - Verified by measurement: every tune plays to its end through the real driver on
@@ -173,8 +182,9 @@ sound has only been checked by meters and measurement, never by ear.
   instruments (sleigh bells and square lead are our own, never heard) sound good, the
   amount of Christmas layer, and the FM-against-synth level on a real card. Nothing
   has been run on real hardware.
-- Floppy space (bytes free, 12 Dec 2026): 155,136 before this work; 143,360 as shipped
-  with all eight tunes, their four-device blocks and the device settings. A tune
+- Floppy space (bytes free, 12 Dec 2026): 155,136 before this work; 143,872 as shipped
+  with seven tunes, their four-device blocks and the device settings (143,360 with
+  Xin Nian Hao as an eighth). A tune
   costs about 1-6 KB packed; the device blocks add about 350 bytes of MIDI per tune.
 - The XM module of Winter Harvest and its pipeline stay in the repo (not played).
 - XMAS Talk: Creative's SBTALKER speaks the script live through our mixer via our

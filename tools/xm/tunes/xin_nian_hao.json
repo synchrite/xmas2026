@@ -2,6 +2,9 @@
   "title": "XIN NIAN HAO (HAPPY NEW YEAR)",
   "source": "assets/source/music/midi/src/xinnian.mid",
   "style": "cny",
-  "tape": 4, "side": "A", "slot": 1,
-  "approved": true
+  "tape": 4,
+  "side": "A",
+  "slot": 1,
+  "approved": false,
+  "notes": "Taken off the tape on 12 Dec 2026: the owner finds the tune (the melody of Oh My Darling, Clementine) too sleepy. Kept as a preview of the cny style."
 }

@@ -1044,6 +1044,32 @@ def target_report(cfg, parts, plan, tempos, R):
     return out
 
 
+SC55_TARGET = -24.5        # fmtools.loudness() of the SoundFont render every tune's SC-55 version is matched to
+SC55_PEAK = -6.0
+
+
+def sc55_loudness(blob, name, keep=None):
+    """Render the SC-55 version with the browser engine under Node -> (loudness, peak dBFS), or None if the parts are missing."""
+    import shutil
+    import subprocess
+    need = [os.path.join(ROOT, "build", "web", "tune.wasm"),
+            os.path.join(ROOT, "build", "third_party", "spessasynth", "package", "dist", "index.js"),
+            os.path.join(ROOT, "build", "third_party", "generaluser-gs", "GeneralUser-GS.sf2")]
+    if not shutil.which("node") or not all(os.path.exists(f) for f in need):
+        return None
+    mid = os.path.join(fmtools.OUT, "_sc55_%s.mid" % name)
+    raw = os.path.join(fmtools.OUT, "_sc55_%s.raw" % name)
+    open(mid, "wb").write(blob)
+    r = subprocess.run(["node", os.path.join(HERE, "web", "render_node.mjs"), mid, "sc55", raw], capture_output=True, text=True)
+    if r.returncode:
+        return None
+    y = np.fromfile(raw, dtype="<i2").astype(np.float64).reshape(-1, 2) / 32768.0
+    os.remove(raw)
+    if keep:
+        fmtools.mp3(y, keep)
+    return fmtools.loudness(y), 20 * math.log10(np.abs(y).max() + 1e-9)
+
+
 # ---------------------------------------------------------------- one tune
 
 def load_cfg(path):
@@ -1094,6 +1120,20 @@ def build(path, preview=True, quiet=False):
         R.append("%s: %d notes, most voices at once %d, notes cut off by a more important part %d, not played %d, second voices given up %d, "
                  "still sounding at the end %d, clipped samples %d" % (
                      dev.upper(), s["notes"], s["most_voices"], s["stolen"], s["not_played"], s["second_skipped"], s["stuck"], s["clipped"]))
+    # SC-55: with the SoundFont stand-in on the machine, bring the General MIDI version to its own common loudness
+    sc = sc55_loudness(blob, cfg["name"])
+    if sc is not None:
+        vols = [r["vol"] for r in plan["sc55"]["rows"] if not r["mute"]]
+        g = min(SC55_TARGET - sc[0], 40 * math.log10(127.0 / max(vols)), SC55_PEAK - sc[1])
+        for r in plan["sc55"]["rows"]:
+            r["vol"] = max(1, min(127, int(round(r["vol"] * 10 ** (g / 40.0)))))
+        blob, count = build_blob(cfg["title"], parts, tempos, end, plan=plan)
+        open(out, "wb").write(blob)
+        sc2 = sc55_loudness(blob, cfg["name"], keep=os.path.join(PREVIEW, cfg["name"] + "_sc55_soundfont.mp3") if preview else None)
+        R.append("SC-55 through the GeneralUser GS SoundFont (a stand-in for the real unit): loudness %.1f, trimmed %+.1f dB to %.1f "
+                 "(target %.1f), peak %.1f dBFS" % (sc[0], g, sc2[0], SC55_TARGET, sc2[1]))
+    else:
+        R.append("SC-55: not rendered (needs node, build/web/tune.wasm, spessasynth and the SoundFont in build/third_party); levels are the FM mix")
     core, _ = build_blob(cfg["title"], parts, tempos, end, core=True, plan=plan)
     s = render_blob(core, "core", "opl2")[0]
     R.append("OPL2, essential parts alone: notes cut off %d, not played %d%s" % (
