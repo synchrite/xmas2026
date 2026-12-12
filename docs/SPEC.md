@@ -502,4 +502,10 @@ its file.
   floppy. Neither goes to `docs/` or the repository; the public floppy and web version are unchanged.
 - Tested with a home-made module: length, pitch and seek natively; on the 8-bit tape in DOSBox-X
   it played, showed its title on the liner card, faded at its limit and handed over to the next song.
-  Not yet tested with a real archive module.
+  Then with twelve real 4-channel modules from The Mod Archive (the owner's private gift folder):
+  all loaded, ran 15 to 77 seconds each, and played on the 8-bit tape in DOSBox-X with titles and
+  credits on the liner card, at the same recorded level as the other tape songs.
+- Each line in `tunes.txt` may end with a loudness percentage; the build machine's preview
+  renders (`gift/preview/*.wav`) are how the levels were set.
+- The gift set may run over 1.44 MB while art is being moved into code: the build then says by
+  how much and leaves the files in `dist/` without writing `GIFT.IMG`.

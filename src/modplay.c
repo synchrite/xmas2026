@@ -26,6 +26,7 @@ static Chan ch[MAXCH];
 static int nch, song_len, order_pos, row, tickn, speed, bpm, ended, pbreak, pjump, ok;
 static const unsigned char *orders, *patterns;
 static double smp_left, out_rate = 22050, played, limit_s = 1e9;
+static float user_gain = 1;
 static const signed char sine[32] = {0,24,49,74,97,120,141,161,180,197,212,224,235,244,250,253,255,253,250,244,235,224,212,197,180,161,141,120,97,74,49,24};
 
 static int tuned(int period, int fine) { return fine ? (int)(period * pow(2.0, -fine / 96.0) + 0.5) : period; }
@@ -196,13 +197,14 @@ void mod_frame(float *l, float *r)
         out[c->pan] += (a + (b - a) * f) * v;
         c->pos += c->step;
     }
-    g = 0.26f / (128.0f * 64.0f) * (nch > 4 ? 4.0f / nch + 0.3f : 1.0f);
+    g = user_gain * 0.26f / (128.0f * 64.0f) * (nch > 4 ? 4.0f / nch + 0.3f : 1.0f);
     if (played > limit_s - 2.5) { float k = (float)((limit_s - played) / 2.5); g *= k > 0 ? k : 0; }     /* fade out at the cut */
     *l = (out[0] * 0.72f + out[1] * 0.28f) * g;
     *r = (out[1] * 0.72f + out[0] * 0.28f) * g;
 }
 int mod_ended(void) { return !ok || ended; }
 void mod_limit(double secs) { limit_s = secs > 0 ? secs : 1e9; }
+void mod_gain(float g) { user_gain = g > 0 ? g : 1; }
 
 /* run the song silently to a time (the deck's F.FWD and REW, and the length measurement) */
 static double run_to(double secs)

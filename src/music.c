@@ -49,7 +49,7 @@ static const struct { int style; float tempo, swing; int lead; } tapes[NUM_TAPES
 #define FMT 300
 #define FM_TAIL 1.5         /* seconds of silence kept after a tune so its last notes can ring out */
 #define MAXFM 48
-typedef struct { const char *asset, *title; double secs; int tape, side, slot; } FmTune;
+typedef struct { const char *asset, *title; double secs; int tape, side, slot, gain; } FmTune;
 static FmTune fmt_[MAXFM];
 static int nfmt = 0;
 /* Gift tunes: tracker modules from the private gift file (GIFT.DAT), played by modplay.c through
@@ -61,6 +61,7 @@ int mod_open(const unsigned char *d, long len, double rate);
 void mod_frame(float *l, float *r);
 void mod_seek(double secs);
 void mod_limit(double secs);
+void mod_gain(float g);
 double mod_length(const unsigned char *d, long len);
 static FmTune mdt_[MAXFM];
 static int nmdt = 0;
@@ -96,6 +97,7 @@ static void read_table(const char *name, FmTune *tab, int *n, int is_mod)
         x->tape = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
         x->side = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
         x->slot = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
+        x->gain = *q == '|' ? (int)strtol(q + 1, &q, 10) : 100;      /* loudness, percent (gift tunes) */
         m = dat_find(x->asset);
         if (is_mod && m && m->pix) {            /* a module runs to its end or to the given limit, whichever is sooner */
             double len = mod_length(m->pix, (long)m->w * m->h);
@@ -1179,7 +1181,7 @@ static void load_entry(const Entry *e)
         talk_cur = -1; melody = "R:32"; chords = "C:32";
         if (e->tune >= MODT) {              /* a gift tune: the module player takes over */
             const Asset *ma = dat_find(mdt_[e->tune - MODT].asset);
-            if (ma && ma->pix) { mod_open(ma->pix, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(mdt_[e->tune - MODT].secs); }
+            if (ma && ma->pix) { mod_open(ma->pix, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(mdt_[e->tune - MODT].secs); mod_gain(mdt_[e->tune - MODT].gain / 100.0f); }
         }
     } else if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
         talk_cur = e->tune - 200; talk_live = 1; talk_idx = 0; talk_next = 1.0;

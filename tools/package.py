@@ -99,7 +99,7 @@ GIFT = os.path.join(ROOT, 'gift')     # private and git-ignored: never copied to
 def gift_floppy(files):
     """The private gift floppy: the public disk plus the owner's own extras from gift/.
 
-    gift/tunes.txt  one tracker module per line:  FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place
+    gift/tunes.txt  one tracker module per line:  FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place|loudness %
                     (tape 0-7 in rack order, side 0 or 1, place 0-4; the title is what the liner notes show)
     gift/*.NES      cartridge dumps for the game console (8.3 names)
     Writes dist/GIFT.DAT (the modules, compressed, with their table) and dist/GIFT.IMG.  Nothing here
@@ -123,11 +123,12 @@ def gift_floppy(files):
             if not line or line.startswith('#'): continue
             f = [x.strip() for x in line.split('|')]
             fp = os.path.join(GIFT, f[0])
-            if len(f) != 6 or not os.path.exists(fp):
+            if len(f) == 6: f.append('100')
+            if len(f) != 7 or not os.path.exists(fp):
                 print('gift: skipping', line); continue
             name = 'mod%d' % len(table)
             n = add(name, open(fp, 'rb').read())
-            table.append('%s|%s|%s|%s|%s|%s' % (name, f[1][:34], f[2], f[3], f[4], f[5]))
+            table.append('%s|%s|%s|%s|%s|%s|%s' % (name, f[1][:34], f[2], f[3], f[4], f[5], f[6]))
             print('gift tune: %-14s %6d bytes packed  %s' % (f[0], n, f[1]))
         if table:
             add('modtunes', ('\n'.join(table) + '\n').encode('ascii', 'replace'))
@@ -137,10 +138,15 @@ def gift_floppy(files):
     for fp in sorted(glob.glob(os.path.join(GIFT, '*.nes'))):
         extra.append((os.path.basename(fp).upper(), open(fp, 'rb').read()))
     if not extra: return
+    for nm, data in extra:              # beside the program in dist/ too, so it runs from there
+        if nm != 'GIFT.DAT': open(os.path.join(DIST, nm), 'wb').write(data)
     try:
         img, free = fat12_image(files + extra)
-    except SystemExit as e:
-        print('gift floppy: does NOT fit -', e); return
+    except SystemExit:
+        need = sum((len(d) + 511) // 512 * 512 for _, d in files + extra)
+        print('gift set: %d KB, %d KB over a 1.44 MB floppy (no GIFT.IMG written; the files are in dist/): %s'
+              % (need // 1024, (need - 2847 * 512) // 1024 + 1, ', '.join(n for n, _ in extra)))
+        return
     open(out_img, 'wb').write(img)
     print('gift floppy: dist/GIFT.IMG (%d bytes free), private: %s' % (free, ', '.join(n for n, _ in extra)))
 
