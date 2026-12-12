@@ -43,7 +43,8 @@ sound has only been checked by meters and measurement, never by ear.
 - On exit: an 80x25 colour text page in the style of a scene release note
   (`src/endscr.c`): black page, shaded block-letter logo, a small text-mode computer,
   and a short list – mock BBS (The Dandy Den, SysOp Dan J.), synchrite.net, a mock
-  "full version" offer – with greets; the DOS prompt appears under it. The phone
+  "full version" with a joke about paying by typing a card number down the
+  unencrypted BBS line (no prices shown) – with greets; the DOS prompt appears under it. The phone
   number is a 555 number and a dim last line says it is a joke. **done, checked in DOSBox-X**
 - Reset restarts the program. **done, checked**
 - Without a mouse (or when chosen) arrow keys move the pointer, Enter/Space click

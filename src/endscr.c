@@ -1,7 +1,8 @@
 /* The goodbye screen: an 80x25 colour text page in the style of a scene release note, written
  * straight into text-mode video memory when the program ends, with the cursor left on the
- * last line so the DOS prompt appears under it.  The BBS and the ordering details are jokes
- * (555 number, a North Pole address); a dim last line says so. */
+ * last line so the DOS prompt appears under it.  The BBS and the "full version" are jokes
+ * (a 555 number, payment by typing a card number down an unencrypted modem line); a dim last
+ * line says so.  No prices are shown. */
 #include <string.h>
 #include <dpmi.h>
 #include <go32.h>
@@ -75,8 +76,9 @@ void end_screen(void)
     entry(12, 27, "sys", "sysop", "Dan J.");
     entry(13, 27, "spd", "28.8k v.34", "24h / 2 nodes");
     entry(15, 27, "www", "on the web", "synchrite.net");
-    entry(17, 27, "reg", "full version", "$19.95  eps 2-4");
-    put(18, 34, 0x08, "dept. xmas \372 north pole h0h 0h0");
+    entry(17, 27, "reg", "full version", "episodes 2-4");
+    put(18, 34, 0x08, "pay by modem: type your credit card number");
+    put(19, 34, 0x08, "at the prompt \372 unencrypted \372 sysop won't peek");
 
     center(20, 0x03, "greets: the cat \372 dr. sbaitso \372 everyone still running dos");
     center(21, 0x08, "(only joking \372 it's free, and this is all of it \372 merry christmas)");
