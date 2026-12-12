@@ -52,6 +52,18 @@ static const struct { int style; float tempo, swing; int lead; } tapes[NUM_TAPES
 typedef struct { const char *asset, *title; double secs; int tape, side, slot; } FmTune;
 static FmTune fmt_[MAXFM];
 static int nfmt = 0;
+/* Gift tunes: tracker modules from the private gift file (GIFT.DAT), played by modplay.c through
+   the mixer.  Their table ('modtunes') has the same lines; the seconds are the longest a tune may
+   run (it fades out there).  A gift tune takes its place on the tape whatever the music device.
+   Entry numbers MODT + index. */
+#define MODT 400
+int mod_open(const unsigned char *d, long len, double rate);
+void mod_frame(float *l, float *r);
+void mod_seek(double secs);
+void mod_limit(double secs);
+double mod_length(const unsigned char *d, long len);
+static FmTune mdt_[MAXFM];
+static int nmdt = 0;
 #ifdef __DJGPP__
 #include "fm.h"
 #else
@@ -62,6 +74,36 @@ static short tape_list[NUM_TAPES][2][5] = {
     {{TALK(0), TALK(1), TALK(2), TALK(3), TALK(4)}, {TALK(5), TALK(6), TALK(7), TALK(8), TALK(9)}},
 };
 
+/* a tune table: asset|TITLE|seconds|tape|side|slot, one per line */
+static void read_table(const char *name, FmTune *tab, int *n, int is_mod)
+{
+    const Asset *f = dat_find(name);
+    char *fb, *q, *p, *e;
+    if (!f || !f->pix || (fb = malloc(f->w * f->h + 1)) == NULL) return;
+    memcpy(fb, f->pix, f->w * f->h);
+    fb[f->w * f->h] = 0;
+    for (p = fb; *p && *n < MAXFM; p = e) {
+        FmTune *x = &tab[*n];
+        const Asset *m;
+        e = strchr(p, '\n');
+        if (e) *e++ = 0; else e = p + strlen(p);
+        x->asset = p;
+        if (!(q = strchr(p, '|'))) continue;
+        *q++ = 0; x->title = q;
+        if (!(q = strchr(q, '|'))) continue;
+        *q++ = 0;
+        x->secs = strtod(q, &q);
+        x->tape = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
+        x->side = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
+        x->slot = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
+        m = dat_find(x->asset);
+        if (is_mod && m && m->pix) {            /* a module runs to its end or to the given limit, whichever is sooner */
+            double len = mod_length(m->pix, (long)m->w * m->h);
+            if (len < x->secs || x->secs <= 1) x->secs = len;
+        }
+        if (x->secs > 1 && m) (*n)++;
+    }
+}
 static void songs_init(void)
 {
     static int done = 0;
@@ -72,29 +114,8 @@ static void songs_init(void)
     done = 1;
     a = dat_find("songs");
     if (!a || !a->pix) return;
-    {   /* the FM tune table: asset|TITLE|seconds|tape|side|slot, one per line */
-        const Asset *f = dat_find("fmtunes");
-        char *fb, *q;
-        if (f && f->pix && (fb = malloc(f->w * f->h + 1)) != NULL) {
-            memcpy(fb, f->pix, f->w * f->h);
-            fb[f->w * f->h] = 0;
-            for (p = fb; *p && nfmt < MAXFM; p = e) {
-                FmTune *x = &fmt_[nfmt];
-                e = strchr(p, '\n');
-                if (e) *e++ = 0; else e = p + strlen(p);
-                x->asset = p;
-                if (!(q = strchr(p, '|'))) continue;
-                *q++ = 0; x->title = q;
-                if (!(q = strchr(q, '|'))) continue;
-                *q++ = 0;
-                x->secs = strtod(q, &q);
-                x->tape = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
-                x->side = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
-                x->slot = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
-                if (x->secs > 1 && dat_find(x->asset)) nfmt++;
-            }
-        }
-    }
+    read_table("fmtunes", fmt_, &nfmt, 0);
+    read_table("modtunes", mdt_, &nmdt, 1);
     buf = malloc(a->w * a->h + 1);
     memcpy(buf, a->pix, a->w * a->h);
     buf[a->w * a->h] = 0;
@@ -1156,6 +1177,10 @@ static void load_entry(const Entry *e)
     talk_live = 0; talk_done = 0; talk_voice = NULL;
     if (e->tune >= FMT) {                   /* an FM tune: this entry only keeps time */
         talk_cur = -1; melody = "R:32"; chords = "C:32";
+        if (e->tune >= MODT) {              /* a gift tune: the module player takes over */
+            const Asset *ma = dat_find(mdt_[e->tune - MODT].asset);
+            if (ma && ma->pix) { mod_open(ma->pix, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(mdt_[e->tune - MODT].secs); }
+        }
     } else if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
         talk_cur = e->tune - 200; talk_live = 1; talk_idx = 0; talk_next = 1.0;
         melody = "R:32"; chords = "C:32 Am:32 F:32 G:32";
@@ -1203,7 +1228,21 @@ static int fm_at(int tp, int side, int i)
         if (fmt_[k].tape == tp && fmt_[k].side == side && fmt_[k].slot == i) return k;
     return -1;
 }
-const char *music_fm_title(int tp, int side, int i) { int k = fm_at(tp, side, i); return k >= 0 ? fmt_[k].title : NULL; }
+static int mod_at(int tp, int side, int i)
+{
+    int k;
+    songs_init();
+    for (k = 0; k < nmdt; k++)
+        if (mdt_[k].tape == tp && mdt_[k].side == side && mdt_[k].slot == i) return k;
+    return -1;
+}
+const char *music_fm_title(int tp, int side, int i)
+{
+    int k = mod_at(tp, side, i);
+    if (k >= 0) return mdt_[k].title;
+    k = fm_at(tp, side, i);
+    return k >= 0 ? fmt_[k].title : NULL;
+}
 
 static int single_tune = -1;        /* >= 0: the 'side' is just this one song (song-library preview) */
 static void build_side(int tp, int side)
@@ -1216,12 +1255,13 @@ static void build_side(int tp, int side)
         Entry *e = &ent_[nent];
         int tune = single_tune >= 0 ? single_tune : tape_list[tp][side][i], total = 0, n = 0, k;
         if (single_tune < 0 && fm_at(tp, side, i) >= 0) tune = FMT + fm_at(tp, side, i);
+        if (single_tune < 0 && mod_at(tp, side, i) >= 0) tune = MODT + mod_at(tp, side, i);
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
         e->tune = tune;
         if (tune >= FMT) {
-            e->bpm = 120; e->reps = 1; one = fmt_[tune - FMT].secs + FM_TAIL;
+            e->bpm = 120; e->reps = 1; one = (tune >= MODT ? mdt_[tune - MODT].secs : fmt_[tune - FMT].secs) + FM_TAIL;
         } else if (tune >= 200 && talker_available() && talk_nsent[tune - 200]) {
             e->bpm = 60; e->transpose = 0;
             one = talk_estimate(tune - 200);
@@ -1311,7 +1351,7 @@ static int in_gap_flag(void) { return in_gap; }
 /* keep the FM driver in step with the tape (called once a frame) */
 void music_fm_service(void)
 {
-    int want = playing && !ended && !in_gap && cur >= 0 && ent_[cur_ent].tune >= FMT;
+    int want = playing && !ended && !in_gap && cur >= 0 && ent_[cur_ent].tune >= FMT && ent_[cur_ent].tune < MODT;
     double pos = 0;
     if (want) fm_select(fmt_[ent_[cur_ent].tune - FMT].asset);
     if (want) pos = (tick - (tick_len[0] > 0 ? sample_in_tick / tick_len[0] : 0)) / 4.0 * 60.0 / ent_[cur_ent].bpm;
@@ -1357,6 +1397,7 @@ const char *music_song_title(void)
     const Entry *e;
     if (cur < 0 || ended) return "";
     e = &ent_[cur_ent];
+    if (e->tune >= MODT) return mdt_[e->tune - MODT].title;
     if (e->tune >= FMT) return fmt_[e->tune - FMT].title;
     if (e->tune >= 200) return "XMAS TALK";
     if (e->tune >= 100) { static char b[32]; sprintf(b, "ORIGINAL TUNE #%d", e->tune - 100); return b; }
@@ -1408,6 +1449,7 @@ void music_seek(double sec)
         double beats = (sec - ent_[i].start) * ent_[i].bpm / 60.0;
         tick = (int)(beats * 4);
         loop_count = tick > intro_ticks ? (tick - intro_ticks) / song_ticks : 0;
+        if (ent_[i].tune >= MODT) mod_seek(sec - ent_[i].start);
         if (talk_live) {   /* jump to the matching sentence */
             talk_idx = (int)((sec - ent_[i].start) / ent_[i].dur * talk_nsent[talk_cur]);
             if (talk_idx >= talk_nsent[talk_cur]) talk_idx = talk_nsent[talk_cur] - 1;
@@ -1455,6 +1497,11 @@ void music_render(float *L, float *R, int frames, int rate)
                 }
                 sample_in_tick--;
             }
+        }
+        if (playing && !in_gap && ent_[cur_ent].tune >= MODT) {            /* a gift tune: the module player's sample */
+            float ml, mr;
+            mod_frame(&ml, &mr); L[i] += ml; R[i] += mr;
+            continue;
         }
         if (playing && !in_gap && ent_[cur_ent].tune >= FMT) continue;     /* the FM chip is playing: nothing to mix */
         for (k = 0; k < NV; k++) {

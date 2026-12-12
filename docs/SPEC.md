@@ -488,3 +488,18 @@ its file.
   private gift floppy, with composer credits on the liner notes, is the owner's decision.
 - Full scripted tour of the build the same day (room props, window, photos, PC present, TV
   channels, rack, deck, game, menu, exit): ran to the end, screens as expected.
+
+## Gift tunes: tracker modules (built)
+
+- `src/modplay.c` plays ProTracker modules (4-channel M.K. and 6/8-channel xCHN, 31 samples, the
+  usual effects) through the mixer, one sample per call, so the tape engine keeps the clock: PLAY,
+  PAUSE, F.FWD, REW, the counter, the liner notes and the five-minute side all work as for any song.
+- A gift tune takes one place on a tape side whatever the music device. It runs to its own end or
+  to the limit given for it, and fades out over the last 2.5 seconds if cut.
+- Private folder `gift/` (git-ignored): `tunes.txt` with one line per module
+  (`FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place`) and optional `*.NES` cartridges.
+  `tools/package.py` packs the modules into `dist/GIFT.DAT` and writes `dist/GIFT.IMG`, the gift
+  floppy. Neither goes to `docs/` or the repository; the public floppy and web version are unchanged.
+- Tested with a home-made module: length, pitch and seek natively; on the 8-bit tape in DOSBox-X
+  it played, showed its title on the liner card, faded at its limit and handed over to the next song.
+  Not yet tested with a real archive module.

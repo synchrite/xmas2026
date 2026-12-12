@@ -93,6 +93,58 @@ def fat12_image(files, label=b'XMAS 2026  '):
     return bytes(img), free
 
 
+GIFT = os.path.join(ROOT, 'gift')     # private and git-ignored: never copied to docs/ or committed
+
+
+def gift_floppy(files):
+    """The private gift floppy: the public disk plus the owner's own extras from gift/.
+
+    gift/tunes.txt  one tracker module per line:  FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place
+                    (tape 0-7 in rack order, side 0 or 1, place 0-4; the title is what the liner notes show)
+    gift/*.NES      cartridge dumps for the game console (8.3 names)
+    Writes dist/GIFT.DAT (the modules, compressed, with their table) and dist/GIFT.IMG.  Nothing here
+    goes into docs/ or the repository."""
+    import lzma, glob
+    out_dat, out_img = os.path.join(DIST, 'GIFT.DAT'), os.path.join(DIST, 'GIFT.IMG')
+    for f in (out_dat, out_img):
+        if os.path.exists(f): os.remove(f)
+    lst = os.path.join(GIFT, 'tunes.txt')
+    extra = []
+    if os.path.exists(lst):
+        entries, table = [], []
+        def add(name, raw):
+            raw = raw + bytes(-len(raw) % 256)
+            comp = lzma.compress(raw, format=lzma.FORMAT_RAW, filters=[{'id': lzma.FILTER_LZMA1, 'preset': 9 | lzma.PRESET_EXTREME,
+                                                                         'lc': 3, 'lp': 0, 'pb': 0, 'dict_size': 1 << 20}])
+            entries.append(struct.pack('<16sHhhHHhhII', name.encode(), 0, 0, 0, 256, len(raw) // 256, 0, 0, len(raw), len(comp)) + comp)
+            return len(comp)
+        for line in open(lst, encoding='utf8'):
+            line = line.strip()
+            if not line or line.startswith('#'): continue
+            f = [x.strip() for x in line.split('|')]
+            fp = os.path.join(GIFT, f[0])
+            if len(f) != 6 or not os.path.exists(fp):
+                print('gift: skipping', line); continue
+            name = 'mod%d' % len(table)
+            n = add(name, open(fp, 'rb').read())
+            table.append('%s|%s|%s|%s|%s|%s' % (name, f[1][:34], f[2], f[3], f[4], f[5]))
+            print('gift tune: %-14s %6d bytes packed  %s' % (f[0], n, f[1]))
+        if table:
+            add('modtunes', ('\n'.join(table) + '\n').encode('ascii', 'replace'))
+            data = b'XM26' + struct.pack('<HH', 2, len(entries)) + bytes(768 + 1024) + b''.join(entries)
+            open(out_dat, 'wb').write(data)
+            extra.append(('GIFT.DAT', data))
+    for fp in sorted(glob.glob(os.path.join(GIFT, '*.nes'))):
+        extra.append((os.path.basename(fp).upper(), open(fp, 'rb').read()))
+    if not extra: return
+    try:
+        img, free = fat12_image(files + extra)
+    except SystemExit as e:
+        print('gift floppy: does NOT fit -', e); return
+    open(out_img, 'wb').write(img)
+    print('gift floppy: dist/GIFT.IMG (%d bytes free), private: %s' % (free, ', '.join(n for n, _ in extra)))
+
+
 def main():
     exe = open(os.path.join(DIST, 'XMAS.EXE'), 'rb').read()
     dat = open(os.path.join(DIST, 'XMAS.DAT'), 'rb').read()
@@ -112,6 +164,7 @@ def main():
             print('floppy: leaving out', dropped[0], '-', e)
     open(os.path.join(DIST, 'XMAS2026.IMG'), 'wb').write(img)
     print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk)' % free)
+    gift_floppy(files)
 
     # js-dos bundle for the browser: preset config so it goes straight in (SVGA + SB16)
     cfg = b"graphics=svga\r\nsound=1\r\nport=220\r\nirq=7\r\ndma=1\r\nhdma=5\r\nmouse=0\r\n"

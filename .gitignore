@@ -13,3 +13,5 @@ tools/upx/
 *.nes
 *.NES
 roms/
+# private gift extras (tracker tunes, cartridges): never in the repo
+gift/

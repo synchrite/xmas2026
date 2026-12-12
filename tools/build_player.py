@@ -43,7 +43,7 @@ def build_wasm():
     os.makedirs(os.path.dirname(WASM), exist_ok=True)
     cmd = ['zig', 'cc', '-target', 'wasm32-wasi', '-O2', '-w', '-mexec-model=reactor',
            '-I', os.path.join(ROOT, 'src'), os.path.join(ROOT, 'tools', 'player', 'glue.c'),
-           os.path.join(ROOT, 'src', 'music.c'), '-o', WASM]
+           os.path.join(ROOT, 'src', 'music.c'), os.path.join(ROOT, 'src', 'modplay.c'), '-o', WASM]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode or not os.path.exists(WASM):
         sys.exit('zig cc failed:\n' + r.stderr[-2000:])
