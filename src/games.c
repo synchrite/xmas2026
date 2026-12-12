@@ -37,6 +37,13 @@ static int okl, okr, oku, okd, oka, okb;
 static unsigned char cmap[128];
 
 static const char *titles[4] = {"SANTA'S SNOW DASH", "CATCH THE PRESENTS", "BUILD A SNOWMAN", "JINGLE KEYS"};
+/* cartridges: .NES files found beside the program are played by our own emulator (nes.c) */
+int nes_scan(void); const char *nes_title(int i); int nes_load(int i); void nes_unload(void); void nes_run(int pad);
+void nes_blit(unsigned char *fb, int base); void nes_palette(unsigned char *pal48); void nes_audio(float *L, float *R, int frames, int rate);
+static int n_cart;
+#define N_ITEMS (4 + n_cart)
+static const char *item_title(int i) { return i < 4 ? titles[i] : nes_title(i - 4); }
+static int menu_y(int i) { return n_cart ? 58 + i * 18 : 72 + i * 24; }
 static unsigned char oks[128];
 static int anykey, lastkey, idle;      /* any new key this frame, which one, frames since the last key */
 
@@ -282,6 +289,7 @@ void games_music_render(float *L, float *R, int frames, int rate)
 {
     const Tune *t;
     int i, v;
+    if (game >= 4) { if (!paused) nes_audio(L, R, frames, rate); return; }
     if (mus_tune < 0 || mus_done || paused) return;
     t = &tunes[mus_tune];
     for (i = 0; i < frames; i++) {
@@ -1258,10 +1266,10 @@ static void cart_menu_draw(void)
     if (title) {   /* full-screen title art, menu text drawn over it */
         gclear(K);
         gasset(title, 0, 0, 0);
-        for (i = 0; i < 4; i++) {
-            int y = 72 + i * 24;
+        for (i = 0; i < N_ITEMS; i++) {
+            int y = menu_y(i);
             if (i == menu_sel) { gfill(36, y - 5, 184, 18, BLU); gspr(santa_a, 16, 16, 40, y - 4, 0); }
-            gtexts(64, y, titles[i], i == menu_sel ? WHT : LGR);
+            gtexts(64, y, item_title(i), i == menu_sel ? WHT : LGR);
         }
         return;
     }
@@ -1273,13 +1281,13 @@ static void cart_menu_draw(void)
     gfill(0, 16, GW, 26, DRED);
     gtextc(20, "DANDY ENTERTAINMENT SYSTEM", YEL);
     gtextc(31, "XMAS 2026  4-IN-1", WHT);
-    for (i = 0; i < 4; i++) {
-        int y = 72 + i * 24;
+    for (i = 0; i < N_ITEMS; i++) {
+        int y = menu_y(i);
         if (i == menu_sel) {
             gfill(36, y - 5, 184, 18, BLU);
             gspr((fno / 10) & 1 ? santa_b : santa_a, 16, 16, 40, y - 4, 0);
         }
-        gtexts(64, y, titles[i], i == menu_sel ? WHT : LGR);
+        gtexts(64, y, item_title(i), i == menu_sel ? WHT : LGR);
     }
     gtextc(176, "ARROWS + ENTER TO PLAY", CYN);
     gtextc(190, "THREE GAMES FOR LITTLE ONES", LGR);
@@ -1288,6 +1296,11 @@ static void cart_menu_draw(void)
 
 static void start_game(int g)
 {
+    if (g >= 4) {                       /* a cartridge file: load it into the emulator */
+        if (nes_load(g - 4)) { audio_sfx(SFX_BUMP); return; }
+        game = g; paused = 0; mus_set(-1); audio_sfx(SFX_POWER);
+        return;
+    }
     game = g; paused = 0;
     switch (g) {
     case 0: plat_new(); break;
@@ -1306,14 +1319,17 @@ static void step(void)
     if (game != 0) mus_set(-1);
     switch (game) {
     case -1:
-        if (pu_) { menu_sel = (menu_sel + 3) & 3; audio_sfx(SFX_CLICK); }
-        if (pd_) { menu_sel = (menu_sel + 1) & 3; audio_sfx(SFX_CLICK); }
+        if (pu_) { menu_sel = (menu_sel + N_ITEMS - 1) % N_ITEMS; audio_sfx(SFX_CLICK); }
+        if (pd_) { menu_sel = (menu_sel + 1) % N_ITEMS; audio_sfx(SFX_CLICK); }
         if (pa_) start_game(menu_sel);
         break;
     case 0: plat_step(); break;
     case 1: catch_step(); break;
     case 2: snow_step(); break;
     case 3: jingle_step(); break;
+    default:                            /* pad: A B Select Start Up Down Left Right */
+        nes_run((ka ? 1 : 0) | (!!kb << 1) | ((key_state[0x0F] || key_state[0x36]) << 2) | (!!kst << 3) | (!!ku << 4) | (!!kd << 5) | (!!kl << 6) | (!!kr << 7));
+        break;
     }
 }
 
@@ -1325,6 +1341,7 @@ static void render(void)
     case 1: catch_draw(); break;
     case 2: snow_draw(); break;
     case 3: jingle_draw(); break;
+    default: nes_blit(fb, PAL_TV0); break;
     }
     if (paused) { gfill(88, 100, 80, 20, K); gtextc(106, "PAUSE", WHT); }
     has_frame = 1;
@@ -1336,13 +1353,14 @@ static Rect r_bezel, r_screen, r_cap;
 void games_init(void)
 {
     init_cmap();
+    n_cart = nes_scan();
     r_screen.x = SX; r_screen.y = SY; r_screen.w = GW * 2; r_screen.h = GH * 2;
     r_bezel.x = SX - 18; r_bezel.y = SY - 18; r_bezel.w = GW * 2 + 36; r_bezel.h = GH * 2 + 36;
     r_cap.x = r_bezel.x; r_cap.y = r_bezel.y - 22; r_cap.w = r_bezel.w; r_cap.h = 22;
     gclear(K);
 }
 
-void games_reset(void) { game = -1; menu_sel = 0; paused = 0; has_frame = 0; gclear(K); }
+void games_reset(void) { nes_unload(); game = -1; menu_sel = 0; paused = 0; has_frame = 0; gclear(K); }
 int games_is_open(void) { return is_open; }
 /* is this rectangle entirely behind the game's TV?  (then nothing under it needs drawing) */
 int games_covers(const Rect *r) { return is_open && r->x >= r_bezel.x && r->y >= r_bezel.y && r->x + r->w <= r_bezel.x + r_bezel.w && r->y + r->h <= r_bezel.y + r_bezel.h; }
@@ -1351,7 +1369,7 @@ int games_opaque(Rect *o) { if (is_open) *o = r_bezel; return is_open; }
 void games_open(void) { if (!is_open) { is_open = 1; acc = 0; read_pad(); render(); dirty_all(); } }
 void games_close(void) { if (is_open) { is_open = 0; dirty_all(); } }
 
-void games_palette(unsigned char *pal48) { memcpy(pal48, gpal, 48); }
+void games_palette(unsigned char *pal48) { if (game >= 4) nes_palette(pal48); else memcpy(pal48, gpal, 48); }
 
 unsigned char games_tv_pixel(int x, int y, int w, int h)
 {
@@ -1366,17 +1384,18 @@ void games_update(double dt)
     while (acc >= 1.0 / 60 && n < 4) { step(); acc -= 1.0 / 60; n++; }
     if (acc > 0.1) acc = 0;
     if (n) { render(); dirty_addr(&r_screen); }
+    { static int cap_game = -2; if (game != cap_game) { cap_game = game; dirty_addr(&r_cap); } }      /* the caption names the game */
 }
 
 void games_key(int k)
 {
     if (k == 27) {
-        if (game >= 0) { game = -1; paused = 0; audio_sfx(SFX_CLICK); }
+        if (game >= 0) { if (game >= 4) nes_unload(); game = -1; paused = 0; audio_sfx(SFX_CLICK); }
         else games_close();
     } else if (k == 13) {
         if (game == -1) start_game(menu_sel);
         else if (game == 0 && (pst == PS_OVER || pst == PS_WIN)) game = -1;
-        else { paused = !paused; audio_sfx(SFX_CLICK); }
+        else if (game < 4) { paused = !paused; audio_sfx(SFX_CLICK); }      /* on a cartridge, Enter is its Start button */
     }
     dirty_addr(&r_cap);
 }
@@ -1386,7 +1405,7 @@ int games_hover(int x, int y)
     if (!rect_hit(&r_bezel, x, y)) return 1;
     if (game == -1 && rect_hit(&r_screen, x, y)) {
         int gy = (y - SY) / 2, i;
-        for (i = 0; i < 4; i++) if (gy >= 72 + i * 24 - 5 && gy < 72 + i * 24 + 13) return 1;
+        for (i = 0; i < N_ITEMS; i++) if (gy >= menu_y(i) - 5 && gy < menu_y(i) + 13) return 1;
     }
     return 0;
 }
@@ -1398,8 +1417,8 @@ int games_mouse(void)
     if (!rect_hit(&r_bezel, mouse.x, mouse.y)) { games_close(); return 1; }
     if (game == -1 && rect_hit(&r_screen, mouse.x, mouse.y)) {
         int gy = (mouse.y - SY) / 2, i;
-        for (i = 0; i < 4; i++)
-            if (gy >= 72 + i * 24 - 5 && gy < 72 + i * 24 + 13) { menu_sel = i; start_game(i); }
+        for (i = 0; i < N_ITEMS; i++)
+            if (gy >= menu_y(i) - 5 && gy < menu_y(i) + 13) { menu_sel = i; start_game(i); break; }
     }
     return 1;
 }
@@ -1418,10 +1437,10 @@ void games_draw(const Rect *clip)
     gfx_fill(r_bezel.x + 3, r_bezel.y + 3, r_bezel.w - 6, 2, PAL_GRAY);
     gfx_fill(r_bezel.x + 10, r_bezel.y + 10, r_bezel.w - 20, r_bezel.h - 20, PAL_BLACK);
     {
-        const char *cap = game >= 0 ? titles[game] : "DANDY ENTERTAINMENT SYSTEM";
+        const char *cap = game >= 0 ? item_title(game) : "DANDY ENTERTAINMENT SYSTEM";
         char line[96];
-        sprintf(line, "%s   ARROWS  Z  X  ENTER=PAUSE  ESC=%s", cap, game >= 0 ? "MENU" : "CLOSE");
-        gfx_fill(r_cap.x + 2, r_cap.y + 2, gfx_text_w(line) + 10, 19, PAL_BLACK);
+        sprintf(line, game >= 4 ? "%s   ARROWS  Z=A  X=B  ENTER=START  TAB=SELECT  ESC=%s" : "%s   ARROWS  Z  X  ENTER=PAUSE  ESC=%s", cap, game >= 0 ? "MENU" : "CLOSE");
+        gfx_fill(r_cap.x + 2, r_cap.y + 2, r_cap.w - 4, 19, PAL_BLACK);
         gfx_text(r_cap.x + 7, r_cap.y + 4, line, PAL_AMBER);
     }
     }

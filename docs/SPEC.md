@@ -416,7 +416,7 @@ stay in assets/source.
 
 Steps 1, 4 and 5 together would free roughly 200-300 KB.
 
-## Planned: NES emulator on the TV (spec, not started)
+## Planned: NES emulator on the TV (original plan; now built, see "NES emulator" below)
 
 - An emulator of our own in C: 6502 processor, picture chip drawn a line at a time, sound
   chip mixed into the Sound Blaster output, mappers 0 (NROM) and 7 (AxROM), one controller
@@ -441,3 +441,26 @@ cartoon (van, corridor chase, unmasking), a great ship (night, bow at sunset, ic
 come alive, a green clay fellow and his pony, a robot who comes alive, a space adventure (crawl,
 chase, duel, the round station) and kids after pirate treasure. Clicking the TV steps through them;
 when the room is idle the TV goes game console, then a random film, then the snowy scene.
+
+## NES emulator (built)
+
+`src/nes.c` is our own emulator, about 7 KB on the floppy. Any `*.NES` file beside `XMAS.EXE`
+(up to four) appears in the Dandy Entertainment System menu under the built-in games, named after
+its file.
+
+- Processor: 6502, all official instructions; unofficial ones are skipped as no-ops.
+- Picture: scanline renderer with scrolling, sprites (8 per line), sprite-0 hit, 8x16 sprites.
+  The middle 224 lines are shown. The console's colours in use each frame are given the TV's
+  sixteen palette entries; any beyond sixteen share the nearest one.
+- Sound: two pulse voices, triangle, noise, through the Sound Blaster mixer. No sample channel.
+- Cartridge types: mappers 0 (NROM), 2 (UxROM), 3 (CNROM), 7 (AxROM). Not MMC1/MMC3 yet.
+- Controls: arrows, Z = A, X = B, Enter = Start, Tab = Select, Esc = back to the menu.
+- Mods: `NAME.IPS` beside `NAME.NES` is applied when the cartridge loads. Holiday mods are kept
+  as IPS patches, which hold only our changes.
+- No game is in this repository (`*.nes` and `roms/` are git-ignored). Cartridge files are the
+  owner's own dumps and go only on the gift floppy, never in `docs/`.
+- Tested with a home-made test cartridge (`tools/nes_testcart.py` builds it): background,
+  attributes, scrolling, sprite, controller, 440 Hz tone, arithmetic self-checks; 60 frames a
+  second in DOSBox-X. Not yet tested with a real game.
+- Space: the floppy has about 93 KB free; a 40 KB and a 131 KB cartridge will not both fit as plain
+  files, so cartridges will need packing (the DAT compressor) or other art drawn in code first.
