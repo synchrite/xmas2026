@@ -62,6 +62,14 @@ static int dsp_reset(void)
 static void sb_isr(void)
 {
     inportb(ack_port);
+    {   /* The block that has just been played goes back to silence.  If the program stalls (loading,
+           speech synthesis) and the ring comes round before the mixer has refilled it, the card
+           then plays nothing instead of a loop of old sound. */
+        unsigned long *b = (unsigned long *)((unsigned char *)(dma_phys + __djgpp_conventional_base) + (irq_count % nblocks) * half_bytes);
+        unsigned long v = bits16 ? 0 : 0x80808080UL;
+        int n = half_bytes >> 2;
+        while (n--) *b++ = v;
+    }
     irq_count++;
     if (irq_num >= 8) outportb(0xA0, 0x20);
     outportb(0x20, 0x20);
@@ -198,6 +206,10 @@ int sb_init(void)
         if (dma_phys & 1) dma_phys++;
     }
     dma_buf = (unsigned char *)(dma_phys + __djgpp_conventional_base);
+    /* The whole ring starts as silence.  The card begins playing at once, but the main loop (which
+       keeps the ring fed) only starts after the rest of the program has loaded; without this the
+       card would play whatever was lying in this memory: a burst of static at every launch. */
+    memset(dma_buf, bits16 ? 0 : 0x80, need);
 
     for (i = 0; i < LEAD; i++) fill_half(i);
 

@@ -198,6 +198,9 @@ sound has only been checked by meters and measurement, never by ear.
 - `XMAS.EXE /script FILE` plays a timed input script (one step per line: `seconds
   command [arg]`; commands `click HOTSPOT`, `xy X,Y`, `move X,Y`, `key NAME`,
   `hold NAME`, `rel NAME`, `shot FILE.BMP`, `quit`) and saves real frames.
+- Sound can be recorded for measurement: in DOSBox-X, `DX-CAPTURE /A XMAS.EXE /script FILE`
+  writes the program's audio to a WAV in the `captures` folder. Used to confirm the
+  launch static (peak 0.83 for a quarter of a second in the old build) is gone.
 - `/perf` logs frame timings to `PERF.CSV`. (The older `/demo`, `/pcdemo` and
   `/musbench` switches are gone; scripts replace them.)
 - `tools/dosbox-xmas.conf` (the desktop shortcut) sends LPT1 to the Windows printer
@@ -235,6 +238,12 @@ buffer; the fire is drawn only inside the changed rectangle; a redraw of the PC'
 screen skips the desk painting; the synth does no work while the FM tune plays; the
 room's TV is not redrawn for a still game frame. The synth still takes about a
 quarter of a Pentium 100 while a tape plays.
+
+## Sound start-up
+- The DMA ring starts as silence, and the interrupt handler silences each block once
+  it has played. Before, the card played uninitialised memory while the program was
+  still loading (static at every launch) and looped old sound during any stall.
+  **done; measured with a recording before and after**
 
 ## Known issues
 - VGA 320×200: captions in the room are still too small to read (the menu is zoomed).
