@@ -144,7 +144,7 @@ static const char *photo_msgs[NWALL] = {NULL, "Mrs. Claus and her famous cookies
     "One of the workshop elves", NULL, NULL};
 static const int floor_spot[NWALL][2] = {{292, 562}, {612, 566}, {356, 594}, {520, 580}, {680, 530}, {250, 590}, {440, 572}};
 static const float floor_ang[NWALL] = {0.4f, -0.3f, 0.9f, -0.7f, 0.2f, 1.3f, -0.12f};
-static const Asset *wall_spr[NWALL], *wall_bg[NWALL], *img_spr[NIMG];
+static const Asset *wall_spr[NWALL], *img_spr[NIMG];
 static int slot_img[NWALL], repl[NWALL], stash_img = -1, carried_img = -1;
 static int wall_state[NWALL];
 static float wall_t[NWALL];
@@ -343,7 +343,6 @@ void props_init(void)
     }
     for (i = 0; i < NWALL; i++) {
         sprintf(nm, "w_%s", wall_names[i]); wall_spr[i] = dat_get(nm);
-        sprintf(nm, "wb_%s", wall_names[i]); wall_bg[i] = dat_get(nm);
         wall_state[i] = W_WALL;
         wall_pose(i, 0);
     }
@@ -397,7 +396,6 @@ void props_update(double t, double dt)
             if (wall_state[i] == W_FALL && t - wall_t[i] > 1.9) { wall_state[i] = W_FLOOR; audio_sfx(i == 6 ? SFX_CLUNK : SFX_CLICK); }
             if (wall_state[i] == W_BACK && t - wall_t[i] > 0.9) {
                 wall_state[i] = W_WALL; wall_pose(i, t); b = wall_rect(i); dirty_addr(&b);
-                b.x = wall_bg[i]->x; b.y = wall_bg[i]->y; b.w = wall_bg[i]->w; b.h = wall_bg[i]->h; dirty_addr(&b);
             }
         }
     }
@@ -507,9 +505,8 @@ void props_draw(const Rect *clip, int layer)
     gfx_clip(clip);
     if (layer == 0) {
         for (i = 0; i < NWALL; i++) {
-            if (wall_state[i] != W_WALL || slot_img[i] != i || repl[i]) gfx_blit_opaque(wall_bg[i], wall_bg[i]->x, wall_bg[i]->y);
-            if (wall_state[i] == W_WALL && (slot_img[i] != i || repl[i]))
-                gfx_blit_xform(SPR(i), (int)wx_[i], (int)wy_[i], 0, 1, 1);
+            /* the wall behind is plain painted wall: whatever hangs in a slot is drawn on top */
+            if (wall_state[i] == W_WALL) gfx_blit_xform(SPR(i), (int)wx_[i], (int)wy_[i], 0, 1, 1);
         }
         for (i = 0; i < NORN; i++) orn_draw(i, now);
         if (treestar) {
@@ -614,7 +611,7 @@ int props_click(int x, int y)
                 wall_state[i] = W_FALL; wall_t[i] = (float)now; content = 0;
                 audio_sfx(i == 6 ? SFX_RATTLE : SFX_WHOOSH);
                 room_toast(r, photo_msgs[i] && slot_img[i] == i ? photo_msgs[i] : img_msgs[slot_img[i]]);
-                dirty_add(wall_bg[i]->x, wall_bg[i]->y, wall_bg[i]->w, wall_bg[i]->h);
+                { Rect wr2 = wall_rect(i); dirty_addr(&wr2); }
                 return 1;
             }
         }

@@ -497,6 +497,10 @@ def main():
     hot = []
     room = build_room()
     room, win_assets, win_hot = build_room_window(room)
+    # the wall above the mantel is the painted bare wall; cards and painting are sprites
+    bare_im = Image.open(os.path.join(SRC, 'room', 'room_nowallcards.png')).convert('RGB').resize((SCREEN_W, SCREEN_H), Image.LANCZOS)
+    wm = feather_mask((SCREEN_H, SCREEN_W, 3), (296, 20, 628, 208), 3)
+    room = Image.fromarray(np.clip(np.asarray(room).astype(np.float32) * (1 - wm) + np.asarray(bare_im).astype(np.float32) * wm, 0, 255).astype(np.uint8))
     hot += win_hot
     room_arr = np.asarray(room).astype(np.float32)
 
@@ -794,41 +798,26 @@ def main():
         idx = int(np.argmin(((np.array(gen) - c) ** 2).sum(1))) + GEN0
         hot.append((f'cat_fur{i}', (idx, 0, 1, 1)))
 
-    # ---- wall cards and picture: sprite + wall patch
-    bare_fn = os.path.join(SRC, 'room', 'room_nowallcards.png')
-    BARE_WALL = None
-    if os.path.exists(bare_fn):
-        BARE_WALL = np.asarray(Image.open(bare_fn).convert('RGB').resize((SCREEN_W, SCREEN_H), Image.LANCZOS)).astype(np.float32)
-        print('room art: room_nowallcards.png (bare wall behind the cards and painting)')
+    # ---- wall cards and picture.  The wall itself is the painted bare wall (room_nowallcards.png);
+    # every card and the painting is a sprite cut from the lit render and drawn on top, so
+    # nothing of them is left behind when they fall.
+    lit_s = np.asarray(Image.fromarray(ROOM_LIT_ARR.astype(np.uint8)).resize((SCREEN_W, SCREEN_H), Image.LANCZOS)).astype(np.float32)
+    bare_s = np.asarray(Image.open(os.path.join(SRC, 'room', 'room_nowallcards.png')).convert('RGB')
+                        .resize((SCREEN_W, SCREEN_H), Image.LANCZOS)).astype(np.float32)
+    wdiff = np.abs(lit_s - bare_s).sum(2) > 40
     for k in WALL_ITEMS:
         x, y, w, h = sbox(ROOM_HOT[k])
-        mg = 9 if k == 'frame' else 3
+        mg = 12 if k == 'frame' else 8
         x -= mg; y -= mg; w += 2 * mg; h += 2 * mg
-        reg = room_arr[y:y + h, x:x + w]
-        border = np.zeros((h, w), bool); border[2:-2, 2:-2] = True
-        wall = inpaint(reg, border)
-        diff = np.abs(reg - wall).sum(2) > 55
-        dm = Image.fromarray((diff * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
-        dmask = np.asarray(dm) > 128
-        comps = [c for c in components(dmask) if len(c[0]) > 25]
-        dmask = np.zeros_like(dmask)
-        for c in comps: dmask[c] = True
-        dmask = np.asarray(Image.fromarray((dmask * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 128
-        if k == 'frame':      # take the drop shadow with it
-            shadow = np.asarray(Image.fromarray((dmask * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(11))) > 128
-        dmask[:2] = dmask[-2:] = False; dmask[:, :2] = dmask[:, -2:] = False
-        hole = shadow if k == 'frame' else np.asarray(Image.fromarray((dmask * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 128
-        hole[:2] = hole[-2:] = False; hole[:, :2] = hole[:, -2:] = False
-        if BARE_WALL is not None:         # the painted bare wall (Codex), instead of a computed in-fill
-            wall2 = BARE_WALL[y:y + h, x:x + w].copy()
-            ring = ~hole
-            if ring.sum() > 20:           # match its brightness to the wall around the hole
-                wall2 += (reg[ring].mean(0) - wall2[ring].mean(0))
-            wall2 = np.clip(wall2, 0, 255)
-        else:
-            wall2 = inpaint(reg, hole, 500)
-        wall2[~hole] = reg[~hole]
-        assets.append(Asset('wb_' + k, quantize(Image.fromarray(wall2.astype(np.uint8)), pal_img), x, y))
+        reg = lit_s[y:y + h, x:x + w]
+        d = wdiff[y:y + h, x:x + w]
+        inner = np.zeros((h, w), bool); inner[mg:-mg, mg:-mg] = True
+        dmask = np.zeros((h, w), bool)
+        for c in components(d):                       # the parts that belong to this item
+            if len(c[0]) > 25 and inner[c].mean() > 0.3: dmask[c] = True
+        dm = Image.fromarray((dmask * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
+        dmask = (np.asarray(dm) > 128) | inner & d
+        dmask[:1] = dmask[-1:] = False; dmask[:, :1] = dmask[:, -1:] = False
         assets.append(Asset('w_' + k, quantize(Image.fromarray(reg.astype(np.uint8)), pal_img, (dmask * 255).astype(np.uint8)),
                             x, y, px=w // 2, py=h // 2))
 

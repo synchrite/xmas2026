@@ -1,0 +1,155 @@
+{
+  "rectangles": {
+    "screen": [
+      160,
+      36,
+      480,
+      304
+    ],
+    "drive_slot": [
+      435,
+      418,
+      103,
+      5
+    ],
+    "drive_led": [
+      439,
+      429,
+      5,
+      2
+    ],
+    "power_button": [
+      618,
+      407,
+      29,
+      18
+    ],
+    "power_lamp": [
+      592,
+      408,
+      14,
+      6
+    ],
+    "printer_paper_slot": [
+      35,
+      387,
+      74,
+      9
+    ],
+    "disk_area": [
+      680,
+      446,
+      120,
+      94
+    ]
+  },
+  "files": {
+    "pc_desk": {
+      "size": [
+        800,
+        600
+      ],
+      "alpha_values": [
+        0,
+        255
+      ],
+      "opaque_pixels": 369620
+    },
+    "pc_disks": {
+      "size": [
+        230,
+        42
+      ],
+      "alpha_values": [
+        0,
+        255
+      ],
+      "opaque_pixels": 8725
+    },
+    "letter_corner": {
+      "size": [
+        48,
+        48
+      ],
+      "alpha_values": [
+        0,
+        255
+      ],
+      "opaque_pixels": 618
+    },
+    "letter_border": {
+      "size": [
+        48,
+        12
+      ],
+      "alpha_values": [
+        0,
+        255
+      ],
+      "opaque_pixels": 236
+    },
+    "letter_header": {
+      "size": [
+        220,
+        44
+      ],
+      "alpha_values": [
+        0,
+        255
+      ],
+      "opaque_pixels": 5182
+    },
+    "letter_stamp": {
+      "size": [
+        56,
+        56
+      ],
+      "alpha_values": [
+        0,
+        255
+      ],
+      "opaque_pixels": 794
+    },
+    "letter_cat": {
+      "size": [
+        96,
+        56
+      ],
+      "alpha_values": [
+        0,
+        255
+      ],
+      "opaque_pixels": 3498
+    },
+    "letter_polaroid": {
+      "size": [
+        44,
+        52
+      ],
+      "alpha_values": [
+        0,
+        255
+      ],
+      "opaque_pixels": 1732
+    },
+    "letter_seal": {
+      "size": [
+        40,
+        40
+      ],
+      "alpha_values": [
+        0,
+        255
+      ],
+      "opaque_pixels": 1014
+    }
+  },
+  "checks": [
+    "Exact screen RGB and rectangle",
+    "Binary alpha and zero RGB in transparent pixels",
+    "Full opaque desk",
+    "Transparent space above and beside equipment",
+    "Five blank 34x14 disk labels",
+    "Matching border seam columns"
+  ]
+}
