@@ -209,6 +209,10 @@ Devices (`mid_open`):
   file; without it only the instruments the project's own tunes use, and a program that is not in
   the table falls back to the first one that is.
 
+**Decided (11 Dec 2026): the program ships the tune's own instrument set**, the default build
+(4.8 KB), not the full General MIDI set. `oplbank_gm.h` stays in the tree as an option only. Run
+`make_opl_bank.py` again whenever a tune is added, so its instruments are in `oplbank.h`.
+
 Limits: format 0 files only (what `build_mid.py` writes; most downloaded files are format 1 and
 would need converting), pitch bend range fixed at two semitones, pan and effect sends ignored on
 FM.
