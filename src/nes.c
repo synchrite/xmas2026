@@ -79,7 +79,7 @@ static void mapper_wr(unsigned a, int v)
 typedef struct { int duty, halt, cvol, vol, start, div, decay, period, len, sw_en, sw_per, sw_neg, sw_sh, sw_div, sw_rel; float ph; } Voice;
 static Voice pu[2], nz;
 static struct { int ctrl, relv, rel, lin, period, len, val; float ph; } tri;
-static int apu_en, nz_mode, nz_per;
+static int apu_en, nz_mode, nz_per, trig[4];
 static unsigned lfsr = 1;
 static float nz_acc, hp_x, hp_y;
 static const unsigned char len_tab[32] = {10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14, 12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30};
@@ -95,12 +95,12 @@ static void apu_wr(unsigned a, int v)
     case 0x4003: case 0x4007:
         p->period = (p->period & 0xFF) | ((v & 7) << 8);
         if (apu_en & (a == 0x4003 ? 1 : 2)) p->len = len_tab[v >> 3];
-        p->start = 1; p->ph = 0; break;
+        p->start = 1; p->ph = 0; trig[a == 0x4003 ? 0 : 1] = 1; break;
     case 0x4008: tri.ctrl = v >> 7; tri.relv = v & 0x7F; break;
     case 0x400A: tri.period = (tri.period & 0x700) | v; break;
-    case 0x400B: tri.period = (tri.period & 0xFF) | ((v & 7) << 8); if (apu_en & 4) tri.len = len_tab[v >> 3]; tri.rel = 1; break;
+    case 0x400B: tri.period = (tri.period & 0xFF) | ((v & 7) << 8); if (apu_en & 4) tri.len = len_tab[v >> 3]; tri.rel = 1; trig[2] = 1; break;
     case 0x400E: nz_mode = v >> 7; nz_per = v & 15; break;
-    case 0x400F: if (apu_en & 8) nz.len = len_tab[v >> 3]; nz.start = 1; break;
+    case 0x400F: if (apu_en & 8) nz.len = len_tab[v >> 3]; nz.start = 1; trig[3] = 1; break;
     case 0x4015:
         apu_en = v;
         if (!(v & 1)) pu[0].len = 0;
@@ -138,6 +138,21 @@ static void apu_quarter(int half)
     }
     if (!tri.ctrl && tri.len > 0) tri.len--;
     if (!nz.halt && nz.len > 0) nz.len--;
+}
+/* the four voices as they stand now, for playing them as notes on a music device (nesfm.c) */
+typedef struct { int on, vol, duty, trig; float hz; } NesVoice;
+void nes_voices(NesVoice *v)
+{
+    int k;
+    for (k = 0; k < 2; k++) {
+        int tg = sweep_target(&pu[k], k);
+        v[k].on = loaded && pu[k].len > 0 && pu[k].period >= 8 && tg <= 0x7FF;
+        v[k].vol = pu[k].cvol ? pu[k].vol : pu[k].decay; v[k].duty = pu[k].duty;
+        v[k].hz = 111860.8f / (pu[k].period + 1);
+    }
+    v[2].on = loaded && tri.len > 0 && tri.lin > 0 && tri.period >= 2; v[2].vol = 15; v[2].duty = 0; v[2].hz = 55930.4f / (tri.period + 1);
+    v[3].on = loaded && nz.len > 0; v[3].vol = nz.cvol ? nz.vol : nz.decay; v[3].duty = nz_mode; v[3].hz = (float)nz_per;
+    for (k = 0; k < 4; k++) { v[k].trig = trig[k]; trig[k] = 0; }
 }
 void nes_audio(float *L, float *R, int frames, int rate)
 {

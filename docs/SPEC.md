@@ -452,7 +452,12 @@ its file.
 - Picture: scanline renderer with scrolling, sprites (8 per line), sprite-0 hit, 8x16 sprites.
   The middle 224 lines are shown. The console's colours in use each frame are given the TV's
   sixteen palette entries; any beyond sixteen share the nearest one.
-- Sound: two pulse voices, triangle, noise, through the Sound Blaster mixer. No sample channel.
+- Sound: two pulse voices, triangle, noise; no sample channel. It is played as notes on the music
+  device chosen in the settings, through the same driver as the tape tunes (`src/nesfm.c`,
+  `mid_live` in midiplay.c): on OPL2/OPL3 our own FM voices (square, thin pulse picked by the
+  console's duty setting, sine for the triangle, FM drums for the noise); on General MIDI a square
+  lead, ocarina and the drum kit with pitch bend for slides; on MT-32 its square-wave preset
+  without pitch bend. With music = synth the console's own waveforms go through the mixer.
 - Cartridge types: mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 7 (AxROM). Not MMC3 yet.
 - Battery saves: a cartridge with a battery keeps its save in `NAME.SAV` beside it (written when
   the game is left; needs a writable disk).
