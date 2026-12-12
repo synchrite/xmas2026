@@ -393,28 +393,192 @@ quarter of a Pentium 100 while a tape plays.
   real floppy drive, a real printer and CuteMouse are untested.
 - `midiplay.c` trusts the lengths in a MIDI file (ours is known good).
 
-## Planned: drawing more in code to free disk space (spec, not started)
+## Drawing more in code to free disk space (measured 12 December 2026)
 
-Measured on the current build (rough grouping by asset name; the floppy holds 1,440 KB
-and has about 111 KB free): room picture 258 KB, deck close-up 152 KB, tape rack
-close-up 137 KB, cat 88 KB, wall items 39 KB, ornaments and presents 32 KB,
-SBTALKER 178 KB, program 198 KB (packed).
+Everything in this section was measured on the build at commit `004ebc6`, not estimated,
+except where it says "estimate". `tools/dat_sizes.py` walks `assets/build/XMAS.DAT` and
+`PC.DAT` and prints every asset with its size on disk; `tools/dat_extract.py` writes any
+asset back out as a PNG. Both were written for this study and are the way to re-measure.
 
-Rule for every step: build the drawn version beside the painted one, compare them side
-by side in DOSBox-X, and switch only if the owner approves the look. Painted originals
-stay in assets/source.
+The two data files hold **973,789 bytes** (XMAS.DAT 911,580 + PC.DAT 65,809) in 412
+entries, of which 63 are hotspots (38 bytes each, nothing to save). The packed floppy
+image has **88,576 bytes free** (`tools/package.py`).
 
-| Step | What becomes code | Expected saving | Risk to the look |
-|---|---|---|---|
-| 1 | Room wallpaper and wood panelling: one small repeating tile plus a shading ramp; the painted room keeps only the objects | 40-70 KB | low |
-| 2 | Outdoor scene behind the window: sky gradient, drawn trees and snowbank (the snowman and sleigh already are code) | 5-10 KB | low |
-| 3 | TV default channel: the snowy church drawn in code | 3-5 KB | low |
-| 4 | Deck close-up: brushed metal, walnut ends, meters, keys and counter drawn from fills and gradients; only the cassette label art stays painted | 90-120 KB | medium: the deck is the showpiece |
-| 5 | Tape rack close-up: one painted cassette spine recoloured and lettered in code nine times | 80-110 KB | medium |
-| 6 | Ornaments: drawn spheres with a highlight, in a few shapes and colours | 10-15 KB | low |
-| 7 | Cat: keep the sleeping pose painted; walking frames stored at half size or mirrored | 30-40 KB | high if she is drawn entirely in code; not proposed |
+### What the art actually costs
 
-Steps 1, 4 and 5 together would free roughly 200-300 KB.
+Each entry is LZMA-compressed on its own, so an asset's size on disk is exactly its
+compressed length plus the 38-byte header. Grouped by what the asset is:
+
+| Group | Frames | Bytes on disk |
+|---|---:|---:|
+| Room background (`room`, 800x600) | 1 | 265,230 |
+| Cassette-rack close-up panel (`rack`, 495x500) | 1 | 127,128 |
+| Deck knobs, 16 rotation frames each (`n_*`, `nb_*`) | 68 | 101,092 |
+| Tape-deck close-up panel (`deck`, 774x334) | 1 | 90,085 |
+| Cat walking and carrying (`cw_`, `cr_`, `cl_`, `cf_`, `cb_`) | 28 | 76,139 |
+| Deck door, cassette, meters, bay view (`d_*`) | 19 | 66,772 |
+| PC desk background (`pc_desk`, 800x592) | 1 | 54,976 |
+| Cat sleeping, head, eyes, rug patch (`cat_*`) | 8 | 29,547 |
+| Music and text data (FM tunes, songs, talk script) — not art | 12 | 26,437 |
+| Rack tape spines in the room (`w_0..8`) | 9 | 17,871 |
+| Gifts, presents, packing boxes | 10 | 17,456 |
+| Tree ornaments, lit and unlit (`o_*`, `ob_*`) | 29 | 17,318 |
+| Expanded-view tape spines (`t_0..8`) | 9 | 13,672 |
+| Wall cards and polaroids (`w_card*`, `w_photo*`, `w_kitten`) | 9 | 12,378 |
+| Window frame, outdoor scene, snow mask | 6 | 11,390 |
+| Deck piano keys, up and down (`k_*`) | 18 | 10,163 |
+| Dandy PC program art (`lt_*`, `pc_disk*`) | 29 | 9,892 |
+| Reels (`r_0..7`) | 8 | 8,903 |
+| Deck counter digits (`g_*`) | 20 | 5,866 |
+| NES test-cartridge tiles and sprites (`nes_*`) | 39 | 5,157 |
+| Fireplace logs | 1 | 2,675 |
+| Hotspots (metadata only) | 63 | 2,394 |
+| Santa's sleigh, cursors | 9 | 1,172 |
+
+Within the four big painted backgrounds, each region's cost was measured by blanking it
+and recompressing the whole image:
+
+| Region | Of which asset | Bytes |
+|---|---|---:|
+| Tree, presents, Santa, snowman | room | 74,340 |
+| Carpet and rug, whole floor strip | room | 55,303 |
+| Wood panelling behind the tree | room | 58,301 |
+| Wood panelling, curtains, left wall | room | 46,578 |
+| Fireplace brick and hearth | room | 43,045 |
+| TV, stereo, room rack, NES | room | 39,815 |
+| Carpet alone, rug excluded | room | ~33,000 |
+| Plaster wall incl. bows and garland | room | 23,537 |
+| Plaster wall alone, clean strip | room | 7,764 |
+| Window and outdoor scene | room | 11,480 |
+| Brushed front panel, all metal | deck | 77,445 |
+| Walnut end cheeks | deck | 7,625 |
+| The nine painted spine strips | rack | 106,725 |
+| Oak desk surface | pc_desk | 37,468 |
+| Monitor screen area | pc_desk | 3,786 |
+
+### Two findings that cost nothing in looks at all
+
+**1. Four frames are byte-for-byte duplicates.** `cl_0..cl_3` (the cat carrying,
+facing left) are identical to `cr_3..cr_0`; the build tool emits the same pixels twice
+under two names. Pointing the one set at the other frees **13,527 bytes** with no change
+to a single pixel and no new drawing code.
+
+**2. LZMA settings are already optimal; grouping is not.** Tried on all four big
+backgrounds: `lc` 0/1/2 and an 8 MB dictionary change nothing or make it worse, and
+delta prefilters (left, up) make it 14–51% *worse*. There is no free win in the
+compressor settings. But compressing each frame separately throws away the similarity
+between frames of one animation. Compressing a group as one blob and slicing it on load
+(a DAT format change; the engine already decompresses everything at startup, so it costs
+no RAM and no speed) saves, measured:
+
+| Group | Separate | Grouped | Saves |
+|---|---:|---:|---:|
+| Cat walk/carry, 28 frames | 75,075 | 53,324 | 21,751 (29%) |
+| Knob caps, 64 frames | 89,544 | 72,043 | 17,501 (20%) |
+| Cat sleeping, 8 frames | 28,939 | 19,716 | 9,223 (32%) |
+| Counter digits, 20 frames | 5,106 | 1,866 | 3,240 (64%) |
+| Ornaments, 28 frames | 16,002 | 13,195 | 2,807 (18%) |
+| Piano keys, reels, spines, NES tiles | 52,612 | 45,604 | 7,008 |
+| **All of the above** | **267,278** | **205,748** | **61,530** |
+
+If the knob change below is done, the knob row disappears and grouping is worth about
+**44,000 bytes**. These two findings together free about **57 KB** without touching the
+artwork.
+
+### Worked example (built and measured): the deck's knob caps
+
+The best candidate measured. `tools/build_assets.py` renders each knob cap sixteen times,
+turned a little further each time, and ships all sixteen: 86,226 bytes for frames 01..15
+of the four knobs. The engine can do the turning instead.
+
+Done and tested: `deck.c` keeps frame 00 only and derives the rest with a 3x3
+supersampled rotation about the cap centre, averaging in RGB and mapping back to the
+colours frame 00 already uses (so no new palette entries, and the room's palette lighting
+still applies). The cap is rebuilt only when a knob moves, into a small RAM cache.
+
+Measured against the shipped frames, both offline and in the running program (deck
+close-up screenshot, bass/treble/balance at 7 and volume at 10):
+
+- On screen, **7,296 of 480,000 pixels** change, every one of them inside the four knobs.
+- Of the knob pixels, 33–35% differ, mean difference 22–27 of 255 per channel — about one
+  step of the scene palette. Offline over all sixteen angles the mean per-pixel difference
+  is 12.6 for the volume knob, 17–18 for the small ones.
+- By eye, at 1:1 the two are not distinguishable. Side by side at 3x the derived cap is
+  very slightly *smoother* than the painted one: supersampling averages away some of the
+  dither grain. The notch lands in the right place at every angle and the brushed streaks,
+  rim and highlight all come through.
+- The code costs **644 bytes** on the floppy (UPX-packed EXE, 220,164 → 220,808).
+
+**Net saving: 85,582 bytes (83.6 KiB), measured.** Risk to the look: very low. Risk at
+runtime: a rebuild is roughly 2.3 million operations for the 96x96 volume cap — an
+estimate of a few milliseconds on a Pentium, and only while a knob is being dragged, so
+it should not disturb the dirty-rectangle redraw. That one number is not measured.
+
+The experimental `deck.c` is kept outside the repository with this study's notes; the
+change is not in the tree, because the build tool still ships all sixteen frames and the
+two must change together.
+
+### Ranked candidates
+
+| # | What | Saving | Work | Risk to the look |
+|---|---|---:|---|---|
+| 1 | Knob caps derived from one frame (above) | 85,582 measured | small, proven | very low |
+| 2 | Group related frames in the DAT | ~44,000 measured | medium (format change) | none |
+| 3 | Drop the duplicate `cl_*` frames | 13,527 measured | trivial | none |
+| 4 | Oak desk surface of `pc_desk` drawn in code | up to 37,468 measured | medium | low-medium |
+| 5 | Room carpet (not the rug) drawn in code | ~33,000 measured | medium | medium |
+| 6 | Deck brushed front panel drawn in code | up to 77,445 measured | large | medium-high |
+| 7 | Plaster wall drawn in code | 7,764 measured | small | low |
+| 8 | Outdoor scene behind the window drawn in code | up to 11,480 + 4,886 (`w_outside`) | medium | low |
+
+Notes on 4 to 8:
+
+- **The desk (4)** is straight horizontal oak grain: bands of slightly varying brown with
+  a highlight and the front edge, and the keyboard, PC and mouse cover much of it. It is
+  the best of the painted-surface candidates — a plain repeating texture with nothing
+  hand-drawn in it.
+- **The carpet (5)** is a mottled pile: two scales of value noise plus a warm gradient
+  would come close, but there are painted shadows under the furniture and a worn path
+  that a noise field will not reproduce, and it is a large part of the bottom of the
+  picture.
+- **The deck panel (6)** is the single biggest painted surface after the room, but the
+  77 KB figure is the whole metal area including the screws, the lettering, the cassette
+  bay surround and the VU faces. Only the flat brushed metal behind all of that is
+  genuinely procedural, and the deck is the showpiece. Worth doing only if the space is
+  needed after 1 to 4.
+- **The plaster (7)** is fine stucco with a vertical light gradient — easy and safe, but
+  only worth 7.8 KB once the bows, garland and stockings are excluded, which they must be.
+- **The outdoor scene (8)** is already half code (snow, the sleigh); the painted part is
+  snow-laden pines and a snowbank on a navy gradient. Drawable, but small.
+
+### Judged not worth doing
+
+- **The room background as a whole.** It is painted throughout: the carpet, the brick,
+  the wood grain, the curtain fabric, the rug. The plainest region in it, the plaster
+  wall, is worth 7.8 KB. There is no 200 KB here, and the earlier estimate in this spec
+  that said so was wrong.
+- **The rack close-up.** 106,725 bytes of it is the nine painted spines — each one a
+  different illustration (a lion dance, a guitar and amp, a sunset grid, a computer and
+  a waveform). Recolouring one spine nine times would throw all nine away.
+- **The cat, 105,686 bytes across 36 frames.** Hand-painted with character, and the
+  centre of the room's charm. `props.c` already has a drawn fallback
+  (`draw_walk_cat_proc`) for when the frames are missing, and it is visibly a different
+  animal. Group-compress the frames (29%) and drop the duplicates; do not draw her.
+- **Faces, the painting on the wall, the polaroids, the cards.** Painted; small anyway.
+- **Compressor tuning.** Measured: there is nothing left in it.
+
+### Where this gets us
+
+The floppy has 88,576 bytes free today. Candidates 1 to 3 together are **143,109 bytes**,
+all measured, none of which changes how the game looks beyond a knob cap that is
+smoother by about one palette step. That would leave roughly 231 KB free — enough for
+two or three compressed NES cartridges, or for the artwork still to come. Candidates 4
+and 5 would add about another 70 KB at a real, if modest, cost to the look, and should be
+decided only if that space is wanted.
+
+Rule for every step, unchanged: build the drawn version beside the painted one, compare
+side by side in DOSBox-X, and switch only if the owner approves the look. Painted
+originals stay in `assets/source`.
 
 ## Planned: NES emulator on the TV (original plan; now built, see "NES emulator" below)
 
