@@ -1,0 +1,84 @@
+{
+  "title": "Winter Harvest",
+  "source_dir": "assets/source/music/winter_harvest",
+  "file_pattern": "Winter Harvest ({part}).{ext}",
+  "output": "assets/source/music/xm/winter_harvest.xm",
+  "preview": "build/preview/winter_harvest_xm.mp3",
+  "stems": ["FX", "Brass", "Drums", "Keyboard", "Strings", "Synth", "Vocals", "Woodwinds", "Guitar", "Percussion", "Bass"],
+
+  "tempo_part": "Bass",
+  "rows_per_beat": 4,
+  "beats_per_bar": 4,
+  "downbeat_beat": 1,
+  "speed": 6,
+  "bars_per_pattern": 4,
+  "tail_rows": 8,
+  "tempo_lookahead_beats": 4,
+
+  "part_checks": [
+    {"channels": ["lead"], "stems": ["Vocals"], "fmin": 150, "fmax": 2000},
+    {"channels": ["bass"], "stems": ["Bass"], "fmin": 30, "fmax": 400},
+    {"channels": ["flute"], "stems": ["Woodwinds"], "fmin": 150, "fmax": 3000},
+    {"channels": ["arp", "pad1", "pad2", "pad3"], "stems": ["Synth", "Keyboard"], "fmin": 100, "fmax": 2500},
+    {"channels": ["kick", "snare", "hat", "cym"], "stems": ["Drums", "Percussion"], "onsets_only": true}
+  ],
+
+  "channels": [
+    {"name": "kick"},
+    {"name": "snare"},
+    {"name": "hat"},
+    {"name": "cym"},
+    {"name": "bass"},
+    {"name": "lead"},
+    {"name": "echo", "pan": 200},
+    {"name": "flute"},
+    {"name": "arp"},
+    {"name": "pad1", "pan": 70},
+    {"name": "pad2", "pan": 128},
+    {"name": "pad3", "pan": 186}
+  ],
+
+  "instruments": {
+    "kick":  {"type": "hit", "part": "Drums", "pitches": [36], "length": 0.20, "rate": 16726, "fallback": "kick"},
+    "snare": {"type": "hit", "part": "Drums", "pitches": [38], "length": 0.22, "rate": 16726, "fallback": "snare"},
+    "clap":  {"type": "hit", "part": "Drums", "pitches": [39], "length": 0.20, "rate": 16726, "fallback": "clap"},
+    "hat":   {"type": "hit", "part": "Drums", "pitches": [42], "length": 0.07, "rate": 22050, "highpass": 2500, "pan": 160, "fallback": "hat"},
+    "crash": {"type": "hit", "part": "Drums", "pitches": [49], "length": 0.90, "rate": 11025, "pan": 100, "fallback": "crash"},
+    "bass":  {"type": "note", "part": "Bass", "names": ["Synth Bass 1"], "rate": 11025, "want_len": 0.6, "max_len": 0.7,
+              "loop_t": 0.10, "attack_t": 0.15, "fallback": "bass",
+              "env": [[0, 64], [4, 58], [30, 0]], "sustain_point": 1, "fadeout": 4096},
+    "lead":  {"type": "synth", "synth": "lead", "rate": 16726,
+              "env": [[0, 36], [2, 64], [14, 50], [44, 0]], "sustain_point": 2, "fadeout": 1800, "vib": [0, 30, 8, 34]},
+    "flute": {"type": "note", "part": "Woodwinds", "names": ["Synth Choir"], "rate": 16726, "want_len": 0.5, "pitch_range": [69, 81],
+              "loop_t": 0.06, "pan": 96, "fallback": "flute",
+              "env": [[0, 48], [2, 64], [16, 54], [50, 0]], "sustain_point": 2, "fadeout": 1500, "vib": [0, 40, 6, 32]},
+    "pluck": {"type": "note", "part": "Guitar", "sustain": false, "rate": 16726, "min_len": 0.2, "want_len": 0.35,
+              "max_len": 0.4, "pitch_range": [55, 84], "pan": 150, "fallback": "pluck"},
+    "pad":   {"type": "synth", "synth": "pad", "rate": 16726,
+              "env": [[0, 0], [10, 64], [70, 0]], "sustain_point": 1, "fadeout": 700}
+  },
+
+  "lines": [
+    {"role": "drums", "parts": ["Drums", "Percussion"], "vol": 56, "drop_below": 0.2,
+     "map": {
+       "36": {"ch": "kick", "inst": "kick"},
+       "38": {"ch": "snare", "inst": "snare"},
+       "39": {"ch": "snare", "inst": "clap", "gain": 0.9},
+       "42": {"ch": "hat", "inst": "hat", "gain": 0.7},
+       "46": {"ch": "hat", "inst": "hat", "gain": 0.8},
+       "54": {"ch": "hat", "inst": "hat", "gain": 0.7},
+       "49": {"ch": "cym", "inst": "crash", "gain": 0.8}
+     }},
+    {"role": "mono", "ch": "bass", "inst": "bass", "vol": 58, "pick": "low",
+     "src": [{"part": "Bass", "names": ["Synth Bass 1"]}]},
+    {"role": "mono", "ch": "lead", "inst": "lead", "vol": 56, "pick": "long", "min_rows": 2,
+     "src": [{"part": "Vocals", "names": ["Synth Choir"]}],
+     "echo": {"ch": "echo", "delay": 3, "vol": 0.35}},
+    {"role": "mono", "ch": "flute", "inst": "flute", "vol": 40, "pick": "long", "min_rows": 2,
+     "src": [{"part": "Woodwinds", "names": ["Synth Choir"]}]},
+    {"role": "arp", "ch": "arp", "inst": "pluck", "vol": 56, "range": [60, 96],
+     "src": [{"part": "Synth", "names": ["Electric Piano 1"]}]},
+    {"role": "chords", "chs": ["pad1", "pad2", "pad3"], "inst": "pad", "vol": 38, "low": 55,
+     "src": [{"part": "Keyboard", "names": ["Synth Strings 1"]}]}
+  ]
+}
