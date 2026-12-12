@@ -120,6 +120,7 @@ int  sb_init(void);
 void sb_shutdown(void);
 void sb_update(void);
 void sb_prefill(void);                   /* call often: mixes finished halves */
+void end_screen(void);               /* text-mode goodbye page shown at exit */
 int  sb_present(void);
 /* /perf: time spent per drawing stage this frame (seconds) */
 extern int perf_on;

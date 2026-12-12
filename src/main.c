@@ -438,8 +438,6 @@ int main(int argc, char **argv)
     vid_shutdown();
     talker_shutdown();
     if (ctmouse_loaded) { char p[300]; exe_file(p, "CTMOUSE.EXE"); spawnl(P_WAIT, p, p, "/U", NULL); }
-    printf("\n   * * *  MERRY CHRISTMAS 2026  * * *\n\n"
-           "   Greetings from the Dandy Radio Corp living room.\n"
-           "   Keep the fire lit and the tapes rolling.\n\n");
+    end_screen();           /* the shareware-style goodbye page; the DOS prompt appears under it */
     return 0;
 }
