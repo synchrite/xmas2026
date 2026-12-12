@@ -156,6 +156,12 @@ void music_load_side(int tape, int side);
 int  music_ended(void);
 const char *music_song_title(void);
 int  music_track(void);
+const char *music_side_title(int tape, int side, int i);    /* liner notes */
+double music_entry_start(int i);       /* where track i of the loaded side starts, in seconds (-1 if none) */
+Rect liner_rect(void);
+int  liner_hit(int x, int y);
+int  liner_hover(int x, int y);
+void liner_draw(const Rect *clip, int tape, const char *title, int side, int track, const char *status);
 void music_set_tempo(int bpm);
 void music_talk_script(const char *path);
 void music_talk_service(void);

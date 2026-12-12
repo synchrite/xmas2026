@@ -75,7 +75,15 @@ void deck_init(void)
     r_caption.x = r_panel.x; r_caption.y = r_panel.y - 24; r_caption.w = r_panel.w; r_caption.h = 22;
 }
 
-static Rect overlay_rect(void) { return rect_union(&r_panel, &r_caption); }
+static double wind_to = -1;               /* a click on the liner card: wind the tape to this position, then play */
+static Rect overlay_rect(void) { Rect l = liner_rect(), u = rect_union(&r_panel, &r_caption); return rect_union(&u, &l); }
+/* the track at the tape head (0-4) */
+static int head_track(void)
+{
+    int i, t = 0;
+    for (i = 1; i < 5; i++) if (music_entry_start(i) >= 0 && tpos >= music_entry_start(i) - 0.05) t = i;
+    return t;
+}
 
 void deck_open(void) { if (!is_open) { is_open = 1; audio_sfx(SFX_CLICK); dirty_all(); } }
 void deck_close(void) { if (is_open) { is_open = 0; drag = -1; key_held = -1; dirty_all(); } }
@@ -115,7 +123,7 @@ static void set_transport(int t)
 
 void deck_insert(int t)
 {
-    tape = t; side = 0;
+    tape = t; side = 0; wind_to = -1;
     music_load_side(t, 0);
     tpos = 0;
     transport = T_STOP; paused = 0;
@@ -141,6 +149,7 @@ static int key_down(int k)
 static void press_key(int k)
 {
     int ready = power && tape >= 0 && !door_open;
+    wind_to = -1;
     audio_sfx(SFX_KEY);
     switch (k) {
     case K_EJECT:
@@ -166,6 +175,11 @@ static void press_key(int k)
 int deck_hover(int x, int y)
 {
     int i;
+    if (tape >= 0) {                              /* the liner card: lines light up under the pointer */
+        Rect l = liner_rect();
+        if (liner_hover(x, y)) dirty_addr(&l);
+        if (rect_hit(&l, x, y)) return liner_hit(x, y) >= 0;
+    }
     if (!rect_hit(&r_panel, x, y)) return 1;   /* click outside closes */
     for (i = 0; i < NKEYS; i++) if (rect_hit(&r_key[i], x, y)) return 1;
     for (i = 0; i < NKNOBS; i++) if (rect_hit(&r_knob[i], x, y)) return 1;
@@ -203,6 +217,25 @@ int deck_mouse(void)
         dirty_addr(&r_key[k]);
     }
     if (!(mouse.pressed & 1)) return 1;
+    if (tape >= 0) {                              /* a click on a liner line winds the tape to that track */
+        Rect l = liner_rect();
+        if (rect_hit(&l, mouse.x, mouse.y)) {
+            int h = liner_hit(mouse.x, mouse.y);
+            if (h >= 0 && power) {
+                double target;
+                if (door_open) { door_open = 0; auto_close = 0; }
+                if (h / 5 != side) { side = h / 5; tpos = 0; music_load_side(tape, side); audio_sfx(SFX_CLUNK); }
+                target = music_entry_start(h % 5);
+                if (target >= 0) {
+                    audio_sfx(SFX_KEY);
+                    if (fabs(target - tpos) < 1.0) { tpos = target; wind_to = -1; set_transport(T_PLAY); }
+                    else { wind_to = target; set_transport(target > tpos ? T_FFWD : T_REW); }
+                }
+            }
+            dirty_all_parts();
+            return 1;
+        }
+    }
     if (!rect_hit(&r_panel, mouse.x, mouse.y)) { deck_close(); return 1; }
     for (i = 0; i < NKEYS; i++)
         if (rect_hit(&r_key[i], mouse.x, mouse.y)) {
@@ -224,7 +257,7 @@ int deck_mouse(void)
     }
     if (door_open && tape >= 0 && rect_hit(&r_open, mouse.x, mouse.y) && mouse.y < r_open.y + r_open.h / 2) {
         /* flip the cassette over */
-        side = !side; tpos = 0;
+        side = !side; tpos = 0; wind_to = -1;
         music_load_side(tape, side);
         audio_sfx(SFX_CLUNK);
         dirty_all_parts();
@@ -260,8 +293,11 @@ void deck_update(double t, double dt)
     if (speed != 0) {
         double prev = tpos;
         tpos += speed * dt;
-        if (tpos <= 0) { tpos = 0; set_transport(T_STOP); }
-        if (tpos >= TAPE_LEN) { tpos = TAPE_LEN; set_transport(T_STOP); }
+        if (tpos <= 0) { tpos = 0; wind_to = -1; set_transport(T_STOP); }
+        if (tpos >= TAPE_LEN) { tpos = TAPE_LEN; wind_to = -1; set_transport(T_STOP); }
+        if (wind_to >= 0 && ((transport == T_FFWD && tpos >= wind_to) || (transport == T_REW && tpos <= wind_to))) {
+            tpos = wind_to; wind_to = -1; set_transport(T_PLAY);        /* arrived at the chosen track */
+        }
         reel_angle += (float)(speed * dt * 1.6);
         if (is_open && ((int)(prev * COUNT_RATE * 4) != (int)(tpos * COUNT_RATE * 4))) {
             for (i = 0; i < 3; i++) dirty_addr(&r_dig[i]);
@@ -273,7 +309,8 @@ void deck_update(double t, double dt)
     if (transport == T_PLAY && music_ended()) { tpos = TAPE_LEN; set_transport(T_STOP); audio_sfx(SFX_CLUNK); }
     {   /* refresh caption when the song changes */
         static int last_track = -1;
-        if (is_open && music_track() != last_track) { last_track = music_track(); dirty_all_parts(); }
+        int ht = tape >= 0 ? head_track() + side * 5 : -1;
+        if (is_open && ht != last_track) { last_track = ht; dirty_all_parts(); }
     }
 
     /* audio controls follow the knobs */
@@ -378,12 +415,14 @@ void deck_draw(const Rect *clip)
     for (i = 0; i < 2; i++) draw_needle(i, clip);
     {
         char cap[80];
-        if (tape >= 0 && transport == T_PLAY && !paused && !door_open && power)
-            sprintf(cap, "%s  SIDE %c  #%d %s", tape_titles[tape], side ? 'B' : 'A', music_track(), music_song_title());
-        else if (tape >= 0) sprintf(cap, "%s  SIDE %c  -  %s", tape_titles[tape], side ? 'B' : 'A',
-                               !power ? "POWER OFF" : door_open ? "DOOR OPEN" : paused ? "PAUSED" :
-                               transport == T_PLAY ? "PLAYING" : transport == T_REW ? "REWIND" :
-                               transport == T_FFWD ? "FAST FORWARD" : "STOPPED");
+        const char *state = !power ? "POWER OFF" : door_open ? "DOOR OPEN" : paused ? "PAUSED" : wind_to >= 0 ? "WINDING" :
+                            transport == T_PLAY ? "PLAYING" : transport == T_REW ? "REWIND" : transport == T_FFWD ? "FAST FWD" : "STOPPED";
+        if (tape >= 0) {
+            /* the liner card names the track; the caption only says which tape and what the deck is doing */
+            liner_draw(clip, tape, tape_titles[tape], side, head_track(), state);
+            gfx_clip(clip);
+            sprintf(cap, "%s  SIDE %c  -  %s  (click a title on the card)", tape_titles[tape], side ? 'B' : 'A', state);
+        }
         else strcpy(cap, power ? "NO TAPE - press EJECT and click the bay" : "Flip the POWER lever");
         gfx_fill(r_caption.x + 4, r_caption.y + 1, gfx_text_w(cap) + 10, 19, PAL_BLACK);
         gfx_fill(r_caption.x + r_caption.w - gfx_text_w("ESC closes") - 12, r_caption.y + 1, gfx_text_w("ESC closes") + 10, 19, PAL_BLACK);

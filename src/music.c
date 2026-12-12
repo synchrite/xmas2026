@@ -1317,6 +1317,22 @@ const char *music_song_title(void)
     return tunes[e->tune].name;
 }
 int music_track(void) { return cur_ent + 1; }
+/* Liner notes: the title of track i (0-4) on a side of a tape, whether or not that side is loaded. */
+const char *music_side_title(int tp, int side, int i)
+{
+    static const char *talk[10] = {"Hello from the computer", "Christmas facts", "A Visit from St. Nicholas", "St. Nicholas, part two",
+                                   "Christmas jokes", "Winter evenings", "Around the world", "The Cat Who Guarded Christmas",
+                                   "Winter safety", "Goodbye"};
+    static char b[32];
+    int tune;
+    songs_init();
+    if (tp < 0 || tp >= NUM_TAPES || side < 0 || side > 1 || i < 0 || i > 4) return "";
+    tune = tape_list[tp][side][i];
+    if (tp == FM_TAPE && side == 0 && i == 0 && fm_ready()) return "Winter Harvest";
+    if (tune >= 200) return talk[(tune - 200) % 10];
+    if (tune >= 100) { sprintf(b, "Original Tune %d", tune - 100); return b; }
+    return tune < ntunes ? tunes[tune].name : "";
+}
 /* where each song on the loaded side starts (used by the offline preview tool) */
 double music_entry_start(int i) { return i >= 0 && i < nent ? ent_[i].start : -1; }
 

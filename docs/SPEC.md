@@ -107,6 +107,19 @@ sound has only been checked by meters and measurement, never by ear.
   click the cassette in the open bay to flip it; click below it to change tapes.
 - PLAY with the door open shuts the door and plays. **done, checked**
 
+## Liner notes
+- While a tape is in the deck, its paper insert lies open above the stereo
+  (`src/liner.c`). Nothing in it is a picture: the lined card is drawn with fills,
+  and the titles are written on its lines with a small stroke ("pen") font that
+  wobbles a little, so they look hand-written; the tape's name is in marker on the
+  spine panel. Side A and side B each list their five tracks.
+- The line under the pointer is highlighted; a click winds the tape to that track
+  (fast forward or rewind, flipping the tape if it is on the other side) and then
+  plays. The track at the tape head is in red with an arrow, so the card is the
+  now-playing display; the caption bar only names the tape and what the deck is doing.
+- Track titles come from `music_side_title()` in `src/music.c`.
+  **done, checked in DOSBox-X on the 8-bit, jazz, 16-bit and talk tapes**
+
 ## Tapes and music
 - Nine tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
   New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk. All nine load and play. **done, checked**
