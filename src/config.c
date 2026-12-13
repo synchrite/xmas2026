@@ -197,7 +197,16 @@ int cfg_setup_screen(void)
                 else {
 leave:
                     memset(&r, 0, sizeof r); r.x.ax = 0x0003; __dpmi_int(0x10, &r);      /* clear the screen, cursor back */
-                    if (sel == CFG_ITEMS) { cfg_save(); return 1; }
+                    if (sel == CFG_ITEMS) {
+                        if (!cfg_save())        /* a write-protected or full floppy: say so, or
+                                                   the setup screen comes back every launch and
+                                                   nobody knows why */
+                            printf("Could not write %s.\n"
+                                   "The disk may be write-protected or full; these settings last"
+                                   " until you quit.\n\n"
+                                   "Press any key to go on.\n", cfg_path), getkey();
+                        return 1;
+                    }
                     return 0;
                 }
             }

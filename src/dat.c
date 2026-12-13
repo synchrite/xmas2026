@@ -106,9 +106,12 @@ int dat_load_extra(const char *path)
     { int ver = rd16(buf + 4), nimg = 0; Group g; unsigned char **img;
     n = rd16(buf + 6);
     img = calloc(n, sizeof *img);
+    if (!img) { free(buf); return 0; }          /* an optional file: go without it rather than die */
     g.buf = g.at = g.end = NULL;
     p = buf + 8 + 768 + 1024;
-    assets = realloc(assets, (nassets + n) * sizeof(Asset));
+    { Asset *grown = realloc(assets, (nassets + n) * sizeof(Asset));
+      if (!grown) { free(img); free(buf); return 0; }
+      assets = grown; }
     for (i = 0; i < n; i++) {
         Asset *a = &assets[nassets + i];
         unsigned type, raw, comp;
@@ -161,6 +164,8 @@ int dat_load(const char *path)
     memcpy(dat_lite, buf + 8 + 768, 1024);
     p = buf + 8 + 768 + 1024;
     assets = calloc(nassets, sizeof(Asset));
+    if (!assets) fatal("out of memory: %s needs %ld KB for its %d entries",
+                       path, (long)(nassets * sizeof(Asset)) / 1024, nassets);
     { Group g; int nimg = 0; unsigned char **img = calloc(nassets, sizeof *img);
     g.buf = g.at = g.end = NULL;
     if (!img) fatal("out of memory");

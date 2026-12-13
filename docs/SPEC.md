@@ -922,3 +922,48 @@ Applied to the room, the deck close-up and the rack: 12,539 pixels replaced.  Me
 screen, the deck view fell from 736 stray pink pixels to 29 (one of them on the deck panel
 itself) and the room view from 1,394 to 110.  The images compress slightly better without
 the noise, so the floppy gained 2 KB.
+
+## Running on real hardware
+
+Audited and, where it could be, measured.  DOSBox-X was configured to stand in for a
+period machine: `core=normal`, `cputype=pentium_slow`, `cycles=fixed 35000`, which is in
+the region of a Pentium 90.
+
+**What it needs.**  A 486DX or better with a maths coprocessor -- the program is built
+`-march=i586` and uses floating point throughout, and DJGPP ships no FPU emulator with it,
+so a 486SX will not do.  About 4 MB of free memory: the three data files decompress to
+2.87 MB, the back buffer is another 480 KB, and CWSDPMI is stubbed in with paging off, so
+all of it has to be real memory and there is no swap file to fall back on.  That also
+means it needs no hard disk, which is the point.
+
+**Video.**  It asks VBE for mode 103h, takes the linear framebuffer when the card offers
+VBE 2.0 with one, and otherwise drives the banked window, stepping by the card's reported
+granularity rather than the window size.  Both paths were run: 35.3 fps median with the
+framebuffer, 35.6 banked, so an older VESA 1.2 card costs nothing here.  If the card has
+no 800x600x256 at all it falls back by itself to VGA mode 13h, which every VGA card has.
+
+**Speed.**  At Pentium-90 speed the median is 35 fps, the fifth percentile 17.  The slow
+frames are the full-screen redraws when a view opens or the channel changes, up to 150 ms
+for all 480,000 pixels; everything else repaints only dirty rectangles, 32,000 pixels in
+an average frame.  So: smooth, with a blink when a view changes.
+
+**Sound.**  The card is found from the BLASTER variable the user's own sound driver sets;
+nothing is assumed about the port, IRQ or DMA channels.  The DMA buffer is taken from
+conventional memory with `__dpmi_allocate_dos_memory`, which is physically contiguous and
+below 1 MB as the DMA controller requires, and it is aligned past the page boundary rather
+than allowed to straddle it.  The interrupt handler and the data it touches are locked.
+Run with no card at all the program is silent and everything else still works -- checked.
+
+**Mouse.**  Int 33h, with the arrow keys as a fallback when no driver is loaded.  No
+driver ships on the disk; there is no room for one.
+
+**The disk.**  A data disk, not a boot disk: its boot sector prints a message rather than
+hanging.  It carries one FAT copy and a 32-entry root directory instead of the usual two
+and 224, which is valid FAT12 and buys about 10 KB -- but it means a bad sector in that
+one FAT has no backup to be rebuilt from.  512 bytes free, which is one cluster: exactly
+enough for the program to write XMAS.CFG on its first run, and not enough for anything
+else.  Screenshots are 480 KB and cannot go there.  The whole thing was run end to end
+from the floppy image mounted as A:.
+
+**Not tested, and cannot be here:** real silicon.  Everything above is DOSBox-X standing
+in for it.

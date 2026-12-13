@@ -24,6 +24,7 @@ static Sample render(int ms, float (*gen)(float t, float dur))
     float dur = ms / 1000.0f;
     s.len = rate * ms / 1000;
     s.data = malloc(s.len * sizeof(short));
+    if (!s.data) { s.len = 0; return s; }       /* no memory for this effect: it just stays silent */
     for (i = 0; i < s.len; i++) {
         float v = gen((float)i / rate, dur) * 20000;
         if (v > 32767) v = 32767;

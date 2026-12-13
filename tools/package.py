@@ -12,16 +12,21 @@ DOCS = os.path.join(ROOT, 'docs')
 README = b"""XMAS 2026 - an interactive Merry Christmas for DOS
 =================================================
 
-Requirements: 386+ (Pentium recommended), VESA SVGA with mode 103h for the
-full 800x600 picture (VGA/EGA/CGA/text modes also available), a mouse driver
-(or use arrow keys), Sound Blaster 16 / Pro / 2.0 for sound.
+Requirements: a 486DX or better (Pentium recommended) with a maths
+coprocessor, about 4 MB of free memory, and a VESA card with mode 103h for the
+full 800x600 picture - without one it drops to VGA 320x200 by itself, and EGA
+is there in the menu too. A mouse driver if you have one; arrow keys work
+otherwise. Sound Blaster 16, Pro or 2.0 for sound, found from the BLASTER
+variable your sound driver sets - it plays silently without one.
 
 Run XMAS.BAT (or XMAS.EXE). The first run shows the setup screen; your
 choices are saved to XMAS.CFG. Run XMAS /SETUP to change them later, or press
 Esc in the demo for the menu.
 
-If you start from the floppy, the program writes XMAS.CFG and screenshots to
-the disk, so leave it write-enabled (or copy the files to your hard disk).
+This is a data disk, not a boot disk: start DOS first, then run it from A:.
+The disk is nearly full - just room for XMAS.CFG, so leave it write-enabled.
+For screenshots (480 KB each) copy the files to a hard disk and run from
+there.
 
 (C) 2026 - made with love, DJGPP and CWSDPMI.
 """
