@@ -30,7 +30,7 @@ sound has only been checked by meters and measurement, never by ear.
   browser and by measurement, MT-32 untested for lack of ROM files**
 - Built with DJGPP: `sh build.sh` (`--no-assets` skips the art converter).
 - Image quality is not traded for space: full resolution, Floyd-Steinberg dithering.
-  Space comes from LZMA (own decoder), knob ring stored once + 16 cap frames, a
+  Space comes from LZMA (own decoder), the knobs and reel hubs drawn in code, a
   trimmed C runtime, -Os, the talk script inside XMAS.DAT, undithered PC desk art.
 
 ## Setup, settings and the menu
@@ -413,21 +413,38 @@ Three changes, all measured on the build, none of which touches a painted pixel 
 room, the rack, the cat or the deck's panel:
 
 **1. The knobs and the reel hubs are drawn in code (`src/knob.c`, 109,995 bytes freed).**
-They are turned brass: perfectly symmetric about their own centre, so the sixteen painted
-rotations of each knob cap and the eight of each reel hub were the same picture rendered
-over and over. They are now drawn: a brass ramp picked out of the scene palette by hand,
-a two-lobe specular with two narrow rays and fine radial streaks for the turned finish, a
-knurled ring with a bevel, and the pointer notch at the exact angle. A knob is redrawn
-only when it is turned, the reels once each at start-up, so the per-frame cost stays an
-ordinary blit. A plain multiply of one base colour is what not to do: the palette's dusty
-pinks are nearer than its brass, and the metal goes rose. Hence the hand-picked ramp, and
-a 4x4 ordered dither worth a few ramp steps rather than a fraction of one, or the wide
-gradient across a knob bands into visible wedges.
+Both are turned on a lathe, so both are perfectly symmetric about their own centre: the
+sixteen painted rotations of each knob cap and the eight of each reel hub were the same
+picture rendered over and over. They are re-rendered symmetrically in code instead, at
+whatever angle is wanted, which also let the four painted knob rings go with them.
+
+A knob is a broad lathe-turned cap in a narrow knurled skirt. Turned metal catches the
+light in two opposite lobes, so the cap carries a soft diagonal band of sheen across its
+middle, with the concentric lathe marks running over it and the turning converging bright
+at the centre; the skirt is a darker band crossed by fine radial ticks, and the pointer
+is a dark groove with a lit upper lip. Two things matter in the shading. The band of
+sheen has to stay broad and smooth: a narrow one (a cos^32 ray, say) quantises into four
+hard wedges meeting at the middle, which is what the first attempt looked like. And a
+plain multiply of one base colour is what not to do for the colour: the palette's dusty
+pinks are nearer than its brass, and the metal goes rose. Hence a brass ramp picked out
+of the scene palette by hand, and a 4x4 ordered dither worth a few ramp steps rather than
+a fraction of one, or the gradients band into visible steps.
+
+A reel hub is white moulded plastic, not metal, so it takes no directional highlight at
+all: every tone in it is a function of the radius alone, and the only thing that turns is
+the ring of six holes and the teeth of the spindle. It is drawn a little inside its
+sprite, smaller than the painted hub was, so more of the tape behind shows through the
+window. The scene palette holds no neutral greys worth the name, so the hub is built from
+its warm near-whites; inside the deck's amber-lit window that is what white looks like
+anyway.
+
+A knob is redrawn only when it is turned, the reels once each at start-up, so the
+per-frame cost stays an ordinary blit.
 
 The drawn parts do not match the paintings pixel for pixel and are not meant to; they are
-a clean symmetric re-render of the same object. Compared side by side in DOSBox-X at 3x,
-the big volume knob is very close, the three small ones read a little flatter than the
-painted ones, and the reel hubs are slightly simpler.
+a clean symmetric re-render of the same object. Compared with the painted knob side by
+side at 3x, the drawn one has the same knurled rim, turned cap and bright centre; its
+skirt is narrower and its ticks finer.
 
 **2. Frames of one animation are compressed together (about 44,000 bytes freed).** Each
 frame used to be LZMA'd on its own, starting from an empty dictionary and so throwing
