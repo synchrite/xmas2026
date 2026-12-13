@@ -218,6 +218,7 @@ int  props_cat_in_box(void);            /* the PC comes out of its present (if i
 /* ---- the Dandy PC ---- */
 /* Zak McSanta and the Aliens: the Dandy PC's point-and-click adventure (zak.c) */
 void zak_start(void);
+void zak_stop(void);                /* leaves the title music behind */
 void zak_update(double dt);
 void zak_draw(int x, int y);             /* the top left corner of the PC's screen */
 void zak_click(int x, int y);            /* already relative to that corner */
@@ -298,6 +299,8 @@ void games_reset(void);
 int  games_is_open(void);
 int  games_music_on(void);            /* the platformer plays its own music; the tape waits */
 void games_music_render(float *l, float *r, int frames, int rate);
+void gmus_play(const char *lead, const char *harm, const char *bass, const char *drum, int bpm, int loop);
+void gmus_stop(void);   /* the Dandy PC's adventure borrows the games' little synthesiser */
 int  games_has_frame(void);
 void games_update(double dt);
 void games_draw(const Rect *clip);

@@ -284,15 +284,32 @@ static void mus_note(int v, const char *s, int step, float amp, float dec, int r
     if (k == 1) { mv[v].inc = hz / rate; mv[v].amp = amp; mv[v].dec = dec; }
     else if (k == 0) mv[v].amp = 0;
 }
+/* The Dandy PC's adventure borrows this little synthesiser for its title music, so the
+   notes and the drum pattern are written the same way there. */
+static Tune ext_tune;
+static int ext_on = 0;
+void gmus_play(const char *lead, const char *harm, const char *bass, const char *drum, int bpm, int loop)
+{
+    ext_tune.lead = lead; ext_tune.harm = harm; ext_tune.bass = bass; ext_tune.drum = drum;
+    ext_tune.bpm = (short)bpm; ext_tune.loop = (short)loop;
+    mus_step = -1; mus_left = 0; mus_done = 0; mus_fast = 0;
+    mv[0].amp = mv[1].amp = mv[2].amp = 0; mus_nz_amp = 0;
+    ext_on = 1;
+}
+void gmus_stop(void) { ext_on = 0; mv[0].amp = mv[1].amp = mv[2].amp = 0; mus_nz_amp = 0; }
+
 /* While the game screen is open the tape deck waits (the platformer has music of its own). */
-int games_music_on(void) { return is_open; }
+int games_music_on(void) { return is_open || ext_on; }
 void games_music_render(float *L, float *R, int frames, int rate)
 {
     const Tune *t;
     int i, v;
-    if (game >= 4) { if (!paused && !nesfm_active()) nes_audio(L, R, frames, rate); return; }
-    if (mus_tune < 0 || mus_done || paused) return;
-    t = &tunes[mus_tune];
+    if (is_open && game >= 4) { if (!paused && !nesfm_active()) nes_audio(L, R, frames, rate); return; }
+    if (ext_on) { if (mus_done) return; t = &ext_tune; }
+    else {
+        if (!is_open || mus_tune < 0 || mus_done || paused) return;
+        t = &tunes[mus_tune];
+    }
     for (i = 0; i < frames; i++) {
         float o;
         if (mus_left <= 0) {

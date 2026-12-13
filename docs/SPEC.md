@@ -276,17 +276,30 @@ sound has only been checked by meters and measurement, never by ear.
 ## Zak McSanta and the Aliens (src/zak.c)
 
 A point-and-click adventure on the Dandy PC's sixth floppy, for a three-year-old with a
-mouse.  Four things to do and every one is a single click on the obvious thing:
+mouse, laid out after the opening of Zak McKracken: a bedroom, a living room, the street
+and a pawn shop, met in that order.
 
-1. the rug in Zak's living room hides the sleigh key;
-2. the front door leads out to the sleigh, which the key opens;
-3. the sleigh flies to the elves' workshop, where a cog lies in the blown-in snow;
-4. the cog goes in the toy machine, toys pour out and the curtain comes down by itself.
+It opens on a title card.  A huge pair of novelty glasses - lenses, a nose and a droopy
+moustache - sits in a stepped pool of light and raises its eyebrows at you every couple of
+seconds, with a Santa-suited alien either side of it, under a heavy walking bassline on the
+games' own three-voice synthesiser (`gmus_play`, src/games.c).  A click starts the game and
+stops the music.
+
+Three things to do, and every one is a single click on the obvious thing:
+
+1. the glasses sit on the bedside table in the bedroom, and go in the bag;
+2. the rug in the living room hides a key;
+3. the key opens the pawn shop off the street, where the elf behind the counter is gloomy
+   until he sees the glasses - he laughs and hands over a cog, and the cog goes in the toy
+   machine.  Toys pour out and the curtain comes down by itself.
 
 Nothing can be lost, nothing can be done out of order and nobody can die.  Clicking the
 floor walks Zak there; clicking anything else gives a friendly line.  The elves have two
-noses, after Zak McKracken's aliens.  Every scene is drawn from rectangles, so the whole
-game costs no artwork: 3,584 bytes on the floppy.
+noses, after Zak McKracken's aliens, and the glasses are their disguise turned into the
+game's one running joke: they are on the bedroom poster, in the bag and on the title card,
+all from the same drawing at different sizes.
+
+Every scene is drawn from rectangles, so the whole game still costs no artwork at all.
 
 ## The talking tape and the computer
 

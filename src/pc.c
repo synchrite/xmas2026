@@ -693,7 +693,7 @@ static void show_menu(void)
     center(ROWS - 3, "or click a floppy on the desk", PAL_CYAN);
     center(ROWS - 1, "Up/Down, Enter = boot the disk      Esc = switch off", PAL_AMBERDIM);
 }
-static void to_menu(void) { st = ST_MENU; sel = app; show_menu(); dirty_addr(&R_CASE); }
+static void to_menu(void) { zak_stop(); st = ST_MENU; sel = app; show_menu(); dirty_addr(&R_CASE); }
 static void boot_disk(int which)
 {
     app = which; st = ST_LOAD; t0 = now_t;
@@ -759,7 +759,7 @@ void pc_open(void)
     audio_sfx(SFX_CLUNK);
     dirty_all();
 }
-void pc_close(void) { if (!open_) return; open_ = 0; nar_stop(); sing_free(); audio_sfx(SFX_CLICK); dirty_all(); }
+void pc_close(void) { if (!open_) return; open_ = 0; nar_stop(); sing_free(); zak_stop(); audio_sfx(SFX_CLICK); dirty_all(); }
 int pc_is_open(void) { return open_; }
 int pc_wants_pointer(void) { return open_ && st == ST_APP && (app == APP_PAINT || app == APP_ZAK); }   /* these two want a pointer */
 int pc_opaque(Rect *o) { if (open_) *o = R_SCR; return open_; }
