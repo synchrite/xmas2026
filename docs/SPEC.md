@@ -296,6 +296,21 @@ presents first" in Dr Sbaitso's voice and puts the words over the tree.  The pop
 that used to float over the cassette deck is gone: the words appear on the real computer on
 the floor.  Opening the computer stops the tape, so the two never talk over each other.
 
+## Christmas skins for the cartridges
+
+A cartridge can be given a Christmas skin without touching the cartridge itself.  The skin is
+our own work and lives in XMAS.DAT as `skin_<name>` (96 bytes), matched to the cartridge by
+its file name - WIZARDS.NES takes `skin_wizards`.  It holds two tables:
+
+- 64 bytes: a colour map.  Wherever the game writes an NES colour, it is written as another
+  one instead.  For Wizards & Warriors the forest's greens become snow and its blues become
+  Christmas red, in every level, with no knowledge of the game needed.
+- 32 bytes: fixed palette slots, 0xFF meaning "leave alone".  This is how the hero gets his
+  red suit: sprite palette 3 is pinned to white trim, black boots and red.
+
+Still to do: tile swaps (a Santa hat and beard, hats on the enemies, snow on the tree tops),
+which need a second table of 16-byte tiles matched by their own bytes.
+
 ## NES (Dandy Entertainment System)
 - Santa's Snow Dash (platformer, Codex art): ten levels – Frosty Village, Icicle
   Caverns, Under the Ice (swim), Rooftop Run, Candy Cane Woods, Frozen Lake

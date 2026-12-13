@@ -14,6 +14,7 @@
 #include <string.h>
 #ifdef __DJGPP__
 #include <dir.h>
+#include "xmas.h"
 #endif
 
 #define MAXCART 4
@@ -23,6 +24,24 @@ static int ncart;
 /* ---------------------------------------------------------------- cartridge ---- */
 static unsigned char *rom, *prg, *chr, chr_ram[0x2000], wram[0x2000];
 static int prg_n16, chr_n8, mapper, loaded;
+
+/* A Christmas skin for a cartridge.  The map turns one NES colour into another wherever
+   the game writes it - the forest's greens become snow - and the fixed entries pin a few
+   palette slots outright, which is how the hero gets his red suit.  Both are our own work;
+   the cartridge itself is untouched and stays out of the repository. */
+static unsigned char skin_map[64], skin_fix[32];
+static int skin_on;
+void nes_skin(const unsigned char *d, long n)
+{
+    int i;
+    skin_on = 0;
+    for (i = 0; i < 64; i++) skin_map[i] = (unsigned char)i;
+    memset(skin_fix, 0xFF, sizeof skin_fix);
+    if (!d || n < 96) return;
+    for (i = 0; i < 64; i++) skin_map[i] = d[i] & 0x3F;
+    for (i = 0; i < 32; i++) skin_fix[i] = d[64 + i];
+    skin_on = 1;
+}
 static unsigned char *prg_map[4], *chr_map[8], *nt_map[4];
 static unsigned char nt[2][0x400];
 
@@ -211,7 +230,12 @@ static void ppu_mem_wr(unsigned a, int v)
 {
     if (a < 0x2000) { if (!chr_n8) chr_ram[a] = (unsigned char)v; }
     else if (a < 0x3F00) nt_map[(a >> 10) & 3][a & 0x3FF] = (unsigned char)v;
-    else { a &= 0x1F; if ((a & 0x13) == 0x10) a &= ~0x10u; pal[a] = v & 0x3F; }
+    else {
+        a &= 0x1F; if ((a & 0x13) == 0x10) a &= ~0x10u;
+        v &= 0x3F;
+        if (skin_on) { v = skin_map[v]; if (skin_fix[a] != 0xFF) v = skin_fix[a]; }
+        pal[a] = v;
+    }
 }
 static int ppu_rd(int r)
 {
@@ -638,7 +662,27 @@ int nes_scan(void)                               /* how many cartridges are besi
     return ncart;
 }
 const char *nes_title(int i) { return i >= 0 && i < ncart ? cart_name[i] : ""; }
-int nes_load(int i) { return i >= 0 && i < ncart ? nes_load_file(cart_file[i]) : 1; }
+int nes_load(int i)
+{
+    int r;
+    if (i < 0 || i >= ncart) return 1;
+    r = nes_load_file(cart_file[i]);
+#ifdef __DJGPP__
+    if (!r) {                                   /* a skin for this cartridge, if we drew one */
+        char nm[20]; const Asset *a;
+        int k;
+        strcpy(nm, "skin_");
+        for (k = 0; k < 11 && cart_name[i][k]; k++) {
+            char c = cart_name[i][k];
+            nm[5 + k] = (char)(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+        }
+        nm[5 + k] = 0;
+        a = dat_find(nm);
+        nes_skin(a && a->pix ? a->pix : NULL, a && a->pix ? (long)a->w * a->h : 0);
+    }
+#endif
+    return r;
+}
 void nes_unload(void)
 {
     if (loaded && sav_path[0]) { FILE *sf = fopen(sav_path, "wb"); if (sf) { fwrite(wram, 1, sizeof wram, sf); fclose(sf); } }

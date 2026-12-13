@@ -1322,6 +1322,16 @@ def main():
             out_l += textwrap.wrap(raw.strip(), 57 - ind, initial_indent=' ' * ind, subsequent_indent=' ' * (ind + (4 if kind == 'P' else 0))) 
     while out_l and out_l[-1] == '': out_l.pop()
     pct = ('\n'.join(out_l) + '\n').encode('ascii')
+    # ---- Christmas skins for the cartridges (our own colour tables; no game data)
+    skin_dir = os.path.join(SRC, 'nes', 'skins')
+    if os.path.isdir(skin_dir):
+        for fn in sorted(os.listdir(skin_dir)):
+            if not fn.lower().endswith('.bin'):
+                continue
+            d_ = open(os.path.join(skin_dir, fn), 'rb').read()
+            nm_ = 'skin_' + os.path.splitext(fn)[0].lower()
+            assets.append(Asset(nm_, np.frombuffer(d_, np.uint8).reshape(1, -1).copy(), 0, 0))
+            print('cartridge skin: %-16s %d bytes' % (nm_, len(d_)))
     assets.append(Asset('pctext', np.frombuffer(pct, np.uint8).reshape(1, -1).copy(), 0, 0))
     print(f'PC disks: {len(pct)} bytes of text')
     talk = open(os.path.join(SRC, 'talk', 'xmastalk.txt'), 'rb').read().replace(b'\r', b'')
