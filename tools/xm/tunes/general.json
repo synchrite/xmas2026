@@ -1,0 +1,10 @@
+{
+  "title": "THE GENERAL'S COMMAND",
+  "source": "assets/source/music/midi/src/general.mid",
+  "style": "cny",
+  "tape": 4,
+  "side": "B",
+  "slot": 2,
+  "max_seconds": 52,
+  "approved": true
+}

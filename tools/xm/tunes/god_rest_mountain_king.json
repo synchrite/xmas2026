@@ -2,6 +2,8 @@
   "title": "GOD REST YE MOUNTAIN KING",
   "source": "assets/source/music/midi/src/xgodrestking.mid",
   "style": "rock",
-  "tape": 7, "side": "B", "slot": 1,
-  "approved": false
+  "tape": 7,
+  "side": "B",
+  "slot": 1,
+  "approved": true
 }

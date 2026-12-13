@@ -1,0 +1,10 @@
+{
+  "title": "GOLDEN SNAKE DANCE",
+  "source": "assets/source/music/midi/src/goldsnake.mid",
+  "style": "cny",
+  "tape": 4,
+  "side": "A",
+  "slot": 1,
+  "max_seconds": 52,
+  "approved": true
+}

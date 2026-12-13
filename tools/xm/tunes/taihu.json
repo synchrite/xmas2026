@@ -1,0 +1,10 @@
+{
+  "title": "THE TAIHU BOAT",
+  "source": "assets/source/music/midi/src/taihu.mid",
+  "style": "cny",
+  "tape": 4,
+  "side": "B",
+  "slot": 5,
+  "max_seconds": 52,
+  "approved": true
+}
