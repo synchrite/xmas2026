@@ -67,7 +67,8 @@ static int BASE;
  * The house leads to a dungeon seen from the side, the hole in the ice to a dig, and
  * the ramp to a flight.  Each is short, each is won by getting to the far end, and each
  * hands back a present.  They share Santa's position and a little gravity. */
-static int mode = M_OVER, prize;               /* which game, and which present it pays */
+void quest_new(void);
+static int mode = M_OVER, prize, alone;        /* which game, which present it pays, on its own? */
 static float vx, vy;                           /* for the ones with gravity */
 static int on_ground, scroll;
 static float dig_t;
@@ -100,11 +101,17 @@ static void leg_start(int m, int which)
 }
 static void leg_done(void)
 {
+    audio_sfx(SFX_JINGLE);
+    if (alone) { done = 1; win_t = 0; return; }
     if (prize >= 0 && prize < 3 && !won_leg[prize]) { won_leg[prize] = 1; if (got < 3) got++; }
-    audio_sfx(SFX_COIN);
     mode = M_OVER;
     flash = 90;
 }
+
+/* Each of the three has its own place on the console's menu as well. */
+void quest_cave(void) { quest_new(); alone = 1; leg_start(M_SIDE, -1); }
+void quest_dig(void)  { quest_new(); alone = 1; leg_start(M_DRILL, -1); }
+void quest_fly(void)  { quest_new(); alone = 1; leg_start(M_FLY, -1); }
 
 
 /* ---- drawing, into the buffer games.c lends us ---- */
@@ -155,9 +162,13 @@ static void build(void)
         }
     map_[1][1][6][7] = T_SLEIGH;                   /* home, in the middle of the world */
     map_[1][1][6][8] = T_SLEIGH;
-    map_[0][0][3][3] = T_HOUSE;                    /* the three doors into the three games */
+    map_[0][0][3][3] = T_HOUSE;                    /* landmarks, so the screens tell themselves apart */
     map_[1][2][6][8] = T_HOLE;
     map_[2][1][5][4] = T_RAMP;
+    map_[2][2][9][12] = T_HOUSE;
+    sm[0][0][0].has_gift = 1;                      /* the three snowmen that matter */
+    sm[1][2][0].has_gift = 1;
+    sm[2][1][0].has_gift = 1;
     for (gy = 0; gy < WY; gy++)                    /* nothing stands on the sleigh */
         for (gx = 0; gx < WX; gx++) { (void)gx; }
 }
@@ -178,6 +189,8 @@ static int blocked(float nx, float ny)
 void quest_new(void)
 {
     build();
+    alone = 0;
+    memset(won_leg, 0, sizeof won_leg);
     sx_ = sy_ = 1;
     px = (float)(7 * TS); py = (float)(BAR + 8 * TS);
     face = 0; walk_t = 0; hearts = 3; got = 0; done = 0; flash = 90; win_t = 0;   /* a moment to look around first */
@@ -266,14 +279,17 @@ void quest_step(int kl, int kr, int ku, int kd, int ka)
 {
     float sp = 1.7f, nx = px, ny = py;
     int i, moved = 0;
+    if (done) {
+        win_t += 1.0f / 60;
+        if (ka && win_t > 1.0f) {
+            if (alone) { int m = mode; quest_new(); alone = 1; leg_start(m, -1); }
+            else quest_new();
+        }
+        return;
+    }
     if (mode == M_SIDE) { side_step(kl, kr, ka); return; }
     if (mode == M_DRILL) { drill_step(kl, kr, ku, kd); return; }
     if (mode == M_FLY) { fly_step(ka); return; }
-    if (done) {
-        win_t += 1.0f / 60;
-        if (ka && win_t > 1.0f) quest_new();
-        return;
-    }
     if (flash > 0) flash--;
 
     if (kl) { nx -= sp; face = 2; moved = 1; }
@@ -341,19 +357,6 @@ void quest_step(int kl, int kr, int ku, int kd, int ka)
             px += face == 2 ? 14.0f : face == 3 ? -14.0f : 0;
             py += face == 1 ? 14.0f : face == 0 ? -14.0f : 0;
             if (--hearts <= 0) { hearts = 3; sx_ = sy_ = 1; px = (float)(7 * TS); py = (float)(BAR + 8 * TS); flash = 90; }
-        }
-    }
-
-    {   /* a door, a hole or a ramp under Santa's feet */
-        int tx = (int)(px + 8) / TS, ty = ((int)(py + 12) - BAR) / TS, t;
-        if (tx >= 0 && ty >= 0 && tx < QW && ty < QH) {
-            t = map_[sy_][sx_][ty][tx];
-            if (!flash && t == T_HOLE && !won_leg[1]) { audio_sfx(SFX_WHOOSH); leg_start(M_DRILL, 1); return; }
-            if (!flash && t == T_RAMP && !won_leg[2]) { audio_sfx(SFX_WHOOSH); leg_start(M_FLY, 2); return; }
-        }
-        if (!flash && !won_leg[0] && sx_ == 0 && sy_ == 0 &&
-            px + 14 > 3 * TS && px < 4 * TS + 2 && py + 16 > 3 * TS + BAR && py < 4 * TS + BAR + 2) {
-            audio_sfx(SFX_WHOOSH); leg_start(M_SIDE, 0); return;
         }
     }
 
@@ -520,7 +523,7 @@ void quest_draw(unsigned char *fb, int base)
 {
     int x, y, i;
     FB = fb; BASE = base; fno_++;
-    if (mode != M_OVER) {
+    if (mode != M_OVER && !done) {
         if (mode == M_SIDE) side_draw();
         else if (mode == M_DRILL) drill_draw();
         else fly_draw();

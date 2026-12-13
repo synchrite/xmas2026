@@ -36,14 +36,15 @@ static int pl_, pr_, pu_, pd_, pa_, pb_;          /* pressed this frame */
 static int okl, okr, oku, okd, oka, okb;
 static unsigned char cmap[128];
 
-static const char *titles[5] = {"SANTA'S SNOW DASH", "CATCH THE PRESENTS", "BUILD A SNOWMAN", "JINGLE KEYS",
-                                "SANTA'S QUEST"};
+static const char *titles[8] = {"SANTA'S SNOW DASH", "CATCH THE PRESENTS", "BUILD A SNOWMAN", "JINGLE KEYS",
+                                "SANTA'S QUEST", "THE ICE CAVE", "DIG DOWN", "FLY THE SLEIGH"};
 /* the overhead adventure, in src/quest.c */
 void quest_new(void); void quest_step(int l, int r, int u, int d, int a); void quest_draw(unsigned char *fb, int base);
+void quest_cave(void); void quest_dig(void); void quest_fly(void);
 int quest_won(void); float quest_win_t(void); int quest_got(void);
-#define N_ITEMS 5
+#define N_ITEMS 8
 static const char *item_title(int i) { return titles[i]; }
-static int menu_y(int i) { return 64 + i * 22; }
+static int menu_y(int i) { return 60 + i * 17; }
 static unsigned char oks[128];
 static int anykey, lastkey, idle;      /* any new key this frame, which one, frames since the last key */
 
@@ -1320,6 +1321,9 @@ static void start_game(int g)
     case 2: snow_new(); break;
     case 3: jingle_new(); break;
     case 4: quest_new(); break;
+    case 5: quest_cave(); break;
+    case 6: quest_dig(); break;
+    case 7: quest_fly(); break;
     }
     audio_sfx(SFX_POWER);
 }
@@ -1329,7 +1333,7 @@ static void step(void)
     read_pad();
     fno++;
     if (paused) return;
-    if (game == 4) mus_set(quest_won() ? MU_WIN : MU_LAKE);
+    if (game >= 4) mus_set(quest_won() ? MU_WIN : game == 7 ? MU_ROOF : game == 6 ? MU_CAVE : MU_LAKE);
     else if (game != 0) mus_set(-1);
     switch (game) {
     case -1:
@@ -1341,7 +1345,7 @@ static void step(void)
     case 1: catch_step(); break;
     case 2: snow_step(); break;
     case 3: jingle_step(); break;
-    case 4: quest_step(kl, kr, ku, kd, pa_); break;
+    case 4: case 5: case 6: case 7: quest_step(kl, kr, ku, kd, pa_); break;
     default: break;
     }
 }
@@ -1354,7 +1358,7 @@ static void render(void)
     case 1: catch_draw(); break;
     case 2: snow_draw(); break;
     case 3: jingle_draw(); break;
-    case 4: quest_draw(fb, PAL_TV0); break;
+    case 4: case 5: case 6: case 7: quest_draw(fb, PAL_TV0); break;
     default: break;
     }
     if (paused) { gfill(88, 100, 80, 20, K); gtextc(106, "PAUSE", WHT); }
