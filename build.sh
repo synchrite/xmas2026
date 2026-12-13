@@ -22,10 +22,13 @@ if [ "$1" != "--no-assets" ]; then
 fi
 
 mkdir -p build dist
-# the music synth is the hot loop: build it for speed, everything else for size
+# the music synth and the console emulator are the hot loops: build those for speed, the rest
+# for size.  The emulator at -O2 rather than -Os takes about a third off its frame time
+# (4.1 ms to 2.9 ms per NES frame on the test machine) and costs about 1.5 KB on the floppy.
 $CC ${CFLAGS/-Os/-O1} -c -o build/music.o src/music.c
-OTHERS="$(ls src/*.c | grep -v src/music.c) tools/xm/dos/midiplay.c"
-$CC $CFLAGS -o build/xmas.exe $OTHERS build/music.o -lm
+$CC ${CFLAGS/-Os/-O2} -c -o build/nes.o src/nes.c
+OTHERS="$(ls src/*.c | grep -v src/music.c | grep -v src/nes.c) tools/xm/dos/midiplay.c"
+$CC $CFLAGS -o build/xmas.exe $OTHERS build/music.o build/nes.o -lm
 $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
 # replace the go32 stub with CWSDSTUB so no separate DPMI host is needed.
 # exe2coff writes its output beside its input with the .exe taken off, and a stale one
