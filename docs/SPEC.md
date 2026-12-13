@@ -29,7 +29,18 @@ sound has only been checked by meters and measurement, never by ear.
   `docs/XM_TUNES.md`, "Tune test page". **done; FM and SoundFont checked in a
   browser and by measurement, MT-32 untested for lack of ROM files**
 - Built with DJGPP: `sh build.sh` (`--no-assets` skips the art converter).
-- Image quality is not traded for space: full resolution, Floyd-Steinberg dithering.
+- Image quality is not traded for space: full resolution, Floyd-Steinberg dithering,
+  with its specks swept up (`despeckle` in the converter). Floyd-Steinberg carries its
+  error forward, and over a wide flat area of a colour the palette does not hold - the
+  carpet - that error piles up until some far-off saturated entry wins on one channel:
+  one magenta pixel in fifty of mauve, which reads as damage rather than as dither. The
+  test for a speck needs no threshold on the image: ordinary dithering alternates between
+  entries that bracket the wanted colour, so what it picks is about as far off as the
+  nearest entry in the palette, while a speck is far worse than the nearest. Anything
+  more than 1.7 times worse, and more than 52 away, is replaced by the nearest. About
+  52,000 pixels across all the art; the files come out slightly smaller for it. What is
+  left is honest: the blue flecks on the TV's cabinet are its own glow reflected, and the
+  palette holds no blue-violet nearer than about 40 to put there instead.
   Space comes from LZMA (own decoder), the knobs and reel hubs drawn in code, a
   trimmed C runtime, -Os, the talk script inside XMAS.DAT, undithered PC desk art.
 

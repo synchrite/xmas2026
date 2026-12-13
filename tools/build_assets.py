@@ -312,18 +312,43 @@ def kmeans(samples, k, iters=14, seed=1):
             cent[j] = sel.mean(0) if len(sel) else samples[rng.integers(len(samples))]
     return cent
 
+# A speck is a pixel the dither sent somewhere absurd.  Floyd-Steinberg carries its
+# error forward, and over a wide flat area of a colour the palette does not hold -- the
+# carpet -- that error piles up until some far-off saturated entry wins on one channel.
+# One magenta pixel in fifty of mauve carpet is what that looks like, and it reads as
+# damage rather than as dither.  Ordinary dithering alternates between entries that
+# bracket the wanted colour, so the colour it picks is about as far off as the nearest
+# entry in the palette; a speck is many times worse than the nearest.  That ratio is the
+# test, and it needs no threshold on the image itself.
+SPECK_FAR, SPECK_RATIO = 52.0, 1.7      # how wrong, and how much worse than the best available
+SPECKS = [0]
+
+def despeckle(idx, near, src, cols):
+    c = np.asarray(cols, np.float32)
+    w = np.array([0.9, 1.1, 0.7], np.float32)       # the eye's weighting, as pal_nearest has it
+    d_got = np.sqrt((((c[idx] - src) * w) ** 2).sum(2))
+    d_best = np.sqrt((((c[near] - src) * w) ** 2).sum(2))
+    bad = (d_got > SPECK_FAR) & (d_got > d_best * SPECK_RATIO)
+    idx[bad] = near[bad]
+    return int(bad.sum())
+
 def quantize(img, pal_img, alpha=None, dither=True):
     """Map RGB image to general palette indices 112..255 (0 where transparent)."""
     dmode = Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE
+    rgb = img.convert('RGB')
     if isinstance(pal_img, tuple):          # (colours, first index): one group of the scene palette
         cols, off = pal_img
         pi = Image.new('P', (1, 1))
         pi.putpalette([v for c in cols for v in c] + list(cols[0]) * (256 - len(cols)))
-        idx = np.asarray(img.convert('RGB').quantize(palette=pi, dither=dmode)).astype(np.int32)
+        idx = np.asarray(rgb.quantize(palette=pi, dither=dmode)).astype(np.int32)
         idx[idx >= len(cols)] = 0
+        if dither:
+            near = np.asarray(rgb.quantize(palette=pi, dither=Image.Dither.NONE)).astype(np.int32)
+            near[near >= len(cols)] = 0
+            SPECKS[0] += despeckle(idx, near, np.asarray(rgb, np.float32), cols)
         idx += GEN0 + off
     else:
-        idx = np.asarray(img.convert('RGB').quantize(palette=pal_img, dither=dmode)).astype(np.int32) + GEN0
+        idx = np.asarray(rgb.quantize(palette=pal_img, dither=dmode)).astype(np.int32) + GEN0
     if alpha is not None:
         idx[alpha < 128] = 0
     return idx.astype(np.uint8)
@@ -1365,6 +1390,7 @@ def validate(assets, hot):
         if n.startswith('cat_fur'): continue
         assert 0 <= x and 0 <= y and x + w <= SCREEN_W and y + h <= SCREEN_H, ('hotspot off screen', n, x, y, w, h)
     print(f'validated {len(assets)} images in {len(groups)} sprite groups, {len(hot)} hotspots')
+    print(f'dither specks replaced: {SPECKS[0]}')
 
 # Frames that are alike enough to be worth compressing as one blob.  Everything not
 # matched here is still compressed on its own.
