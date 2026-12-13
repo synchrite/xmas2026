@@ -137,9 +137,29 @@ sound has only been checked by meters and measurement, never by ear.
   **done, checked**
 - Cursors: pointing hand over usable things, a double tap on click. **done**
 
+## The presents under the tree
+- Four presents, three of which open. The green one by the snowman holds the cat's
+  Kitty Krunch (see below); the wide white one holds the Dandy PC; the red one in
+  front on the right holds SANTA BRO on a cartridge; the pale one behind it holds a
+  pair of underwear. The fourth is the one nobody opens. **done, checked in DOSBox-X**
+- SANTA BRO: opening that present puts the cartridge on the carpet beside the
+  console, where a click powers the console on, turns the television over to it and
+  starts the game outright, no menu (`games_pick`). The cartridge is drawn by the
+  converter (`cart_sb`, hotspot `h_cart`); a painting in
+  `assets/source/room/cart_santabro.png` replaces it when it is there. **done, checked**
+- The underwear: opening its present drops them on the carpet in front of the rug.
+  Clicking them there puts them on the cat; clicking them on her takes them off
+  again. They are drawn, not a sprite, so every frame she has can wear them: on her
+  haunch curled up, on her hindquarters walking, rising, lying down and running away
+  from us, and not at all in the frames where she walks toward us and they would be
+  behind her. **done, checked**
+- The last two presents' hotspots overlap, the game's box standing in front of the
+  other: only the part of the pale box showing above it answers to a click. **done**
+
 ## The cat
-- Kitty Krunch: opening the green present shows the bag. Clicking the bag drops it on
-  the floor by the cat, who wakes and keeps a paw on it. Clicking it there feeds her:
+- Kitty Krunch: opening the green present drops the bag straight onto the floor by
+  the cat, who wakes and keeps a paw on it (it only waits in the box if she is up and
+  about). Clicking it there feeds her:
   she gets up, tears twice round the rug, runs out of the room and comes back with a
   photo, circles, lies down and guards it. Clicking the photo sends it up onto the
   wall (left and right of the garland). The first two feeds bring a photo each; after
@@ -149,6 +169,16 @@ sound has only been checked by meters and measurement, never by ear.
   `XMAS.DAT`. Without those files the cat brings the kitten snapshot and the pine-tree
   polaroid. **done, checked**
 - Sleeps and breathes (up to 3 px); two Zzz's every 35–65 s; petting gives seven. **done, checked**
+- One animal whatever she is doing. Her frames are the painted set in
+  `assets/source/room` (`cat_walk_*`, `cat_rise_*`, `cat_liedown_*`, `cat_walkfront_*`,
+  `cat_walkback_*`, `cat_stand.png`); a redrawn set was tried and put aside in
+  `assets/source/archive/cat_v2` because it made a far fatter cat, and the one in use
+  is kept in `assets/source/archive/cat_v1` as well. The converter scales them by the
+  room's own scale, which puts her at 82 pixels standing, with a correction for the
+  moving sets (`CAT_SET_K` in `tools/build_assets.py`): the artist drew the walking
+  cat about an eighth small and the head-on walk a quarter, and without that she lost
+  a head the moment she started walking. Standing 82, rising and lying down 83,
+  walking 75 with her head low, toward and away 81. **done, measured and checked**
 - Eyes open while the window is open and while the pointer is on the closed snack
   present; head turns to the snack bag when the pointer is on it; clicking the bag
   feeds her (caption only). The painted poses are lit like the sleeping cat. **done,

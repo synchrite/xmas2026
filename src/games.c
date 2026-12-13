@@ -1381,6 +1381,8 @@ int games_covers(const Rect *r) { return is_open && r->x >= r_bezel.x && r->y >=
 int games_has_frame(void) { return has_frame; }
 int games_opaque(Rect *o) { if (is_open) *o = r_bezel; return is_open; }
 void games_open(void) { if (!is_open) { is_open = 1; acc = 0; read_pad(); render(); dirty_all(); } }
+/* A cartridge slotted in from the room: straight into that game, no menu. */
+void games_pick(int g) { if (g >= 0 && g < N_ITEMS) { menu_sel = g; start_game(g); render(); dirty_all(); } }
 void games_close(void) { if (is_open) { is_open = 0; dirty_all(); } }
 
 void games_palette(unsigned char *pal48) { memcpy(pal48, gpal, 48); }

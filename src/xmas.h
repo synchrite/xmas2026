@@ -302,6 +302,7 @@ void room_toast(Rect near, const char *msg);
 /* ---- NES (Dandy Entertainment System) ---- */
 void games_init(void);
 void games_open(void);
+void games_pick(int g);              /* start one game outright: the cartridge from under the tree */
 void games_close(void);
 void games_reset(void);
 int  games_is_open(void);

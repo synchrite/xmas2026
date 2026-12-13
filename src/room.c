@@ -404,6 +404,7 @@ void tvmov_palette(int m, unsigned char *pal, float *level, float *col);
 void tvmov_render(int m, double t, unsigned char *buf, int w, int h);
 static int channel = CH_ART, next_channel = -1, nes_on = 0;
 static int pc_out = 0;              /* the PC has been unwrapped */
+static int cart_out = 0;            /* SANTA BRO is out of its present and lying by the console */
 static float pc_pop = 0;            /* seconds left of its hop out of the box */
 static float pc_box_t = 0;          /* seconds until the cat goes to investigate the empty box */
 int room_boxes_out(void) { return pc_out; }
@@ -1005,6 +1006,7 @@ void room_draw(const Rect *clip)
             gfx_blit(pi, pi->x + ox, pi->y + oy);
         }
     }
+    if (cart_out) { const Asset *cs = dat_find("cart_sb"); if (cs) gfx_blit(cs, cs->x, cs->y); }
     sparkles_draw();
     gust_draw();
     zzz_draw(now_seconds());
@@ -1094,6 +1096,26 @@ int room_click(int x, int y)
         return 1;
     }
     if (props_click(x, y)) return 1;
+    r = dat_hot("h_gift2");
+    if (rect_hit(&r, x, y)) {                   /* this one holds a game for the console */
+        Rect c = dat_hot("h_cart");
+        if (cart_out) { audio_sfx(SFX_RATTLE); room_toast(r, "Just the box and a bit of ribbon now."); return 1; }
+        cart_out = 1;
+        audio_sfx(SFX_RATTLE); audio_sfx(SFX_CHIME);
+        add_sparkle(r); add_sparkle(c);
+        room_toast(c, "SANTA BRO, for the Dandy! It is by the console.");
+        dirty_addr(&r); dirty_addr(&c);
+        return 1;
+    }
+    r = dat_hot("h_cart");
+    if (cart_out && rect_hit(&r, x, y)) {       /* slot it in and play it */
+        if (!nes_on) nes_power(1);
+        if (channel != CH_GAME) tv_switch(CH_GAME);
+        games_open(); games_pick(0);
+        audio_sfx(SFX_CLUNK);
+        room_toast(r, "Clunk. Santa is on the television.");
+        return 1;
+    }
     r = dat_hot("h_santa");
     if (rect_hit(&r, x, y)) { santa_glow = !santa_glow; audio_sfx(SFX_JINGLE); add_sparkle(r); room_toast(r, "Ho ho ho!"); return 1; }
     r = dat_hot("h_snowman");
@@ -1126,8 +1148,7 @@ int room_click(int x, int y)
             {"h_bowl", SFX_CHIME, "Glass ornaments. Fragile!"},
             {"h_tools", SFX_CLUNK, "You poke the logs. Sparks fly!"},
             {"h_gift1", SFX_RATTLE, "Just the box and some tissue paper now."},
-            {"h_gift2", SFX_RATTLE, "Not until Christmas morning!"},
-            {"h_gift3", SFX_RATTLE, "The tag says: DO NOT SHAKE."},
+            {"h_gift3", SFX_RATTLE, "An empty box and a lot of tissue paper."},
             {NULL, 0, NULL}};
         for (i = 0; items[i].h; i++) {
             r = dat_hot(items[i].h);
@@ -1159,6 +1180,7 @@ int room_hover(int x, int y)
     { Rect q = dat_hot("h_pc"); if (pc_out && rect_hit(&q, x, y)) return 1; }
     { int k; for (k = 0; k < 2; k++) { Rect q = treat_rect(k); if (treat[k].st == TR_FLOOR && rect_hit(&q, x, y)) return 1; } }
     { Rect q = dat_hot("h_boxcat"), q2 = dat_hot("h_boxup"); if (pc_out && (rect_hit(&q, x, y) || rect_hit(&q2, x, y))) return 1; }
+    { Rect q = dat_hot("h_cart"); if (cart_out && rect_hit(&q, x, y)) return 1; }
     static const char *hs[] = {"h_orn_red", "h_orn_appl", "h_orn_slvr", "h_orn_plad", "h_orn_lamp", "h_orn_fu",
         "h_star1", "h_santa", "h_snowman", "h_cat", "h_deck", "h_rack", "h_nes", "h_pad", "h_tv", "h_fire", "h_window",
         "h_stock_l", "h_stock_r", "h_frame", "h_bow_l", "h_bow_r", "h_card0", "h_card1", "h_card2", "h_card3",
