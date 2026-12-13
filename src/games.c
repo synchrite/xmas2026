@@ -1329,7 +1329,8 @@ static void step(void)
     read_pad();
     fno++;
     if (paused) return;
-    if (game != 0) mus_set(-1);
+    if (game == 4) mus_set(quest_won() ? MU_WIN : MU_LAKE);
+    else if (game != 0) mus_set(-1);
     switch (game) {
     case -1:
         if (pu_) { menu_sel = (menu_sel + N_ITEMS - 1) % N_ITEMS; audio_sfx(SFX_CLICK); }

@@ -288,11 +288,24 @@ sound has only been checked by meters and measurement, never by ear.
 
 An overhead Christmas adventure on the Dandy Entertainment System, written for this demo
 rather than emulated: nine screens of snow that flip one screenful at a time, the way the
-old overhead adventures did.
+old overhead adventures did, with three other games hidden inside it.
 
-Santa walks with the arrows and throws a snowball with Z.  A snowball bursts a snowman,
-and three of the snowmen across the world are sitting on a present; carry all three back
-to the sleigh in the middle screen and the game is won.
+Three landmarks, each a different game, each worth one present:
+
+- **the house**, north-west: a cave seen from the side, where Santa runs right and jumps
+  the gaps in the floor - the side-scrolling half of an overhead adventure;
+- **the hole in the ice**, middle-right: a dig straight down through coloured blocks,
+  which fall when nothing holds them up;
+- **the ramp**, bottom-middle: a flight in the sleigh, climbing on a tap and sinking when
+  you let go, between chimneys and snowdrifts.
+
+None of them can be lost: fall down a gap, hit a chimney or lose your footing and you
+start that one again where it began.
+
+Santa walks with the arrows and throws a snowball with Z; a snowball bursts a snowman in
+a puff of snow.  Carry all three presents back to the sleigh in the middle screen and the
+game is won.  A little map in the bar says which of the nine screens he is on and where
+the sleigh is, so nobody gets lost.
 
 It is built for a three-year-old.  Nobody dies: a bump costs a heart and pushes Santa back
 a step, and with no hearts left he wakes at the sleigh with all three again, keeping what
