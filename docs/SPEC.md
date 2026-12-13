@@ -29,8 +29,24 @@ sound has only been checked by meters and measurement, never by ear.
   `docs/XM_TUNES.md`, "Tune test page". **done; FM and SoundFont checked in a
   browser and by measurement, MT-32 untested for lack of ROM files**
 - Built with DJGPP: `sh build.sh` (`--no-assets` skips the art converter).
-- Image quality is not traded for space: full resolution, Floyd-Steinberg dithering.
-  Space comes from LZMA (own decoder), knob ring stored once + 16 cap frames, a
+- Image quality is not traded for space: full resolution, Floyd-Steinberg dithering,
+  with its specks swept up (`despeckle` in the converter). Floyd-Steinberg carries its
+  error forward, and over a wide flat area of a colour the palette does not hold - the
+  carpet - that error piles up until some far-off saturated entry wins on one channel:
+  one magenta pixel in fifty of mauve, which reads as damage rather than as dither. The
+  test for a speck is a ratio, not a threshold on the image: ordinary dithering
+  alternates between entries that bracket the wanted colour, so what it picks is about as
+  far off as the nearest entry in the palette, while a speck is far worse than the
+  nearest. Anything more than 1.7 times worse, and more than 30 away, is replaced by the
+  nearest: 149,670 pixels across all the art, and the files come out 8 KB smaller for it.
+  The absolute floor of 30 matters as much as the ratio. At 52 the carpet came clean but
+  the Nintendo did not, because a grey case lit blue by the TV on one side and orange by
+  the fire on the other collects its flecks at distances in the thirties, which is plain
+  to see on a mid tone and was under the old floor. Dropping it did not flatten anything:
+  a row of carpet still uses 34 palette entries, a row of the NES's case 24. What is left
+  is honest: the blue on the TV's cabinet is its own glow reflected, and the palette holds
+  no blue-violet nearer than about 40 to put there instead.
+  Space comes from LZMA (own decoder), the knobs and reel hubs drawn in code, a
   trimmed C runtime, -Os, the talk script inside XMAS.DAT, undithered PC desk art.
 
 ## Setup, settings and the menu
@@ -416,28 +432,176 @@ quarter of a Pentium 100 while a tape plays.
   real floppy drive, a real printer and CuteMouse are untested.
 - `midiplay.c` trusts the lengths in a MIDI file (ours is known good).
 
-## Planned: drawing more in code to free disk space (spec, not started)
+## Drawing more in code to free disk space (measured and partly done, 12 December 2026)
 
-Measured on the current build (rough grouping by asset name; the floppy holds 1,440 KB
-and has about 111 KB free): room picture 258 KB, deck close-up 152 KB, tape rack
-close-up 137 KB, cat 88 KB, wall items 39 KB, ornaments and presents 32 KB,
-SBTALKER 178 KB, program 198 KB (packed).
+`tools/dat_sizes.py` walks `assets/build/XMAS.DAT` and `PC.DAT` and prints every asset
+with its size on disk; `tools/dat_extract.py` writes any asset back out as a PNG. Both
+understand the file format described under "The .DAT format" below, and both are the way
+to re-measure after a change.
 
-Rule for every step: build the drawn version beside the painted one, compare them side
-by side in DOSBox-X, and switch only if the owner approves the look. Painted originals
-stay in assets/source.
+### Done
 
-| Step | What becomes code | Expected saving | Risk to the look |
-|---|---|---|---|
-| 1 | Room wallpaper and wood panelling: one small repeating tile plus a shading ramp; the painted room keeps only the objects | 40-70 KB | low |
-| 2 | Outdoor scene behind the window: sky gradient, drawn trees and snowbank (the snowman and sleigh already are code) | 5-10 KB | low |
-| 3 | TV default channel: the snowy church drawn in code | 3-5 KB | low |
-| 4 | Deck close-up: brushed metal, walnut ends, meters, keys and counter drawn from fills and gradients; only the cassette label art stays painted | 90-120 KB | medium: the deck is the showpiece |
-| 5 | Tape rack close-up: one painted cassette spine recoloured and lettered in code nine times | 80-110 KB | medium |
-| 6 | Ornaments: drawn spheres with a highlight, in a few shapes and colours | 10-15 KB | low |
-| 7 | Cat: keep the sleeping pose painted; walking frames stored at half size or mirrored | 30-40 KB | high if she is drawn entirely in code; not proposed |
+| | Before | After | Freed |
+|---|---:|---:|---:|
+| XMAS.DAT | 911,580 | 758,139 | 153,441 |
+| PC.DAT | 65,809 | 64,963 | 846 |
+| XMAS.EXE (UPX-packed) | 220,164 | 222,364 | -2,200 |
+| **Free on the floppy** | **88,576** | **241,152** | **152,576** |
 
-Steps 1, 4 and 5 together would free roughly 200-300 KB.
+Three changes, all measured on the build, none of which touches a painted pixel of the
+room, the rack, the cat or the deck's panel:
+
+**1. The knobs and the reel hubs are drawn in code (`src/knob.c`, 109,995 bytes freed).**
+Both are turned on a lathe, so both are perfectly symmetric about their own centre: the
+sixteen painted rotations of each knob cap and the eight of each reel hub were the same
+picture rendered over and over. They are re-rendered symmetrically in code instead, at
+whatever angle is wanted, which also let the four painted knob rings go with them.
+
+A knob is a broad lathe-turned cap in a narrow knurled skirt. Turned metal catches the
+light in two opposite lobes, so the cap carries a soft diagonal band of sheen across its
+middle, with the concentric lathe marks running over it and the turning converging bright
+at the centre; the skirt is a darker band crossed by fine radial ticks, and the pointer
+is a dark groove with a lit upper lip. Two things matter in the shading. The band of
+sheen has to stay broad and smooth: a narrow one (a cos^32 ray, say) quantises into four
+hard wedges meeting at the middle, which is what the first attempt looked like. And a
+plain multiply of one base colour is what not to do for the colour: the palette's dusty
+pinks are nearer than its brass, and the metal goes rose. Hence a brass ramp picked out
+of the scene palette by hand, and a 4x4 ordered dither worth a few ramp steps rather than
+a fraction of one, or the gradients band into visible steps.
+
+A reel hub is white moulded plastic, not metal, so it takes no directional highlight at
+all: every tone in it is a function of the radius alone, and the only thing that turns is
+the ring of six holes and the teeth of the spindle. It is drawn well inside its sprite,
+at 0.60 of the sprite's radius, which keeps it clear of the cassette's label and leaves
+more of the tape showing. It is not quite white either: it is seen through the door's
+window and the shell's, like everything else in there. The scene palette holds no neutral
+greys worth the name, so the hub is built from its warm near-whites, which is what white
+looks like inside the deck's amber-lit window anyway.
+
+A knob is redrawn only when it is turned, the reels once each at start-up, so the
+per-frame cost stays an ordinary blit.
+
+The drawn parts do not match the paintings pixel for pixel and are not meant to; they are
+a clean symmetric re-render of the same object. Compared with the painted knob side by
+side at 3x, the drawn one has the same knurled rim, turned cap and bright centre; its
+skirt is narrower and its ticks finer.
+
+**2. Frames of one animation are compressed together (about 44,000 bytes freed).** Each
+frame used to be LZMA'd on its own, starting from an empty dictionary and so throwing
+away everything the previous frame had in common with it. Thirteen groups in XMAS.DAT and
+two in PC.DAT now share one blob each, which the engine decompresses once and slices.
+Measured per group before the change: the cat's walk 29%, her sleeping frames 32%, the
+counter digits 64%, the ornaments 18%. It costs no RAM and no speed — every asset was
+already decompressed at start-up.
+
+**3. Four frames that were byte-for-byte duplicates are now aliases (13,527 bytes).**
+`cl_0..cl_3` (the cat carrying, facing left) are identical to `cr_3..cr_0`; the build tool
+emitted the same pixels twice under two names.
+
+Checked: every asset that survives decodes byte-for-byte identical to the old file
+(`tools/dat_extract.py` on both), the shared palette is unchanged, and the room, the deck,
+the cat, the tape rack and the Dandy PC were screenshotted under DOSBox-X after the change.
+
+### The .DAT format
+
+Version 3. Header `XM26`, u16 version, u16 entry count, 768-byte palette, 1024-byte
+lighting table, then entries of `<16sHhhHHhhII` (name, type, x, y, w, h, pivot x, pivot y,
+raw length, compressed length). An entry is one of:
+
+- **type 1** — a hotspot: a rectangle and nothing else.
+- **type 2** — a group: `comp` bytes of LZMA holding the pixels of the image entries that
+  follow it, `raw` bytes in all.
+- **type 0, comp > 0** — an image compressed on its own; its `comp` bytes follow.
+- **type 0, comp = 0** — an image whose pixels are the next `raw` bytes of the open group.
+- **type 3** — an alias: the same pixels as the image entry `raw` places earlier.
+
+`src/dat.c` is the authority. A group's buffer is never freed: its members point into it.
+
+### What the art costs now
+
+| Group | Bytes on disk |
+|---|---:|
+| Room background (`room`, 800x600) | 265,230 |
+| Cassette-rack close-up panel (`rack`, 495x500) | 127,128 |
+| Tape-deck close-up panel (`deck`, 774x334) | 90,085 |
+| PC desk background (`pc_desk`, 800x592) | 54,976 |
+| Cat walking and carrying (group) | 53,334 |
+| Cassette in the bay, lit and unlit (group) | 20,225 |
+| Cat sleeping (group) | 19,630 |
+| Deck door open (`d_dooropen`) | 19,134 |
+| Gifts, presents, packing boxes (group) | 16,535 |
+| Rack tape spines in the room (group) | 16,486 |
+| Tree ornaments, lit and unlit (group) | 13,512 |
+| Expanded-view tape spines (group) | 12,350 |
+| Wall cards and polaroids (group) | 11,333 |
+| Deck meters, bay view, door window | 24,113 |
+| Deck piano keys (group) | 7,834 |
+| Window frame, outdoor scene, snow mask | 11,276 |
+
+Within the four big painted backgrounds, each region's cost was measured by blanking it
+and recompressing the whole image:
+
+| Region | Of which asset | Bytes |
+|---|---|---:|
+| Tree, presents, Santa, snowman | room | 74,340 |
+| Wood panelling behind the tree | room | 58,301 |
+| Carpet and rug, whole floor strip | room | 55,303 |
+| Wood panelling, curtains, left wall | room | 46,578 |
+| Fireplace brick and hearth | room | 43,045 |
+| TV, stereo, room rack, NES | room | 39,815 |
+| Carpet alone, rug excluded | room | ~33,000 |
+| Plaster wall incl. bows and garland | room | 23,537 |
+| Plaster wall alone, clean strip | room | 7,764 |
+| Window and outdoor scene | room | 11,480 |
+| Brushed front panel, all metal | deck | 77,445 |
+| Walnut end cheeks | deck | 7,625 |
+| The nine painted spine strips | rack | 106,725 |
+| Oak desk surface | pc_desk | 37,468 |
+| Monitor screen area | pc_desk | 3,786 |
+
+### Still on the table, with a real cost to the look
+
+Each of these replaces a painted surface with a drawn one, so each needs the same test:
+build the drawn version beside the painted one, compare side by side in DOSBox-X, and
+switch only if the owner approves. Painted originals stay in `assets/source`.
+
+| What | Saving | Work | Risk to the look |
+|---|---:|---|---|
+| Oak desk surface of `pc_desk` drawn in code | up to 37,468 | medium | low-medium |
+| Room carpet (not the rug) drawn in code | ~33,000 | medium | medium |
+| Deck brushed front panel drawn in code | up to 77,445 | large | medium-high |
+| Plaster wall drawn in code | 7,764 | small | low |
+| Outdoor scene behind the window drawn in code | up to 16,000 | medium | low |
+
+- **The desk** is straight horizontal oak grain: bands of slightly varying brown with a
+  highlight and the front edge, and the keyboard, PC and mouse cover much of it. The best
+  of these — a plain repeating texture with nothing hand-drawn in it.
+- **The carpet** is a mottled pile: two scales of value noise plus a warm gradient would
+  come close, but there are painted shadows under the furniture and a worn path that a
+  noise field will not reproduce, and it is a large part of the bottom of the picture.
+- **The deck panel** is the biggest painted surface after the room, but the 77 KB figure
+  is the whole metal area including the screws, the lettering, the cassette bay surround
+  and the VU faces. Only the flat brushed metal behind all of that is genuinely
+  procedural, and the deck is the showpiece.
+- **The plaster** is fine stucco with a vertical light gradient — easy and safe, but only
+  worth 7.8 KB once the bows, garland and stockings are excluded, which they must be.
+
+### Judged not worth doing
+
+- **The room background as a whole.** It is painted throughout: the carpet, the brick, the
+  wood grain, the curtain fabric, the rug. The plainest region in it, the plaster wall, is
+  worth 7.8 KB. There is no 200 KB here, and the earlier estimate in this spec that said
+  so was wrong.
+- **The rack close-up.** 106,725 bytes of it is the nine painted spines — each one a
+  different illustration (a lion dance, a guitar and amp, a sunset grid, a computer and a
+  waveform). Recolouring one spine nine times would throw all nine away.
+- **The cat, 72,964 bytes across 36 frames.** Hand-painted with character, and the centre
+  of the room's charm. `props.c` already has a drawn fallback (`draw_walk_cat_proc`) for
+  when the frames are missing, and it is visibly a different animal.
+- **Faces, the painting on the wall, the polaroids, the cards.** Painted; small anyway.
+- **Compressor tuning.** Measured: `lc` 0/1/2 and an 8 MB dictionary change nothing or
+  make it worse on all four big backgrounds, and delta prefilters (left, up) make them
+  14-51% worse. There is nothing left in the settings.
 
 ## Planned: NES emulator on the TV (original plan; now built, see "NES emulator" below)
 

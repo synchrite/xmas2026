@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <stdlib.h>
 #include "xmas.h"
 
 enum { K_EJECT, K_STOP, K_REW, K_PLAY, K_FFWD, K_PAUSE, NKEYS };
@@ -23,9 +24,23 @@ static int side = 0;
 static float reel_angle = 0, needle[2] = {0, 0};
 static int drag = -1, drag_y0, drag_x0, drag_v0, drag_moved;
 
+/* the knobs and the reel hubs are drawn, not painted (src/knob.c) */
+static Asset knob_art[NKNOBS], reel_art[8];
+static int knob_drawn[NKNOBS];
+
+static const Asset *knob_face(int i)
+{
+    if (!knob_art[i].pix) return NULL;
+    if (knob_drawn[i] != knob[i]) {
+        knob_make(knob_art[i].pix, knob_art[i].w, knob[i] / 15.0f);
+        knob_drawn[i] = knob[i];
+    }
+    return &knob_art[i];
+}
+
 static const Asset *a_deck, *a_meters_off, *a_lamp_off, *a_open, *a_lev_up, *a_lev_dn;
 static const Asset *a_doorwin, *a_cass_on, *a_cass_off, *a_bayview, *a_wlabel[NUM_TAPES];
-static const Asset *a_key[NKEYS][2], *a_knob[NKNOBS][16], *a_knobbase[NKNOBS], *a_reel[8], *a_dig[10][2], *a_label[NUM_TAPES];
+static const Asset *a_key[NKEYS][2], *a_reel[8], *a_dig[10][2], *a_label[NUM_TAPES];
 static Rect r_panel, r_key[NKEYS], r_knob[NKNOBS], r_reel[2], r_dig[3], r_door, r_open, r_lever, r_vu[2], r_caption;
 static Rect r_window, r_label;
 
@@ -51,11 +66,13 @@ void deck_init(void)
         sprintf(nm, "k_%s", key_names[i]); r_key[i] = dat_hot(nm);
     }
     for (i = 0; i < NKNOBS; i++) {
-        for (f = 0; f < 16; f++) { sprintf(nm, "n_%s_%02d", knob_names[i], f); a_knob[i][f] = dat_get(nm); }
-        sprintf(nm, "nb_%s", knob_names[i]); a_knobbase[i] = dat_get(nm);
         sprintf(nm, "nk_%s", knob_names[i]); r_knob[i] = dat_hot(nm);
+        knob_art[i].w = knob_art[i].h = r_knob[i].w;
+        knob_art[i].x = r_knob[i].x; knob_art[i].y = r_knob[i].y;
+        knob_art[i].pix = malloc((size_t)r_knob[i].w * r_knob[i].w);
+        knob_drawn[i] = -1;
     }
-    for (f = 0; f < 8; f++) { sprintf(nm, "r_%d", f); a_reel[f] = dat_get(nm); }
+
     for (f = 0; f < 10; f++) {
         sprintf(nm, "g_%d", f); a_dig[f][0] = dat_get(nm);
         sprintf(nm, "g_%dh", f); a_dig[f][1] = dat_get(nm);
@@ -65,6 +82,13 @@ void deck_init(void)
         sprintf(nm, "w_%d", f); a_wlabel[f] = dat_get(nm);
     }
     for (i = 0; i < 2; i++) { sprintf(nm, "hub%d", i); r_reel[i] = dat_hot(nm); }
+    for (f = 0; f < 8; f++) {                     /* six-spoke hubs: eight frames over a sixth of a turn */
+        int d = r_reel[0].w;
+        reel_art[f].w = reel_art[f].h = d;
+        reel_art[f].pix = malloc((size_t)d * d);
+        if (reel_art[f].pix) reel_make(reel_art[f].pix, d, f * 3.14159265f / 24);
+        a_reel[f] = &reel_art[f];
+    }
     for (i = 0; i < 3; i++) { sprintf(nm, "digit%d", i); r_dig[i] = dat_hot(nm); }
     r_panel = dat_hot("deckpanel");
     r_door = dat_hot("d_door");
@@ -445,9 +469,8 @@ void deck_draw(const Rect *clip)
         gfx_blit_opaque(k, k->x, k->y);
     }
     for (i = 0; i < NKNOBS; i++) {
-        const Asset *k = a_knob[i][knob[i]], *b = a_knobbase[i];
-        gfx_blit(b, b->x, b->y);
-        gfx_blit(k, k->x, k->y);
+        const Asset *k = knob_face(i);
+        if (k) gfx_blit(k, k->x, k->y);
     }
     {
         double c = tpos * COUNT_RATE;

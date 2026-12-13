@@ -17,7 +17,7 @@ Palette layout (must match src/pal.h):
     96..111   TV screen (rewritten per channel)
     112..255  shared scene colours (144), with per-index lighting weights
 """
-import os, sys, struct, zlib, math, lzma
+import os, re, sys, struct, zlib, math, lzma
 import numpy as np
 import cv2
 from PIL import Image, ImageDraw, ImageFilter
@@ -312,40 +312,51 @@ def kmeans(samples, k, iters=14, seed=1):
             cent[j] = sel.mean(0) if len(sel) else samples[rng.integers(len(samples))]
     return cent
 
+# A speck is a pixel the dither sent somewhere absurd.  Floyd-Steinberg carries its
+# error forward, and over a wide flat area of a colour the palette does not hold -- the
+# carpet -- that error piles up until some far-off saturated entry wins on one channel.
+# One magenta pixel in fifty of mauve carpet is what that looks like, and it reads as
+# damage rather than as dither.  Ordinary dithering alternates between entries that
+# bracket the wanted colour, so the colour it picks is about as far off as the nearest
+# entry in the palette; a speck is many times worse than the nearest.  That ratio is the
+# test, and it needs no threshold on the image itself.
+SPECK_FAR, SPECK_RATIO = 30.0, 1.7      # how wrong, and how much worse than the best available
+SPECKS = [0]
+
+def despeckle(idx, near, src, cols):
+    c = np.asarray(cols, np.float32)
+    w = np.array([0.9, 1.1, 0.7], np.float32)       # the eye's weighting, as pal_nearest has it
+    d_got = np.sqrt((((c[idx] - src) * w) ** 2).sum(2))
+    d_best = np.sqrt((((c[near] - src) * w) ** 2).sum(2))
+    bad = (d_got > SPECK_FAR) & (d_got > d_best * SPECK_RATIO)
+    idx[bad] = near[bad]
+    return int(bad.sum())
+
 def quantize(img, pal_img, alpha=None, dither=True):
     """Map RGB image to general palette indices 112..255 (0 where transparent)."""
     dmode = Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE
+    rgb = img.convert('RGB')
     if isinstance(pal_img, tuple):          # (colours, first index): one group of the scene palette
         cols, off = pal_img
         pi = Image.new('P', (1, 1))
         pi.putpalette([v for c in cols for v in c] + list(cols[0]) * (256 - len(cols)))
-        idx = np.asarray(img.convert('RGB').quantize(palette=pi, dither=dmode)).astype(np.int32)
+        idx = np.asarray(rgb.quantize(palette=pi, dither=dmode)).astype(np.int32)
         idx[idx >= len(cols)] = 0
+        if dither:
+            near = np.asarray(rgb.quantize(palette=pi, dither=Image.Dither.NONE)).astype(np.int32)
+            near[near >= len(cols)] = 0
+            SPECKS[0] += despeckle(idx, near, np.asarray(rgb, np.float32), cols)
         idx += GEN0 + off
-    else:
-        idx = np.asarray(img.convert('RGB').quantize(palette=pal_img, dither=dmode)).astype(np.int32) + GEN0
+    else:                                   # the whole scene palette: close-ups and sprites
+        idx = np.asarray(rgb.quantize(palette=pal_img, dither=dmode)).astype(np.int32)
+        if dither:
+            cols = np.asarray(pal_img.getpalette()[:768], np.float32).reshape(256, 3)
+            near = np.asarray(rgb.quantize(palette=pal_img, dither=Image.Dither.NONE)).astype(np.int32)
+            SPECKS[0] += despeckle(idx, near, np.asarray(rgb, np.float32), cols)
+        idx += GEN0
     if alpha is not None:
         idx[alpha < 128] = 0
     return idx.astype(np.uint8)
-
-def rotate_knob(im, angle, r_inner):
-    """Rotate the inner (cap) disc of a knob crop and draw a pointer notch."""
-    w, h = im.size
-    cx, cy = w / 2, h / 2
-    rot = im.rotate(-angle, resample=Image.BICUBIC, center=(cx, cy))
-    m = Image.new('L', im.size, 0)
-    ImageDraw.Draw(m).ellipse((cx - r_inner, cy - r_inner, cx + r_inner, cy + r_inner), fill=255)
-    out = im.copy()
-    out.paste(rot, (0, 0), m)
-    d = ImageDraw.Draw(out)
-    a = math.radians(angle - 90)
-    r0, r1 = r_inner * 0.45, r_inner * 0.92
-    lw = max(2, int(r_inner / 7))
-    d.line((cx + r0 * math.cos(a), cy + r0 * math.sin(a), cx + r1 * math.cos(a), cy + r1 * math.sin(a)),
-           fill=(30, 18, 10), width=lw)
-    d.line((cx + r0 * math.cos(a) + 1, cy + r0 * math.sin(a) + 1,
-            cx + r1 * math.cos(a) + 1, cy + r1 * math.sin(a) + 1), fill=(255, 220, 160), width=1)
-    return out
 
 def components(mask):
     """4-connected components of a boolean mask -> list of (ys, xs)."""
@@ -703,27 +714,16 @@ def main():
         base = Image.fromarray(d_on.astype(np.uint8)).crop(box)
         w = int(round(2 * r * DSCALE))
         x, y = dpt(box[0], box[1])
-        # the outer ring never moves: store the whole knob once ('nb_'), then only the
-        # rotating cap for each of the 16 positions ('n_'), notch painted in
-        knobs.append((f'nb_{name}', rotate_knob(base, -135, r * 0.80).resize((w, w), Image.LANCZOS), x, y))
-        ri = int(np.ceil(r * 0.80 * DSCALE)) + 1
-        c0 = w // 2 - ri
-        for f in range(16):
-            ang = -135 + 270 * f / 15
-            fr = rotate_knob(base, ang, r * 0.80).resize((w, w), Image.LANCZOS)
-            knobs.append((f'n_{name}_{f:02d}', fr.crop((c0, c0, c0 + 2 * ri, c0 + 2 * ri)), x + c0, y + c0))
+        # the knob itself is drawn in code now (src/knob.c): a turned knob is perfectly
+        # symmetric, so sixteen painted rotations of it were sixteen copies of one picture.
+        # Only the hotspot is kept, and it also tells the engine where and how big to draw.
         hot.append((f'nk_{name}', (x, y, w, w)))
 
-    # reels from the copper hub sheet
+    # the reel hubs are drawn in code now (src/knob.c); the painted sheet is still read,
+    # because the shared palette is sampled from it and every other asset depends on that
     reel_sheet = src('Twin copper cassette reel hubs.png').convert('RGBA')
-    rb = alpha_split(reel_sheet)[0]
-    hub = reel_sheet.crop(rb)
-    rsz = hub_d
+    hub = reel_sheet.crop(alpha_split(reel_sheet)[0])
     reels = []
-    for f in range(8):
-        fr = hub.rotate(-f * 360 / 8 / 6, resample=Image.BICUBIC)   # 6-spoke hub: 1/6 turn period
-        fr = fr.resize((rsz, rsz), Image.LANCZOS)
-        reels.append((f'r_{f}', fr))
 
 
     # counter digits: whole digits and half-rolled frames
@@ -999,7 +999,7 @@ def main():
     assets.append(Asset('deck', deck_idx, DECK_X, DECK_Y))
     for name, im, x, y in deck_parts + keys + knobs:
         a = door_alpha if name == 'd_doorwin' else None
-        if name.startswith(('n_', 'nb_')):
+        if False:
             w = im.size[0]
             m = Image.new('L', im.size, 0)
             ImageDraw.Draw(m).ellipse((0, 0, w - 1, w - 1), fill=255)
@@ -1386,7 +1386,7 @@ def validate(assets, hot):
         h, w = a.img.shape
         assert w > 0 and h > 0, a.name
         assert 0 <= a.px <= w and 0 <= a.py <= h, 'pivot outside ' + a.name
-        if a.name.startswith(('n_', 'r_', 'g_', 't_', 'k_')):
+        if a.name.startswith(('g_', 't_', 'k_')):
             g = a.name.rsplit('_', 1)[0] if not a.name.startswith('k_') else 'k_'
             groups.setdefault(g, set()).add((w, h) if not a.name.startswith(('k_', 't_')) else (0, 0))
     for g, dims in groups.items():
@@ -1395,26 +1395,91 @@ def validate(assets, hot):
         if n.startswith('cat_fur'): continue
         assert 0 <= x and 0 <= y and x + w <= SCREEN_W and y + h <= SCREEN_H, ('hotspot off screen', n, x, y, w, h)
     print(f'validated {len(assets)} images in {len(groups)} sprite groups, {len(hot)} hotspots')
+    print(f'dither specks replaced: {SPECKS[0]}')
+
+# Frames that are alike enough to be worth compressing as one blob.  Everything not
+# matched here is still compressed on its own.
+DAT_GROUPS = [
+    (r'^c[rlwbf]_\d+$', 'catwalk'), (r'^cat_', 'catsleep'),
+    (r'^g_\d+h?$', 'digits'), (r'^(o|ob)_', 'orn'),
+    (r'^k_\w+_(up|dn)$', 'keys'), (r'^w_\d$', 'spines'), (r'^t_\d$', 'tspines'),
+    (r'^nes_', 'nes'), (r'^(w_card\d|w_photo\w|w_kitten)$', 'wallart'),
+    (r'^lt_', 'pcprogs'), (r'^pc_disk\d$', 'disks'), (r'^s_sleigh\d$', 'sleigh'),
+    (r'^c_(arrow|hand|tap|grab|fist)$', 'cursors'),
+    (r'^(gift\w*|present\w*|box_\w+|snackbag)$', 'gifts'),
+    (r'^d_cass_(on|off)$', 'cassette'),
+]
 
 def write_dat(assets, hot, palette, lite, path=None):
-    body = b''
-    entries = []
-    raw_total = comp_total = 0
+    """Write a .DAT.  Three things keep it small, none of which changes a pixel:
+
+    * frames that are byte-for-byte the same are written once and then aliased
+      (an 'alias' entry, type 3, whose raw field says how many image entries back
+      the pixels are);
+    * frames of one animation are compressed together as a single LZMA blob
+      instead of each starting from an empty dictionary, which is worth 20-60%
+      on a group (a 'group' entry, type 2, followed by members with comp = 0);
+    * everything else is compressed on its own as before.
+
+    src/dat.c reads all three.
+    """
+    LZ = dict(format=lzma.FORMAT_RAW, filters=[{'id': lzma.FILTER_LZMA1,
+              'preset': 9 | lzma.PRESET_EXTREME, 'lc': 3, 'lp': 0, 'pb': 0, 'dict_size': 1 << 20}])
+
+    def head(name, typ, x, y, w, h, px, py, raw, comp):
+        return struct.pack('<16sHhhHHhhII', name.encode(), typ, x, y, w, h, px, py, raw, comp)
+
+    raws = {a.name: np.ascontiguousarray(a.img, np.uint8).tobytes() for a in assets}
+    order = {}                                   # group name -> [asset, ...]
+    loose = []
     for a in assets:
-        raw = np.ascontiguousarray(a.img, np.uint8).tobytes()
-        comp = lzma.compress(raw, format=lzma.FORMAT_RAW, filters=[{'id': lzma.FILTER_LZMA1, 'preset': 9 | lzma.PRESET_EXTREME,
-                                                                     'lc': 3, 'lp': 0, 'pb': 0, 'dict_size': 1 << 20}])
-        h, w = a.img.shape
-        entries.append(struct.pack('<16sHhhHHhhII', a.name.encode(), 0, a.x, a.y, w, h, a.px, a.py,
-                                   len(raw), len(comp)) + comp)
-        raw_total += len(raw); comp_total += len(comp)
+        g = next((g for pat, g in DAT_GROUPS if re.match(pat, a.name)), None)
+        if g is None: loose.append(a)
+        else: order.setdefault(g, []).append(a)
+
+    entries, raw_total, comp_total = [], 0, 0
+    first, nimg = {}, [0]                        # pixel bytes -> its position among image entries
+
+    def emit(seq, grouped):
+        nonlocal raw_total, comp_total
+        out, blob = [], b''
+        for a in seq:
+            raw = raws[a.name]
+            h, w = a.img.shape
+            raw_total += len(raw)
+            if raw in first:                     # an alias: say how many image entries back
+                out.append(head(a.name, 3, a.x, a.y, w, h, a.px, a.py, nimg[0] - first[raw], 0))
+            elif grouped:
+                first[raw] = nimg[0]
+                out.append(head(a.name, 0, a.x, a.y, w, h, a.px, a.py, len(raw), 0))
+                blob += raw
+            else:
+                first[raw] = nimg[0]
+                comp = lzma.compress(raw, **LZ)
+                comp_total += len(comp)
+                out.append(head(a.name, 0, a.x, a.y, w, h, a.px, a.py, len(raw), len(comp)) + comp)
+            nimg[0] += 1
+        return out, blob
+
+    out, _ = emit(loose, False)
+    entries += out
+    for g, seq in order.items():
+        out, blob = emit(seq, True)
+        if not blob:                             # every member turned out to be an alias
+            entries += out
+            continue
+        comp = lzma.compress(blob, **LZ)
+        comp_total += len(comp)
+        entries.append(head('@' + g, 2, 0, 0, 0, 0, 0, 0, len(blob), len(comp)) + comp)
+        entries += out
     for n, (x, y, w, h) in hot:
-        entries.append(struct.pack('<16sHhhHHhhII', n.encode(), 1, x, y, w, h, 0, 0, 0, 0))
+        entries.append(head(n, 1, x, y, w, h, 0, 0, 0, 0))
     pal = bytes(v for c in palette for v in c)
-    data = b'XM26' + struct.pack('<HH', 2, len(entries)) + pal + lite.tobytes() + b''.join(entries)
+    data = b'XM26' + struct.pack('<HH', 3, len(entries)) + pal + lite.tobytes() + b''.join(entries)
     path = path or os.path.join(OUT, 'XMAS.DAT')
     open(path, 'wb').write(data)
-    print(f'{os.path.basename(path)} {len(data)} bytes (images {raw_total} raw -> {comp_total} lzma)')
+    print(f'{os.path.basename(path)} {len(data)} bytes (images {raw_total} raw -> {comp_total} lzma, '
+          f'{len(order)} groups)')
 
 def write_previews(assets, palette, prefix=''):
     flat = [v for c in palette for v in c]
@@ -1436,7 +1501,7 @@ def write_previews(assets, palette, prefix=''):
         im = Image.fromarray(canvas, 'P'); im.putpalette(flat)
         im.convert('RGB').save(os.path.join(PREV, out))
     comp(['logs'], '_room.png')
-    comp(['deck', 'd_cass_on', 'd_doorwin', 'k_play_dn', 'n_volume_10', 'n_bass_03'], '_deck.png')
+    comp(['deck', 'd_cass_on', 'd_doorwin', 'k_play_dn'], '_deck.png')
     comp(['rack'], '_rack.png')
     im = Image.open(os.path.join(PREV, '_room.png')).convert('RGB')
     d = ImageDraw.Draw(im)
