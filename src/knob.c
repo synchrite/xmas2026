@@ -153,13 +153,14 @@ void knob_make(unsigned char *dst, int d, float frac)
  *
  * The hub is moulded plastic, not metal, so it takes no directional highlight at all: every
  * tone here is a function of the radius alone, and the only thing that turns is the ring of
- * six holes and the teeth of the spindle.  It is drawn a little inside the sprite, so more
- * of the tape behind it shows through the window. */
+ * six holes and the teeth of the spindle.  It is drawn well inside its sprite, small enough
+ * to clear the cassette's label, and not quite white: it is seen through the window of the
+ * door and the shell, like everything else in there. */
 void reel_make(unsigned char *dst, int d, float ang)
 {
     static unsigned char ramp[NRAMP];
     static int ready = 0;
-    float c0 = (d - 1) * 0.5f, R = d * 0.5f * 0.78f, hr = R * 0.132f, hx[6], hy[6];
+    float c0 = (d - 1) * 0.5f, R = d * 0.5f * 0.60f, hr = R * 0.135f, hx[6], hy[6];
     unsigned char dark = (unsigned char)pal_nearest(40, 26, 20);
     int x, y, i;
     if (!ready) { ramp_build(ramp, white); ready = 1; }
@@ -173,20 +174,20 @@ void reel_make(unsigned char *dst, int d, float ang)
             float dx = x - c0, dy = y - c0, r = sqrtf(dx * dx + dy * dy), f;
             int hole = 0;
             if (r > R) continue;
-            f = 1.74f - 0.26f * (r / R) * (r / R);     /* bright white, easing off outwards */
-            if (R - r < 2.2f) f -= 0.34f;              /* the moulded rim, a fixed width */
-            if (R - r < 1.1f) f -= 0.40f;
+            f = 1.40f - 0.20f * (r / R) * (r / R);     /* white, but seen through the window plastic */
+            if (R - r < 1.6f) f -= 0.30f;              /* the moulded rim, a fixed width */
+            if (R - r < 0.9f) f -= 0.34f;
             for (i = 0; i < 6; i++) {
                 float ox = x - hx[i], oy = y - hy[i];
                 if (ox * ox + oy * oy < hr * hr) { hole = 1; break; }
             }
             if (hole) { dst[y * d + x] = dark; continue; }
-            if (r < R * 0.44f) {                       /* the spindle well */
-                f -= 0.50f;
-                if (r > R * 0.36f) f -= 0.26f;         /* its shoulder */
-                if (r < R * 0.30f) {                   /* six teeth around the spindle */
-                    f += (((int)((atan2f(dy, dx) - ang + 9.5f) * 6 / KPI) & 1) ? 0.34f : -0.30f);
-                    if (r < R * 0.12f) f += 0.70f;     /* the pin in the middle */
+            if (r < R * 0.42f) {                       /* the spindle well */
+                f -= 0.46f;
+                if (r > R * 0.34f) f -= 0.22f;         /* its shoulder */
+                if (r < R * 0.28f) {                   /* six teeth around the spindle */
+                    f += (((int)((atan2f(dy, dx) - ang + 9.5f) * 6 / KPI) & 1) ? 0.30f : -0.26f);
+                    if (r < R * 0.13f) f += 0.50f;     /* the pin in the middle */
                 }
             }
             dst[y * d + x] = shade(ramp, f, x, y);

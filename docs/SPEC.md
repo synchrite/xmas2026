@@ -432,11 +432,12 @@ a fraction of one, or the gradients band into visible steps.
 
 A reel hub is white moulded plastic, not metal, so it takes no directional highlight at
 all: every tone in it is a function of the radius alone, and the only thing that turns is
-the ring of six holes and the teeth of the spindle. It is drawn a little inside its
-sprite, smaller than the painted hub was, so more of the tape behind shows through the
-window. The scene palette holds no neutral greys worth the name, so the hub is built from
-its warm near-whites; inside the deck's amber-lit window that is what white looks like
-anyway.
+the ring of six holes and the teeth of the spindle. It is drawn well inside its sprite,
+at 0.60 of the sprite's radius, which keeps it clear of the cassette's label and leaves
+more of the tape showing. It is not quite white either: it is seen through the door's
+window and the shell's, like everything else in there. The scene palette holds no neutral
+greys worth the name, so the hub is built from its warm near-whites, which is what white
+looks like inside the deck's amber-lit window anyway.
 
 A knob is redrawn only when it is turned, the reels once each at start-up, so the
 per-frame cost stays an ordinary blit.
