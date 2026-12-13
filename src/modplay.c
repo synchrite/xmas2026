@@ -1,6 +1,7 @@
 /* A ProTracker module (.MOD) player for the tape deck.
  *
- * 4-channel "M.K." modules and the 6/8-channel "xCHN" kind; 31 samples; the usual effects
+ * 4-channel "M.K." modules and the multi-channel "xCHN"/"nnCH" kinds (up to 32 channels);
+ * 31 samples; the usual effects
  * (arpeggio, slides, tone portamento, vibrato, tremolo, sample offset, volume slides, jumps,
  * pattern break, speed/tempo, and the E-commands for fine slides, loops, retrigger, cut and delay).
  * One call makes one output sample, so the tape engine (music.c) keeps the clock: PLAY, PAUSE,
@@ -11,7 +12,7 @@
 #include <math.h>
 #include <string.h>
 
-#define MAXCH 8
+#define MAXCH 32
 typedef struct {
     const signed char *data; long len, lstart, llen; int vol, fine;
 } Smp;
@@ -39,7 +40,11 @@ int mod_open(const unsigned char *d, long len, double rate)
     ok = 0;
     if (!d || len < 1084) return 0;
     nch = !memcmp(d + 1080, "M.K.", 4) || !memcmp(d + 1080, "M!K!", 4) || !memcmp(d + 1080, "FLT4", 4) || !memcmp(d + 1080, "4CHN", 4) ? 4 :
-          !memcmp(d + 1081, "CHN", 3) && d[1080] >= '1' && d[1080] <= '8' ? d[1080] - '0' : 0;
+          !memcmp(d + 1081, "CHN", 3) && d[1080] >= '1' && d[1080] <= '9' ? d[1080] - '0' :
+          /* TakeTracker and friends write the channel count as two digits: "10CH" .. "32CH". */
+          !memcmp(d + 1082, "CH", 2) && d[1080] >= '1' && d[1080] <= '3' && d[1081] >= '0' && d[1081] <= '9'
+              ? (d[1080] - '0') * 10 + (d[1081] - '0') : 0;
+    if (nch > MAXCH) nch = 0;
     if (!nch) return 0;
     mod = d; mod_len = len; out_rate = rate;
     song_len = d[950]; orders = d + 952; patterns = d + 1084;
