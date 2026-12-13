@@ -345,8 +345,8 @@ Its colours are read out of the painted rack at run time - a side rail, the lit 
 the plinth - so the two cannot drift apart as the artwork changes.  When the shelf is
 there both units shift left together, so the pair stays centred.
 
-It appears only when there is something on it.  Tapes 9 to 11 (SNOW TUNES, CHIP CHRISTMAS,
-DEMO BOX) hold tracker modules and nothing else, and those live in the owner's private
+It appears only when there is something on it.  Tapes 9 to 11 (SILENT NIGHT, SLEIGH BELLS,
+PLAYER ONE) hold tracker modules and nothing else, and those live in the owner's private
 gift file; on a build without them the three tapes do not exist, the shelf is not drawn,
 and the painted rack stays exactly where it always was.  A place on one of those tapes
 with no module is not a silent song - it is simply not in the running order.
@@ -776,3 +776,38 @@ when the room is idle the TV goes game console, then a random film, then the sno
   renders (`gift/preview/*.wav`) are how the levels were set.
 - The gift set may run over 1.44 MB while art is being moved into code: the build then says by
   how much and leaves the files in `dist/` without writing `GIFT.IMG`.
+
+## The drawn shelf's three tapes
+
+Beside the painted rack stands a second unit drawn entirely in code (`src/rack.c`): no
+artwork, the woodwork sampled from the painted rack so the two match. It holds three
+tapes, each a mood, filled from tracker modules in `gift/`:
+
+- **SILENT NIGHT** - the slow and the hushed. Two Silent Nights, Snowman, Noel,
+  Christmas Tune, Santas Dream, Goto80's Xmas.
+- **SLEIGH BELLS** - the bright and the busy. Jingle Bells, Xmaschip, Jingle Bells 2,
+  Nuke's Xmas 1, Snowfall, Jingleballs.
+- **PLAYER ONE** - the arcade tape. Bubble Bobble, Metroid, Pokemon Center, Pac-Man,
+  Street Fighter 2, Final Fantasy, Mega Man 2 (Air Man), Castlevania.
+
+Each track is capped at 90 seconds (Castlevania at 120), so a side runs four to seven
+minutes. The liner card writes out whatever a side actually holds: a slot with no module
+is a ruled line with nothing on it, and it cannot be clicked. Twenty-one modules cost
+177 KB packed on the floppy.
+
+## SANTA BRO's items
+
+The set from the game it nods to, in the spots that game would put them:
+
+- **The cocoa** (a question block, early in world 1-1) makes Santa big. Bumped again
+  once he is big, the same kind of block gives **the fire flower** instead - after which
+  X throws a snowball that skips along the ground and knocks a snowman over.
+- **The starman** sits inside an ordinary-looking brick in the upper row near the end of
+  the first level. It bounces along the ground until he catches it; for ten seconds he
+  twinkles, nothing can hurt him, and anything he touches falls over. He flickers for
+  the last two seconds as a warning.
+- **The extra life** comes two ways: a green mushroom out of a brick in world 1-1, and
+  one hidden block in the whole game, at tile 36 of the first level, with nothing drawn
+  there until you jump into it.
+
+Powers are lost on a death, as they should be.

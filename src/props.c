@@ -218,7 +218,9 @@ static Rect r_present, r_bag;
 static int bag_state = 0;           /* 0 in the present, 1 on the floor under her paw, 2 eaten (she is off) */
 /* The third present: a pair of underwear.  Somebody wrapped it as a joke and the cat has taken
    to it.  Clicked on the carpet she puts them on; clicked on her she wriggles out of them. */
-static int undies_state = 0;        /* 0 still wrapped, 1 on the floor, 2 on the cat */
+static int undies_state = 0;        /* 0 still wrapped, 1 on the carpet, 2 in her mouth */
+static int undies_run = 0;          /* she is doing laps with them */
+static const Asset *undies_art = NULL;
 static Rect r_gift3;
 static const int UND_W = 26;        /* how wide they are lying on the carpet */
 static int snack_run = 0, snack_runs = 0, xguard = -1;
@@ -257,14 +259,14 @@ static int ncw = 0, ncc = 0, ncr = 0, ncl = 0, ncf = 0, ncb = 0;
 
 static void draw_walk_cat_proc(int x, int y, int face, float ph, int carrying);
 static void draw_undies(int cx, int cy, int w);
-/* Her underwear on a drawn frame.  The seat of them sits on her haunch, which is a fifth
-   of the frame behind her middle and half its height up; walking toward us she has her
-   back to them, so they are not drawn at all. */
+/* The briefs in her mouth on a drawn frame.  Her head is at the leading edge of the
+   frame, about two thirds of the way up; walking away from us they are out of sight
+   behind her. */
 static void undies_on(const Asset *a, int x, int y, int face, int view)
 {
-    if (view == 1) return;                                  /* head on: hidden behind her */
-    if (view == 2) draw_undies(x + face * (a->w / 4), y - 30, a->w * 2 / 5);
-    else draw_undies(x - face * (a->w / 5), y - 30, 26);
+    if (view == 2) return;                                  /* tail on: her head is away from us */
+    if (view == 1) draw_undies(x, y - a->h * 2 / 5, 24);    /* head on: under her chin */
+    else draw_undies(x + face * (a->w * 2 / 5), y - a->h * 3 / 5, 24);
 }
 static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
 {
@@ -330,6 +332,11 @@ static void draw_undies(int cx, int cy, int w)
 {
     int h, x, y, band;
     if (w < 12) w = 12;
+    if (undies_art) {                       /* the drawn pair */
+        float k = w / (float)undies_art->w;
+        gfx_blit_xform(undies_art, cx, cy, 0, k, k);
+        return;
+    }
     h = w * 5 / 9; x = cx - w / 2; y = cy - h / 2; band = h / 4 < 2 ? 2 : h / 4;
     fill_ellipse(cx, y + h / 2, w / 2, h / 2, c_undies);            /* the seat of them */
     gfx_fill(x + 1, y, w - 2, band, c_band);                        /* the waistband */
@@ -342,10 +349,14 @@ static void draw_undies(int cx, int cy, int w)
 static Rect undies_rect(void)
 {
     Rect q;
+    if (undies_state == 2 && cat_state != CS_SLEEP && cat_state != CS_GUARD) {
+        q.w = 30; q.h = 22;                 /* in her mouth, wherever she has got to */
+        q.x = (int)walk_x - q.w / 2; q.y = (int)walk_y - 46;
+        return q;
+    }
     q.w = UND_W + 8; q.h = UND_W * 7 / 10 + 8;
-    if (undies_state == 2) {               /* on her haunch, curled up or on her feet */
-        if (cat_state == CS_SLEEP || cat_state == CS_GUARD) { q.x = cat_box.x + cat_box.w / 3 - q.w / 2; q.y = cat_box.y + cat_box.h * 55 / 100 - q.h / 2; }
-        else { q.x = (int)walk_x - walk_face * 31 - q.w / 2; q.y = (int)walk_y - 30 - q.h / 2; }
+    if (undies_state == 2) {               /* settled down again: right beside her */
+        q.x = cat_box.x + cat_box.w * 3 / 4 - q.w / 2; q.y = cat_box.y + cat_box.h - q.h;
     } else { q.x = cat_box.x + cat_box.w / 2 - q.w / 2; q.y = cat_box.y + cat_box.h + 8; }
     return q;
 }
@@ -522,6 +533,7 @@ void props_init(void)
     if (treestar) { r_tstar.x = treestar->x; r_tstar.y = treestar->y; r_tstar.w = treestar->w; r_tstar.h = treestar->h; }
     stand_art = dat_find("cat_standp"); eyes_art = dat_find("cat_eyes"); head_art = dat_find("cat_head");
     present_art = dat_find("present_open"); bag_art = dat_find("snackbag");
+    undies_art = dat_find("undies");
     r_bag.w = 22; r_bag.h = 26; r_bag.x = r_present.x + r_present.w / 2 - 11; r_bag.y = r_present.y - 18;
 }
 
@@ -640,6 +652,12 @@ void props_update(double t, double dt)
                 room_toast(cat_box, "She brought you something.");
                 break;
             }
+            if (t - cat_t0 > (ncl ? ncl * 0.3 : 0.5) && carried < 0) {
+                Rect r = walk_rect();       /* nothing in her mouth but her own briefs: just settle */
+                cat_state = CS_SLEEP; eyes_mode = 0;
+                dirty_addr(&r); cat_dirty();
+                break;
+            }
             if (t - cat_t0 > (ncl ? ncl * 0.3 : 0.5)) {
                 Rect r = walk_rect();
                 guarded = carried; carried = -1;
@@ -664,7 +682,15 @@ void props_update(double t, double dt)
             break;
         case CS_ZOOM: {                     /* two fast laps of the rug, then out of the room */
             float u = (float)((t - cat_t0) / 2.4), a, nx, ny;
-            if (u >= 1) { walk_tx = SCR_W + 110; walk_ty = spot_y() + 6; walk_face = 1; walk_v = 60; cat_state = CS_EXIT; break; }
+            if (u >= 1) {
+                if (undies_run) {           /* round the rug with her prize, then back down on it */
+                    undies_run = 0;
+                    cat_state = CS_LIEDOWN; cat_t0 = (float)t;
+                    walk_x = spot_x(); walk_y = spot_y(); walk_dx = 1; walk_dy = 0; walk_face = 1;
+                    break;
+                }
+                walk_tx = SCR_W + 110; walk_ty = spot_y() + 6; walk_face = 1; walk_v = 60; cat_state = CS_EXIT; break;
+            }
             a = u * 2 * 6.2832f;
             nx = spot_x() + 96 * cosf(a); ny = spot_y() + 4 + 20 * sinf(a);
             walk_dx = nx - walk_x; walk_dy = ny - walk_y;
@@ -757,7 +783,7 @@ void props_draw(const Rect *clip, int layer)
                         gfx_blit(f, f->x, f->y);
                         if (eyes_mode || cat_state == CS_GUARD) draw_eyes(eyes_mode == 2);
                     }
-                    if (undies_state == 2) { Rect u = undies_rect(); draw_undies(u.x + u.w / 2, u.y + u.h / 2, UND_W + 4); }
+                    if (undies_state == 2) { Rect u = undies_rect(); draw_undies(u.x + u.w / 2, u.y + u.h / 2, UND_W); }
                 } else gfx_blit_opaque(cat_bg, cat_bg->x, cat_bg->y);
             }
         }
@@ -797,7 +823,7 @@ void props_draw(const Rect *clip, int layer)
             const Asset *f = cat_frame[last_breath < 0 ? 0 : last_breath];
             int ox = (b.x + b.w / 2) - (cat_box.x + cat_box.w / 2), oy = (b.y + b.h) - (cat_box.y + cat_box.h);
             gfx_blit(f, f->x + ox, f->y + oy);
-            if (undies_state == 2) draw_undies(cat_box.x + cat_box.w / 3 + ox, cat_box.y + cat_box.h * 55 / 100 + oy, UND_W + 4);
+            if (undies_state == 2) draw_undies(cat_box.x + cat_box.w * 3 / 4 + ox, cat_box.y + cat_box.h - 12 + oy, UND_W);
         }
         if (cat_state == CS_TOBOX || cat_state == CS_OUTBOX || cat_state == CS_ZOOM) draw_walk_cat((int)walk_x, (int)walk_y, walk_face, 1, -1);
         {   int k;
@@ -911,20 +937,24 @@ int props_click(int x, int y)
         Rect u;
         undies_state = 1; u = undies_rect();
         audio_sfx(SFX_RATTLE);
-        room_toast(r_gift3, "A pair of underwear. Thanks, Aunt Mei.");
+        room_toast(r_gift3, "A pair of white briefs.");
         dirty_addr(&r_gift3); dirty_addr(&u);
         return 1;
     }
-    if (undies_state) {                             /* on the carpet she puts them on; on her they come off */
+    if (undies_state) {                 /* she takes them off round the room, or drops them */
         Rect u = undies_rect();
         if (rect_hit(&u, x, y)) {
             Rect v;
-            if (undies_state == 1) {
-                undies_state = 2; audio_sfx(SFX_PURR); hearts_t = (float)now;
-                room_toast(cat_box, "She is wearing them. She has no comment.");
+            if (undies_state == 1 && cat_state == CS_SLEEP) {
+                undies_state = 2; undies_run = 1; audio_sfx(SFX_PURR); hearts_t = (float)now;
+                room_toast(cat_box, "She has them. Off she goes.");
+                cat_state = CS_SNACKRISE; cat_t0 = (float)now;
+                walk_x = spot_x(); walk_y = spot_y(); walk_dx = 1; walk_dy = 0;
+            } else if (undies_state == 2) {
+                undies_state = 1; undies_run = 0; audio_sfx(SFX_WHOOSH);
+                room_toast(cat_box, "She puts them down. For now.");
             } else {
-                undies_state = 1; audio_sfx(SFX_WHOOSH);
-                room_toast(cat_box, "She wriggles out of them. Enough of that.");
+                audio_sfx(SFX_CLICK);       /* she is busy; they stay where they are */
             }
             v = undies_rect(); dirty_addr(&u); dirty_addr(&v); cat_dirty();
             return 1;

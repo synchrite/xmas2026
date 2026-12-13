@@ -170,6 +170,31 @@ static const char *cocoa[16] = {
     "..WRRRRRRRRW..W.", "..WWRWWRWWRW..W.", "..WRRRRRRRRW..W.", "..WWRWWRWWRWWW..",
     "..WRRRRRRRRW....", "...WWWWWWWW.....", "....WWWWWW......", "................"};
 
+/* The fire flower: a poinsettia, red petals and a gold centre on a green stalk. */
+static const char *flower[16] = {
+    "................", "................", "......RRRR......", ".....RRRRRR.....",
+    "....RRYYYYRR....", "....RRYWWYRR....", "....RRYWWYRR....", "....RRYYYYRR....",
+    ".....RRRRRR.....", "......RRRR......", ".......gg.......", "......gggg......",
+    ".....gg..gg.....", "....gg....gg....", ".......gg.......", "................"};
+
+/* The starman: a five-pointed star with a face, the top of our tree come loose. */
+static const char *starman[16] = {
+    ".......WW.......", "......WYYW......", "......WYYW......", ".....WYYYYW.....",
+    "WWWWWYYYYYYWWWWW", ".WYYYYYYYYYYYYW.", "..WYYKYYYYKYYW..", "...WYYYYYYYYW...",
+    "....WYYYYYYW....", "....WYYYYYYW....", "...WYYWWWWYYW...", "...WYYW..WYYW...",
+    "..WYYW....WYYW..", "..WYW......WYW..", "..WW........WW..", "................"};
+
+/* The extra life: a green mushroom, the one you chase rather than catch. */
+static const char *oneup[16] = {
+    "................", "....WWWWWWWW....", "..WWGGGGGGGGWW..", "..WGGWWGGWWGGW..",
+    ".WGGWWWGGWWWGGW.", ".WGGWWWGGWWWGGW.", "WGGGGWWGGWWGGGGW", "WGGGGGGGGGGGGGGW",
+    "WWGGGGGGGGGGGGWW", "..WWWWWWWWWWWW..", "..WSSWWSSWWSSW..", "..WSSWWSSWWSSW..",
+    "..WSSSSSSSSSSW..", "...WSSSSSSSSW...", "....WWWWWWWW....", "................"};
+
+/* A packed snowball, thrown. */
+static const char *ball8[8] = {
+    "..WWWW..", ".WWWWWW.", "WWWWLWWW", "WWWLLWWW", "WWWWLWWW", "WWWWWWWW", ".WWWWWW.", "..WWWW.."};
+
 /* ------------------------------------------------------------ input ---- */
 static void read_pad(void)
 {
@@ -342,8 +367,14 @@ void games_music_render(float *L, float *R, int frames, int rate)
 /* ================================================== SANTA'S SNOW DASH ==== */
 #define LW 180
 #define LH 14
-enum { T_EMPTY, T_GROUND, T_BRICK, T_GIFT, T_GIFTP, T_USED, T_STONE, T_CHL, T_CHR, T_CHTL, T_CHTR, T_CANE, T_LIFE };
-enum { E_NONE, E_SNOWMAN, E_PENGUIN, E_POP, E_COCOA, E_DEBRIS, E_SQUASH, E_ICICLE, E_FISH, E_JELLY };
+enum { T_EMPTY, T_GROUND, T_BRICK, T_GIFT, T_GIFTP, T_USED, T_STONE, T_CHL, T_CHR, T_CHTL, T_CHTR, T_CANE, T_LIFE,
+       T_STAR,          /* a brick with the star inside: looks like any other brick */
+       T_UPBRICK };     /* a brick with the extra life inside */
+enum { E_NONE, E_SNOWMAN, E_PENGUIN, E_POP, E_COCOA, E_DEBRIS, E_SQUASH, E_ICICLE, E_FISH, E_JELLY,
+       E_FLOWER,        /* the fire flower: sits where it appeared */
+       E_STAR,          /* the starman: bounces along the ground */
+       E_1UP,           /* the extra life: walks away like the mushroom */
+       E_BALL };        /* a snowball Santa has thrown */
 typedef struct { int type, active, t; float x, y, vx, vy; int w, h; } Ent;
 #define NENT 56
 static unsigned char lv[LH][LW], bumpt[LH][LW];
@@ -359,12 +390,15 @@ static const struct { const char *name; unsigned char map, cave, bg, ice, wind, 
     {"POLAR LAGOON", 10, 1, BG_SEA, 0, 0, 1, MU_SEA}, {"TOY WORKSHOP", 6, 1, BG_SHOP, 0, 0, 0, MU_CAVE},
     {"BLIZZARD PASS", 7, 0, BG_STORM, 0, 1, 0, MU_STORM}, {"NORTH POLE EXPRESS", 8, 0, BG_POLE, 0, 0, 0, MU_STORM}};
 #define TH (themes[lv_num - 1])
-static struct { float x, y, vx, vy; int big, ground, face, inv, w, h; float anim; } P;
+static struct { float x, y, vx, vy; int big, ground, face, inv, w, h; float anim;
+                int fire;        /* has the flower: X throws a snowball */
+                int star;        /* ticks of starman left */
+                int shot; } P;   /* a moment's wait between throws */
 static int lives, canes, score, ptime, ptick, pst, pst_t, checkpoint;
 static float camx;
 enum { PS_CARD, PS_PLAY, PS_DIE, PS_CLEAR, PS_OVER, PS_WIN };
 
-static int solid(int t) { return (t >= T_GROUND && t <= T_CHTR) || t == T_LIFE; }   /* the hidden block is solid, though nothing is drawn there */
+static int solid(int t) { return (t >= T_GROUND && t <= T_CHTR) || t == T_LIFE || t == T_STAR || t == T_UPBRICK; }   /* the hidden block is solid, though nothing is drawn there */
 static int tile_at(float px, float py)
 {
     int tx = (int)floorf(px / 16), ty = (int)floorf(py / 16);
@@ -539,12 +573,15 @@ static void build_level(int n)
         L_ground(0, 68); L_ground(71, 85); L_ground(89, 152); L_ground(155, 179);
         L_set(16, 8, T_GIFT); L_row(20, 24, 8, T_BRICK); L_set(21, 8, T_GIFTP); L_set(23, 8, T_GIFT); L_set(22, 4, T_GIFT);
         L_chim(28, 2); L_chim(38, 3); L_chim(46, 4); L_chim(57, 4);
+        L_set(36, 8, T_LIFE);               /* the secret: nothing to see there until you jump */
         L_row(31, 34, 8, T_CANE); L_row(48, 50, 6, T_CANE);
         L_ent(E_SNOWMAN, 22, 11); L_ent(E_SNOWMAN, 41, 11); L_ent(E_SNOWMAN, 51, 11); L_ent(E_SNOWMAN, 53, 11);
-        L_row(77, 79, 8, T_BRICK); L_set(78, 8, T_GIFTP); L_row(80, 87, 4, T_BRICK); L_row(69, 70, 9, T_CANE);
+        L_row(77, 79, 8, T_BRICK); L_set(78, 8, T_GIFTP); L_row(80, 87, 4, T_BRICK); L_set(83, 4, T_STAR);
+        L_row(69, 70, 9, T_CANE);
         L_ent(E_SNOWMAN, 81, 3); L_ent(E_SNOWMAN, 84, 3);
         L_row(91, 93, 4, T_BRICK); L_set(94, 4, T_GIFT); L_set(94, 8, T_BRICK);
-        L_row(100, 101, 8, T_BRICK); L_set(106, 8, T_GIFT); L_set(109, 8, T_GIFT); L_set(109, 4, T_GIFTP); L_set(112, 8, T_GIFT);
+        L_row(100, 101, 8, T_BRICK); L_set(101, 8, T_UPBRICK); L_set(106, 8, T_GIFT);
+        L_set(109, 8, T_GIFT); L_set(109, 4, T_GIFTP); L_set(112, 8, T_GIFT);
         L_ent(E_SNOWMAN, 97, 11); L_ent(E_SNOWMAN, 99, 11); L_ent(E_PENGUIN, 106, 11);
         L_set(118, 8, T_BRICK); L_row(121, 123, 4, T_BRICK);
         L_ent(E_SNOWMAN, 115, 11); L_ent(E_SNOWMAN, 125, 11); L_ent(E_SNOWMAN, 127, 11);
@@ -556,13 +593,15 @@ static void build_level(int n)
     } else {
         L_row(8, 160, 1, T_BRICK);
         L_ground(0, 40); L_ground(44, 60); L_ground(64, 65); L_ground(69, 92); L_ground(96, 120); L_ground(124, 140); L_ground(144, 179);
-        L_row(12, 16, 8, T_BRICK); L_set(13, 8, T_GIFT); L_set(14, 8, T_GIFTP);
+        L_row(12, 16, 8, T_BRICK); L_set(13, 8, T_GIFT); L_set(14, 8, T_GIFTP);  /* the first cocoa */
+        L_set(20, 4, T_LIFE);               /* the secret: nothing to see there until you jump */
         L_row(22, 26, 6, T_BRICK); L_row(22, 26, 5, T_CANE);
         L_stairs(30, 3, 1); L_chim(36, 3); L_ent(E_SNOWMAN, 33, 11);
         L_row(41, 43, 8, T_STONE);
         L_set(48, 8, T_GIFT); L_set(49, 8, T_GIFT); L_set(50, 8, T_GIFT); L_ent(E_PENGUIN, 53, 11); L_ent(E_SNOWMAN, 57, 11);
         L_chim(64, 3); L_row(66, 68, 7, T_BRICK); L_row(66, 68, 6, T_CANE);
-        L_row(74, 79, 8, T_BRICK); L_set(76, 8, T_GIFTP); L_row(74, 79, 4, T_BRICK); L_row(75, 78, 3, T_CANE);
+        L_row(74, 79, 8, T_BRICK); L_set(76, 8, T_GIFTP);   /* big by now: the flower */
+        L_row(74, 79, 4, T_BRICK); L_set(78, 4, T_STAR); L_row(75, 78, 3, T_CANE);
         L_ent(E_PENGUIN, 75, 11); L_ent(E_PENGUIN, 81, 11); L_ent(E_SNOWMAN, 86, 11);
         L_stairs(100, 4, 1); L_stairs(106, 4, 0); L_ent(E_SNOWMAN, 111, 11); L_ent(E_PENGUIN, 115, 11);
         L_row(116, 119, 6, T_BRICK); L_set(117, 6, T_GIFT);
@@ -576,7 +615,7 @@ static void build_level(int n)
 static void plat_place_player(void)
 {
     P.x = checkpoint ? 90 * 16 : 40; P.y = 11 * 16 - 14; P.vx = P.vy = 0; P.w = 12;
-    P.h = P.big ? 24 : 14; P.y = 12 * 16 - P.h; P.face = 1; P.inv = 0;
+    P.h = P.big ? 24 : 14; P.y = 12 * 16 - P.h; P.face = 1; P.inv = 0; P.star = 0; P.shot = 0;
     camx = P.x - 112; if (camx < 0) camx = 0;
     ptime = 300; ptick = 0;
 }
@@ -602,13 +641,13 @@ static int overlap(float ax, float ay, int aw, int ah, float bx, float by, int b
 static void plat_die(void)
 {
     if (pst != PS_PLAY) return;
-    pst = PS_DIE; pst_t = 150; P.vy = -5; P.vx = 0; P.big = 0;
+    pst = PS_DIE; pst_t = 150; P.vy = -5; P.vx = 0; P.big = 0; P.fire = 0; P.star = 0;
     audio_sfx(SFX_DIE);
 }
 
 static void plat_hurt(void)
 {
-    if (P.inv) return;
+    if (P.inv || P.star) return;
     if (P.big) { P.big = 0; P.y += 10; P.h = 14; P.inv = 120; audio_sfx(SFX_BUMP); }
     else plat_die();
 }
@@ -624,16 +663,26 @@ static void bump(int tx, int ty)
     int t, i;
     if (tx < 0 || tx >= LW || ty < 0 || ty >= LH) return;
     t = lv[ty][tx];
-    if (t == T_LIFE) {                       /* the one hidden block in the whole game */
+    if (t == T_LIFE || t == T_UPBRICK) {     /* an extra life, hidden or bricked in */
         Ent *e;
         lv[ty][tx] = T_USED;
-        e = spawn(E_POP, tx * 16 + 4.0f, ty * 16 - 8.0f);
-        if (e) e->vy = -5;
-        lives++; score += 1000;
+        e = spawn(E_1UP, tx * 16 + 1.0f, ty * 16 + 0.0f);
+        if (e) { e->t = 16; e->w = 14; e->h = 16; }
+        audio_sfx(SFX_POWER);
+    }
+    else if (t == T_STAR) {                  /* the starman, out of an ordinary-looking brick */
+        Ent *e;
+        lv[ty][tx] = T_USED;
+        e = spawn(E_STAR, tx * 16 + 1.0f, ty * 16 + 0.0f);
+        if (e) { e->t = 16; e->w = 14; e->h = 16; }
         audio_sfx(SFX_POWER);
     }
     else if (t == T_GIFT) { lv[ty][tx] = T_USED; spawn(E_POP, tx * 16 + 4.0f, ty * 16 - 8.0f)->vy = -4; add_cane(); }
-    else if (t == T_GIFTP) { Ent *e = spawn(E_COCOA, tx * 16 + 1.0f, ty * 16 + 0.0f); if (e) e->t = 16; lv[ty][tx] = T_USED; audio_sfx(SFX_BUMP); }
+    else if (t == T_GIFTP) {                 /* small: a mug of cocoa.  Already big: the flower. */
+        Ent *e = spawn(P.big ? E_FLOWER : E_COCOA, tx * 16 + 1.0f, ty * 16 + 0.0f);
+        if (e) { e->t = 16; e->w = 14; e->h = 16; }
+        lv[ty][tx] = T_USED; audio_sfx(SFX_BUMP);
+    }
     else if (t == T_BRICK && P.big) {
         lv[ty][tx] = T_EMPTY; score += 50; audio_sfx(SFX_BOOM);
         for (i = 0; i < 4; i++) {
@@ -735,6 +784,12 @@ static void plat_step(void)
         if (P.x < camx) { P.x = camx; if (P.vx < 0) P.vx = 0; }
         if (fabsf(P.vx) > 0.1f) P.anim += fabsf(P.vx) * 0.08f;
         if (P.inv) P.inv--;
+        if (P.star) P.star--;
+        if (P.shot) P.shot--;
+        if (P.fire && pb_ && !P.shot) {                 /* X throws a snowball */
+            Ent *b = spawn(E_BALL, P.x + (P.face > 0 ? P.w : -6.0f), P.y + P.h / 2 - 4.0f);
+            if (b) { b->w = 8; b->h = 8; b->vx = P.face * 3.0f; b->vy = -1.0f; b->t = 0; P.shot = 14; audio_sfx(SFX_SHOOT); }
+        }
         if (P.y > LH * 16 + 8) { plat_die(); return; }
         /* candy canes */
         {
@@ -773,7 +828,9 @@ static void plat_step(void)
             e->t++;
             if (e->y > LH * 16 || e->x < camx - 80) { e->type = 0; break; }
             if (pst == PS_PLAY && overlap(P.x, P.y, P.w, P.h, e->x, e->y, e->w, e->h)) {
-                if (P.vy > 0 && P.y + P.h - e->y < 10) {
+                if (P.star) {                           /* starman: they simply fall over */
+                    e->type = E_DEBRIS; e->vy = -4; e->vx = 1.0f; score += 200; audio_sfx(SFX_STOMP);
+                } else if (P.vy > 0 && P.y + P.h - e->y < 10) {
                     e->type = E_SQUASH; e->t = 30; P.vy = ka ? -5.0f : -3.5f; score += 200; audio_sfx(SFX_STOMP);
                 } else plat_hurt();
             }
@@ -809,6 +866,64 @@ static void plat_step(void)
                 if (!P.big) { P.big = 1; P.y -= 10; P.h = 24; }
             }
             break;
+        case E_FLOWER:                  /* rises out of the block and stays put */
+            if (e->t > 0) { e->y -= 1; e->t--; }
+            if (overlap(P.x, P.y, P.w, P.h, e->x, e->y, e->w, e->h)) {
+                e->type = 0; score += 1000; P.fire = 1; audio_sfx(SFX_POWER);
+                if (!P.big) { P.big = 1; P.y -= 10; P.h = 24; }
+            }
+            break;
+        case E_1UP:                     /* walks off like the cocoa, but worth a life */
+            if (e->t > 0) { e->y -= 1; e->t--; if (!e->t) e->vx = 1.0f; }
+            else {
+                int f;
+                e->vy += 0.35f;
+                f = move_box(&e->x, &e->y, e->w, e->h, &e->vx, &e->vy, 0);
+                if (f & 1) e->vx = -e->vx;
+                if (e->y > LH * 16) e->type = 0;
+            }
+            if (e->type && overlap(P.x, P.y, P.w, P.h, e->x, e->y, e->w, e->h)) {
+                e->type = 0; lives++; audio_sfx(SFX_POWER);
+            }
+            break;
+        case E_STAR:                    /* bounces along the ground until it is caught */
+            if (e->t > 0) { e->y -= 1; e->t--; if (!e->t) { e->vx = 1.2f; e->vy = -2.0f; } }
+            else {
+                int f;
+                e->vy += 0.3f;
+                if (e->vy > 4.0f) e->vy = 4.0f;
+                f = move_box(&e->x, &e->y, e->w, e->h, &e->vx, &e->vy, 0);
+                if (f & 1) e->vx = -e->vx;
+                if (f & 2) e->vy = -3.4f;            /* the bounce that never dies down */
+                if (e->y > LH * 16) e->type = 0;
+            }
+            if (e->type && overlap(P.x, P.y, P.w, P.h, e->x, e->y, e->w, e->h)) {
+                e->type = 0; score += 1000; P.star = 600; audio_sfx(SFX_POWER);
+            }
+            break;
+        case E_BALL: {                  /* Santa's snowball: bounces on, kills what it meets */
+            int f, j;
+            e->vy += 0.35f;
+            if (e->vy > 4.0f) e->vy = 4.0f;
+            f = move_box(&e->x, &e->y, e->w, e->h, &e->vx, &e->vy, 0);
+            if (f & 2) e->vy = -3.0f;                /* skips along the ground */
+            if ((f & 1) || ++e->t > 200 || e->x < camx - 32 || e->x > camx + GW + 32 || e->y > LH * 16) {
+                spawn(E_SQUASH, e->x - 4, e->y - 4);
+                e->type = 0;
+                break;
+            }
+            for (j = 0; j < NENT; j++) {
+                Ent *v = &ent[j];
+                if ((v->type == E_SNOWMAN || v->type == E_PENGUIN) &&
+                    overlap(e->x, e->y, e->w, e->h, v->x, v->y, v->w, v->h)) {
+                    v->type = E_DEBRIS; v->vy = -3; score += 200; audio_sfx(SFX_STOMP);
+                    spawn(E_SQUASH, e->x - 4, e->y - 4);
+                    e->type = 0;
+                    break;
+                }
+            }
+            break;
+        }
         case E_DEBRIS: e->x += e->vx; e->y += e->vy; e->vy += 0.3f; if (e->y > GH + 16) e->type = 0; break;
         case E_SQUASH: if (--e->t <= 0) e->type = 0; break;
         }
@@ -820,7 +935,7 @@ static void draw_tile(int t, int x, int y, int tx, int ty)
 {
     int i;
     {   /* cartridge art: tiles_16x16.png in tile-enum order, ground top variant first */
-        static const signed char map[13] = {-1, 1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, -1};
+        static const signed char map[15] = {-1, 1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, -1, 2, 2};
         int f = map[t];
         const Asset *a;
         if (t == T_GROUND && (ty == 0 || lv[ty - 1][tx] != T_GROUND)) f = 0;
@@ -1053,10 +1168,24 @@ static void plat_draw(void)
             break; }
         case E_POP: draw_tile(T_CANE, x - 4, y, 0, 0); break;
         case E_COCOA: { const Asset *a = nes_art("cocoa", -1); if (a) gasset(a, x, y, 0); else gspr(cocoa, 16, 16, x, y, 0); break; }
+        case E_FLOWER: { const Asset *a = nes_art("flower", -1); if (a) gasset(a, x, y, 0); else gspr(flower, 16, 16, x, y, 0); break; }
+        case E_1UP:    { const Asset *a = nes_art("oneup", -1);  if (a) gasset(a, x, y, 0); else gspr(oneup, 16, 16, x, y, 0); break; }
+        case E_STAR:   { const Asset *a = nes_art("starman", -1); if (a) gasset(a, x, y, 0); else gspr(starman, 16, 16, x, y, 0); break; }
+        case E_BALL:   gspr(ball8, 8, 8, x, y, 0); break;
         case E_DEBRIS: gfill(x, y, 6, 6, BRN); gpix(x + 1, y + 1, WHT); break;
         }
     }
-    if (!(P.inv && (fno & 2))) {
+    if (P.star) {                           /* the starman's twinkle, four sparks around him */
+        int k, x0 = (int)P.x - (int)camx - 2;
+        for (k = 0; k < 4; k++) {
+            int a_ = (fno * 6 + k * 90) % 360;
+            int sx = x0 + 7 + (int)(10 * cosf(a_ * 0.01745f));
+            int sy = (int)P.y + P.h / 2 + (int)(12 * sinf(a_ * 0.01745f));
+            gpix(sx, sy, ((fno + k) & 2) ? YEL : WHT);
+            gpix(sx + 1, sy, ((fno + k) & 2) ? WHT : YEL);
+        }
+    }
+    if (!(P.inv && (fno & 2)) && !(P.star && P.star < 120 && (fno & 2))) {
         const char **spr = !P.ground && pst == PS_PLAY ? santa_j : ((int)P.anim & 1) ? santa_b : santa_a;
         int x = (int)P.x - (int)camx - 2;
         if (pst == PS_DIE) spr = santa_j;

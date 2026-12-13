@@ -50,7 +50,7 @@ static const char *pen_cut[96] = {
     "7", "27", "27", "24", "8", "42", "52", "3", "5", "22", "24", "4", "", "", "", "", ""};
 
 static int c_paper, c_edge, c_fold, c_rule, c_print, c_ink, c_red, c_marker, c_hi;
-static int inited = 0, hover = -1;
+static int inited = 0, hover = -1, shown_tape = -1;
 static unsigned rs;
 static float rnd1(void) { rs = rs * 1103515245u + 12345u; return ((rs >> 16) & 1023) / 511.5f - 1; }      /* -1 .. 1 */
 
@@ -118,7 +118,11 @@ static Rect line_rect(int side, int i)
 int liner_hit(int x, int y)
 {
     int s, i;
-    for (s = 0; s < 2; s++) for (i = 0; i < 5; i++) { Rect q = line_rect(s, i); if (rect_hit(&q, x, y)) return s * 5 + i; }
+    for (s = 0; s < 2; s++) for (i = 0; i < 5; i++) {
+        Rect q = line_rect(s, i);
+        const char *t = shown_tape < 0 ? NULL : music_side_title(shown_tape, s, i);
+        if ((t && *t) && rect_hit(&q, x, y)) return s * 5 + i;      /* a blank line is not a track */
+    }
     return -1;
 }
 /* the pointer moved: returns 1 if the highlighted line changed (the card needs redrawing) */
@@ -127,6 +131,7 @@ int liner_hover(int x, int y) { int h = liner_hit(x, y); if (h == hover) return 
 /* tape and side in the deck, the track at the tape head (0-4, or -1), and a short printed status */
 void liner_draw(const Rect *clip, int tape, const char *title, int side, int track, const char *status)
 {
+    shown_tape = tape;
     int s, i;
     if (!rect_overlap(clip, &R)) return;
     if (!inited) {
@@ -174,8 +179,9 @@ void liner_draw(const Rect *clip, int tape, const char *title, int side, int tra
             const char *t = music_side_title(tape, s, i);
             char num[4];
             float ux;
-            if (hover == s * 5 + i) gfx_fill(x0 + 6, by - 11, COL_W - 12, 14, c_hi);      /* highlighter under the pointer */
             gfx_fill(x0 + 8, by + 2, COL_W - 16, 1, c_rule);
+            if (!t || !*t) continue;                     /* a ruled line with nothing written on it */
+            if (hover == s * 5 + i) gfx_fill(x0 + 6, by - 11, COL_W - 12, 14, c_hi);      /* highlighter under the pointer */
             num[0] = (char)('1' + i); num[1] = '.'; num[2] = 0;
             pen_text(x0 + 10, by, num, 1.25f, 1.45f, here ? c_red : c_ink, 0, 400 + tape * 10 + s * 5 + i, 0);
             units = pen_units(t);

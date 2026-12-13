@@ -13,7 +13,7 @@ const char *tape_titles[NUM_TAPES] = {
     "RESTAURANT", "XMAS JAZZ", "XMAS ROCK", "XMAS TALK",
     /* the shelf drawn beside the painted rack: tracker modules, which only the owner's
        own build has, so these tapes appear only when there is something on them */
-    "SNOW TUNES", "CHIP CHRISTMAS", "DEMO BOX"
+    "SILENT NIGHT", "SLEIGH BELLS", "PLAYER ONE"
 };
 
 enum { I_SQ25, I_SQ50, I_TRI, I_SAW, I_PAD, I_BELL, I_EPIANO, I_ORGAN, I_PLUCK, I_DIST, I_SINEB,
@@ -1435,6 +1435,7 @@ const char *music_side_title(int tp, int side, int i)
     if (tp < 0 || tp >= NUM_TAPES || side < 0 || side > 1 || i < 0 || i > 4) return "";
     tune = tape_list[tp][side][i];
     { const char *ft = music_fm_title(tp, side, i); if (ft) return ft; }     /* an FM tune sits in this slot */
+    if (tp >= NUM_SHELF1) return "";     /* the drawn shelf holds modules only: no slot, no line */
     if (tune >= 200) return talk[(tune - 200) % 10];
     if (tune >= 100) { sprintf(b, "Original Tune %d", tune - 100); return b; }
     return tune < ntunes ? tunes[tune].name : "";

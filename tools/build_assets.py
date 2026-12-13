@@ -1212,13 +1212,14 @@ def main():
             add_rgba('w_kitten', im, px=20, py=25)
             print('room art: photo_kitten.png')
         gx, gy, gw, gh = sbox(ROOM_HOT['gift0'])
-        for fn, nm in (('present_open.png', 'present_open'), ('snackbag.png', 'snackbag')):
+        for fn, nm in (('present_open.png', 'present_open'), ('snackbag.png', 'snackbag'), ('undies.png', 'undies')):
             fp = os.path.join(room_dir, fn)
             if not os.path.exists(fp): continue
             im = load_rgba(fp)
-            tw = gw + 10 if nm == 'present_open' else 24
+            tw = gw + 10 if nm == 'present_open' else 26 if nm == 'undies' else 24
             im = im.resize((tw, int(im.size[1] * tw / im.size[0])), Image.LANCZOS)
             if nm == 'present_open': add_rgba(nm, im, gx - 5, gy + gh - im.size[1])
+            elif nm == 'undies': add_rgba(nm, im, 0, 0, px=im.size[0] // 2, py=im.size[1] // 2)
             else: add_rgba(nm, im, gx + gw // 2 - im.size[0] // 2, gy - im.size[1] + 8)
             print('room art:', fn)
     fp = os.path.join(deck_dir, 'door_window_closed.png')
@@ -1431,7 +1432,7 @@ DAT_GROUPS = [
     (r'^nes_', 'nes'), (r'^(w_card\d|w_photo\w|w_kitten)$', 'wallart'),
     (r'^lt_', 'pcprogs'), (r'^pc_disk\d$', 'disks'), (r'^s_sleigh\d$', 'sleigh'),
     (r'^c_(arrow|hand|tap|grab|fist)$', 'cursors'),
-    (r'^(gift\w*|present\w*|box_\w+|snackbag|cart_sb)$', 'gifts'),
+    (r'^(gift\w*|present\w*|box_\w+|snackbag|cart_sb|undies)$', 'gifts'),
     (r'^d_cass_(on|off)$', 'cassette'),
 ]
 
