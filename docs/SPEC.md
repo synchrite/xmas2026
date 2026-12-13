@@ -811,3 +811,13 @@ The set from the game it nods to, in the spots that game would put them:
   there until you jump into it.
 
 Powers are lost on a death, as they should be.
+
+## The deck's small knobs
+
+The painted render drew the dial ticks around BASS, TREBLE and BALANCE long enough that
+the nine o'clock tick ran into the label beside it, and the six o'clock tick of one knob
+met the twelve o'clock tick of the next, so the three looked threaded on a rod. The
+converter now medians the ring just outside each knob to take the old ticks out without
+disturbing the panel's brushing, and lays down a proper scale: eleven ticks over the 270
+degrees a real potentiometer turns through, which leaves the bottom clear. The volume
+knob is left alone - it stands clear of everything.

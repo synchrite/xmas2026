@@ -42,6 +42,36 @@ def src(name):
 def rgb(name):
     return np.asarray(src(name).convert('RGB')).astype(np.float32)
 
+def clean_knob_ticks(arr):
+    """The painted deck's dial ticks are drawn long: the one at nine o'clock runs into
+    the label beside it, and the six o'clock tick of one knob meets the twelve o'clock
+    tick of the next, so the three small knobs look threaded on a rod.  Take the old
+    ticks out - they are thin dark lines, so a median of the panel around each one is
+    what should have been there - and lay down a proper scale instead: eleven ticks over
+    the 270 degrees a real potentiometer turns through, which leaves the bottom clear."""
+    import math
+    for nm, (cx, cy, r) in KNOBS.items():
+        if nm == 'volume': continue                 # the big one stands clear of everything
+        R = int(r * 1.34)
+        x0, y0, x1, y1 = cx - R, cy - R, cx + R + 1, cy + R + 1
+        patch = arr[y0:y1, x0:x1]
+        med = patch
+        for _ in range(3):                          # three passes: the ticks are wide near the rim
+            med = np.asarray(Image.fromarray(np.clip(med, 0, 255).astype(np.uint8))
+                             .filter(ImageFilter.MedianFilter(9))).astype(np.float32)
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        d2 = (xx - cx) ** 2 + (yy - cy) ** 2
+        ring = (d2 >= (r * 1.02) ** 2) & (d2 <= R * R)      # only outside the knob itself
+        patch[ring] = med[ring]
+        for i in range(11):                         # the scale, longer ticks at its ends and centre
+            a_ = math.radians(-135.0 + 270.0 * i / 10 - 90.0)
+            ca, sa = math.cos(a_), math.sin(a_)
+            long_ = i in (0, 5, 10)
+            for k in range(int(r * (1.04 if long_ else 1.10)), int(r * 1.21) + 1):
+                for ox in (0, 1):
+                    X, Y = int(cx + ca * k + 0.5) + ox, int(cy + sa * k + 0.5)
+                    arr[Y, X] = arr[Y, X] * 0.40 + 16.0
+
 # ---------------------------------------------------------------- room ----
 ROOM_LIT = 'Nine festive cassette cases.png'          # fire-lit, rack, deck, cat
 ROOM_EMPTY = 'Snowy window, clear navy night.png'     # empty firebox, clear window
@@ -621,6 +651,7 @@ def main():
 
     # ---- deck renders, cropped and scaled to overlay size
     d_off, d_on, d_open = rgb(DECK_OFF), rgb(DECK_ON), rgb(DECK_OPEN)
+    for a_ in (d_off, d_on, d_open): clean_knob_ticks(a_)
     deck_base = crop_scale(d_on, DECK_CROP, DSCALE)
     # transparency: unit body + feet only, the patterned backdrop is dropped
     dm = Image.new('L', (DECK_CROP[2] - DECK_CROP[0], DECK_CROP[3] - DECK_CROP[1]), 0)
