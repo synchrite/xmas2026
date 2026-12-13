@@ -284,6 +284,28 @@ sound has only been checked by meters and measurement, never by ear.
 - Without SBTALKER the tape uses our own formant voice, one segment after another. **done**
 - A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
 
+## Printing the letter (src/pc.c, docs/index.html)
+
+The letter to Santa is a picture on the screen - a holly border, a MERRY CHRISTMAS 2026
+banner, a postmark, a polaroid, the cat asleep and a wax seal - and it used to go to the
+printer as a drawing made of asterisks and slashes.  It goes out as the picture now.
+
+`letter_page()` draws the page wherever it is asked to, so the same code makes the screen
+preview, the paper and the file.  On Print the page is drawn into the back buffer, read
+back as 440 x 292 pixels, and:
+
+- sent to LPT1 as **bit images**: `ESC *` in mode 1, eight rows of dots to a pass, each
+  pixel doubled both ways, with the line feed set to 24/216in so the passes meet.  Ink is
+  decided by brightness against a threshold worked out from the page itself, so it does
+  not depend on where the palette happens to sit.  DOSBox-X's printer turns that into a
+  PDF; a real dot-matrix prints it.
+- saved as **LETTER.BMP**, an 8-bit bitmap with the scene palette.  The web page watches
+  for that file inside the emulator, turns it into a canvas by hand (bottom row first,
+  its own colour table) and hands it to the browser's print window, so Save as PDF gives
+  the same page.
+
+LETTER.TXT is still written, as a plain-text copy of what was typed.
+
 ## The second shelf (src/rack.c)
 
 The painted rack holds nine tapes and the picture has no tenth slot, so the tapes beyond

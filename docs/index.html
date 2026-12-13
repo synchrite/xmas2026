@@ -20,7 +20,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-13.0141.5988ab7+</span></p>
+<p class="build">build <span id="build">2026-12-13.0151.2ca6ef7+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Click the screen to start.</p>
 <div id="dos"></div>
@@ -35,8 +35,9 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
 <iframe id="printframe" style="position:absolute;width:0;height:0;border:0;visibility:hidden" title="letter"></iframe>
 <script>
 (function () {
-  // The DOS program saves the printed letter as LETTER.TXT.  The page watches that file inside
-  // the emulator and hands a new letter to the browser's own print window (Save as PDF).
+  // The DOS program saves the printed letter as LETTER.BMP - the page as the demo draws it,
+  // holly border, cat, wax seal and all.  The page watches that file inside the emulator,
+  // turns it into a picture and hands it to the browser's own print window (Save as PDF).
   let ci = null, lastLetter = null, watching = false;
   const btn = document.getElementById("printbtn"), msg = document.getElementById("printmsg");
   async function readLetter() {
@@ -44,38 +45,57 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     try {
       // asking for a file that is not there never answers, so look in the file list first
       const tree = await ci.fsTree();
-      const node = (tree.nodes || []).find((n) => n.name.toUpperCase() === "LETTER.TXT");
+      const node = (tree.nodes || []).find((n) => n.name.toUpperCase() === "LETTER.BMP");
       if (!node) return null;
       const bytes = await ci.fsReadFile(node.name);
-      return bytes && bytes.length ? new TextDecoder("latin1").decode(bytes) : null;
+      return bytes && bytes.length > 1078 ? bytes : null;
     } catch (e) { return null; }
   }
-  function printLetter(text) {
-    const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  /* An 8-bit bitmap, bottom row first, with its own 256-colour table: small enough to turn
+     into a canvas by hand rather than asking the browser to decode it. */
+  function bmpToCanvas(b) {
+    const u32 = (o) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24);
+    const off = u32(10), w = u32(18), h = u32(22), pal = 14 + u32(14);
+    if (b[0] !== 0x42 || b[1] !== 0x4D || !w || !h) return null;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const img = c.getContext("2d").createImageData(w, h), d = img.data, row = (w + 3) & ~3;
+    for (let y = 0; y < h; y++) {
+      const src = off + (h - 1 - y) * row, dst = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        const p = pal + b[src + x] * 4, q = dst + x * 4;
+        d[q] = b[p + 2]; d[q + 1] = b[p + 1]; d[q + 2] = b[p]; d[q + 3] = 255;
+      }
+    }
+    c.getContext("2d").putImageData(img, 0, 0);
+    return c;
+  }
+  function printLetter(bytes) {
+    const c = bmpToCanvas(bytes);
+    if (!c) { msg.textContent = "The letter did not come out as a picture."; return; }
     const doc = document.getElementById("printframe").contentWindow.document;
     doc.open();
     doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Letter to Santa</title><style>' +
-      '@page { size: letter portrait; margin: 18mm; } body { margin: 0; font-family: "Courier New", monospace; color: #1e2a3a; }' +
-      'h1 { text-align: center; font-size: 20pt; letter-spacing: 4px; color: #a01818; margin: 0 0 4mm; }' +
-      'p { text-align: center; color: #1c6b34; margin: 0 0 8mm; font-size: 11pt; }' +
-      'pre { font-size: 11.5pt; line-height: 1.25; margin: 0 auto; width: max-content; }' +
-      '</style></head><body><h1>MERRY CHRISTMAS 2026</h1><p>* a letter from the Dandy PC *</p><pre>' + esc + '</pre></body></html>');
+      '@page { size: letter portrait; margin: 14mm; } body { margin: 0; text-align: center; }' +
+      'img { width: 100%; image-rendering: pixelated; }' +
+      '</style></head><body><img src="' + c.toDataURL("image/png") + '"></body></html>');
     doc.close();
-    setTimeout(() => { const w = document.getElementById("printframe").contentWindow; w.focus(); w.print(); }, 150);
+    setTimeout(() => { const w = document.getElementById("printframe").contentWindow; w.focus(); w.print(); }, 200);
   }
+  const stamp = (b) => b ? b.length + ":" + b[1070] + "," + b[1500] + "," + b[b.length - 9] : null;
   async function watch() {
     if (watching) return;
     watching = true;
     try {
-      const text = await readLetter();
-      if (text !== null) {
+      const b = await readLetter();
+      if (b) {
         btn.disabled = false;
-        if (text !== lastLetter) printLetter(text);       // the baseline was read before the watch began
-        lastLetter = text;
+        const s = stamp(b);
+        if (s !== lastLetter) { if (lastLetter !== null) printLetter(b); lastLetter = s; }
       }
     } finally { watching = false; }
   }
-  btn.onclick = async () => { const t = await readLetter(); if (t) printLetter(t); else msg.textContent = "No letter yet: write one on the Dandy PC and choose Print."; };
+  btn.onclick = async () => { const b = await readLetter(); if (b) printLetter(b); else msg.textContent = "No letter yet: write one on the Dandy PC and choose Print."; };
   /* The emulator can fall over (js-dos reports "Backend crashed"): say so plainly and offer a restart,
      so a stuck screen is not the end of the evening. */
   let crashed = false;
@@ -164,13 +184,13 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     pin();
   }
 
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=51c3de38", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=39b4a8bc", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
         ci = arg;
         followMouse(arg);
-        readLetter().then((t) => { lastLetter = t; if (t) btn.disabled = false; setInterval(watch, 2000); });
+        readLetter().then((b) => { lastLetter = stamp(b); if (b) btn.disabled = false; setInterval(watch, 2000); });
       }
     } });
 })();

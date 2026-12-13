@@ -504,6 +504,119 @@ static void letter_start(void)
     l_mode = 0; l_msg[0] = 0;
     letter_show();
 }
+/* The printed page, drawn wherever it is asked for: the same picture on the screen, on
+   paper and in the browser's print window, so what comes out of the printer is the demo's
+   own artwork rather than a drawing made of asterisks. */
+#define LPAGE_W 440
+#define LPAGE_H 292
+static void letter_page(int px, int py)
+{
+        const Asset *hd = dat_find("lt_header"), *c0 = dat_find("lt_c0"), *c2 = dat_find("lt_c2"), *c3 = dat_find("lt_c3");
+        const Asset *bh = dat_find("lt_bh"), *bv = dat_find("lt_bv"), *stp = dat_find("lt_stamp"), *seal = dat_find("lt_seal");
+        const Asset *cat = dat_find("lt_cat"), *pol = dat_find("lt_polaroid");
+        int pw = LPAGE_W, ph = LPAGE_H, i;
+        if (!cat) cat = dat_find("cat_0");
+        if (!pol) pol = dat_find("w_card1");
+        gfx_fill(px, py, pw, ph, c_paper);
+        if (bh && bv) {                                           /* holly border, corner ornaments */
+            for (i = 48; i + 48 <= pw - 48; i += 48) { gfx_blit(bh, px + i, py + 3); gfx_blit(bh, px + i, py + ph - 15); }
+            for (i = 48; i + 48 <= ph - 48; i += 48) { gfx_blit(bv, px + 3, py + i); gfx_blit(bv, px + pw - 15, py + i); }
+        } else {
+            for (i = 0; i < pw; i += 12) { gfx_fill(px + i + 2, py + 3, 6, 4, PAL_GREEN); gfx_fill(px + i + 8, py + ph - 6, 3, 3, PAL_RED); }
+        }
+        if (c0) gfx_blit(c0, px, py);
+        if (c2) gfx_blit(c2, px, py + ph - c2->h);
+        if (c3) gfx_blit(c3, px + pw - c3->w, py + ph - c3->h);
+        if (hd) gfx_blit(hd, px + (pw - hd->w) / 2, py + 10);
+        gfx_text8(px + (pw - 20 * 8) / 2, py + (hd ? 34 : 24), "MERRY CHRISTMAS 2026", PAL_RED);
+        if (stp) gfx_blit(stp, px + pw - stp->w - 10, py + 8);
+        for (i = 0; i < LROWS; i++) gfx_text8(px + 36, py + 68 + i * 11, let[i], c_ink);
+        if (pol) gfx_blit(pol, px + 58, py + ph - pol->h - 14);
+        if (cat) gfx_blit(cat, px + pw / 2 - cat->w / 2, py + ph - cat->h - 12);
+        if (seal) gfx_blit(seal, px + pw - seal->w - 60, py + ph - seal->h - 18);
+}
+
+/* ---- printing the page as a picture ----------------------------------------------
+ * The letter used to go to the printer as a drawing made of asterisks and slashes.  It
+ * is a picture on the screen, so now it goes out as one: the page is drawn into the back
+ * buffer, read back, and sent as bit images - eight rows of dots to a pass, the way a
+ * dot-matrix printer takes them.  The same pixels are saved as LETTER.BMP, which is what
+ * the web page prints. */
+static unsigned char page_px[LPAGE_H][LPAGE_W];
+static int ink_cut = 128;
+static void letter_grab(void)
+{
+    Rect full;
+    int y, x, lo = 255, hi = 0;
+    full.x = 0; full.y = 0; full.w = SCR_W; full.h = SCR_H;
+    gfx_clip(&full);
+    letter_page(0, 0);
+    for (y = 0; y < LPAGE_H; y++) memcpy(page_px[y], back + y * SCR_W, LPAGE_W);
+    for (y = 0; y < LPAGE_H; y += 3)             /* where the ink is, on this palette */
+        for (x = 0; x < LPAGE_W; x += 3) {
+            const unsigned char *p = dat_palette + page_px[y][x] * 3;
+            int l = (p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8;
+            if (l < lo) lo = l;
+            if (l > hi) hi = l;
+        }
+    ink_cut = lo + (hi - lo) * 55 / 100;
+    dirty_all();
+}
+static int is_ink(unsigned char c)
+{
+    const unsigned char *p = dat_palette + c * 3;
+    return ((p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8) < ink_cut;
+}
+static void bmp_put(FILE *f, unsigned long v, int n) { while (n--) { fputc((int)(v & 255), f); v >>= 8; } }
+static int letter_bmp(const char *path)
+{
+    FILE *f = fopen(path, "wb");
+    int x, y;
+    unsigned long off = 14 + 40 + 1024, sz = off + (unsigned long)LPAGE_W * LPAGE_H;
+    if (!f) return 0;
+    fputc('B', f); fputc('M', f);
+    bmp_put(f, sz, 4); bmp_put(f, 0, 4); bmp_put(f, off, 4);
+    bmp_put(f, 40, 4); bmp_put(f, LPAGE_W, 4); bmp_put(f, LPAGE_H, 4);
+    bmp_put(f, 1, 2); bmp_put(f, 8, 2); bmp_put(f, 0, 4);
+    bmp_put(f, (unsigned long)LPAGE_W * LPAGE_H, 4);
+    bmp_put(f, 2835, 4); bmp_put(f, 2835, 4); bmp_put(f, 256, 4); bmp_put(f, 256, 4);
+    for (x = 0; x < 256; x++) {                  /* the palette, as BMP wants it: B G R 0 */
+        const unsigned char *p = dat_palette + x * 3;
+        fputc(p[2], f); fputc(p[1], f); fputc(p[0], f); fputc(0, f);
+    }
+    for (y = LPAGE_H - 1; y >= 0; y--) fwrite(page_px[y], 1, LPAGE_W, f);   /* bottom up */
+    return fclose(f) == 0;
+}
+static int lpt_byte(int c)
+{
+    __dpmi_regs r;
+    memset(&r, 0, sizeof r);
+    r.h.ah = 0; r.h.al = (unsigned char)c; r.x.dx = 0;
+    __dpmi_int(0x17, &r);
+    return (r.h.ah & 0x29) == 0;
+}
+static int letter_graphics(void)                 /* the page, as dots, down the printer */
+{
+    static const char head[] = "\033@\0333\030";          /* reset, 24/216in line feed */
+    int band, col, k, i;
+    for (i = 0; head[i]; i++) if (!lpt_byte(head[i])) return 0;
+    for (band = 0; band * 8 < LPAGE_H * 2; band++) {
+        int n = LPAGE_W * 2;
+        if (!lpt_byte(27) || !lpt_byte('*') || !lpt_byte(1) ||
+            !lpt_byte(n & 255) || !lpt_byte(n >> 8)) return 0;
+        for (col = 0; col < n; col++) {
+            int sx = col / 2, b = 0;
+            for (k = 0; k < 8; k++) {
+                int sy = (band * 8 + k) / 2;
+                if (sy < LPAGE_H && is_ink(page_px[sy][sx])) b |= 0x80 >> k;
+            }
+            if (!lpt_byte(b)) return 0;
+        }
+        if (!lpt_byte(13) || !lpt_byte(10)) return 0;
+    }
+    return lpt_byte(27) && lpt_byte('@') && lpt_byte(12);     /* reset, eject the page */
+}
+
 static int printer_ready(void)
 {
     __dpmi_regs r;
@@ -517,7 +630,7 @@ static void letter_print(void)
     static const char *cat[3] = {" /\\_/\\ ", "( o.o )", " > ^ < "};
     static const char *pol[4] = {".------.", "| *  * |", "|  \\/  |", "'------'"};
     char page[26][64], path[16] = "LETTER.TXT";
-    int n = 0, i, k, lpt;
+    int n = 0, i, k, lpt, bmp;
     FILE *f;
     for (k = 0; k < 60; k++) page[0][k] = "*~+~"[k & 3];
     page[0][60] = 0; n = 1;
@@ -532,27 +645,12 @@ static void letter_print(void)
     page[n++][60] = 0;
     f = fopen(path, "w");
     if (f) { for (i = 0; i < n; i++) fprintf(f, "%s\r\n", page[i]); fclose(f); }
+    letter_grab();                       /* the page, as pixels, for the printer and the web page */
+    bmp = letter_bmp("LETTER.BMP");
     lpt = printer_ready();
-    if (lpt) {
-        /* one byte at a time through the BIOS; a time-out, I/O error or out-of-paper stops the job */
-        for (i = 0; i <= n && lpt == 1; i++) {
-            const char *p = i < n ? page[i] : "\f";
-            for (; lpt == 1; p++) {
-                int c = *p ? *p : (i < n ? '\r' : 0), pass;
-                for (pass = 0; pass < 2 && c; pass++) {
-                    __dpmi_regs r;
-                    memset(&r, 0, sizeof r);
-                    r.h.ah = 0; r.h.al = c; r.x.dx = 0; __dpmi_int(0x17, &r);
-                    if (r.h.ah & 0x29) { lpt = 2; break; }
-                    if (*p) break;
-                    c = '\n';
-                }
-                if (!*p) break;
-            }
-        }
-    }
-    sprintf(l_msg, "%s", lpt == 1 ? "Printed on LPT1 and saved as LETTER.TXT" : lpt == 2 ? "The printer stopped: saved as LETTER.TXT"
-                         : f ? "No printer found: saved as LETTER.TXT" : "Could not save the letter");
+    if (lpt && !letter_graphics()) lpt = 2;
+    sprintf(l_msg, "%s", lpt == 1 ? "Printed on LPT1, and saved as LETTER.BMP" : lpt == 2 ? "The printer stopped: saved as LETTER.BMP"
+                         : bmp ? "No printer found: saved as LETTER.BMP" : f ? "No printer: saved as LETTER.TXT" : "Could not save the letter");
     l_mode = 1; l_printed = 1;
     audio_sfx(SFX_RATTLE);
     scr_dirty = 1; dirty_addr(&R_PRN);
@@ -1038,29 +1136,7 @@ static void draw_screen(void)
         return;
     }
     if (st == ST_APP && app == APP_LETTER && l_mode == 1) {      /* the printed page */
-        const Asset *hd = dat_find("lt_header"), *c0 = dat_find("lt_c0"), *c2 = dat_find("lt_c2"), *c3 = dat_find("lt_c3");
-        const Asset *bh = dat_find("lt_bh"), *bv = dat_find("lt_bv"), *stp = dat_find("lt_stamp"), *seal = dat_find("lt_seal");
-        const Asset *cat = dat_find("lt_cat"), *pol = dat_find("lt_polaroid");
-        int px = R_SCR.x + 20, py = R_SCR.y + 6, pw = 440, ph = 292, i;
-        if (!cat) cat = dat_find("cat_0");
-        if (!pol) pol = dat_find("w_card1");
-        gfx_fill(px, py, pw, ph, c_paper);
-        if (bh && bv) {                                           /* holly border, corner ornaments */
-            for (i = 48; i + 48 <= pw - 48; i += 48) { gfx_blit(bh, px + i, py + 3); gfx_blit(bh, px + i, py + ph - 15); }
-            for (i = 48; i + 48 <= ph - 48; i += 48) { gfx_blit(bv, px + 3, py + i); gfx_blit(bv, px + pw - 15, py + i); }
-        } else {
-            for (i = 0; i < pw; i += 12) { gfx_fill(px + i + 2, py + 3, 6, 4, PAL_GREEN); gfx_fill(px + i + 8, py + ph - 6, 3, 3, PAL_RED); }
-        }
-        if (c0) gfx_blit(c0, px, py);
-        if (c2) gfx_blit(c2, px, py + ph - c2->h);
-        if (c3) gfx_blit(c3, px + pw - c3->w, py + ph - c3->h);
-        if (hd) gfx_blit(hd, px + (pw - hd->w) / 2, py + 10);
-        gfx_text8(px + (pw - 20 * 8) / 2, py + (hd ? 34 : 24), "MERRY CHRISTMAS 2026", PAL_RED);
-        if (stp) gfx_blit(stp, px + pw - stp->w - 10, py + 8);
-        for (i = 0; i < LROWS; i++) gfx_text8(px + 36, py + 68 + i * 11, let[i], c_ink);
-        if (pol) gfx_blit(pol, px + 58, py + ph - pol->h - 14);
-        if (cat) gfx_blit(cat, px + pw / 2 - cat->w / 2, py + ph - cat->h - 12);
-        if (seal) gfx_blit(seal, px + pw - seal->w - 60, py + ph - seal->h - 18);
+        letter_page(R_SCR.x + 20, R_SCR.y + 6);
         gfx_text8(R_SCR.x + 4, R_SCR.y + R_SCR.h - 9, l_msg, PAL_CYAN);
         return;
     }
