@@ -18,7 +18,9 @@
  * second, so the sound carries on instead of stuttering. */
 #define FRAMES 512                  /* frames per block (~23 ms) */
 #define MAXBLOCKS 24
-#define LEAD 4                      /* blocks kept mixed ahead in normal running */
+#define LEAD 4                      /* blocks kept mixed ahead on a machine that keeps up */
+#define LEAD_MAX 12                 /* ... and at most this many where it does not (~280 ms) */
+#define STEADY 900                  /* passes without a gap before we go back to low latency */
 static int nblocks = MAXBLOCKS;
 
 static int sb_base = 0x220, sb_irq = 7, sb_dma8 = 1, sb_dma16 = 5;
@@ -267,17 +269,33 @@ int sb_init(void)
 }
 
 static unsigned long sb_lead = LEAD;
+/* How far ahead the mixer keeps the ring filled.  Four blocks is under a tenth of a second, which
+   is what a Pentium wants: sound effects follow the mouse closely.  A host that cannot keep up -
+   a browser running DOSBox in a tab, most of all - stalls the main loop for longer than that, the
+   card runs out of filled blocks and plays the silence the interrupt leaves behind, and the music
+   comes out chopped and clicking.  So the cushion grows a block at a time whenever that happens,
+   and shrinks again once the machine has gone a long while without a gap. */
+static unsigned long want_lead = LEAD;
+static unsigned long steady = 0;
 void sb_update(void)
 {
     unsigned long done;
     if (!ok) return;
     done = irq_count;                            /* blocks the card has finished */
-    if (mixed <= done) mixed = done + 1;         /* fell behind: skip ahead of the block now playing */
+    if (mixed <= done) {                         /* a gap: the card caught up with the mixer */
+        mixed = done + 1;
+        if (want_lead < LEAD_MAX && want_lead < (unsigned long)nblocks - 2) want_lead++;
+        steady = 0;
+    } else if (++steady > STEADY) {
+        if (want_lead > LEAD) want_lead--;
+        steady = 0;
+    }
+    if (sb_lead < want_lead) sb_lead = want_lead;
     while (mixed < done + sb_lead && mixed - done < (unsigned long)nblocks - 1) {
         fill_half((int)(mixed % nblocks));
         mixed++;
     }
-    sb_lead = LEAD;
+    sb_lead = want_lead;
 }
 
 /* call before blocking the main loop for a while: fills the whole ring ahead */

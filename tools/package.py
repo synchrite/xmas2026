@@ -189,6 +189,11 @@ cycles=max
 [render]
 aspect=false
 
+[mixer]
+rate=22050
+blocksize=2048
+prebuffer=50
+
 [sblaster]
 sbtype=sb16
 sbbase=220
