@@ -34,13 +34,18 @@ sound has only been checked by meters and measurement, never by ear.
   error forward, and over a wide flat area of a colour the palette does not hold - the
   carpet - that error piles up until some far-off saturated entry wins on one channel:
   one magenta pixel in fifty of mauve, which reads as damage rather than as dither. The
-  test for a speck needs no threshold on the image: ordinary dithering alternates between
-  entries that bracket the wanted colour, so what it picks is about as far off as the
-  nearest entry in the palette, while a speck is far worse than the nearest. Anything
-  more than 1.7 times worse, and more than 52 away, is replaced by the nearest. About
-  52,000 pixels across all the art; the files come out slightly smaller for it. What is
-  left is honest: the blue flecks on the TV's cabinet are its own glow reflected, and the
-  palette holds no blue-violet nearer than about 40 to put there instead.
+  test for a speck is a ratio, not a threshold on the image: ordinary dithering
+  alternates between entries that bracket the wanted colour, so what it picks is about as
+  far off as the nearest entry in the palette, while a speck is far worse than the
+  nearest. Anything more than 1.7 times worse, and more than 30 away, is replaced by the
+  nearest: 149,670 pixels across all the art, and the files come out 8 KB smaller for it.
+  The absolute floor of 30 matters as much as the ratio. At 52 the carpet came clean but
+  the Nintendo did not, because a grey case lit blue by the TV on one side and orange by
+  the fire on the other collects its flecks at distances in the thirties, which is plain
+  to see on a mid tone and was under the old floor. Dropping it did not flatten anything:
+  a row of carpet still uses 34 palette entries, a row of the NES's case 24. What is left
+  is honest: the blue on the TV's cabinet is its own glow reflected, and the palette holds
+  no blue-violet nearer than about 40 to put there instead.
   Space comes from LZMA (own decoder), the knobs and reel hubs drawn in code, a
   trimmed C runtime, -Os, the talk script inside XMAS.DAT, undithered PC desk art.
 

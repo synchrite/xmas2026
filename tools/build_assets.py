@@ -320,7 +320,7 @@ def kmeans(samples, k, iters=14, seed=1):
 # bracket the wanted colour, so the colour it picks is about as far off as the nearest
 # entry in the palette; a speck is many times worse than the nearest.  That ratio is the
 # test, and it needs no threshold on the image itself.
-SPECK_FAR, SPECK_RATIO = 52.0, 1.7      # how wrong, and how much worse than the best available
+SPECK_FAR, SPECK_RATIO = 30.0, 1.7      # how wrong, and how much worse than the best available
 SPECKS = [0]
 
 def despeckle(idx, near, src, cols):
@@ -347,8 +347,13 @@ def quantize(img, pal_img, alpha=None, dither=True):
             near[near >= len(cols)] = 0
             SPECKS[0] += despeckle(idx, near, np.asarray(rgb, np.float32), cols)
         idx += GEN0 + off
-    else:
-        idx = np.asarray(rgb.quantize(palette=pal_img, dither=dmode)).astype(np.int32) + GEN0
+    else:                                   # the whole scene palette: close-ups and sprites
+        idx = np.asarray(rgb.quantize(palette=pal_img, dither=dmode)).astype(np.int32)
+        if dither:
+            cols = np.asarray(pal_img.getpalette()[:768], np.float32).reshape(256, 3)
+            near = np.asarray(rgb.quantize(palette=pal_img, dither=Image.Dither.NONE)).astype(np.int32)
+            SPECKS[0] += despeckle(idx, near, np.asarray(rgb, np.float32), cols)
+        idx += GEN0
     if alpha is not None:
         idx[alpha < 128] = 0
     return idx.astype(np.uint8)
