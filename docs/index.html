@@ -20,7 +20,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-13.0237.0c360f7</span></p>
+<p class="build">build <span id="build">2026-12-13.0322.e8756d7+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Click the screen to start.</p>
 <div id="dos"></div>
@@ -28,8 +28,8 @@ Click the screen to start.</p>
 C = the Dandy PC, D = stereo, T = tapes. On the NES: arrows, Z, X, Enter.</p>
 <p><a href="player.html">Song player</a>: preview every tape in your browser.</p>
 <p><a href="tunes.html">Tune test page</a>: hear each tape tune as AdLib, Sound Blaster 16, a Roland SC-55 stand-in, or an MT-32 (with your own ROM files).</p>
-<p>Want the real thing? <a href="XMAS2026.IMG">Download the 1.44 MB floppy image</a> and run XMAS.BAT
-from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
+<p>The real thing is a 1.44 MB floppy, written from this project with <code>build.sh</code>: put it in a
+Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.BAT.</p>
 <p><button id="printbtn" disabled>Print the letter to Santa (PDF)</button>
 <span class="keys" id="printmsg">Write a letter on the Dandy PC and choose Print: your browser's print window opens, where you can save it as a PDF.</span></p>
 <iframe id="printframe" style="position:absolute;width:0;height:0;border:0;visibility:hidden" title="letter"></iframe>
@@ -184,7 +184,7 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     pin();
   }
 
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=eccf1525", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=05da5e37", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {

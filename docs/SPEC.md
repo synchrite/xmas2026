@@ -284,40 +284,6 @@ sound has only been checked by meters and measurement, never by ear.
 - Without SBTALKER the tape uses our own formant voice, one segment after another. **done**
 - A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
 
-## Santa's Quest (src/quest.c)
-
-An overhead Christmas adventure on the Dandy Entertainment System, written for this demo
-rather than emulated: nine screens of snow that flip one screenful at a time, the way the
-old overhead adventures did, with three other games hidden inside it.
-
-Three more games share its code and stand on their own in the console's menu:
-
-- **THE ICE CAVE**: a cave seen from the side, where Santa runs right and jumps the gaps
-  in the floor - the side-scrolling half of an overhead adventure;
-- **DIG DOWN**: a dig straight down through coloured blocks, which fall when nothing
-  holds them up;
-- **FLY THE SLEIGH**: climbing on a tap and sinking when you let go, between chimneys
-  from above and snowdrifts from below.
-
-None of them can be lost: fall down a gap, hit a chimney or lose your footing and that
-game starts again where it began.  Finishing one shows the win screen, and Z plays it
-again.  The house, the hole in the ice and the ramp are still on the overworld, as
-landmarks that tell its nine screens apart.
-
-Santa walks with the arrows and throws a snowball with Z; a snowball bursts a snowman in
-a puff of snow.  Carry all three presents back to the sleigh in the middle screen and the
-game is won.  A little map in the bar says which of the nine screens he is on and where
-the sleigh is, so nobody gets lost.
-
-It is built for a three-year-old.  Nobody dies: a bump costs a heart and pushes Santa back
-a step, and with no hearts left he wakes at the sleigh with all three again, keeping what
-he had found.  Nothing is hidden behind a puzzle, and the presents are the only things on
-the map that glitter.  The world is generated once from a fixed seed, so it is the same
-every time and can be learned.
-
-Every tile and sprite is drawn from rectangles into the frame buffer games.c lends it, in
-the console's own sixteen colours, so it costs no artwork.
-
 ## Printing the letter (src/pc.c, docs/index.html)
 
 The letter to Santa is a picture on the screen - a holly border, a MERRY CHRISTMAS 2026
@@ -358,6 +324,20 @@ with no module is not a silent song - it is simply not in the running order.
 Those tapes have no painted spine to cut a cassette label from, so the deck borrows the
 first tape's label for its shape and paints its own over the top: cream paper, a ruled
 line and the tape's name, in both the open bay and the door window.
+
+## One floppy, and what plays the music
+
+The project makes exactly one disk image, `dist/XMAS2026.IMG`: the program, its data, the
+speech driver and the owner's tracker modules, all on the same 1.44 MB floppy.  There is
+no second image and the floppy is not published - the modules are the owner's under their
+licence - so the web page offers the browser version and says the floppy is built from
+source.  The js-dos bundle carries everything except `GIFT.DAT`.
+
+The tape music plays on the AdLib / Sound Blaster FM chip, or on the built-in
+synthesizer.  General MIDI (SC-55) and the MT-32 were taken out: they wanted a hardware
+synth or a ROM nobody present has, and the goal is a disk that works on whatever is to
+hand and sounds good doing it.  An OPL2 keeps the register-write delays it needs; an OPL3
+does not and is given a token read instead.
 
 ## Which build is this (build.sh, src/menu.c)
 
@@ -412,7 +392,7 @@ the floor.  Opening the computer stops the tape, so the two never talk over each
 
 
 ## NES (Dandy Entertainment System)
-- Santa's Snow Dash (platformer, Codex art): ten levels – Frosty Village, Icicle
+- Santa Bro (platformer, Codex art): ten levels – Frosty Village, Icicle
   Caverns, Under the Ice (swim), Rooftop Run, Candy Cane Woods, Frozen Lake
   (slippery), Polar Lagoon (swim), Toy Workshop (things fall from the ceiling),
   Blizzard Pass (wind), North Pole Express (ends at the sleigh). Each has its own

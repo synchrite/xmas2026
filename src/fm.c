@@ -29,9 +29,8 @@ void fm_init(void)
     ready = on = loaded = 0;
     cur_asset[0] = 0;
     if (!cfg.sound || cfg.music == MUSIC_SYNTH) return;
-    if (cfg.music == MUSIC_FM) d = mid_detect_opl();
-    else d = mid_detect_mpu(cfg.mpu) ? (cfg.music == MUSIC_MT32 ? MID_MT32 : MID_MPU) : 0;
-    if (!d || !mid_open(d, cfg.mpu)) return;
+    d = mid_detect_opl();
+    if (!d || !mid_open(d, 0)) return;
     master_v = master_p = -1;
     ready = 1;
 }

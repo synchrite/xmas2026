@@ -36,15 +36,10 @@ static int pl_, pr_, pu_, pd_, pa_, pb_;          /* pressed this frame */
 static int okl, okr, oku, okd, oka, okb;
 static unsigned char cmap[128];
 
-static const char *titles[8] = {"SANTA'S SNOW DASH", "CATCH THE PRESENTS", "BUILD A SNOWMAN", "JINGLE KEYS",
-                                "SANTA'S QUEST", "THE ICE CAVE", "DIG DOWN", "FLY THE SLEIGH"};
-/* the overhead adventure, in src/quest.c */
-void quest_new(void); void quest_step(int l, int r, int u, int d, int a); void quest_draw(unsigned char *fb, int base);
-void quest_cave(void); void quest_dig(void); void quest_fly(void);
-int quest_won(void); float quest_win_t(void); int quest_got(void);
-#define N_ITEMS 8
+static const char *titles[4] = {"SANTA BRO", "CATCH THE PRESENTS", "BUILD A SNOWMAN", "JINGLE KEYS"};
+#define N_ITEMS 4
 static const char *item_title(int i) { return titles[i]; }
-static int menu_y(int i) { return 60 + i * 17; }
+static int menu_y(int i) { return 72 + i * 24; }
 static unsigned char oks[128];
 static int anykey, lastkey, idle;      /* any new key this frame, which one, frames since the last key */
 
@@ -347,7 +342,7 @@ void games_music_render(float *L, float *R, int frames, int rate)
 /* ================================================== SANTA'S SNOW DASH ==== */
 #define LW 180
 #define LH 14
-enum { T_EMPTY, T_GROUND, T_BRICK, T_GIFT, T_GIFTP, T_USED, T_STONE, T_CHL, T_CHR, T_CHTL, T_CHTR, T_CANE };
+enum { T_EMPTY, T_GROUND, T_BRICK, T_GIFT, T_GIFTP, T_USED, T_STONE, T_CHL, T_CHR, T_CHTL, T_CHTR, T_CANE, T_LIFE };
 enum { E_NONE, E_SNOWMAN, E_PENGUIN, E_POP, E_COCOA, E_DEBRIS, E_SQUASH, E_ICICLE, E_FISH, E_JELLY };
 typedef struct { int type, active, t; float x, y, vx, vy; int w, h; } Ent;
 #define NENT 56
@@ -369,7 +364,7 @@ static int lives, canes, score, ptime, ptick, pst, pst_t, checkpoint;
 static float camx;
 enum { PS_CARD, PS_PLAY, PS_DIE, PS_CLEAR, PS_OVER, PS_WIN };
 
-static int solid(int t) { return t >= T_GROUND && t <= T_CHTR; }
+static int solid(int t) { return (t >= T_GROUND && t <= T_CHTR) || t == T_LIFE; }   /* the hidden block is solid, though nothing is drawn there */
 static int tile_at(float px, float py)
 {
     int tx = (int)floorf(px / 16), ty = (int)floorf(py / 16);
@@ -426,6 +421,7 @@ static void build_more(int n)
         L_chim(8, 2); L_row(10, 12, 8, T_CANE); L_row(15, 17, 9, T_CANE);
         L_chim(22, 3); L_set(26, 8, T_GIFT); L_ent(E_SNOWMAN, 28, 11); L_row(31, 33, 9, T_CANE);
         L_chim(37, 2); L_ent(E_PENGUIN, 40, 11);
+        L_set(43, 8, T_LIFE);               /* the secret: nothing to see, until you jump there */
         L_row(47, 51, 8, T_BRICK); L_set(49, 8, T_GIFTP); L_row(48, 50, 4, T_CANE); L_chim(54, 4); L_ent(E_SNOWMAN, 52, 11);
         L_row(59, 61, 9, T_CANE); L_chim(65, 3); L_ent(E_PENGUIN, 68, 11); L_row(71, 73, 9, T_CANE);
         L_row(78, 82, 8, T_BRICK); L_set(80, 8, T_GIFT); L_row(84, 88, 5, T_BRICK); L_row(85, 87, 4, T_CANE);
@@ -628,7 +624,15 @@ static void bump(int tx, int ty)
     int t, i;
     if (tx < 0 || tx >= LW || ty < 0 || ty >= LH) return;
     t = lv[ty][tx];
-    if (t == T_GIFT) { lv[ty][tx] = T_USED; spawn(E_POP, tx * 16 + 4.0f, ty * 16 - 8.0f)->vy = -4; add_cane(); }
+    if (t == T_LIFE) {                       /* the one hidden block in the whole game */
+        Ent *e;
+        lv[ty][tx] = T_USED;
+        e = spawn(E_POP, tx * 16 + 4.0f, ty * 16 - 8.0f);
+        if (e) e->vy = -5;
+        lives++; score += 1000;
+        audio_sfx(SFX_POWER);
+    }
+    else if (t == T_GIFT) { lv[ty][tx] = T_USED; spawn(E_POP, tx * 16 + 4.0f, ty * 16 - 8.0f)->vy = -4; add_cane(); }
     else if (t == T_GIFTP) { Ent *e = spawn(E_COCOA, tx * 16 + 1.0f, ty * 16 + 0.0f); if (e) e->t = 16; lv[ty][tx] = T_USED; audio_sfx(SFX_BUMP); }
     else if (t == T_BRICK && P.big) {
         lv[ty][tx] = T_EMPTY; score += 50; audio_sfx(SFX_BOOM);
@@ -816,7 +820,7 @@ static void draw_tile(int t, int x, int y, int tx, int ty)
 {
     int i;
     {   /* cartridge art: tiles_16x16.png in tile-enum order, ground top variant first */
-        static const signed char map[12] = {-1, 1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10};
+        static const signed char map[13] = {-1, 1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, -1};
         int f = map[t];
         const Asset *a;
         if (t == T_GROUND && (ty == 0 || lv[ty - 1][tx] != T_GROUND)) f = 0;
@@ -1320,10 +1324,6 @@ static void start_game(int g)
     case 1: catch_new(); break;
     case 2: snow_new(); break;
     case 3: jingle_new(); break;
-    case 4: quest_new(); break;
-    case 5: quest_cave(); break;
-    case 6: quest_dig(); break;
-    case 7: quest_fly(); break;
     }
     audio_sfx(SFX_POWER);
 }
@@ -1333,8 +1333,7 @@ static void step(void)
     read_pad();
     fno++;
     if (paused) return;
-    if (game >= 4) mus_set(quest_won() ? MU_WIN : game == 7 ? MU_ROOF : game == 6 ? MU_CAVE : MU_LAKE);
-    else if (game != 0) mus_set(-1);
+    if (game != 0) mus_set(-1);
     switch (game) {
     case -1:
         if (pu_) { menu_sel = (menu_sel + N_ITEMS - 1) % N_ITEMS; audio_sfx(SFX_CLICK); }
@@ -1345,7 +1344,6 @@ static void step(void)
     case 1: catch_step(); break;
     case 2: snow_step(); break;
     case 3: jingle_step(); break;
-    case 4: case 5: case 6: case 7: quest_step(kl, kr, ku, kd, pa_); break;
     default: break;
     }
 }
@@ -1358,7 +1356,6 @@ static void render(void)
     case 1: catch_draw(); break;
     case 2: snow_draw(); break;
     case 3: jingle_draw(); break;
-    case 4: case 5: case 6: case 7: quest_draw(fb, PAL_TV0); break;
     default: break;
     }
     if (paused) { gfill(88, 100, 80, 20, K); gtextc(106, "PAUSE", WHT); }

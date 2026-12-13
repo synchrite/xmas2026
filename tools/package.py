@@ -2,7 +2,6 @@
 
   dist/XMAS2026.IMG   1.44 MB FAT12 floppy image (native DOS / real hardware / emulators)
   docs/xmas.jsdos     js-dos bundle used by the GitHub Pages web version (docs/index.html)
-  docs/XMAS2026.IMG   copy of the floppy image for download from the page
 """
 import os, sys, struct, zipfile, shutil, time
 
@@ -96,16 +95,17 @@ def fat12_image(files, label=b'XMAS 2026  '):
 GIFT = os.path.join(ROOT, 'gift')     # tracker sources are tracked; generated gift outputs stay local
 
 
-def gift_floppy(files):
-    """The private gift floppy: the public disk plus the owner's own extras from gift/.
+def gift_files():
+    """The owner's own extras from gift/, for the one floppy this project makes.
 
     gift/tunes.txt  one tracker module per line:  FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place|loudness %
                     (tape 0-7 in rack order, side 0 or 1, place 0-4; the title is what the liner notes show)
-    Writes dist/GIFT.DAT (the modules, compressed, with their table) and dist/GIFT.IMG.
-    These generated outputs do not go into docs/ or the repository."""
+    Writes dist/GIFT.DAT (the modules, compressed, with their table) and returns it, so the
+    floppy carries it.  The modules are the owner's under their licence: GIFT.DAT goes on the
+    floppy and nowhere else - never into docs/, the web bundle or the repository."""
     import lzma, glob
-    out_dat, out_img = os.path.join(DIST, 'GIFT.DAT'), os.path.join(DIST, 'GIFT.IMG')
-    for f in (out_dat, out_img):
+    out_dat = os.path.join(DIST, 'GIFT.DAT')
+    for f in (out_dat, os.path.join(DIST, 'GIFT.IMG')):
         if os.path.exists(f): os.remove(f)
     lst = os.path.join(GIFT, 'tunes.txt')
     extra = []
@@ -136,18 +136,9 @@ def gift_floppy(files):
             extra.append(('GIFT.DAT', data))
     for fp in sorted(glob.glob(os.path.join(GIFT, '*.nes'))):
         extra.append((os.path.basename(fp).upper(), open(fp, 'rb').read()))
-    if not extra: return
     for nm, data in extra:              # beside the program in dist/ too, so it runs from there
         if nm != 'GIFT.DAT': open(os.path.join(DIST, nm), 'wb').write(data)
-    try:
-        img, free = fat12_image(files + extra)
-    except SystemExit:
-        need = sum((len(d) + 511) // 512 * 512 for _, d in files + extra)
-        print('gift set: %d KB, %d KB over a 1.44 MB floppy (no GIFT.IMG written; the files are in dist/): %s'
-              % (need // 1024, (need - 2847 * 512) // 1024 + 1, ', '.join(n for n, _ in extra)))
-        return
-    open(out_img, 'wb').write(img)
-    print('gift floppy: dist/GIFT.IMG (%d bytes free), private: %s' % (free, ', '.join(n for n, _ in extra)))
+    return extra
 
 
 def main():
@@ -160,16 +151,16 @@ def main():
         if os.path.exists(fp):
             extras.append((nm, open(fp, 'rb').read()))
     files += extras
+    files += gift_files()               # one floppy, and it carries the owner's tunes too
     while True:
         try:
             img, free = fat12_image(files)
             break
         except SystemExit as e:
-            dropped = files.pop()       # last optional file does not fit: web-only
+            dropped = files.pop()       # last optional file does not fit
             print('floppy: leaving out', dropped[0], '-', e)
     open(os.path.join(DIST, 'XMAS2026.IMG'), 'wb').write(img)
-    print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk)' % free)
-    gift_floppy(files)
+    print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk, %d files)' % (free, len(files)))
 
     # js-dos bundle for the browser: preset config so it goes straight in (SVGA + SB16)
     cfg = b"graphics=svga\r\nsound=1\r\nport=220\r\nirq=7\r\ndma=1\r\nhdma=5\r\nmouse=0\r\n"
@@ -216,7 +207,6 @@ XMAS.EXE
         z.writestr('XMAS.CFG', cfg)
         for nm, data in extras:
             z.writestr(nm, data)
-    shutil.copy(os.path.join(DIST, 'XMAS2026.IMG'), os.path.join(DOCS, 'XMAS2026.IMG'))
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))
     # stamp the bundle address in the page so browsers never keep playing an old build
