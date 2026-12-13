@@ -1166,7 +1166,10 @@ def main():
                 im = im.resize((max(1, int(round(im.size[0] * k_))), max(1, int(round(im.size[1] * k_)))), Image.LANCZOS)
                 add_rgba('%s_%d' % (tag, k), im, px=im.size[0] // 2, py=im.size[1] - 1)
             print('room art: %s %d frames, %dx%d' % (prefix, len(ims), int((bb[2] - bb[0]) * k_), int((bb[3] - bb[1]) * k_)))
-        for fn, nm in (('cat_stand.png', 'cat_standp'), ('cat_eyesopen.png', 'cat_eyes'), ('cat_headturn.png', 'cat_head')):
+        # The painted eyes-open and head-turn poses are a differently drawn cat from the one in
+        # the room art, so swapping one in froze her and changed her shape: she keeps her own
+        # breathing frame now and the program draws her eyes.  The paintings stay in the source.
+        for fn, nm in (('cat_stand.png', 'cat_standp'),):
             fp = os.path.join(room_dir, fn)
             if not os.path.exists(fp): continue
             im = match_colours([load_rgba(fp)])[0]

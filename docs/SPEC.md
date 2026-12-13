@@ -149,17 +149,28 @@ sound has only been checked by meters and measurement, never by ear.
   `assets/source/room/cart_santabro.png` replaces it when it is there. **done, checked**
 - The underwear: opening its present drops them on the carpet in front of the rug.
   Clicking them there puts them on the cat; clicking them on her takes them off
-  again. They are drawn, not a sprite, so every frame she has can wear them: on her
-  haunch curled up, on her hindquarters walking, rising, lying down and running away
-  from us, and not at all in the frames where she walks toward us and they would be
-  behind her. **done, checked**
+  again. A plain pair of Y-fronts -- high waistband, narrow sides, leg openings cut
+  high -- drawn rather than blitted, so every frame she has can wear them. **done, checked**
+- Three different shapes for the three places they turn up, none of them the same
+  drawing (`draw_undies_floor`, `draw_undies_carried`, `draw_undies_worn` in
+  `src/props.c`): dropped, they lie flat and slack with the waistband slumped across
+  the top and the legs splayed where they fell; carried, they are pinched in her
+  teeth by the waistband with the seat and both leg openings swinging below; worn,
+  they follow her haunch in every frame -- curled up, walking, rising, lying down and
+  going away from us -- and are left off in the frames where she walks toward us and
+  they would be behind her. **done, checked in DOSBox-X**
+- Loose on the floor, they go with her: she picks them up in her teeth when she pads
+  over to the packing box and when the snacks send her tearing round the rug, and
+  puts them down where she stops. In the box she drops them at her side. On a trip
+  where she fetches a picture home her mouth is already full, so those she makes
+  without them. **done, checked**
 - The last two presents' hotspots overlap, the game's box standing in front of the
   other: only the part of the pale box showing above it answers to a click. **done**
 
 ## The cat
-- Kitty Krunch: opening the green present drops the bag straight onto the floor by
-  the cat, who wakes and keeps a paw on it (it only waits in the box if she is up and
-  about). Clicking it there feeds her:
+- Kitty Krunch: opening the green present drops the bag straight onto the carpet in
+  front of her paws -- beside her, never on her -- and she wakes (it only waits in
+  the box if she is up and about). Clicking it there feeds her:
   she gets up, tears twice round the rug, runs out of the room and comes back with a
   photo, circles, lies down and guards it. Clicking the photo sends it up onto the
   wall (left and right of the garland). The first two feeds bring a photo each; after
@@ -179,10 +190,13 @@ sound has only been checked by meters and measurement, never by ear.
   cat about an eighth small and the head-on walk a quarter, and without that she lost
   a head the moment she started walking. Standing 82, rising and lying down 83,
   walking 75 with her head low, toward and away 81. **done, measured and checked**
-- Eyes open while the window is open and while the pointer is on the closed snack
-  present; head turns to the snack bag when the pointer is on it; clicking the bag
-  feeds her (caption only). The painted poses are lit like the sleeping cat. **done,
-  checked; eating animation art todo**
+- Eyes open while the window is open, while the pointer is on the closed snack
+  present and while it is on the bag, when her pupils slide across to watch it.
+  She keeps whatever breathing frame she is on and the program draws the eyes over
+  it (`draw_eyes`): the painted eyes-open and head-turn poses were a differently
+  drawn cat from the one in the room art, so swapping one in froze her and changed
+  her shape. They are no longer built into `XMAS.DAT`; the paintings stay in
+  `assets/source/room`. **done, checked; eating animation art todo**
 - More pictures on the floor → more awake. All down: she stands up, walks off with
   one, comes back with a different photo, circles, lies down and guards it; hanging
   that one back sends her to sleep. **done, checked**
