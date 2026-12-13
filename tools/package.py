@@ -160,6 +160,30 @@ def main():
         fp = os.path.join(DIST, nm)
         if os.path.exists(fp):
             extras.append((nm, open(fp, 'rb').read()))
+    # whatever the owner put in roms/ rides along: on to the floppy if it fits, and always
+    # into the web bundle.  The console takes a file by its first four bytes, not its name,
+    # so these keep whatever they are called - trimmed to a DOS 8.3 name.
+    carts = []
+    romdir = os.path.join(ROOT, 'roms')
+    if os.path.isdir(romdir):
+        used = set()
+        for nm in sorted(os.listdir(romdir)):
+            fp = os.path.join(romdir, nm)
+            if not os.path.isfile(fp) or nm.lower().endswith(('.md', '.txt')): continue
+            stem, ext = os.path.splitext(nm)
+            dosname = ''.join(c for c in stem.upper() if c.isalnum())[:8] or 'CART'
+            ext = (''.join(c for c in ext.upper() if c.isalnum())[:3]) or 'NES'
+            base = dosname
+            k = 1
+            while dosname + '.' + ext in used:
+                k += 1; dosname = (base[:6] + '~%d' % k)
+            used.add(dosname + '.' + ext)
+            carts.append((dosname + '.' + ext, open(fp, 'rb').read(), nm))
+        if carts:
+            print('roms:', ', '.join('%s (%s, %d KB)' % (d, o, len(b) // 1024) for d, b, o in carts))
+            for d, b, _ in carts:                      # and beside the program, for a local run
+                open(os.path.join(DIST, d), 'wb').write(b)
+    extras += [(d, b) for d, b, _ in carts]
     files += extras
     while True:
         try:

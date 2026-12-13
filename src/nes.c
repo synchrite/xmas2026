@@ -17,7 +17,7 @@
 #include "xmas.h"
 #endif
 
-#define MAXCART 4
+#define MAXCART 8
 static char cart_file[MAXCART][16], cart_name[MAXCART][12];
 static int ncart;
 
@@ -642,19 +642,34 @@ int nes_load_file(const char *path)             /* 0 = running */
     nes_reset();
     return 0;
 }
+/* Every file beside the program is offered to the console if it begins with the four bytes
+   a cartridge begins with, whatever it is called.  Name it what you like and the menu will
+   list it; the rest of the directory costs four bytes a file to rule out. */
+static int looks_like_cart(const char *path)
+{
+    unsigned char h[4];
+    size_t n;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    n = fread(h, 1, 4, f);
+    fclose(f);
+    return n == 4 && h[0] == 'N' && h[1] == 'E' && h[2] == 'S' && h[3] == 0x1A;
+}
 int nes_scan(void)                               /* how many cartridges are beside the program */
 {
     ncart = 0;
 #ifdef __DJGPP__
     {
         struct ffblk ff;
-        int done = findfirst("*.NES", &ff, 0);
+        int done = findfirst("*.*", &ff, 0);
         while (!done && ncart < MAXCART) {
             char *dot;
-            strncpy(cart_file[ncart], ff.ff_name, 15); cart_file[ncart][15] = 0;
-            strncpy(cart_name[ncart], ff.ff_name, 11); cart_name[ncart][11] = 0;
-            if ((dot = strchr(cart_name[ncart], '.')) != NULL) *dot = 0;
-            ncart++;
+            if (!(ff.ff_attrib & FA_DIREC) && looks_like_cart(ff.ff_name)) {
+                strncpy(cart_file[ncart], ff.ff_name, 15); cart_file[ncart][15] = 0;
+                strncpy(cart_name[ncart], ff.ff_name, 11); cart_name[ncart][11] = 0;
+                if ((dot = strchr(cart_name[ncart], '.')) != NULL) *dot = 0;
+                ncart++;
+            }
             done = findnext(&ff);
         }
     }
