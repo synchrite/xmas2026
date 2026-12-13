@@ -36,6 +36,9 @@ static int half_bytes;
 static _go32_dpmi_seginfo old_isr, new_isr;
 static int isr_vec = 0, isr_installed = 0;
 static short mixbuf[FRAMES * 2];
+static double irq_t0 = 0;
+static unsigned long irq_n0 = 0, irq_b0 = 0;
+static int irq_rate10 = -1, irq_brate10 = -1, rate_seen = 0, rate_fixed = 0;
 
 static void dsp_write(int v)
 {
@@ -208,6 +211,7 @@ int sb_init(void)
     if (!cfg.sound) return 0;
     sb_base = cfg.port; sb_irq = cfg.irq; sb_dma8 = cfg.dma; sb_dma16 = cfg.hdma ? cfg.hdma : -1;
     ok = 0; mixed = 0; irq_count = 0;
+    irq_t0 = 0; irq_rate10 = irq_brate10 = -1; rate_seen = 0; rate_fixed = 0;
     if (!dsp_reset()) return 0;
     dsp_write(0xE1);
     dspver = dsp_read() << 8; dspver |= dsp_read();
@@ -304,9 +308,6 @@ int sb_init(void)
    about 43 a second at 22050 - and if a host's emulation reads the DSP block length some
    other way it will come out at half or twice that, which is exactly what chopped-up,
    wrong-speed music sounds like. */
-static double irq_t0 = 0;
-static unsigned long irq_n0 = 0, irq_b0 = 0;
-static int irq_rate10 = -1, irq_brate10 = -1;
 /* The BIOS tick at 0040:006C counts at 18.2065 Hz off the same timer chip, but through the
    ordinary interrupt the clock has always used.  Measuring the card against both it and
    uclock() says which of the two is lying when they disagree. */
@@ -321,6 +322,20 @@ static void irq_rate_tick(void)
     irq_rate10 = (int)((irq_count - irq_n0) * 10.0 / d + 0.5);
     if (b > irq_b0) irq_brate10 = (int)((irq_count - irq_n0) * 10.0 * 18.2065 / (double)(b - irq_b0) + 0.5);
     irq_t0 = now; irq_n0 = irq_count; irq_b0 = b;
+
+    /* Match the mixer to the rate the card is really draining at.  We ask for 22050 and on
+       real hardware, and under DOSBox-X, that is what we get.  A browser running DOSBox
+       drains about a sixth faster, and a mixer that keeps making 22050 samples a second for
+       it is always behind: the music comes out rough and a couple of semitones sharp.  Two
+       agreeing measurements apart, so a single hiccup cannot move it. */
+    if (!rate_fixed && irq_rate10 > 0) {
+        int meas = irq_rate10 * FRAMES / 10;
+        if (rate_seen > 0 && meas > rate_seen - 400 && meas < rate_seen + 400 &&
+            (meas > audio_rate() + audio_rate() / 32 || meas < audio_rate() - audio_rate() / 32)) {
+            if (meas > 8000 && meas < 48000) { audio_init(meas); rate_fixed = 1; }
+        }
+        rate_seen = meas;
+    }
 }
 int sb_irq_rate_x10(void) { return irq_rate10; }
 const char *sb_describe(void)

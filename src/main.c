@@ -11,6 +11,8 @@
 #include <process.h>
 #include <unistd.h>
 #include <sys/exceptn.h>
+#include <signal.h>
+#include <setjmp.h>
 #include <dpmi.h>
 #include <go32.h>
 #include "xmas.h"
@@ -202,6 +204,9 @@ static void next_shot_name(char *out)
     }
 }
 
+static jmp_buf talk_jmp;
+static void talk_boom(int sig) { (void)sig; longjmp(talk_jmp, 1); }
+
 int main(int argc, char **argv)
 {
     double t0, t, last, quit_at = -1;
@@ -249,7 +254,21 @@ int main(int argc, char **argv)
         char p[300];
         exe_file(p, "XMASTALK.TXT");
         music_talk_script(p);
-        if (talker_init(exe_dir)) printf("SBTALKER voice ready.\n");
+        /* SBTALKER is a 1990 TSR reached through real-mode calls, and not every DPMI host
+           survives them: DOSBox-X in a browser faults inside this, which took the whole
+           program down with it.  A fault here costs the spoken voice and nothing else, so
+           it is caught and the demo carries on. */
+        {
+            void (*old_segv)(int) = signal(SIGSEGV, talk_boom);
+            void (*old_fpe)(int) = signal(SIGFPE, talk_boom);
+            if (setjmp(talk_jmp) == 0) {
+                if (talker_init(exe_dir)) printf("SBTALKER voice ready.\n");
+            } else {
+                talker_shutdown();
+                printf("SBTALKER would not start here - carrying on without the voice.\n");
+            }
+            signal(SIGSEGV, old_segv); signal(SIGFPE, old_fpe);
+        }
     }
     quiet_critical_errors();
     if (!sb_init() && cfg.sound) printf("Sound Blaster not found at %Xh - running silent.\n", cfg.port);
