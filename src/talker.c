@@ -16,6 +16,19 @@
 #include <go32.h>
 #include <sys/farptr.h>
 #include <sys/movedata.h>
+#include <signal.h>
+#include <setjmp.h>
+
+/* SBTALKER is a 1990 TSR, reached by asking the DPMI host to call real-mode code.  Not every
+   host survives that: DOSBox-X in a browser faults inside it, and a fault in a corner of the
+   demo should not take the whole demo down.  So the two calls that go out to the TSR run
+   under a guard, and if one of them falls over the voice simply switches itself off. */
+static jmp_buf boom;
+static void on_boom(int sig) { (void)sig; longjmp(boom, 1); }
+static void (*old_segv)(int), (*old_fpe)(int);
+static void guard_on(void) { old_segv = signal(SIGSEGV, on_boom); old_fpe = signal(SIGFPE, on_boom); }
+static void guard_off(void) { signal(SIGSEGV, old_segv); signal(SIGFPE, old_fpe); }
+
 #include "xmas.h"
 
 #define TALK_RATE 8475          /* SmoothTalker output rate through the SB driver */
@@ -62,7 +75,17 @@ static char dir[256];
 
 int talker_available(void) { return ok; }
 
+static int talker_init_(const char *exe_dir);
 int talker_init(const char *exe_dir)
+{
+    int r;
+    guard_on();
+    if (setjmp(boom)) { guard_off(); ok = 0; return 0; }
+    r = talker_init_(exe_dir);
+    guard_off();
+    return r;
+}
+static int talker_init_(const char *exe_dir)
 {
     char path[300], cwd[256];
     __dpmi_regs r;
@@ -101,8 +124,19 @@ int talker_init(const char *exe_dir)
     return ok;
 }
 
-/* Speak one sentence (max 250 chars); returns 16-bit PCM at out_rate, length in *len */
+static short *talker_say_(const char *text, int out_rate, int *len);
 short *talker_say(const char *text, int out_rate, int *len)
+{
+    short *r;
+    *len = 0;
+    if (!ok) return NULL;
+    guard_on();
+    if (setjmp(boom)) { guard_off(); ok = 0; *len = 0; return NULL; }
+    r = talker_say_(text, out_rate, len);
+    guard_off();
+    return r;
+}
+static short *talker_say_(const char *text, int out_rate, int *len)
 {
     unsigned char pas[256];
     __dpmi_regs r;
