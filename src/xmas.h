@@ -79,6 +79,9 @@ void gfx_blit_remap(const Asset *a, int x, int y, const unsigned char *map);
 int  pal_nearest(int r, int g, int b);
 int  gfx_text_w(const char *s);
 void gfx_load_font(void);
+/* turned brass drawn in code (knob.c): sprites of d x d, index 0 outside */
+void knob_make(unsigned char *dst, int d, float frac);
+void reel_make(unsigned char *dst, int d, float ang);
 int  rect_hit(const Rect *r, int x, int y);
 int  rect_overlap(const Rect *a, const Rect *b);
 Rect rect_union(const Rect *a, const Rect *b);
