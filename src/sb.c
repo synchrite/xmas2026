@@ -300,11 +300,10 @@ const char *sb_describe(void)
     int r;
     if (!ok) return "not found";
     r = sb_irq_rate_x10();
-    sprintf(b, "DSP %d.%02d %s %s %dHz  want %d/s", dspver >> 8, dspver & 0xFF,
-            bits16 ? "16-bit" : "8-bit", stereo ? "stereo" : "mono", audio_rate(),
-            audio_rate() / FRAMES);
-    if (r >= 0) sprintf(b + strlen(b), " got %d.%d", r / 10, r % 10);
-    if (irq_brate10 >= 0) sprintf(b + strlen(b), " tick %d.%d", irq_brate10 / 10, irq_brate10 % 10);
+    sprintf(b, "%d.%02d %s%s %d  want%d", dspver >> 8, dspver & 0xFF,
+            bits16 ? "16b" : "8b", stereo ? "/st" : "/mo", audio_rate(), audio_rate() / FRAMES);
+    if (r >= 0) sprintf(b + strlen(b), " clk%d.%d", r / 10, r % 10);
+    if (irq_brate10 >= 0) sprintf(b + strlen(b), " tick%d.%d", irq_brate10 / 10, irq_brate10 % 10);
     return b;
 }
 
