@@ -99,37 +99,34 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     const r = e.reason; if (crashy(typeof r === "string" ? r : (r && r.message))) crashPanel();
   });
 
-  /* ?audiotap=1 hangs a recorder on whatever the emulator connects to the speakers, so the
-     sound coming out of the browser can be measured instead of guessed at.  Off otherwise. */
+  /* ?audiotap=1 puts a recorder between the emulator and the speakers, so the sound coming
+     out of the browser can be measured instead of guessed at.  Off otherwise. */
   if (/[?&]audiotap=1/.test(location.search)) {
     const tap = window.__tap = { rate: 0, pcm: [], n: 0 };
-    const hook = (node, ctx) => {
-      if (!ctx || node.__tapped) return node;
-      node.__tapped = true; tap.rate = ctx.sampleRate;
-      try {
-        const sp = ctx.createScriptProcessor(4096, 2, 2);
-        sp.onaudioprocess = (e) => {
-          const d = e.inputBuffer.getChannelData(0);
-          if (tap.n < 160) { tap.pcm.push(Float32Array.from(d)); tap.n++; }
-        };
-        node.connect(sp); sp.connect(ctx.destination);
-      } catch (err) { tap.err = String(err); }
-      return node;
-    };
-    const AWN = window.AudioWorkletNode;
-    if (AWN) {
-      window.AudioWorkletNode = function (ctx, name, opts) { return hook(new AWN(ctx, name, opts), ctx); };
-      window.AudioWorkletNode.prototype = AWN.prototype;
-    }
-    const csp = AudioContext.prototype.createScriptProcessor;
-    AudioContext.prototype.createScriptProcessor = function () {
-      return hook(csp.apply(this, arguments), this);
-    };
-    const cbs = AudioContext.prototype.createBufferSource;
-    AudioContext.prototype.createBufferSource = function () { return hook(cbs.apply(this, arguments), this); };
+    const proto = Object.getPrototypeOf(AudioContext.prototype);
+    const d = Object.getOwnPropertyDescriptor(proto, "destination") ||
+              Object.getOwnPropertyDescriptor(AudioContext.prototype, "destination");
+    const realGet = d.get;
+    Object.defineProperty(AudioContext.prototype, "destination", {
+      configurable: true,
+      get() {
+        if (!this.__tapIn) {
+          const real = realGet.call(this);
+          const g = this.createGain();
+          const sp = this.createScriptProcessor(4096, 2, 2);
+          sp.onaudioprocess = (e) => {
+            const c = e.inputBuffer.getChannelData(0);
+            if (tap.n < 160) { tap.pcm.push(Float32Array.from(c)); tap.n++; }
+          };
+          g.connect(sp); sp.connect(real); g.connect(real);
+          this.__tapIn = g; tap.rate = this.sampleRate;
+        }
+        return this.__tapIn;
+      }
+    });
   }
 
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=edeaa3e8", backend: "dosbox", backendLocked: true, autoStart: true, kiosk: true, mouseCapture: false,
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=0a41f968", backend: "dosbox", backendLocked: true, autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
