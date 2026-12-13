@@ -184,7 +184,7 @@ memsize=16
 [cpu]
 core=auto
 cputype=pentium
-cycles=max
+cycles=30000
 
 [render]
 aspect=false
