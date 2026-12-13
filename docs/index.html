@@ -20,7 +20,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-13.0115.b39a7b2+</span></p>
+<p class="build">build <span id="build">2026-12-13.0118.f8bc650+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Click the screen to start.</p>
 <div id="dos"></div>
@@ -126,11 +126,50 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     });
   }
 
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=eb7ab88f", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
+
+  /* The pointer, on the DOSBox-X backend.
+     DOSBox-X only takes relative mouse motion; js-dos's absolute sendMouseMotion is a
+     no-op there, and worse, the absolute call it makes on every move cancels a relative
+     delta sent in the same event -- which is why the pointer sat in the middle of the
+     screen and never moved.  So: swallow js-dos's own mouse-motion handling, and turn
+     the pointer's position into deltas ourselves.  Keeps the pointer following the mouse
+     with no capture and no pointer lock, which is what the page promises and what the
+     DOSBox backend used to give us for free.  Buttons are untouched: they ride on
+     pointerdown/pointerup and already work. */
+  function followMouse(ci) {
+    var tx = 0, ty = 0, lw = 0, lh = 0;
+
+    function pin() {                   /* shove it into the top-left corner, where DOS clamps it */
+      ci.sendMouseRelativeMotion(-20000, -20000);
+      tx = 0; ty = 0;
+    }
+
+    function move(e) {
+      var c = document.querySelector("#dos canvas");
+      if (!c) return;
+      var r = c.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      e.stopPropagation();                               /* no absolute call this event */
+      var w = c.width || 800, h = c.height || 600;       /* the emulated screen */
+      if (w !== lw || h !== lh) { lw = w; lh = h; pin(); }   /* mode change: start over */
+      var sc = Math.min(r.width / w, r.height / h);      /* js-dos letterboxes the canvas */
+      var x = (e.clientX - r.left - (r.width - w * sc) / 2) / sc;
+      var y = (e.clientY - r.top - (r.height - h * sc) / 2) / sc;
+      x = Math.max(0, Math.min(w - 1, x)) | 0;
+      y = Math.max(0, Math.min(h - 1, y)) | 0;
+      if (x !== tx || y !== ty) { ci.sendMouseRelativeMotion(x - tx, y - ty); tx = x; ty = y; }
+    }
+
+    addEventListener("mousemove", move, true);
+    pin();
+  }
+
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=93647d16", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
         ci = arg;
+        followMouse(arg);
         readLetter().then((t) => { lastLetter = t; if (t) btn.disabled = false; setInterval(watch, 2000); });
       }
     } });

@@ -20,6 +20,17 @@ sound has only been checked by meters and measurement, never by ear.
   `xmas-program`, https://synchrite.github.io/xmas2026/ . The page stamps the bundle
   address so browsers load the current build. F10 opens the menu there (Esc frees
   the browser's mouse). **done**
+- The pointer, on the web: DOSBox-X takes relative mouse motion only. js-dos's
+  absolute `sendMouseMotion` does nothing there, and the absolute call it makes on
+  every move also cancels a relative delta sent in the same event -- so when the
+  browser moved to the DOSBox-X backend for the sound, the pointer parked itself in
+  the middle of the screen and stayed there, while clicks still landed. `followMouse`
+  in `docs/index.html` swallows js-dos's own motion handling and sends the deltas
+  itself, measured 1:1 in emulated pixels against a pointer pinned to the top-left
+  corner. That keeps the pointer following the mouse with no capture and no pointer
+  lock; the alternative, `mouseCapture: true`, works but puts a "Click to capture
+  mouse" panel over the demo and gives Esc to the browser instead of the menu.
+  **done, checked on the room, the deck close-up and the menu**
 - Song player: `docs/player.html` (the music engine as WebAssembly). **done**
 - Tune test page: `docs/tunes.html` plays every tape tune on all four sound devices
   in the browser, using the program's own MIDI driver compiled to WebAssembly: FM
