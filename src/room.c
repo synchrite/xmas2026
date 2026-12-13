@@ -397,12 +397,31 @@ static void lights_update(double t, double dt)
 }
 
 /* ------------------------------------------------------------- TV ---- */
-#define NMOV 9          /* the movie channels: rough pixel cartoons drawn in code (tvmov.c) */
+#define NMOV 28         /* the movie channels: rough pixel cartoons drawn in code (tvmov.c) */
 enum { CH_ART, CH_BARS, CH_PLASMA, CH_GAME, CH_MOV0, CH_OFF = CH_MOV0 + NMOV, CH_COUNT };
 #define IS_MOV(c) ((c) >= CH_MOV0 && (c) < CH_OFF)
 void tvmov_palette(int m, unsigned char *pal, float *level, float *col);
 void tvmov_render(int m, double t, unsigned char *buf, int w, int h);
 static int channel = CH_ART, next_channel = -1, nes_on = 0;
+/* What is on: our own plain descriptions, never the real titles -- the pictures are only
+   affectionate doodles in the manner of those films, and nothing on screen names them. */
+static const char *const ch_names[CH_COUNT] = {
+    "A painted snowy scene", "Colour bars", "Test pattern: plasma", "The game console",
+    "An old black-and-white Christmas film", "A boy left behind at Christmas",
+    "A spooky mystery, with a dog", "The great ship and the iceberg",
+    "The toys that come alive", "The little green clay fellow",
+    "The robot who came alive", "An adventure far out in space",
+    "Children hunting pirate treasure", "The night flight with the reindeer",
+    "The snowman who came to life", "The green grump up the mountain",
+    "The little deer with the bright nose", "The miser and the three visitors",
+    "The felt puppet show", "A nature documentary", "The shopping channel",
+    "The weather forecast", "A log on the fire", "The advert break",
+    "The children's programme", "A Christmas variety special",
+    "The man in the office tower", "A bird and a hungry one in the desert",
+    "The prices game show", "The parade down the avenue", "The cat and the mouse",
+    "The games channel", "Nothing on"};
+static Rect r_cap;
+static int cap_on = 0, cap_ch = -1;
 static int pc_out = 0;              /* the PC has been unwrapped */
 static int cart_out = 0;            /* SANTA BRO is out of its present and lying by the console */
 static float pc_pop = 0;            /* seconds left of its hop out of the box */
@@ -960,6 +979,23 @@ void room_update(double t, double dt)
         }
     if (t - zzz_t < 3.0 + zzz_n * 0.45) dirty_add(r_cat.x + r_cat.w - 40, r_cat.y - 80, 100, 90);
     if (toast_t > 0) { toast_t -= (float)dt; if (toast_t <= 0) dirty_addr(&r_toast); }
+    {   /* hold Space and the set says what it is showing */
+        int want = key_state[SC_SPACE] && !menu_is_open() && !pc_is_open() && !games_is_open();
+        int ch = channel == CH_GAME && !nes_on ? CH_ART : channel;
+        if (want != cap_on || (want && ch != cap_ch)) {
+            if (cap_on) dirty_addr(&r_cap);
+            cap_on = want; cap_ch = ch;
+            if (want) {
+                r_cap.w = gfx_text_w(ch_names[ch]) + 12; r_cap.h = 20;
+                r_cap.x = r_tv.x + r_tv.w / 2 - r_cap.w / 2;
+                r_cap.y = r_tv.y + r_tv.h + 6;
+                if (r_cap.x < 4) r_cap.x = 4;
+                if (r_cap.x + r_cap.w > SCR_W - 4) r_cap.x = SCR_W - 4 - r_cap.w;
+                if (r_cap.y + r_cap.h > SCR_H - 4) r_cap.y = r_tv.y - 26;
+                dirty_addr(&r_cap);
+            }
+        }
+    }
     if (hint_t > 0) {
         hint_t -= (float)dt;
         if (hint_t <= 0) dirty_addr(&r_hint);
@@ -1013,6 +1049,12 @@ void room_draw(const Rect *clip)
     if (hint_t > 0 && rect_overlap(clip, &r_hint)) gfx_text_shadow(r_hint.x + 2, r_hint.y + 1, hint, PAL_WHITE);
     if (!nes_on) { const Asset *led = dat_find("nes_led_off"); if (led) gfx_blit(led, led->x, led->y); }
     PERF(5);
+    if (cap_on && rect_overlap(clip, &r_cap)) {
+        gfx_fill(r_cap.x, r_cap.y, r_cap.w, r_cap.h, PAL_BLACK);
+        gfx_fill(r_cap.x, r_cap.y, r_cap.w, 1, PAL_AMBER);
+        gfx_fill(r_cap.x, r_cap.y + r_cap.h - 1, r_cap.w, 1, PAL_AMBER);
+        gfx_text(r_cap.x + 6, r_cap.y + 2, ch_names[cap_ch], PAL_WHITE);
+    }
     if (toast_t > 0 && rect_overlap(clip, &r_toast)) {
         gfx_fill(r_toast.x, r_toast.y, r_toast.w, r_toast.h, PAL_BLACK);
         gfx_fill(r_toast.x, r_toast.y, r_toast.w, 1, PAL_AMBER);
