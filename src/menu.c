@@ -19,7 +19,7 @@ void menu_init(void)
     r_panel.x = (SCR_W - r_panel.w) / 2; r_panel.y = (SCR_H - r_panel.h) / 2;
 }
 
-void menu_open(void) { if (!is_open) { is_open = 1; sel = 0; status[0] = 0; audio_sfx(SFX_CLICK); vid_zoom(1); dirty_all(); } }
+void menu_open(void) { if (!is_open) { is_open = 1; sel = 0; strcpy(status, "Sound card: "); strncat(status, sb_describe(), sizeof status - 14); audio_sfx(SFX_CLICK); vid_zoom(1); dirty_all(); } }
 void menu_close(void) { if (is_open) { is_open = 0; vid_zoom(0); dirty_all(); } }
 int menu_is_open(void) { return is_open; }
 int menu_take_action(void) { int a = action; action = MENU_NONE; return a; }

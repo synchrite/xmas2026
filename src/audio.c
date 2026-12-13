@@ -73,6 +73,7 @@ static float g_jingle(float t, float d)
     return s * 0.35f;
 }
 
+int audio_rate(void) { return rate; }
 void audio_init(int r)
 {
     static int done = 0;

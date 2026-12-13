@@ -268,6 +268,17 @@ int sb_init(void)
     return 1;
 }
 
+/* What the card turned out to be, for the menu: a browser or an odd machine may give us
+   something other than the SB16 we asked for, and 8-bit output sounds coarse. */
+const char *sb_describe(void)
+{
+    static char b[48];
+    if (!ok) return "not found";
+    sprintf(b, "DSP %d.%02d %s %s %dHz", dspver >> 8, dspver & 0xFF,
+            bits16 ? "16-bit" : "8-bit", stereo ? "stereo" : "mono", audio_rate());
+    return b;
+}
+
 static unsigned long sb_lead = LEAD;
 /* How far ahead the mixer keeps the ring filled.  Four blocks is under a tenth of a second, which
    is what a Pentium wants: sound effects follow the mouse closely.  A host that cannot keep up -
