@@ -230,9 +230,45 @@ sound has only been checked by meters and measurement, never by ear.
 - Nine tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
   New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk. All nine load and play. **done, checked**
 - Music: built-in synth arranger playing the song book `assets/source/music/songs.txt`
-  (47 songs: public-domain carols and hits, eight mash-ups, nine originals) in each
-  tape's style. Copyrighted hits are not used. **done; the owner is choosing which
-  songs stay (Restaurant tape is kept as is). awaiting picks**
+  (63 songs: public-domain carols and hits, ten traditional Chinese melodies, seven
+  mash-ups, eighteen originals) in each tape's style. Copyrighted hits are not used.
+  Every place on every tape now holds a written tune; the generated pentatonic
+  originals (`P1`..`P14`) are no longer used by any tape. **done; the owner is
+  choosing which songs stay. awaiting picks**
+- XMAS 8-bit keeps to a chip's channels (`chip_on` in `src/music.c`): two pulses, one
+  triangle, one noise, with the lead and the hook outranking the arpeggio so the
+  arpeggio gives its channel up instead of piling on. Measured over a whole tune,
+  99.6 % of notes start with four or fewer voices sounding (it was a median of three
+  and a long tail to eight); only the closing flourish goes wider. The palette was
+  already square, triangle and noise alone. **done, checked by measurement and in
+  DOSBox-X**
+- Christmas 16-bit is the step up from it: strings pad, electric-piano comps, FM bass,
+  brass or flute-and-saw lead and a full kit with crash and claps. Four slow carols
+  were taken off it on 13 Dec 2026 (Canon in D, Good King Wenceslas, Away in a Manger,
+  O Come O Come Emmanuel: 11-14 notes a second, lullaby tempos) and replaced with four
+  originals written for the console era - Sleighbell Speedway, Starlight Overdrive, The
+  Snow Fortress, Frostbyte Zone - each with its own bass hook. Crystal Cavern Carol
+  went from 104 to 126 bpm. Nothing on the tape is now under 16 notes a second. **done,
+  checked in DOSBox-X**
+- Chinese New Year is Chinese throughout (13 Dec 2026). It used to be Xin Nian Hao,
+  the mash-up We Wish You Xin Nian Hao and eight generated pentatonic tunes; the Xin
+  Nian Hao melody is Oh My Darling, Clementine, an American folk song, so both songs
+  and the source MIDI are gone from the repo. In their place are ten traditional
+  Chinese pieces, all public domain: Golden Snake Dance, Jasmine Flower, Thunder in a
+  Drought (Han Tian Lei), Fengyang Flower Drum, Colourful Clouds Chasing the Moon (Ren
+  Guang, 1935), Purple Bamboo Melody, The General's Command, The Cowherd and the
+  Maiden, Kangding Love Song and The Taihu Boat. All pentatonic, written out by ear
+  rather than copied from an edition, and played by the CNY style on its dizi, erhu,
+  pipa, gong and drum voices. **done, checked in DOSBox-X; the melodies want the
+  owner's ear**
+- Restaurant is the one corny tape and now has ten written tunes instead of six and
+  four generated ones (13 Dec 2026). Five new easy-listening originals: The Dessert
+  Trolley, Prawn Cocktail Hour, A Table by the Window, Candlelight and Carpet, Last
+  Orders Last Snow. Jasmine Flower moved to the Chinese New Year tape, and the lounge
+  style's lead changed with it - vibraphone, then flute over electric piano, then the
+  keyboard's "saxophone" - so the erhu belongs to tape 4 alone. The harp run into each
+  phrase, the wind chimes, the key change every verse and the cha-cha-cha ending stay.
+  **done, checked in DOSBox-X**
 - FM tunes: Standard MIDI Files played on the card's OPL2/OPL3 chip by `src/fm.c` with the
   driver `tools/xm/dos/midiplay.c`. Each tune has a settings file in `tools/xm/tunes`
   and is built by one command (`python tools/xm/xmasify.py FILE.json`: clean-up, a band
@@ -280,7 +316,10 @@ sound has only been checked by meters and measurement, never by ear.
   Carol of the Bells (16-bit B1; moved from A2 because with Winter Harvest that side
   would not fit five minutes), Hark the Herald Angels Sing (80s B4), God Rest Ye Merry Gentlemen (Jazz A2), Joy to the World (Rock A3).
   Xin Nian Hao was approved with them and withdrawn the same day (too sleepy; the
-  owner wants exciting tunes, with only the Restaurant tape corny). Each replaces the synth version of the same song in its place when a
+  owner wants exciting tunes, with only the Restaurant tape corny); on 13 Dec 2026 its
+  settings file and source MIDI were deleted as well, the melody being an American folk
+  song. No FM tune has been made for any of the new songs; the tapes play them on the
+  built-in synth whatever the sound device. Each replaces the synth version of the same song in its place when a
   music device is present. Previews not on a tape yet: Jingle Bells / Korobeiniki, In the Hall of the Mountain
   King, God Rest Ye Mountain King, Deck the Halls Can-Can (public-domain pieces the
   8-bit and 16-bit era made famous) and Winter Harvest with the Christmas layer.
@@ -304,6 +343,10 @@ sound has only been checked by meters and measurement, never by ear.
   with seven tunes, their four-device blocks and the device settings (143,360 with
   Xin Nian Hao as an eighth). A tune
   costs about 1-6 KB packed; the device blocks add about 350 bytes of MIDI per tune.
+- Floppy space, 13 Dec 2026: 162,304 free before the new songs, 161,280 after, so the
+  sixteen new songs and the chip channels cost 1,024 bytes (one cluster) on the disk.
+  The song book grew from 25,148 to 31,093 bytes of text but packs into `XMAS.DAT` for
+  1,021 bytes more, and `XMAS.EXE` grew 140 bytes.
 - The XM module of Winter Harvest and its pipeline stay in the repo (not played).
 - XMAS Talk: Creative's SBTALKER speaks the script live through our mixer via our
   capture driver `XMASCAP.DRV`; about 20 % slower than its default; dad-joke
@@ -503,6 +546,11 @@ the floor.  Opening the computer stops the tape, so the two never talk over each
   `DX-CAPTURE /A XMAS.EXE /script FILE` records the sound to the `captures` folder.
 - `tools/dosbox-xmas.conf` (the desktop shortcut) sends LPT1 to the Windows printer
   "Microsoft Print to PDF".
+- `tools/player/wavdump.c` renders any song or tape side to a WAV on the build machine
+  with the same engine the program uses, for listening without DOSBox-X:
+  `zig cc -O2 -w -I src tools/player/wavdump.c src/music.c src/modplay.c -o build/wavdump`
+  then `build/wavdump assets/build/SONGS.BIN out.wav --tape 4 --side 0` (`--tune N`
+  for one song, `--list` for the song numbers). Nothing of it ships.
 - Web version: the pointer follows the browser's mouse (no pointer lock, no
   sensitivity slider); Esc reaches the program. Clicks shorter than one frame are
   counted by the mouse driver, so they are not lost. **done, checked on a local copy**
