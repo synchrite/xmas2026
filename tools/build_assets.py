@@ -34,6 +34,8 @@ NES_PAL = [(0, 0, 0), (18, 22, 70), (92, 148, 252), (252, 252, 252), (176, 180, 
            (20, 170, 40), (0, 84, 24), (140, 82, 30), (252, 190, 150), (248, 216, 20), (248, 124, 30), (30, 90, 240),
            (90, 210, 252), (150, 70, 210)]
 GEN0, NGEN = 112, 144
+TREE_KEEP = (548, 18, 256, 406)   # the tree: its bulbs are meant to be pink
+
 FIRE0, EMBER0, BULB0, TV0 = 16, 48, 64, 96
 
 def src(name):
@@ -356,6 +358,44 @@ def kmeans(samples, k, iters=14, seed=1):
 # bracket the wanted colour, so the colour it picks is about as far off as the nearest
 # entry in the palette; a speck is many times worse than the nearest.  That ratio is the
 # test, and it needs no threshold on the image itself.
+# The painted source art carries its own speckle: lone violet and hot-pink pixels
+# scattered over the carpet, the wallpaper and the panelling, left there by whatever
+# drew it.  Those are not dither -- they are in the artwork before we touch it, so
+# despeckle() below cannot see them, and quantizing reproduces them faithfully.  On
+# screen they read as damage, and the eye finds them at once because nothing else in
+# the room is that colour.  The test is hue, not brightness: a pixel that reads magenta
+# where its surroundings do not.  Replacing it with the 3x3 median leaves anything
+# genuinely pink that is more than a pixel wide -- a tree bulb, a glint -- untouched,
+# because there the median is pink as well.  Three passes clear two-pixel clumps too.
+def magenta_mask(arr):
+    r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+    return (g < r * 0.74) & (g < b * 0.93) & (b > 80) & ((r + b) > 180)
+
+DEMAG = [0]
+
+def demagenta(arr, keep=None, passes=3):
+    """Take the source art's stray magenta specks out.  Takes an ndarray (cleaned in
+    place) or a PIL image (a cleaned copy comes back).  keep: a rect (x, y, w, h)
+    left alone, for the tree, where pink is meant to be there."""
+    if isinstance(arr, Image.Image):
+        a_ = np.asarray(arr.convert('RGB')).astype(np.float32)
+        demagenta(a_, keep, passes)
+        return Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8))
+    for _ in range(passes):
+        im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+        m5 = np.asarray(im.filter(ImageFilter.MedianFilter(5))).astype(np.float32)
+        m3 = np.asarray(im.filter(ImageFilter.MedianFilter(3))).astype(np.float32)
+        bad = magenta_mask(arr) & ~magenta_mask(m5)
+        if keep:
+            kx, ky, kw, kh = keep
+            bad[ky:ky + kh, kx:kx + kw] = False
+        n = int(bad.sum())
+        if not n:
+            break
+        arr[bad] = m3[bad]
+        DEMAG[0] += n
+    return arr
+
 SPECK_FAR, SPECK_RATIO = 30.0, 1.7      # how wrong, and how much worse than the best available
 SPECKS = [0]
 
@@ -648,11 +688,13 @@ def main():
     room = Image.fromarray(np.clip(np.asarray(room).astype(np.float32) * (1 - wm) + np.asarray(bare_im).astype(np.float32) * wm, 0, 255).astype(np.uint8))
     hot += win_hot
     room_arr = np.asarray(room).astype(np.float32)
+    demagenta(room_arr, keep=TREE_KEEP)                 # the tree's own bulbs stay pink
+    room = Image.fromarray(np.clip(room_arr, 0, 255).astype(np.uint8))
 
     # ---- deck renders, cropped and scaled to overlay size
     d_off, d_on, d_open = rgb(DECK_OFF), rgb(DECK_ON), rgb(DECK_OPEN)
     for a_ in (d_off, d_on, d_open): clean_knob_ticks(a_)
-    deck_base = crop_scale(d_on, DECK_CROP, DSCALE)
+    deck_base = demagenta(crop_scale(d_on, DECK_CROP, DSCALE))
     # transparency: unit body + feet only, the patterned backdrop is dropped
     dm = Image.new('L', (DECK_CROP[2] - DECK_CROP[0], DECK_CROP[3] - DECK_CROP[1]), 0)
     dd = ImageDraw.Draw(dm)
@@ -787,7 +829,7 @@ def main():
 
     # rack overlay
     rack_arr = rgb(RACK_SRC)
-    rack = crop_scale(rack_arr, RACK_CROP, RSCALE)
+    rack = demagenta(crop_scale(rack_arr, RACK_CROP, RSCALE))
     for i, (y0, y1) in enumerate(SPINE_Y):
         hot.append((f'tape{i}', rbox((SPINE_X[0], y0, SPINE_X[1], y1))))
     # small label for the loaded tape shown in the open deck bay
@@ -1453,6 +1495,7 @@ def validate(assets, hot):
         assert 0 <= x and 0 <= y and x + w <= SCREEN_W and y + h <= SCREEN_H, ('hotspot off screen', n, x, y, w, h)
     print(f'validated {len(assets)} images in {len(groups)} sprite groups, {len(hot)} hotspots')
     print(f'dither specks replaced: {SPECKS[0]}')
+    print(f'source magenta specks replaced: {DEMAG[0]}')
 
 # Frames that are alike enough to be worth compressing as one blob.  Everything not
 # matched here is still compressed on its own.

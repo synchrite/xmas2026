@@ -854,3 +854,23 @@ converter now medians the ring just outside each knob to take the old ticks out 
 disturbing the panel's brushing, and lays down a proper scale: eleven ticks over the 270
 degrees a real potentiometer turns through, which leaves the bottom clear. The volume
 knob is left alone - it stands clear of everything.
+
+### Magenta specks in the painted art
+
+The source paintings carry their own speckle: lone violet and hot-pink pixels scattered
+over the carpet, the wallpaper and the deck's panelling, left there by whatever drew them.
+They are in the artwork before the converter touches it, so `despeckle()` -- which only
+catches pixels the dither sent somewhere absurd -- never saw them, and quantizing
+reproduced them faithfully.  On screen they read as damage, because nothing else in the
+room is that colour.
+
+`demagenta()` takes them out before quantizing.  The test is hue, not brightness: a pixel
+that reads magenta where its 5x5 median does not.  It is replaced by the 3x3 median, which
+leaves anything genuinely pink that is more than one pixel wide -- a tree bulb, a glint --
+untouched, because there the median is pink as well.  Three passes clear two-pixel clumps.
+The tree's own rectangle is skipped outright, since its bulbs are meant to be pink.
+
+Applied to the room, the deck close-up and the rack: 12,539 pixels replaced.  Measured on
+screen, the deck view fell from 736 stray pink pixels to 29 (one of them on the deck panel
+itself) and the room view from 1,394 to 110.  The images compress slightly better without
+the noise, so the floppy gained 2 KB.
