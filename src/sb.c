@@ -212,6 +212,7 @@ int sb_init(void)
     sb_base = cfg.port; sb_irq = cfg.irq; sb_dma8 = cfg.dma; sb_dma16 = cfg.hdma ? cfg.hdma : -1;
     ok = 0; mixed = 0; irq_count = 0;
     irq_t0 = 0; irq_rate10 = irq_brate10 = -1; rate_seen = 0; rate_fixed = 0;
+    if (!plat_nearptr()) return 0;          /* the DMA ring is reached through a near pointer */
     if (!dsp_reset()) return 0;
     dsp_write(0xE1);
     dspver = dsp_read() << 8; dspver |= dsp_read();

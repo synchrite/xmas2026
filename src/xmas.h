@@ -147,6 +147,7 @@ typedef struct {
 } AudioCtl;
 extern AudioCtl actl;
 void audio_init(int rate);
+int  plat_nearptr(void);            /* near pointers to conventional memory, once */
 int  audio_rate(void);              /* the rate the card is really playing at */
 const char *sb_describe(void);
 int  sb_irq_rate_x10(void);         /* blocks finished per second x10, -1 until measured */      /* what the card turned out to be, for the menu */

@@ -127,11 +127,19 @@ static void build_maps(void)
 
 static int dith16(int c, int x, int y) { return bayer4[y & 3][x & 3] < mix16[c] ? map16[c][1] : map16[c][0]; }
 
+/* Reaching conventional memory through a near pointer needs the DPMI host's permission, and
+   the sound card's DMA ring is reached that way long before the screen is.  Asking for it
+   here, early and once, keeps that out of vid_init's way. */
+int plat_nearptr(void)
+{
+    if (!nearptr_on && __djgpp_nearptr_enable()) nearptr_on = 1;
+    return nearptr_on;
+}
 int vid_init(int mode)
 {
     __dpmi_regs r;
     if (!back) { back = calloc(SCR_W * SCR_H, 1); if (!back) fatal("out of memory (back buffer)"); }
-    if (!nearptr_on) { if (!__djgpp_nearptr_enable()) fatal("cannot enable near pointers"); nearptr_on = 1; }
+    if (!plat_nearptr()) fatal("cannot enable near pointers");
     cur_mode = mode;
     map_dirty = 1;
     if (mode == MODE_SVGA) {
