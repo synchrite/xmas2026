@@ -329,6 +329,7 @@ static void harmonize(int key, int minor, int bar8)
 /* ----------------------------------------------------------- voices ---- */
 typedef struct {
     int active, ins, note, off_tick, released;
+    int chan, prio;           /* chip channel (0 = none) and who owns it; see chip_on */
     float freq, f2, f3, phase, phase2, phase3, lfo, amp, env, vel, pan, slide, age;
     float lp, lp2, noise_lp;
     float *ks; int ks_len, ks_pos;
@@ -394,7 +395,7 @@ static Voice *alloc_voice(void)
     return &v[best];
 }
 
-static void note_on(int ins, int note, int len_ticks, float vel, float pan)
+static Voice *note_on(int ins, int note, int len_ticks, float vel, float pan)
 {
     Voice *x = alloc_voice();
     int idx = (int)(x - v);
@@ -425,6 +426,22 @@ static void note_on(int ins, int note, int len_ticks, float vel, float pan)
         if (x->slide > 0.3f || x->slide < -0.3f) x->slide = 0;
         last = x->freq;
     }
+    return x;
+}
+
+/* The 8-bit tape keeps to a chip's channels: two pulses, one triangle, one noise.  A note takes
+   its channel from whatever is still sounding there, unless that note matters more (a lead or a
+   hook outranks the arpeggio), which is what stops the arpeggio stepping on the harmony. */
+enum { CH_PULSE1 = 1, CH_PULSE2, CH_TRI, CH_NOISE };
+static void chip_on(int chan, int prio, int ins, int note, int len_ticks, float vel, float pan)
+{
+    int i;
+    for (i = 0; i < NV; i++)
+        if (v[i].active && !v[i].released && v[i].chan == chan) {
+            if (v[i].prio > prio) return;
+            v[i].released = 1;
+        }
+    { Voice *x = note_on(ins, note, len_ticks, vel, pan); x->chan = chan; x->prio = prio; }
 }
 
 /* three notes in one voice (string pad or electric piano): much cheaper than three voices */
@@ -711,9 +728,9 @@ static void play_lead(const Chord *c, int note, int len, int sch)
         if (sch == 2) { note_on(I_BRASS, note - 12, len, 0.5f, 0.35f); note_on(I_FLUTE, h, len, 0.4f, 0.65f); }
         break;
     case ST_CHIP:
-        if (sch < 0) { note_on(I_SQ50, note, len - 1, 0.6f, 0.5f); break; }
-        note_on(sch == 1 ? I_SQ50 : I_SQ25, note + (sch == 2 ? 12 : 0), len - 1, hum(0.9f), 0.5f);
-        if (sch == 1) note_on(I_SQ25, h, len - 1, 0.4f, 0.65f);
+        if (sch < 0) { chip_on(CH_PULSE1, 3, I_SQ50, note, len - 1, 0.6f, 0.5f); break; }
+        chip_on(CH_PULSE1, 3, sch == 1 ? I_SQ50 : I_SQ25, note + (sch == 2 ? 12 : 0), len - 1, hum(0.9f), 0.5f);
+        if (sch == 1) chip_on(CH_PULSE2, 2, I_SQ25, h, len - 1, 0.4f, 0.65f);
         break;
     case ST_16BIT:
         if (sch < 0) { note_on(I_EPIANO, note, len, 0.7f, 0.5f); break; }
@@ -732,12 +749,14 @@ static void play_lead(const Chord *c, int note, int len, int sch)
         if (sch >= 1) note_on(I_ERHU, note - (sch == 2 ? 12 : 0), len, hum(0.8f), 0.55f);
         break;
     case ST_LOUNGE:
-        if (sch < 0) { note_on(I_PLUCK, note + 12, len, 0.6f, 0.5f); break; }
-        if (sch == 1) {                      /* dizi flute + guzheng */
+        /* a hotel lounge trio, not the Chinese New Year band: vibraphone, flute and the
+           keyboard's "saxophone" take the tune; the erhu stays on tape 4 */
+        if (sch < 0) { note_on(I_VIBES, note + 12, len, 0.6f, 0.5f); break; }
+        if (sch == 1) {                      /* flute over electric piano */
             note_on(I_FLUTE, note + 12, len, hum(0.75f), 0.55f);
-            note_on(I_PLUCK, note, len, 0.45f, 0.35f);
+            note_on(I_EPIANO, note, len, 0.45f, 0.35f);
         } else {
-            note_on(sch == 2 ? I_CLAR : I_ERHU, note + 12, len, hum(0.85f), 0.5f);     /* last verse: the "sax" preset */
+            note_on(sch == 2 ? I_CLAR : I_VIBES, note + 12, len, hum(0.85f), 0.5f);    /* last verse: the "sax" preset */
             if (sch == 2) note_on(I_FLUTE, h + 12, len, 0.4f, 0.65f);
         }
         break;
@@ -761,7 +780,7 @@ static void play_riff(int note, int len, int sch)
 {
     float q = sch < 0 ? 1.25f : 1.0f;        /* the hook carries the introduction */
     switch (S->style) {
-    case ST_CHIP: note_on(I_SQ50, note, len - 1, 0.35f * q, 0.3f); break;
+    case ST_CHIP: chip_on(CH_PULSE2, 2, I_SQ50, note, len - 1, 0.35f * q, 0.3f); break;
     case ST_16BIT: note_on(I_EPIANO, note, len, 0.45f * q, 0.3f); break;
     case ST_80S:
         if ((S->flavor & 3) == 1) { note_on(I_BRASS, note, len, 0.5f * q, 0.3f); note_on(I_BRASS, note - 12, len, 0.35f * q, 0.7f); }
@@ -800,15 +819,15 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
         break; }
     case ST_CHIP: {
         static const int arp[4] = {0, 1, 2, 3};
-        note_on(I_SEQ, ctone(c, arp[sub], 60), 1, dense ? 0.5f : 0.4f, 0.65f);
+        chip_on(CH_PULSE2, 1, I_SEQ, ctone(c, arp[sub], 60), 1, dense ? 0.5f : 0.4f, 0.65f);
         if ((inbar & 1) == 0)
-            note_on(I_TRI, dense ? ctone(c, 0, 36) + ((inbar >> 1) & 1) * 12 : ctone(c, (inbar & 4) ? 2 : 0, 36), 2, 0.7f, 0.4f);
+            chip_on(CH_TRI, 2, I_TRI, dense ? ctone(c, 0, 36) + ((inbar >> 1) & 1) * 12 : ctone(c, (inbar & 4) ? 2 : 0, 36), 2, 0.7f, 0.4f);
         if (light) break;
-        if (fill) { note_on(I_CHIPN, -1, 1, 0.4f + 0.15f * fk, 0.5f); break; }
-        if (P("x...x...x...x...", "x...........")) note_on(I_TOM, 40, 1, 0.9f, 0.5f);
-        if (P("....x.......x...", "....x...x...")) note_on(I_CHIPN, -1, 1, 0.8f, 0.5f);
-        if (dense) note_on(I_HAT, -1, 1, (inbar & 1) ? 0.45f : 0.25f, 0.5f);
-        else if (inbar & 1) note_on(I_HAT, -1, 1, 0.4f, 0.5f);
+        if (fill) { chip_on(CH_NOISE, 3, I_CHIPN, -1, 1, 0.4f + 0.15f * fk, 0.5f); break; }
+        if (P("x...x...x...x...", "x...........")) chip_on(CH_TRI, 3, I_TOM, 40, 1, 0.9f, 0.5f);
+        if (P("....x.......x...", "....x...x...")) chip_on(CH_NOISE, 3, I_CHIPN, -1, 1, 0.8f, 0.5f);
+        if (dense) chip_on(CH_NOISE, 1, I_HAT, -1, 1, (inbar & 1) ? 0.45f : 0.25f, 0.5f);
+        else if (inbar & 1) chip_on(CH_NOISE, 1, I_HAT, -1, 1, 0.4f, 0.5f);
         break; }
     case ST_16BIT: {
         int ch = pat(three ? "0.....5...0." : "0..0..8.0.5...8.", inbar);
@@ -869,7 +888,7 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
         }
         if (P("x..x..x.x..x..x.", "x.....x..x.."))
             note_on(I_SINEB, ctone(c, (inbar % 6 == 3) ? 2 : 0, 36), 2, 0.55f, 0.5f);
-        if (ph < 8) note_on(I_PLUCK, 72 + tr + run[ph], 4, 0.28f, 0.2f + 0.08f * ph);      /* guzheng run into each phrase */
+        if (ph < 8) note_on(I_PLUCK, 72 + tr + run[ph], 4, 0.28f, 0.2f + 0.08f * ph);      /* harp run into each phrase */
         if (sub == 2) note_on(I_PLUCK, ctone(c, (inbar >> 2) % 3, 60), 2, 0.3f, 0.75f);
         note_on(I_HAT, -1, 1, (inbar & 1) ? 0.22f : 0.35f, 0.7f);
         if (light) break;

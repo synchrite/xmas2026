@@ -102,7 +102,7 @@ M A4:1 B4:1 C5:1 D5:1 E5:1 F5:1 G5:2 F5:2 E5:2 F5:1 E5:1 D5:1 C5:1 B4:1 A4:1 E5:
 M C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 A4:6
 C Am:6 G:6 F:6 Em:6 Am:6 G:6 F:6 Em:6 Am:6 Dm:6 Am:6 E7:6 Am:6 C:6 Dm:3 Am:3 E7:6 Am:6 G:6 F:6 Am:6
 
-=JASMINE | JASMINE FLOWER | 72 | 8 | 0 | 0
+=JASMINE | JASMINE FLOWER | 96 | 8 | 0 | 0
 M E5:2 E5:1 G5:1 A5:1 C6:1 C6:1 A5:1 G5:2 G5:1 A5:1 G5:4
 M E5:2 E5:1 G5:1 A5:1 C6:1 C6:1 A5:1 G5:2 G5:1 A5:1 G5:4
 M G5:2 G5:2 G5:2 E5:1 G5:1 A5:2 A5:2 G5:4 E5:2 D5:1 E5:1 G5:2 E5:1 D5:1 C5:2 C5:1 D5:1 C5:4
@@ -183,10 +183,6 @@ M E4:2 E4:2 E4:2 E4:2 | D4:2 D4:2 D4:4 | C4:2 C4:2 C4:2 C4:2 | E4:8 | A3:2 A3:2 
 M E4:2 E4:2 E4:2 E4:2 | D4:2 D4:2 D4:4 | C4:2 C4:2 C4:2 C4:2 | E4:8 | A3:2 A3:2 A3:2 A3:2 | G3:2 G3:2 C4:4 | E4:2 D4:2 C4:2 D4:2 | C4:8
 C C:8 G:8 Am:8 Em:8 F:8 C:8 G7:8 G:8 C:8 G:8 Am:8 Em:8 F:8 C:8 C:4 G7:4 C:8
 
-=XINNIAN | XIN NIAN HAO (HAPPY NEW YEAR) | 126 | 6 | 0 | 0
-M C4:1 C4:1 C4:2 G3:2 | E4:1 E4:1 E4:2 C4:2 | C4:1 E4:1 G4:2 G4:2 | F4:1 E4:1 D4:4 | D4:1 E4:1 F4:2 F4:2 | E4:1 D4:1 E4:2 C4:2 | C4:1 E4:1 D4:2 G3:2 | B3:1 D4:1 C4:4
-C C:6 C:6 C:6 G:6 G:6 C:6 C:2 G:4 G:2 C:4
-
 # ------------------------------------------- public-domain "hits" for the mash-ups
 =KOROB | KOROBEINIKI | 144 | 8 | 9 | 1
 M E5:2 B4:1 C5:1 D5:2 C5:1 B4:1 | A4:2 A4:1 C5:1 E5:2 D5:1 C5:1 | B4:3 C5:1 D5:2 E5:2 | C5:2 A4:2 A4:4 | R:1 D5:2 F5:1 A5:2 G5:1 F5:1 | E5:3 C5:1 E5:2 D5:1 C5:1 | B4:2 B4:1 C5:1 D5:2 E5:2 | C5:2 A4:2 A4:4
@@ -236,9 +232,6 @@ X CANON 1-8 -2 ; JOY 1-20 ; CANON 13-16 -2 ; CANON 21-21 -2
 =XDECKCANCAN | DECK THE HALLS CAN-CAN | 144 | 8 | 0 | 0
 X CANCAN 1-8 ; DECK 1-8 ; CANCAN 1-8 ; DECK 9-16
 
-=XWISHXINNIAN | WE WISH YOU XIN NIAN HAO | 150 | 6 | 0 | 0
-X XINNIAN 1-8 ; WISH 1-16 -7 ; XINNIAN 1-8
-
 =XSILENTELISE | SILENT ELISE | 92 | 6 | 0 | 0
 X ELISE 1-9 ; SILENT 1-12 ; ELISE 2-9 ; SILENT 13-24
 
@@ -280,7 +273,7 @@ M C5:1 E5:1 G5:1 E5:1 C6:2 G5:2 | A5:1 F5:1 A5:1 C6:1 A5:4 | B5:1 G5:1 D5:1 G5:1
 M F5:2 A5:1 A5:1 C6:2 A5:2 | E5:2 G5:1 G5:1 C6:2 G5:2 | D5:2 F5:1 F5:1 A5:2 F5:2 | G5:1 A5:1 B5:1 C6:1 D6:4 | F5:2 A5:1 A5:1 C6:2 A5:2 | E5:2 G5:1 G5:1 C6:2 E6:2 | D6:2 B5:2 G5:2 B5:2 | C6:8
 C C:8 F:8 G:8 C:8 Am:8 F:8 G:8 C:8 F:8 C:8 Dm:8 G:8 F:8 C:8 G:8 C:8
 
-=CRYSTAL | CRYSTAL CAVERN CAROL | 104 | 8 | 0 | 0 | 16
+=CRYSTAL | CRYSTAL CAVERN CAROL | 126 | 8 | 0 | 0 | 16
 M E5:4 G5:2 C6:2 | B5:4 G5:4 | C6:2 B5:2 A5:2 E5:2 | G5:6 R:2 | A5:4 C6:2 A5:2 | G5:4 E5:4 | F5:2 E5:2 D5:2 F5:2 | D5:6 R:2
 M E5:4 G5:2 C6:2 | B5:4 G5:4 | C6:2 B5:2 A5:2 E5:2 | G5:6 R:2 | A5:4 C6:2 A5:2 | G5:4 C6:4 | B5:2 A5:2 G5:2 B5:2 | C6:8
 C C:8 G:8 Am:8 Em:8 F:8 C:8 Dm:8 G:8 C:8 G:8 Am:8 Em:8 F:8 C:8 G:8 C:8
@@ -301,20 +294,151 @@ M E5:4 G5:2 | C6:6 | B5:4 A5:2 | G5:6 | A5:4 F5:2 | E5:4 C5:2 | D5:2 E5:2 F5:2 |
 M E5:4 G5:2 | C6:6 | D6:4 C6:2 | A5:6 | F5:2 A5:2 C6:2 | B5:4 G5:2 | A5:2 B5:2 D6:2 | C6:6
 C C:6 C:6 G:6 Em:6 F:6 C:6 Dm:6 G:6 C:6 C:6 Dm:6 F:6 F:6 G:6 G7:6 C:6
 
+# ------------------------------------- Chinese New Year: traditional Chinese melodies
+# All traditional folk tunes or pieces published before 1936 whose composers died long enough
+# ago to be public domain.  Pentatonic throughout; the CNY style plays them on dizi, erhu,
+# pipa, gong and drum voices.  Melodies written out by ear, not copied from an edition.
+
+=GOLDSNAKE | GOLDEN SNAKE DANCE | 152 | 4 | 0 | 0
+# Jin She Kuang Wu, from the folk tune Dao Ba Ban; the phrases shorten towards the gong
+M G5:1 A5:1 G5:1 E5:1 | D5:1 E5:1 G5:1 A5:1 | C6:2 A5:1 G5:1 | E5:2 D5:2
+M C5:1 D5:1 E5:1 G5:1 | A5:1 G5:1 E5:1 D5:1 | E5:2 G5:2 | C5:4
+M G5:2 A5:1 C6:1 | A5:2 G5:2 | E5:1 G5:1 A5:1 C6:1 | A5:2 G5:2
+M G5:1 A5:1 G5:1 E5:1 | D5:1 E5:1 D5:1 C5:1 | E5:1 G5:1 A5:1 G5:1 | C5:4
+C C:4 C:4 Am:4 G:4 C:4 Am:4 G:4 C:4 C:4 F:4 C:4 G:4 C:4 Am:4 G:4 C:4
+
+=HONTIN | THUNDER IN A DROUGHT | 150 | 4 | 0 | 0
+# Han Tian Lei, Cantonese traditional
+M C6:1 A5:1 G5:1 A5:1 | C6:1 D6:1 C6:1 A5:1 | G5:1 A5:1 C6:1 A5:1 | G5:2 E5:2
+M D5:1 E5:1 G5:1 A5:1 | G5:1 E5:1 D5:1 C5:1 | D5:1 E5:1 G5:1 E5:1 | D5:4
+M G5:1 A5:1 C6:1 D6:1 | E6:2 D6:2 | C6:1 D6:1 C6:1 A5:1 | G5:4
+M A5:1 G5:1 E5:1 G5:1 | A5:1 C6:1 A5:1 G5:1 | E5:1 D5:1 E5:1 G5:1 | C5:4
+C C:4 F:4 C:4 C:4 G:4 C:4 G:4 G:4 C:4 Am:4 F:4 C:4 Am:4 F:4 G:4 C:4
+
+=ZIZHU | PURPLE BAMBOO MELODY | 132 | 4 | 0 | 0
+# Zi Zhu Diao, Jiangnan folk
+M A5:1 C6:1 A5:1 G5:1 | E5:2 G5:2 | A5:1 G5:1 E5:1 D5:1 | E5:4
+M G5:1 A5:1 C6:1 A5:1 | G5:2 E5:2 | D5:1 E5:1 G5:1 E5:1 | D5:4
+M E5:1 D5:1 C5:1 D5:1 | E5:2 G5:2 | A5:1 C6:1 A5:1 G5:1 | E5:4
+M G5:1 E5:1 D5:1 E5:1 | G5:1 A5:1 G5:1 E5:1 | D5:1 E5:1 D5:1 C5:1 | C5:4
+C Am:4 C:4 G:4 Am:4 C:4 C:4 G:4 G:4 C:4 C:4 F:4 C:4 Am:4 C:4 G:4 C:4
+
+=FENGYANG | FENGYANG FLOWER DRUM | 132 | 4 | 0 | 0
+# Feng Yang Hua Gu, Anhui folk: gong in one hand, drum in the other
+M G5:1 E5:1 G5:1 E5:1 | G5:1 E5:1 D5:1 C5:1 | D5:1 E5:1 D5:1 C5:1 | A4:2 G4:2
+M C5:1 D5:1 E5:1 G5:1 | A5:2 G5:2 | E5:1 G5:1 E5:1 D5:1 | C5:4
+M G5:1 G5:1 A5:1 C6:1 | A5:1 G5:1 E5:1 D5:1 | E5:1 G5:1 A5:1 G5:1 | E5:4
+M D5:1 E5:1 G5:1 A5:1 | G5:1 E5:1 D5:1 C5:1 | D5:1 C5:1 A4:1 C5:1 | C5:4
+C C:4 C:4 Am:4 F:4 C:4 Am:4 G:4 C:4 C:4 Am:4 C:4 G:4 C:4 Am:4 G:4 C:4
+
+=XIAOFANG | THE COWHERD AND THE MAIDEN | 140 | 4 | 0 | 0
+# Xiao Fang Niu, Hebei folk: a question-and-answer duet at the Zhaozhou bridge
+M G5:1 A5:1 G5:1 E5:1 | D5:1 E5:1 G5:2 | A5:1 C6:1 A5:1 G5:1 | E5:4
+M G5:1 E5:1 D5:1 C5:1 | D5:1 E5:1 D5:1 C5:1 | A4:1 C5:1 D5:1 E5:1 | G5:4
+M C6:1 A5:1 G5:1 A5:1 | C6:2 A5:2 | G5:1 E5:1 G5:1 A5:1 | G5:4
+M E5:1 D5:1 E5:1 G5:1 | A5:1 G5:1 E5:1 D5:1 | C5:1 D5:1 E5:1 D5:1 | C5:4
+C C:4 G:4 F:4 C:4 Am:4 C:4 G:4 C:4 F:4 C:4 Am:4 C:4 C:4 Am:4 G:4 C:4
+
+=GENERAL | THE GENERAL'S COMMAND | 138 | 4 | 9 | 1
+# Jiang Jun Ling, traditional: drums and gongs for the lion dance
+M A4:2 A4:1 C5:1 | D5:2 E5:2 | G5:1 E5:1 D5:1 C5:1 | A4:4
+M E5:2 G5:1 A5:1 | G5:1 E5:1 D5:1 E5:1 | D5:1 C5:1 A4:1 C5:1 | D5:4
+M A5:2 G5:1 E5:1 | D5:2 E5:2 | G5:1 A5:1 C6:1 A5:1 | G5:4
+M E5:1 G5:1 A5:1 C6:1 | A5:1 G5:1 E5:1 D5:1 | C5:1 D5:1 E5:1 D5:1 | A4:4
+C Am:4 Dm:4 G:4 Am:4 Am:4 G:4 Dm:4 Am:4 C:4 Dm:4 Am:4 G:4 C:4 Am:4 Dm:4 Am:4
+
+=CAIYUN | COLOURFUL CLOUDS CHASING THE MOON | 112 | 8 | 0 | 0
+# Cai Yun Zhui Yue, Ren Guang, 1935
+M G5:3 A5:1 C6:2 A5:2 | G5:4 E5:4 | D5:2 E5:2 G5:2 A5:2 | G5:8
+M C6:3 A5:1 G5:2 E5:2 | D5:4 E5:4 | G5:2 A5:2 C6:2 D6:2 | C6:8
+M A5:3 C6:1 D6:2 C6:2 | A5:4 G5:4 | E5:2 G5:2 A5:2 G5:2 | E5:8
+M D5:3 E5:1 G5:2 E5:2 | D5:4 C5:4 | D5:2 E5:2 G5:2 A5:2 | C5:8
+C C:8 C:8 G:8 C:8 Am:8 G:8 F:8 C:8 Am:8 C:8 Am:8 Em:8 G:8 C:8 G:8 C:8
+
+=KANGDING | KANGDING LOVE SONG | 116 | 4 | 0 | 0
+# Kang Ding Qing Ge, Sichuan folk
+M E5:1 G5:1 A5:2 | G5:1 E5:1 D5:2 | C5:1 D5:1 E5:1 G5:1 | A5:4
+M C6:1 A5:1 G5:2 | A5:1 G5:1 E5:2 | D5:1 E5:1 G5:1 E5:1 | D5:4
+M G5:1 A5:1 C6:2 | A5:1 G5:1 E5:2 | D5:1 E5:1 G5:1 A5:1 | G5:4
+M E5:1 D5:1 C5:1 D5:1 | E5:1 G5:1 A5:2 | G5:1 E5:1 D5:1 C5:1 | C5:4
+C C:4 Am:4 C:4 F:4 C:4 Am:4 G:4 G:4 C:4 Am:4 G:4 C:4 Am:4 C:4 G:4 C:4
+
+=TAIHU | THE TAIHU BOAT | 124 | 4 | 0 | 0
+# Tai Hu Chuan, Jiangnan traditional
+M A5:1 A5:1 G5:2 | E5:1 G5:1 A5:2 | C6:1 A5:1 G5:1 E5:1 | D5:4
+M E5:1 G5:1 A5:2 | G5:1 E5:1 D5:2 | C5:1 D5:1 E5:1 G5:1 | E5:4
+M G5:1 A5:1 C6:2 | D6:1 C6:1 A5:2 | G5:1 A5:1 G5:1 E5:1 | D5:4
+M E5:1 D5:1 C5:1 D5:1 | E5:1 G5:1 E5:1 D5:1 | C5:1 D5:1 E5:1 D5:1 | C5:4
+C Am:4 C:4 F:4 G:4 C:4 Am:4 C:4 C:4 C:4 F:4 C:4 G:4 Am:4 C:4 G:4 C:4
+
+# ---------------------------------------------- Restaurant: more of the corny stuff
+# Easy listening for a dinner service: written on purpose to be the one soft tape in the set.
+
+=TROLLEY | THE DESSERT TROLLEY | 136 | 8 | 0 | 0
+M R:2 C5:2 E5:2 G5:2 | A5:4 G5:2 E5:2 | D5:2 F5:2 A5:2 C6:2 | B5:6 R:2 | R:2 A4:2 D5:2 F5:2 | G5:4 F5:2 D5:2 | C5:2 E5:2 G5:2 B5:2 | C6:6 R:2
+M E5:2 G5:2 C6:4 | B5:2 A5:2 G5:4 | A5:2 C6:2 E6:2 D6:2 | C6:6 R:2 | D5:2 F5:2 A5:2 G5:2 | E5:2 G5:2 C6:2 B5:2 | A5:4 G5:2 E5:2 | C5:8
+C C:8 Am:8 Dm:8 G7:8 Am:8 Dm:8 G7:8 C:8 C:8 Em:8 Am:8 C:8 Dm:8 C:8 G7:8 C:8
+
+=PRAWN | PRAWN COCKTAIL HOUR | 144 | 8 | 0 | 0
+M G4:2 C5:2 E5:2 C5:2 | D5:4 E5:4 | F5:2 A5:2 F5:2 D5:2 | E5:6 R:2 | G4:2 C5:2 E5:2 C5:2 | D5:4 G5:4 | A5:2 G5:2 E5:2 D5:2 | C5:6 R:2
+M A5:2 G5:2 E5:2 C5:2 | D5:4 F5:4 | G5:2 F5:2 E5:2 D5:2 | C5:4 E5:4 | F5:2 E5:2 D5:2 C5:2 | B4:4 D5:4 | E5:2 G5:2 C6:2 G5:2 | C5:8
+C C:8 G7:8 Dm:8 G7:8 C:8 G7:8 G7:8 C:8 Am:8 Dm:8 G7:8 C:8 F:8 G7:8 C:8 C:8
+
+=WINDOW | A TABLE BY THE WINDOW | 128 | 8 | 7 | 0
+M R:2 D5:2 G5:2 B5:2 | A5:4 G5:2 D5:2 | E5:2 G5:2 B5:2 D6:2 | C6:6 R:2 | R:2 B4:2 E5:2 G5:2 | A5:4 G5:2 E5:2 | D5:2 F#5:2 A5:2 C6:2 | B5:6 R:2
+M G5:2 B5:2 D6:4 | C6:2 B5:2 A5:4 | B5:2 D6:2 G6:2 F#6:2 | E6:6 R:2 | A5:2 C6:2 E6:2 D6:2 | B5:2 D6:2 G6:2 F#6:2 | E6:4 D6:2 B5:2 | G5:8
+C G:8 D7:8 Em:8 Am:8 Em:8 Am:8 D7:8 G:8 G:8 Bm:8 Em:8 G:8 Am:8 Em:8 D7:8 G:8
+
+=LASTORDERS | LAST ORDERS, LAST SNOW | 120 | 8 | 0 | 0
+M R:4 E5:2 G5:2 | C6:4 B5:2 G5:2 | A5:4 F5:2 A5:2 | G5:6 R:2 | R:4 D5:2 F5:2 | B5:4 A5:2 F5:2 | G5:4 E5:2 C5:2 | D5:6 R:2
+M E5:2 G5:2 C6:2 E6:2 | D6:4 C6:4 | A5:2 C6:2 F6:2 E6:2 | D6:6 R:2 | G5:2 B5:2 D6:2 C6:2 | A5:2 C6:2 E6:2 D6:2 | C6:4 B5:2 G5:2 | C6:8
+C C:8 Am:8 F:8 G7:8 Dm:8 G7:8 C:8 G7:8 C:8 Am:8 Dm:8 G7:8 Em:8 Am:8 G7:8 C:8
+
+=CANDLE | CANDLELIGHT AND CARPET | 132 | 6 | 0 | 0
+M C5:2 E5:2 G5:2 | A5:4 G5:2 | F5:2 A5:2 C6:2 | B5:6 | A5:2 F5:2 D5:2 | G5:4 F5:2 | E5:2 G5:2 C6:2 | C6:6
+M E6:2 D6:2 C6:2 | B5:4 G5:2 | A5:2 C6:2 E6:2 | D6:6 | C6:2 A5:2 F5:2 | G5:4 B5:2 | C6:2 G5:2 E5:2 | C5:6
+C C:6 Am:6 Dm:6 G7:6 Dm:6 G7:6 C:6 C:6 C:6 Em:6 Am:6 G7:6 F:6 G7:6 C:6 C:6
+
+# ------------------------------------- 16-bit: originals with the weight of a 1991 console
+
+=SPEEDWAY | SLEIGHBELL SPEEDWAY | 156 | 8 | 0 | 0 | 16
+M C5:1 E5:1 G5:1 C6:1 E6:2 C6:2 | D6:1 B5:1 G5:1 D5:1 G5:4 | F5:1 A5:1 C6:1 F6:1 A6:2 F6:2 | G6:4 E6:4 | C5:1 E5:1 G5:1 C6:1 E6:2 G6:2 | A6:4 F6:4 | E6:2 D6:2 C6:2 B5:2 | C6:6 R:2
+M G5:2 C6:2 E6:2 G6:2 | F6:4 D6:4 | E6:2 C6:2 A5:2 C6:2 | D6:6 R:2 | G5:2 B5:2 D6:2 G6:2 | F6:4 B5:4 | C6:2 E6:2 G6:2 E6:2 | C6:8
+C C:8 G:8 F:8 C:8 C:8 F:8 G:8 C:8 C:8 Dm:8 Am:8 G:8 G:8 G7:8 C:8 C:8
+R C4:1 G4:1 C5:1 G4:1 E4:1 G4:1 C5:1 G4:1 | B3:1 G4:1 D5:1 G4:1 D4:1 G4:1 B4:1 G4:1 | F3:1 C4:1 F4:1 C5:1 A3:1 C4:1 F4:1 A4:1 | C4:1 G4:1 E5:1 G4:1 C5:1 G4:1 E4:1 G4:1
+
+=OVERDRIVE | STARLIGHT OVERDRIVE | 144 | 8 | 7 | 0 | 16
+M D5:2 G5:2 B5:2 D6:2 | C6:4 A5:4 | B5:2 D6:2 G6:2 F#6:2 | E6:6 R:2 | D5:2 G5:2 B5:2 E6:2 | D6:4 B5:4 | C6:2 B5:2 A5:2 G5:2 | G5:6 R:2
+M G6:2 F#6:2 E6:2 D6:2 | C6:4 E6:4 | D6:2 B5:2 G5:2 B5:2 | A5:6 R:2 | B5:2 D6:2 G6:2 B6:2 | A6:4 F#6:4 | G6:2 D6:2 B5:2 D6:2 | G5:8
+C G:8 Am:8 Em:8 C:8 G:8 Em:8 Am:8 G:8 Em:8 C:8 G:8 D7:8 G:8 D7:8 C:8 G:8
+R G3:1 D4:1 G4:1 D4:1 B3:1 D4:1 G4:1 D4:1 | A3:1 E4:1 A4:1 E4:1 C4:1 E4:1 A4:1 E4:1 | E3:1 B3:1 E4:1 B3:1 G3:1 B3:1 E4:1 B3:1 | C4:1 G4:1 C5:1 G4:1 E4:1 G4:1 C5:1 G4:1
+
+=FORTRESS | THE SNOW FORTRESS | 138 | 8 | 4 | 1
+M E5:2 B5:2 B5:2 A5:2 | G5:4 E5:4 | F#5:2 A5:2 C6:2 B5:2 | A5:6 R:2 | E5:2 B5:2 D6:2 C6:2 | B5:4 G5:4 | A5:2 G5:2 F#5:2 E5:2 | E5:6 R:2
+M B5:2 D6:2 E6:4 | D6:2 B5:2 G5:4 | A5:2 C6:2 E6:2 D6:2 | B5:6 R:2 | E6:2 D6:2 B5:2 A5:2 | G5:2 B5:2 D6:2 C6:2 | B5:4 A5:2 F#5:2 | E5:8
+C Em:8 G:8 Am:8 Em:8 Em:8 G:8 D:8 Em:8 G:8 Em:8 Am:8 Bm:8 C:8 G:8 D:8 Em:8
+R E3:2 E3:1 E3:1 G3:2 B3:2 | G3:2 G3:1 G3:1 D4:2 B3:2 | A3:2 A3:1 A3:1 C4:2 E4:2 | B3:2 B3:1 B3:1 D4:2 F#4:2
+
+=FROSTBYTE | FROSTBYTE ZONE | 150 | 8 | 9 | 1 | 16
+M A5:2 E5:2 A5:2 C6:2 | B5:4 G5:4 | A5:2 C6:2 E6:2 D6:2 | C6:6 R:2 | A5:2 E5:2 A5:2 C6:2 | D6:4 B5:4 | C6:2 B5:2 A5:2 G5:2 | A5:6 R:2
+M E6:2 D6:2 C6:2 B5:2 | A5:4 E6:4 | F6:2 E6:2 D6:2 C6:2 | B5:6 R:2 | C6:2 B5:2 A5:2 B5:2 | C6:4 E6:4 | D6:2 C6:2 B5:2 A5:2 | A5:8
+C Am:8 G:8 Am:8 C:8 Am:8 G:8 Dm:8 Am:8 C:8 Am:8 Dm:8 Em:8 F:8 C:8 Em:8 Am:8
+R A3:1 A3:1 E4:1 A3:1 C4:1 A3:1 E4:1 A3:1 | G3:1 G3:1 D4:1 G3:1 B3:1 G3:1 D4:1 G3:1 | A3:1 A3:1 E4:1 A3:1 C4:1 A3:1 E4:1 A3:1 | C4:1 C4:1 G4:1 C4:1 E4:1 C4:1 G4:1 C4:1
+
 # ------------------------------------------------------------------ tapes
 # the best-known tunes and the mash-ups are on side A
 @0A: OCOME NOEL JINGLE SILENT THEME26
 @0B: HARK MANGER OTREE ANGELS AULD
 @1A: XJINGKOROB DECK PIXEL DINGDONG JOY
 @1B: KOROB WISH THREESHIPS JOLLY CANCAN
-@2A: CRYSTAL BELLS XODEJINGLE WENCES CANON
-@2B: GODREST MANGER EMMANUEL WHATCHILD KING
+@2A: CRYSTAL BELLS XODEJINGLE SPEEDWAY OVERDRIVE
+@2B: GODREST FORTRESS FROSTBYTE WHATCHILD KING
 @3A: NEON TINSEL SUNSET DELOREAN XJOYCANON
 @3B: XDECKCANCAN ODE BELLS HARK ELISE
-@4A: XINNIAN XWISHXINNIAN P1 P2 P3
-@4B: P4 P5 P6 P7 P8
-@5A: JASMINE XSILENTELISE CANON WHATCHILD P11
-@5B: AULD ELISE P12 P13 P14
+@4A: GOLDSNAKE JASMINE HONTIN FENGYANG CAIYUN
+@4B: ZIZHU GENERAL XIAOFANG KANGDING TAIHU
+@5A: TROLLEY XSILENTELISE CANON WHATCHILD PRAWN
+@5B: WINDOW ELISE AULD CANDLE LASTORDERS
 @6A: XSAINTSJINGLE GODREST COCOA OTREE JOLLY
 @6B: ENTERTAINER WISH NOEL THREESHIPS DINGDONG
 @7A: XGODRESTKING THUNDER JOY CANON JINGLE
