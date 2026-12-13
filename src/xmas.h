@@ -148,7 +148,8 @@ typedef struct {
 extern AudioCtl actl;
 void audio_init(int rate);
 int  audio_rate(void);              /* the rate the card is really playing at */
-const char *sb_describe(void);      /* what the card turned out to be, for the menu */
+const char *sb_describe(void);
+int  sb_irq_rate_x10(void);         /* blocks finished per second x10, -1 until measured */      /* what the card turned out to be, for the menu */
 void audio_stop_pcm(void);
 void audio_mix(short *out, int frames); /* stereo interleaved */
 void audio_sfx(int which);

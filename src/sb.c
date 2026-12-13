@@ -270,12 +270,33 @@ int sb_init(void)
 
 /* What the card turned out to be, for the menu: a browser or an odd machine may give us
    something other than the SB16 we asked for, and 8-bit output sounds coarse. */
+/* How fast the card is really finishing blocks.  It should be one every FRAMES samples -
+   about 43 a second at 22050 - and if a host's emulation reads the DSP block length some
+   other way it will come out at half or twice that, which is exactly what chopped-up,
+   wrong-speed music sounds like. */
+static double irq_t0 = 0;
+static unsigned long irq_n0 = 0;
+static int irq_rate10 = -1;
+static void irq_rate_tick(void)
+{
+    double now = now_seconds(), d;
+    if (irq_t0 <= 0) { irq_t0 = now; irq_n0 = irq_count; return; }
+    d = now - irq_t0;
+    if (d < 1.0) return;
+    irq_rate10 = (int)((irq_count - irq_n0) * 10.0 / d + 0.5);
+    irq_t0 = now; irq_n0 = irq_count;
+}
+int sb_irq_rate_x10(void) { return irq_rate10; }
 const char *sb_describe(void)
 {
-    static char b[48];
+    static char b[64];
+    int r;
     if (!ok) return "not found";
-    sprintf(b, "DSP %d.%02d %s %s %dHz", dspver >> 8, dspver & 0xFF,
-            bits16 ? "16-bit" : "8-bit", stereo ? "stereo" : "mono", audio_rate());
+    r = sb_irq_rate_x10();
+    sprintf(b, "DSP %d.%02d %s %s %dHz  want %d/s", dspver >> 8, dspver & 0xFF,
+            bits16 ? "16-bit" : "8-bit", stereo ? "stereo" : "mono", audio_rate(),
+            audio_rate() / FRAMES);
+    if (r >= 0) sprintf(b + strlen(b), " got %d.%d", r / 10, r % 10);
     return b;
 }
 
@@ -292,6 +313,7 @@ void sb_update(void)
 {
     unsigned long done;
     if (!ok) return;
+    irq_rate_tick();
     done = irq_count;                            /* blocks the card has finished */
     if (mixed <= done) {                         /* a gap: the card caught up with the mixer */
         mixed = done + 1;

@@ -7,7 +7,7 @@
 enum { M_RESUME, M_GFX, M_SOUND, M_PORT, M_IRQ, M_DMA, M_HDMA, M_MUSIC, M_MPU, M_APPLY, M_MOUSE, M_SHOT, M_RESET, M_QUIT, M_COUNT };
 static const int item_cfg[M_COUNT] = {-1, CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, CFG_MPU, -1, CFG_MOUSE, -1, -1, -1};
 static int is_open = 0, sel = 0, action = MENU_NONE;
-static char status[64];
+static char status[96];
 static Rect r_panel;
 
 #define ROW_H 16        /* the whole panel (14 rows) fits the 480x300 window VGA 320x200 zooms to */
@@ -19,7 +19,7 @@ void menu_init(void)
     r_panel.x = (SCR_W - r_panel.w) / 2; r_panel.y = (SCR_H - r_panel.h) / 2;
 }
 
-void menu_open(void) { if (!is_open) { is_open = 1; sel = 0; strcpy(status, "Sound card: "); strncat(status, sb_describe(), sizeof status - 14); audio_sfx(SFX_CLICK); vid_zoom(1); dirty_all(); } }
+void menu_open(void) { if (!is_open) { is_open = 1; sel = 0; strcpy(status, "SB: "); strncat(status, sb_describe(), sizeof status - 6); audio_sfx(SFX_CLICK); vid_zoom(1); dirty_all(); } }
 void menu_close(void) { if (is_open) { is_open = 0; vid_zoom(0); dirty_all(); } }
 int menu_is_open(void) { return is_open; }
 int menu_take_action(void) { int a = action; action = MENU_NONE; return a; }
