@@ -18,9 +18,16 @@ $CC ${CFLAGS/-Os/-O1} -c -o build/music.o src/music.c
 OTHERS="$(ls src/*.c | grep -v src/music.c) tools/xm/dos/midiplay.c"
 $CC $CFLAGS -o build/xmas.exe $OTHERS build/music.o -lm
 $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
-# replace the go32 stub with CWSDSTUB so no separate DPMI host is needed
-rm -f build/xmas; "$EXE2COFF" build/xmas.exe
-cat tools/CWSDSTNS.EXE build/xmas > dist/XMAS.EXE   # CWSDSTUB with paging disabled (floppy-only machines have no C:)
+# replace the go32 stub with CWSDSTUB so no separate DPMI host is needed.
+# exe2coff writes its output beside its input with the .exe taken off, and a stale one
+# must not be left to be picked up if this step fails -- but under Git Bash "rm -f
+# build/xmas" resolves to build/xmas.exe and deletes the input instead, which is why
+# this is a directory of its own, thrown away whole each time.
+rm -rf build/coff
+mkdir -p build/coff
+cp build/xmas.exe build/coff/xmas.exe
+"$EXE2COFF" build/coff/xmas.exe
+cat tools/CWSDSTNS.EXE build/coff/xmas > dist/XMAS.EXE   # CWSDSTUB with paging disabled (floppy-only machines have no C:)
 # UPX (optional, tools/upx/upx.exe from github.com/upx/upx) packs the program to about half its
 # size; it unpacks itself in memory at start.  Without UPX the build still works, just bigger.
 if [ -x tools/upx/upx.exe ]; then tools/upx/upx.exe -q --best dist/XMAS.EXE > /dev/null; fi
