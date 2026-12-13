@@ -46,10 +46,12 @@ def rgb(name):
 ROOM_LIT = 'Nine festive cassette cases.png'          # fire-lit, rack, deck, cat
 ROOM_EMPTY = 'Snowy window, clear navy night.png'     # empty firebox, clear window
 SCALE = SCREEN_W / 1448.0
-# The cat standing, on screen.  She is 134 x 58 curled up on the rug, and a cat that size
-# stands about this tall; every walking, rising and lying-down frame is scaled to it so she
-# is one animal whatever she is doing.
-CAT_STAND_H = 82
+# The cat's frames are all drawn on one canvas with one ground line, so the room's own scale
+# is the right scale for them: she stands 82 pixels tall, worked out from the sleeping cat on
+# the rug.  But the artist drew the moving poses a size small -- the walking cat about an
+# eighth shorter than the one standing, and the head-on walk a quarter -- so those sets get a
+# correction on top of SCALE and she is one animal whatever she is doing.
+CAT_SET_K = {'cw': 1.15, 'cf': 1.25, 'cb': 1.25}
 
 def feather_mask(shape, box, feather):
     m = Image.new('L', (shape[1], shape[0]), 0)
@@ -1148,10 +1150,7 @@ def main():
                 out.append(Image.fromarray(a_.astype(np.uint8), 'RGBA'))
             return out
         # (no separate carrying frames: the program draws the picture she carries onto the walk frames)
-        # Every set is scaled to one standing height, not to the global room scale: the
-        # frames were drawn at whatever size they were drawn at, and left to themselves the
-        # walking cat came out a head shorter than the one who gets up off the rug.  The
-        # height is the cat standing, which is CAT_STAND_H on screen; the width follows.
+        # Scaled by the room's own scale, with the moving sets corrected: see CAT_SET_K.
         for tag, prefix in (('cw', 'cat_walk_'), ('cr', 'cat_rise_'), ('cl', 'cat_liedown_'),
                             ('cf', 'cat_walkfront_'), ('cb', 'cat_walkback_')):
             ims = frame_set(prefix)
@@ -1161,21 +1160,18 @@ def main():
             for im in ims:      # one crop for the whole set so frames never jump
                 b_ = im.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox()
                 if b_: bb = b_ if bb is None else (min(bb[0], b_[0]), min(bb[1], b_[1]), max(bb[2], b_[2]), max(bb[3], b_[3]))
-            k_ = CAT_STAND_H / float(bb[3] - bb[1])
+            k_ = SCALE * CAT_SET_K.get(tag, 1.0)
             for k, im in enumerate(ims):
                 im = im.crop(bb)
                 im = im.resize((max(1, int(round(im.size[0] * k_))), max(1, int(round(im.size[1] * k_)))), Image.LANCZOS)
                 add_rgba('%s_%d' % (tag, k), im, px=im.size[0] // 2, py=im.size[1] - 1)
-            print('room art: %s %d frames, %dx%d' % (prefix, len(ims), int((bb[2] - bb[0]) * k_), CAT_STAND_H))
+            print('room art: %s %d frames, %dx%d' % (prefix, len(ims), int((bb[2] - bb[0]) * k_), int((bb[3] - bb[1]) * k_)))
         for fn, nm in (('cat_stand.png', 'cat_standp'), ('cat_eyesopen.png', 'cat_eyes'), ('cat_headturn.png', 'cat_head')):
             fp = os.path.join(room_dir, fn)
             if not os.path.exists(fp): continue
             im = match_colours([load_rgba(fp)])[0]
             if nm == 'cat_standp':
-                b_ = im.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox()
-                if b_: im = im.crop(b_)
-                k_ = CAT_STAND_H / float(im.size[1])
-                im = im.resize((int(round(im.size[0] * k_)), CAT_STAND_H), Image.LANCZOS)
+                im = im.resize((int(im.size[0] * SCALE), int(im.size[1] * SCALE)), Image.LANCZOS)
                 add_rgba(nm, im, px=im.size[0] // 2, py=im.size[1] - 1)
             else:   # curled poses: same footprint as the sleeping cat
                 im = im.resize((cbw, int(im.size[1] * cbw / im.size[0])), Image.LANCZOS)
@@ -1283,6 +1279,23 @@ def main():
         add_rgba(nm_, im_.crop(bb_), pos_[0] + bb_[0], pos_[1] + bb_[1])
     hot.append(('h_boxcat', (624, 508, 160, 80)))                     # the inside of the box on its side
     hot.append(('h_boxup', (6, 498, 108, 98)))
+    # SANTA BRO on a cartridge: it comes out of the present by the tree and then lies on the
+    # carpet beside the console, where a click slots it in.  Painted art in
+    # assets/source/room/cart_santabro.png replaces this drawn one when it is there.
+    CG, CGD, CGL, CLB = (206, 198, 186, 255), (132, 126, 118, 255), (238, 234, 226, 255), (188, 40, 44, 255)
+    def d_cart(d):
+        d.polygon([(2, 10), (56, 10), (56, 42), (2, 42)], fill=CG)                  # the shell, seen from above
+        d.polygon([(2, 10), (8, 2), (50, 2), (56, 10)], fill=CGL)                   # its sloped top edge
+        d.rectangle([2, 39, 56, 42], fill=CGD); d.line([(56, 10), (56, 42)], fill=CGD)
+        d.rectangle([8, 14, 50, 34], fill=CLB)                                      # the label
+        d.rectangle([8, 14, 50, 17], fill=(240, 240, 240, 255))
+        d.text((11, 19), 'SANTA', fill=(250, 240, 180, 255))
+        d.text((11, 27), 'BRO', fill=(250, 240, 180, 255))
+        d.ellipse([0, 40, 58, 47], fill=(58, 30, 26, 120))                          # its shadow on the carpet
+    cart_im = box_art('cart_santabro.png', (58, 48), d_cart)
+    cbb_ = cart_im.split()[-1].point(lambda v: 255 if v > 127 else 0).getbbox()
+    add_rgba('cart_sb', cart_im.crop(cbb_), 248 + cbb_[0], 528 + cbb_[1])
+    hot.append(('h_cart', (248, 528, 58, 48)))
     fp = os.path.join(SRC, 'room', 'gift1_open.png')                  # the present the PC comes out of, opened
     if os.path.exists(fp):
         gx, gy, gw, gh = sbox(ROOM_HOT['gift1'])
@@ -1418,7 +1431,7 @@ DAT_GROUPS = [
     (r'^nes_', 'nes'), (r'^(w_card\d|w_photo\w|w_kitten)$', 'wallart'),
     (r'^lt_', 'pcprogs'), (r'^pc_disk\d$', 'disks'), (r'^s_sleigh\d$', 'sleigh'),
     (r'^c_(arrow|hand|tap|grab|fist)$', 'cursors'),
-    (r'^(gift\w*|present\w*|box_\w+|snackbag)$', 'gifts'),
+    (r'^(gift\w*|present\w*|box_\w+|snackbag|cart_sb)$', 'gifts'),
     (r'^d_cass_(on|off)$', 'cassette'),
 ]
 
