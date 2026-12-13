@@ -41,14 +41,9 @@ static const char *titles[5] = {"SANTA'S SNOW DASH", "CATCH THE PRESENTS", "BUIL
 /* the overhead adventure, in src/quest.c */
 void quest_new(void); void quest_step(int l, int r, int u, int d, int a); void quest_draw(unsigned char *fb, int base);
 int quest_won(void); float quest_win_t(void); int quest_got(void);
-/* cartridges: .NES files found beside the program are played by our own emulator (nes.c) */
-int nes_scan(void); const char *nes_title(int i); int nes_load(int i); void nes_unload(void); void nes_run(int pad);
-void nes_blit(unsigned char *fb, int base); void nes_palette(unsigned char *pal48); void nes_audio(float *L, float *R, int frames, int rate);
-void nesfm_frame(void); void nesfm_stop(void); int nesfm_active(void);     /* cartridge sound on the music device */
-static int n_cart;
-#define N_ITEMS (5 + n_cart)
-static const char *item_title(int i) { return i < 5 ? titles[i] : nes_title(i - 5); }
-static int menu_y(int i) { return n_cart ? 54 + i * 17 : 64 + i * 22; }
+#define N_ITEMS 5
+static const char *item_title(int i) { return titles[i]; }
+static int menu_y(int i) { return 64 + i * 22; }
 static unsigned char oks[128];
 static int anykey, lastkey, idle;      /* any new key this frame, which one, frames since the last key */
 
@@ -308,7 +303,6 @@ void games_music_render(float *L, float *R, int frames, int rate)
 {
     const Tune *t;
     int i, v;
-    if (is_open && game >= 5) { if (!paused && !nesfm_active()) nes_audio(L, R, frames, rate); return; }
     if (ext_on) { if (mus_done) return; t = &ext_tune; }
     else {
         if (!is_open || mus_tune < 0 || mus_done || paused) return;
@@ -1319,11 +1313,6 @@ static void cart_menu_draw(void)
 
 static void start_game(int g)
 {
-    if (g >= 5) {                       /* a cartridge file: load it into the emulator */
-        if (nes_load(g - 5)) { audio_sfx(SFX_BUMP); return; }
-        game = g; paused = 0; mus_set(-1); audio_sfx(SFX_POWER);
-        return;
-    }
     game = g; paused = 0;
     switch (g) {
     case 0: plat_new(); break;
@@ -1352,10 +1341,7 @@ static void step(void)
     case 2: snow_step(); break;
     case 3: jingle_step(); break;
     case 4: quest_step(kl, kr, ku, kd, pa_); break;
-    default:                            /* pad: A B Select Start Up Down Left Right */
-        nes_run((ka ? 1 : 0) | (!!kb << 1) | ((key_state[0x0F] || key_state[0x36]) << 2) | (!!kst << 3) | (!!ku << 4) | (!!kd << 5) | (!!kl << 6) | (!!kr << 7));
-        nesfm_frame();
-        break;
+    default: break;
     }
 }
 
@@ -1368,7 +1354,7 @@ static void render(void)
     case 2: snow_draw(); break;
     case 3: jingle_draw(); break;
     case 4: quest_draw(fb, PAL_TV0); break;
-    default: nes_blit(fb, PAL_TV0); break;
+    default: break;
     }
     if (paused) { gfill(88, 100, 80, 20, K); gtextc(106, "PAUSE", WHT); }
     has_frame = 1;
@@ -1380,23 +1366,22 @@ static Rect r_bezel, r_screen, r_cap;
 void games_init(void)
 {
     init_cmap();
-    n_cart = nes_scan();
     r_screen.x = SX; r_screen.y = SY; r_screen.w = GW * 2; r_screen.h = GH * 2;
     r_bezel.x = SX - 18; r_bezel.y = SY - 18; r_bezel.w = GW * 2 + 36; r_bezel.h = GH * 2 + 36;
     r_cap.x = r_bezel.x; r_cap.y = r_bezel.y - 22; r_cap.w = r_bezel.w; r_cap.h = 22;
     gclear(K);
 }
 
-void games_reset(void) { nesfm_stop(); nes_unload(); game = -1; menu_sel = 0; paused = 0; has_frame = 0; gclear(K); }
+void games_reset(void) { game = -1; menu_sel = 0; paused = 0; has_frame = 0; gclear(K); }
 int games_is_open(void) { return is_open; }
 /* is this rectangle entirely behind the game's TV?  (then nothing under it needs drawing) */
 int games_covers(const Rect *r) { return is_open && r->x >= r_bezel.x && r->y >= r_bezel.y && r->x + r->w <= r_bezel.x + r_bezel.w && r->y + r->h <= r_bezel.y + r_bezel.h; }
 int games_has_frame(void) { return has_frame; }
 int games_opaque(Rect *o) { if (is_open) *o = r_bezel; return is_open; }
 void games_open(void) { if (!is_open) { is_open = 1; acc = 0; read_pad(); render(); dirty_all(); } }
-void games_close(void) { if (is_open) { nesfm_stop(); is_open = 0; dirty_all(); } }
+void games_close(void) { if (is_open) { is_open = 0; dirty_all(); } }
 
-void games_palette(unsigned char *pal48) { if (game >= 5) nes_palette(pal48); else memcpy(pal48, gpal, 48); }
+void games_palette(unsigned char *pal48) { memcpy(pal48, gpal, 48); }
 
 unsigned char games_tv_pixel(int x, int y, int w, int h)
 {
@@ -1417,7 +1402,7 @@ void games_update(double dt)
 void games_key(int k)
 {
     if (k == 27) {
-        if (game >= 0) { if (game >= 5) { nesfm_stop(); nes_unload(); } game = -1; paused = 0; audio_sfx(SFX_CLICK); }
+        if (game >= 0) { game = -1; paused = 0; audio_sfx(SFX_CLICK); }
         else games_close();
     } else if (k == 13) {
         if (game == -1) start_game(menu_sel);
@@ -1466,7 +1451,7 @@ void games_draw(const Rect *clip)
     {
         const char *cap = game >= 0 ? item_title(game) : "DANDY ENTERTAINMENT SYSTEM";
         char line[96];
-        sprintf(line, game >= 5 ? "%s   ARROWS  Z=A  X=B  ENTER=START  TAB=SELECT  ESC=%s" : "%s   ARROWS  Z  X  ENTER=PAUSE  ESC=%s", cap, game >= 0 ? "MENU" : "CLOSE");
+        sprintf(line, 0 ? "%s   ARROWS  Z=A  X=B  ENTER=START  TAB=SELECT  ESC=%s" : "%s   ARROWS  Z  X  ENTER=PAUSE  ESC=%s", cap, game >= 0 ? "MENU" : "CLOSE");
         gfx_fill(r_cap.x + 2, r_cap.y + 2, r_cap.w - 4, 19, PAL_BLACK);
         gfx_text(r_cap.x + 7, r_cap.y + 4, line, PAL_AMBER);
     }

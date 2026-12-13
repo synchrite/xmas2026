@@ -84,8 +84,13 @@ static void build(void)
             for (y = 0; y < QH; y++) map_[gy][gx][y][0] = map_[gy][gx][y][QW - 1] = T_SNOW;
             for (k = 0; k < NSM; k++) {
                 Snowman *s = &sm[gy][gx][k];
-                s->x = (float)(32 + rnd_(SW - 96));
-                s->y = (float)(BAR + 32 + rnd_(SH - 96));
+                int tries = 0;
+                do {                                  /* never within arm's reach of where Santa stands */
+                    s->x = (float)(32 + rnd_(SW - 96));
+                    s->y = (float)(BAR + 32 + rnd_(SH - 96));
+                } while (gx == 1 && gy == 1 && ++tries < 20 &&
+                         s->x > 7 * TS - 72 && s->x < 7 * TS + 72 &&
+                         s->y > BAR + 8 * TS - 72 && s->y < BAR + 8 * TS + 72);
                 s->dir = rnd_(4); s->alive = 1; s->has_gift = 0; s->t = (float)rnd_(60) / 30.0f;
             }
         }
@@ -118,7 +123,7 @@ void quest_new(void)
     build();
     sx_ = sy_ = 1;
     px = (float)(7 * TS); py = (float)(BAR + 8 * TS);
-    face = 0; walk_t = 0; hearts = 3; got = 0; done = 0; flash = 0; win_t = 0;
+    face = 0; walk_t = 0; hearts = 3; got = 0; done = 0; flash = 90; win_t = 0;   /* a moment to look around first */
     ball.live = 0;
 }
 
@@ -182,7 +187,7 @@ void quest_step(int kl, int kr, int ku, int kd, int ka)
             flash = 60;
             px += face == 2 ? 14.0f : face == 3 ? -14.0f : 0;
             py += face == 1 ? 14.0f : face == 0 ? -14.0f : 0;
-            if (--hearts <= 0) { hearts = 3; sx_ = sy_ = 1; px = (float)(7 * TS); py = (float)(BAR + 8 * TS); }
+            if (--hearts <= 0) { hearts = 3; sx_ = sy_ = 1; px = (float)(7 * TS); py = (float)(BAR + 8 * TS); flash = 90; }
         }
     }
 

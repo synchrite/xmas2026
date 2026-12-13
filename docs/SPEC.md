@@ -301,7 +301,7 @@ the map that glitter.  The world is generated once from a fixed seed, so it is t
 every time and can be learned.
 
 Every tile and sprite is drawn from rectangles into the frame buffer games.c lends it, in
-the cartridge's own sixteen colours, so it costs no artwork.
+the console's own sixteen colours, so it costs no artwork.
 
 ## Printing the letter (src/pc.c, docs/index.html)
 
@@ -395,20 +395,6 @@ presents first" in Dr Sbaitso's voice and puts the words over the tree.  The pop
 that used to float over the cassette deck is gone: the words appear on the real computer on
 the floor.  Opening the computer stops the tape, so the two never talk over each other.
 
-## Christmas skins for the cartridges
-
-A cartridge can be given a Christmas skin without touching the cartridge itself.  The skin is
-our own work and lives in XMAS.DAT as `skin_<name>` (96 bytes), matched to the cartridge by
-its file name - WIZARDS.NES takes `skin_wizards`.  It holds two tables:
-
-- 64 bytes: a colour map.  Wherever the game writes an NES colour, it is written as another
-  one instead.  For Wizards & Warriors the forest's greens become snow and its blues become
-  Christmas red, in every level, with no knowledge of the game needed.
-- 32 bytes: fixed palette slots, 0xFF meaning "leave alone".  This is how the hero gets his
-  red suit: sprite palette 3 is pinned to white trim, black boots and red.
-
-Still to do: tile swaps (a Santa hat and beard, hats on the enemies, snow on the tree tops),
-which need a second table of 16-byte tiles matched by their own bytes.
 
 ## NES (Dandy Entertainment System)
 - Santa's Snow Dash (platformer, Codex art): ten levels – Frosty Village, Icicle
@@ -717,20 +703,6 @@ switch only if the owner approves. Painted originals stay in `assets/source`.
   make it worse on all four big backgrounds, and delta prefilters (left, up) make them
   14-51% worse. There is nothing left in the settings.
 
-## Planned: NES emulator on the TV (original plan; now built, see "NES emulator" below)
-
-- An emulator of our own in C: 6502 processor, picture chip drawn a line at a time, sound
-  chip mixed into the Sound Blaster output, mappers 0 (NROM) and 7 (AxROM), one controller
-  on the keyboard. Shown on the big game screen and, small, on the room TV.
-- Estimated cost: 25-35 KB of packed program. Speed target: full speed on a Pentium 100.
-- Game files: the program loads `*.NES` files found beside it. Commercial game files are
-  not in this repository and are not downloaded by the build; the owner copies in dumps
-  of cartridges they own. A 40 KB game packs to about 25 KB, a 128 KB one to about 70 KB.
-- Holiday mods: kept in the repository as patch files (changes only: graphics tiles,
-  palettes, text, music data) plus a tool that applies them to the owner's own file at
-  build time. The patched game goes only onto the gift floppy, which is not published.
-- The existing built-in games stay as they are.
-
 ## TV movie channels
 
 Nine extra channels sit between the game console and "off": very rough pixel cartoons, each three
@@ -742,43 +714,6 @@ cartoon (van, corridor chase, unmasking), a great ship (night, bow at sunset, ic
 come alive, a green clay fellow and his pony, a robot who comes alive, a space adventure (crawl,
 chase, duel, the round station) and kids after pirate treasure. Clicking the TV steps through them;
 when the room is idle the TV goes game console, then a random film, then the snowy scene.
-
-## NES emulator (built)
-
-`src/nes.c` is our own emulator, about 7 KB on the floppy. Any `*.NES` file beside `XMAS.EXE`
-(up to four) appears in the Dandy Entertainment System menu under the built-in games, named after
-its file.
-
-- Processor: 6502, all official instructions; unofficial ones are skipped as no-ops.
-- Picture: scanline renderer with scrolling, sprites (8 per line), sprite-0 hit, 8x16 sprites.
-  The middle 224 lines are shown. The console's colours in use each frame are given the TV's
-  sixteen palette entries; any beyond sixteen share the nearest one.
-- Sound: two pulse voices, triangle, noise; no sample channel. It is played as notes on the music
-  device chosen in the settings, through the same driver as the tape tunes (`src/nesfm.c`,
-  `mid_live` in midiplay.c): on OPL2/OPL3 our own FM voices (square, thin pulse picked by the
-  console's duty setting, sine for the triangle, FM drums for the noise); on General MIDI a square
-  lead, ocarina and the drum kit with pitch bend for slides; on MT-32 its square-wave preset
-  without pitch bend. With music = synth the console's own waveforms go through the mixer.
-- Cartridge types: mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 7 (AxROM).
-- The picture is settled into NES colour numbers as each scanline is drawn, not at the end
-  of the frame: Wizards & Warriors gives its status bar a palette of its own, and a frame
-  coloured in at the end came out in whichever palette happened to be last.
-- The television has sixteen palette entries and a frame can hold more colours than that,
-  so the sixteen go to the colours that cover the most of the picture. Not MMC3 yet.
-- Battery saves: a cartridge with a battery keeps its save in `NAME.SAV` beside it (written when
-  the game is left; needs a writable disk).
-- File names must be DOS 8.3 names (for example `WIZARDS.NES`); the menu shows the name.
-- Controls: arrows, Z = A, X = B, Enter = Start, Tab = Select, Esc = back to the menu.
-- Mods: `NAME.IPS` beside `NAME.NES` is applied when the cartridge loads. Holiday mods are kept
-  as IPS patches, which hold only our changes.
-- No game is in this repository (`*.nes` and `roms/` are git-ignored). Cartridge files are the
-  owner's own dumps and go only on the gift floppy, never in `docs/`.
-- Tested with a home-made test cartridge (`tools/nes_testcart.py` builds it): background,
-  attributes, scrolling, sprite, controller, 440 Hz tone, arithmetic self-checks; 60 frames a
-  second in DOSBox-X. Also run with the owner's own dumps of two real games (one AxROM, one
-  MMC1): title screens, menus and play all drew correctly, natively and in DOSBox-X.
-- Space: the floppy has about 93 KB free; a 40 KB and a 131 KB cartridge will not both fit as plain
-  files, so cartridges will need packing (the DAT compressor) or other art drawn in code first.
 
 ## Tracker tunes from public archives (research and project policy)
 
