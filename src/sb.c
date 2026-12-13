@@ -62,8 +62,30 @@ static int dsp_reset(void)
     return 0;
 }
 
+static volatile int mix_port = 0x224, mix_data = 0x225, is_sb16 = 0;
+static volatile unsigned long irq_spurious = 0, irq_other = 0;
 static void sb_isr(void)
 {
+    /* IRQ 7 is also where the interrupt controller reports a spurious interrupt, and the card
+       usually sits on 7.  Counting one of those as a finished block makes the handler blank a
+       block the card has not played yet, which is heard as a chop and a buzz; a browser running
+       DOSBox throws enough of them to ruin the music.  So: ask the controller whether the line
+       is really in service, then ask an SB16 which of its transfers finished. */
+    if (irq_num == 7) {
+        outportb(0x20, 0x0B);
+        if (!(inportb(0x20) & 0x80)) { irq_spurious++; return; }      /* spurious: no EOI either */
+    }
+    if (is_sb16) {
+        int st;
+        outportb(mix_port, 0x82);
+        st = inportb(mix_data);
+        if (!(st & (bits16 ? 0x02 : 0x01))) {                         /* not our transfer */
+            irq_other++;
+            if (irq_num >= 8) outportb(0xA0, 0x20);
+            outportb(0x20, 0x20);
+            return;
+        }
+    }
     inportb(ack_port);
     {   /* The block that has just been played goes back to silence.  If the program stalls (loading,
            speech synthesis) and the ring comes round before the mixer has refilled it, the card
@@ -219,11 +241,18 @@ int sb_init(void)
     /* interrupt */
     irq_num = sb_irq;
     ack_port = sb_base + (bits16 ? 0xF : 0xE);
+    mix_port = sb_base + 4; mix_data = sb_base + 5; is_sb16 = dspver >= 0x400;
+    irq_spurious = irq_other = 0;
     isr_vec = sb_irq < 8 ? 8 + sb_irq : 0x70 + sb_irq - 8;
     _go32_dpmi_lock_code(sb_isr, (char *)sb_isr_end - (char *)sb_isr);
     _go32_dpmi_lock_data((void *)&irq_count, sizeof irq_count);
     _go32_dpmi_lock_data((void *)&ack_port, sizeof ack_port);
     _go32_dpmi_lock_data((void *)&irq_num, sizeof irq_num);
+    _go32_dpmi_lock_data((void *)&mix_port, sizeof mix_port);
+    _go32_dpmi_lock_data((void *)&mix_data, sizeof mix_data);
+    _go32_dpmi_lock_data((void *)&is_sb16, sizeof is_sb16);
+    _go32_dpmi_lock_data((void *)&irq_spurious, sizeof irq_spurious);
+    _go32_dpmi_lock_data((void *)&irq_other, sizeof irq_other);
     _go32_dpmi_get_protected_mode_interrupt_vector(isr_vec, &old_isr);
     new_isr.pm_offset = (unsigned long)sb_isr;
     new_isr.pm_selector = _go32_my_cs();
@@ -304,6 +333,7 @@ const char *sb_describe(void)
             bits16 ? "16b" : "8b", stereo ? "/st" : "/mo", audio_rate(), audio_rate() / FRAMES);
     if (r >= 0) sprintf(b + strlen(b), " clk%d.%d", r / 10, r % 10);
     if (irq_brate10 >= 0) sprintf(b + strlen(b), " tick%d.%d", irq_brate10 / 10, irq_brate10 % 10);
+    if (irq_spurious || irq_other) sprintf(b + strlen(b), " sp%lu/o%lu", irq_spurious, irq_other);
     return b;
 }
 
