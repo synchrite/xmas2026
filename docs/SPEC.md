@@ -257,6 +257,29 @@ sound has only been checked by meters and measurement, never by ear.
 - Without SBTALKER the tape uses our own formant voice, one segment after another. **done**
 - A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
 
+## Zak McSanta and the Aliens (src/zak.c)
+
+A point-and-click adventure on the Dandy PC's sixth floppy, for a three-year-old with a
+mouse.  Four things to do and every one is a single click on the obvious thing:
+
+1. the rug in Zak's living room hides the sleigh key;
+2. the front door leads out to the sleigh, which the key opens;
+3. the sleigh flies to the elves' workshop, where a cog lies in the blown-in snow;
+4. the cog goes in the toy machine, toys pour out and the curtain comes down by itself.
+
+Nothing can be lost, nothing can be done out of order and nobody can die.  Clicking the
+floor walks Zak there; clicking anything else gives a friendly line.  The elves have two
+noses, after Zak McKracken's aliens.  Every scene is drawn from rectangles, so the whole
+game costs no artwork: 3,584 bytes on the floppy.
+
+## The talking tape and the computer
+
+XMAS TALK is the computer's own cassette and needs the Dandy PC, which starts wrapped in a
+present.  Until that present is opened the rack declines the tape, closes, says "Open some
+presents first" in Dr Sbaitso's voice and puts the words over the tree.  The pop-up monitor
+that used to float over the cassette deck is gone: the words appear on the real computer on
+the floor.  Opening the computer stops the tape, so the two never talk over each other.
+
 ## NES (Dandy Entertainment System)
 - Santa's Snow Dash (platformer, Codex art): ten levels – Frosty Village, Icicle
   Caverns, Under the Ice (swim), Rooftop Run, Candy Cane Woods, Frozen Lake
@@ -458,7 +481,12 @@ its file.
   console's duty setting, sine for the triangle, FM drums for the noise); on General MIDI a square
   lead, ocarina and the drum kit with pitch bend for slides; on MT-32 its square-wave preset
   without pitch bend. With music = synth the console's own waveforms go through the mixer.
-- Cartridge types: mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 7 (AxROM). Not MMC3 yet.
+- Cartridge types: mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 7 (AxROM).
+- The picture is settled into NES colour numbers as each scanline is drawn, not at the end
+  of the frame: Wizards & Warriors gives its status bar a palette of its own, and a frame
+  coloured in at the end came out in whichever palette happened to be last.
+- The television has sixteen palette entries and a frame can hold more colours than that,
+  so the sixteen go to the colours that cover the most of the picture. Not MMC3 yet.
 - Battery saves: a cartridge with a battery keeps its save in `NAME.SAV` beside it (written when
   the game is left; needs a writable disk).
 - File names must be DOS 8.3 names (for example `WIZARDS.NES`); the menu shows the name.

@@ -20,21 +20,23 @@ static Rect R_PWR = {640, 426, 30, 22}, R_PRN = {0, 372, 114, 86};
 static Rect R_TURBO = {560, 392, 30, 14}, R_TLED = {596, 396, 8, 6}, R_SPEED = {516, 388, 34, 20}, R_HDD = {610, 396, 8, 6};
 static Rect R_KBD = {128, 482, 468, 110}, R_MOU = {612, 494, 78, 96}, R_MPWR = {598, 346, 33, 19}, R_MLAMP = {641, 355, 10, 6};
 static int mon_on = 1;
-/* painted artwork (PC.DAT, optional): the desk scene, floppies and letterhead pieces */
-static const Asset *a_desk, *a_disk[5], *a_slot, *a_led, *a_paper;
-static Rect r_disk[5];
 enum { ST_BOOT, ST_SPLASH, ST_MENU, ST_LOAD, ST_APP };
-enum { APP_POEMS, APP_STORIES, APP_PAINT, APP_SING, APP_LETTER, NAPP };
-static const char *app_name[NAPP] = {"CHRISTMAS POEMS", "CHRISTMAS STORIES", "DANDY PAINT", "SING WITH DR. SBAITSO", "LETTER TO SANTA"};
+enum { APP_POEMS, APP_STORIES, APP_PAINT, APP_SING, APP_LETTER, APP_ZAK, NAPP };
+/* painted artwork (PC.DAT, optional): the desk scene, floppies and letterhead pieces */
+static const Asset *a_desk, *a_disk[NAPP], *a_slot, *a_led, *a_paper;
+static Rect r_disk[NAPP];
+static const char *app_name[NAPP] = {"CHRISTMAS POEMS", "CHRISTMAS STORIES", "DANDY PAINT", "SING WITH DR. SBAITSO",
+                                    "LETTER TO SANTA", "ZAK McSANTA"};
 static const char *app_note[NAPP] = {"five poems for the fireside", "three short stories", "draw with the mouse",
-                                     "the computer sings carols", "write it, then print it"};
-static const char *disk_tag[NAPP] = {"POEMS", "STORY", "PAINT", "SING", "SANTA"};
+                                     "the computer sings carols", "write it, then print it",
+                                     "and the aliens: an adventure"};
+static const char *disk_tag[NAPP] = {"POEMS", "STORY", "PAINT", "SING", "SANTA", "ZAK"};
 
 static int open_ = 0, st = ST_BOOT, app = 0, sel = 0, inited = 0, scr_dirty = 1;
 static double t0 = 0, now_t = 0, real_t = 0;     /* now_t is the PC's own clock: it runs at half speed with TURBO off */
 static int turbo = 1;
 static int c_key, c_key2, c_well, c_leg, c_navy, c_night, c_cream, c_cream_d, c_brick, c_pine, c_brown, c_hill, c_skin, c_gold;
-static int c_beige, c_beige_d, c_beige_l, c_oak, c_oak_d, c_oak_l, c_scr, c_dim, c_paper, c_ink, c_disk[5];
+static int c_beige, c_beige_d, c_beige_l, c_oak, c_oak_d, c_oak_l, c_scr, c_dim, c_paper, c_ink, c_disk[NAPP];
 
 /* ---- text screen ---- */
 static unsigned snow_hash(unsigned a) { a ^= a >> 16; a *= 0x7feb352dU; a ^= a >> 15; a *= 0x846ca68bU; a ^= a >> 16; return a; }
@@ -713,6 +715,7 @@ static void start_app(void)
         for (i = 0; i < nitems && sg_n < 6; i++) if (items[i].kind == 'G') sg_list[sg_n++] = i;
         sing_show(); break;
     case APP_LETTER: letter_start(); break;
+    case APP_ZAK: zak_start(); cls(); break;
     }
     scr_dirty = 1;
 }
@@ -722,7 +725,7 @@ void pc_open(void)
     int i;
     deck_stop();                    /* the computer and the cassettes do not talk over each other */
     if (!inited) {
-        static const int dc[5][3] = {{190, 40, 40}, {40, 110, 60}, {50, 90, 190}, {200, 150, 40}, {150, 60, 150}};
+        static const int dc[NAPP][3] = {{190, 40, 40}, {40, 110, 60}, {50, 90, 190}, {200, 150, 40}, {150, 60, 150}, {40, 150, 150}};
         static const int pc[14][3] = {{0, 0, 0}, {255, 255, 255}, {200, 30, 30}, {240, 130, 30}, {250, 220, 60}, {40, 150, 60}, {20, 90, 40},
                                       {60, 110, 220}, {30, 40, 120}, {150, 70, 180}, {240, 140, 180}, {120, 75, 35}, {130, 130, 130}, {90, 200, 220}};
         inited = 1;
@@ -733,12 +736,12 @@ void pc_open(void)
         c_navy = pal_nearest(14, 20, 64); c_night = pal_nearest(6, 8, 30); c_cream = pal_nearest(240, 228, 196); c_cream_d = pal_nearest(190, 170, 128);
         c_brick = pal_nearest(150, 44, 36); c_pine = pal_nearest(20, 84, 44); c_brown = pal_nearest(104, 64, 30); c_hill = pal_nearest(60, 78, 130);
         c_skin = pal_nearest(240, 184, 150); c_gold = pal_nearest(232, 184, 56);
-        for (i = 0; i < 5; i++) c_disk[i] = pal_nearest(dc[i][0], dc[i][1], dc[i][2]);
+        for (i = 0; i < NAPP; i++) c_disk[i] = pal_nearest(dc[i][0], dc[i][1], dc[i][2]);
         for (i = 0; i < 14; i++) pcol[i] = pal_nearest(pc[i][0], pc[i][1], pc[i][2]);
-        for (i = 0; i < 5; i++) { r_disk[i].x = 704 + (i % 2) * 48 + (i == 4 ? 24 : 0); r_disk[i].y = 464 + (i / 2) * 45; r_disk[i].w = 46; r_disk[i].h = 42; }
+        for (i = 0; i < NAPP; i++) { r_disk[i].x = 704 + (i % 2) * 48; r_disk[i].y = 464 + (i / 2) * 45; r_disk[i].w = 46; r_disk[i].h = 42; }
         load_text();
         a_desk = dat_find("pc_desk"); a_slot = dat_find("pc_slot"); a_led = dat_find("pc_led"); a_paper = dat_find("pc_paper");
-        for (i = 0; i < 5; i++) { char nm[12]; sprintf(nm, "pc_disk%d", i); a_disk[i] = dat_find(nm); }
+        for (i = 0; i < NAPP; i++) { char nm[12]; sprintf(nm, "pc_disk%d", i); a_disk[i] = dat_find(nm); }
         if (a_desk) {
             const Asset *pw = dat_find("pc_pwr");
             if (pw) { R_PWR.x = pw->x - 3; R_PWR.y = pw->y - 3; R_PWR.w = pw->w + 6; R_PWR.h = pw->h + 6; }
@@ -758,7 +761,7 @@ void pc_open(void)
 }
 void pc_close(void) { if (!open_) return; open_ = 0; nar_stop(); sing_free(); audio_sfx(SFX_CLICK); dirty_all(); }
 int pc_is_open(void) { return open_; }
-int pc_wants_pointer(void) { return open_ && st == ST_APP && app == APP_PAINT; }    /* Dandy Paint: the arrow-key pointer draws */
+int pc_wants_pointer(void) { return open_ && st == ST_APP && (app == APP_PAINT || app == APP_ZAK); }   /* these two want a pointer */
 int pc_opaque(Rect *o) { if (open_) *o = R_SCR; return open_; }
 int pc_covers(const Rect *r) { return open_ && r->x >= R_SCR.x && r->y >= R_SCR.y && r->x + r->w <= R_SCR.x + R_SCR.w && r->y + r->h <= R_SCR.y + R_SCR.h; }
 
@@ -827,6 +830,9 @@ void pc_update(double t, double dt)
             nar_step(t);
         } else if (app == APP_LETTER && l_mode == 2) {
             mail_frame((float)(now_t - l_t0));
+        } else if (app == APP_ZAK) {
+            zak_update(dt);
+            scr_dirty = 1;
         } else if (app == APP_PAINT) {
             int x = mouse.x - R_SCR.x, y = mouse.y - R_SCR.y;
             if ((mouse.buttons & 1) && x >= 0 && y >= 0 && x < CW && y < CH) {
@@ -919,7 +925,7 @@ int pc_hover(int x, int y)
     if (rect_hit(&R_PWR, x, y) || rect_hit(&R_TURBO, x, y) || rect_hit(&R_MPWR, x, y) || key_at(x, y) >= 0) return 1;
     if (rect_hit(&R_MOU, x, y) && y < R_MOU.y + R_MOU.h * 3 / 10) return 1;
     if (st == ST_APP && app == APP_LETTER && l_mode == 0 && rect_hit(&R_SCR, x, y) && (y - R_SCR.y) / 16 == ROWS - 1 && (x - R_SCR.x) / 8 < 33) return 1;
-    for (i = 0; i < 5; i++) if (rect_hit(&r_disk[i], x, y)) return 1;
+    for (i = 0; i < NAPP; i++) if (rect_hit(&r_disk[i], x, y)) return 1;
     if (st == ST_MENU && rect_hit(&R_SCR, x, y)) { int r = (y - R_SCR.y) / 16; return r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1); }
     return st == ST_APP && app == APP_PAINT && rect_hit(&R_SCR, x, y) && y >= R_SCR.y + CH;
 }
@@ -938,11 +944,14 @@ void pc_mouse(void)
         return;
     }
     if (st == ST_BOOT || st == ST_SPLASH) return;
-    for (i = 0; i < 5; i++) if (rect_hit(&r_disk[i], x, y)) { nar_stop(); sing_free(); boot_disk(i); return; }
+    for (i = 0; i < NAPP; i++) if (rect_hit(&r_disk[i], x, y)) { nar_stop(); sing_free(); boot_disk(i); return; }
     if (!rect_hit(&R_SCR, x, y)) return;
     if (st == ST_MENU) {
         int r = (y - R_SCR.y) / 16;
         if (r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1)) boot_disk((r - 4) / 2);
+    } else if (st == ST_APP && app == APP_ZAK && rect_hit(&R_SCR, x, y)) {
+        zak_click(x - R_SCR.x, y - R_SCR.y);
+        scr_dirty = 1;
     } else if (st == ST_APP && app == APP_PAINT && y >= R_SCR.y + CH) {        /* the tool bar */
         int bx = x - R_SCR.x - 6;
         if (bx >= 0 && bx < 14 * 22) { p_ink = bx / 22; p_snow = 0; }
@@ -1009,6 +1018,7 @@ static void draw_screen(void)
         gfx_text(R_SCR.x + 148, R_SCR.y + 240, "a very merry Christmas", PAL_AMBER);
         return;
     }
+    if (st == ST_APP && app == APP_ZAK) { zak_draw(R_SCR.x, R_SCR.y); return; }
     if (st == ST_APP && app == APP_PAINT && canvas) {
         int x, y, i;
         for (y = 0; y < CH; y++)
@@ -1104,7 +1114,7 @@ void pc_draw(const Rect *clip)
             gfx_fill(a_paper->x + 6, a_paper->y - 30, a_paper->w - 12, 36, c_paper);
             for (i = 0; i < 5; i++) gfx_fill(a_paper->x + 12, a_paper->y - 25 + i * 6, a_paper->w - 28 - (i * 13) % 20, 1, c_ink);
         }
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < NAPP; i++) {
             const Rect *d = &r_disk[i];
             if (st >= ST_LOAD && i == app) continue;              /* that one is in the drive */
             if (a_disk[i]) gfx_blit(a_disk[i], d->x, d->y); else gfx_fill(d->x, d->y, d->w, d->h, c_disk[i]);
@@ -1136,7 +1146,7 @@ void pc_draw(const Rect *clip)
         if (m_btn & 1) gfx_fill(R_MOU.x + 18, R_MOU.y + 6, R_MOU.w / 2 - 22, R_MOU.h / 4, c_beige_d);
         if (m_btn & 2) gfx_fill(R_MOU.x + R_MOU.w / 2 + 3, R_MOU.y + 6, R_MOU.w / 2 - 22, R_MOU.h / 4, c_beige_d);
         /* the box of floppies */
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < NAPP; i++) {
             const Rect *d = &r_disk[i];
             gfx_fill(d->x + 2, d->y + 3, d->w, d->h, c_oak_d);
             gfx_fill(d->x, d->y, d->w, d->h, st >= ST_LOAD && i == app ? c_dim : c_disk[i]);

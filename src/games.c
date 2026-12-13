@@ -1267,6 +1267,7 @@ static void cart_menu_draw(void)
     if (title) {   /* full-screen title art, menu text drawn over it */
         gclear(K);
         gasset(title, 0, 0, 0);
+        gtextc(41, "XMAS 2026", YEL);          /* the art's own banner line is left blank for this */
         for (i = 0; i < N_ITEMS; i++) {
             int y = menu_y(i);
             if (i == menu_sel) { gfill(36, y - 5, 184, 18, BLU); gspr(santa_a, 16, 16, 40, y - 4, 0); }

@@ -211,6 +211,12 @@ void props_cat_box(int go);           /* 1: the cat moves into the box on its si
 int  props_cat_in_box(void);            /* the PC comes out of its present (if it has not already) */
 
 /* ---- the Dandy PC ---- */
+/* Zak McSanta and the Aliens: the Dandy PC's point-and-click adventure (zak.c) */
+void zak_start(void);
+void zak_update(double dt);
+void zak_draw(int x, int y);             /* the top left corner of the PC's screen */
+void zak_click(int x, int y);            /* already relative to that corner */
+
 void pc_open(void);
 void pc_close(void);
 int  pc_is_open(void);
