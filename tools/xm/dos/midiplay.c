@@ -72,13 +72,21 @@ unsigned long mid_stats[5];                         /* notes, first voices taken
 #endif
 static signed char ch_bend[16];                     /* 1/32 semitones, +-2 semitones full scale */
 
+/* An OPL2 needs 3.3 us after the address and 23 us after the data, which on a Pentium means
+   reading the status port 6 and 35 times.  An OPL3 has no such wait, and nor does an
+   emulated chip - and there those 41 port reads are the expensive part: every one is a
+   trap out of the emulated CPU, and a busy bar of music writes registers hundreds of times.
+   In a browser that was enough to hold up the main loop and starve the sound card, which is
+   what made the music there chop and buzz.  So the full wait is kept for an OPL2, which is
+   the only thing that needs it, and an OPL3 gets a token read to keep the bus ordered. */
+static int opl_wait_a = 6, opl_wait_d = 35;
 static void opl_write(int reg, int val)
 {
     int port = OPL_PORT + ((reg & 0x100) ? 2 : 0), i;
     outportb(port, reg & 0xFF);
-    for (i = 0; i < 6; i++) inportb(OPL_PORT);      /* 3.3 us address delay on a real OPL2 */
+    for (i = 0; i < opl_wait_a; i++) inportb(OPL_PORT);
     outportb(port + 1, val);
-    for (i = 0; i < 35; i++) inportb(OPL_PORT);     /* 23 us data delay */
+    for (i = 0; i < opl_wait_d; i++) inportb(OPL_PORT);
 }
 
 int mid_detect_opl(void)
@@ -96,7 +104,9 @@ int mid_detect_opl(void)
     }
     opl_write(0x04, 0x60); opl_write(0x04, 0x80);
     if ((s1 & 0xE0) != 0x00 || (s2 & 0xE0) != 0xC0) return MID_NONE;
-    return (s2 & 0x06) == 0 ? MID_OPL3 : MID_OPL2;
+    if ((s2 & 0x06) == 0) { opl_wait_a = 1; opl_wait_d = 2; return MID_OPL3; }
+    opl_wait_a = 6; opl_wait_d = 35;
+    return MID_OPL2;
 }
 
 static void opl_reset(void)
