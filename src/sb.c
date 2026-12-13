@@ -8,6 +8,7 @@
 #include <go32.h>
 #include <pc.h>
 #include <sys/nearptr.h>
+#include <sys/farptr.h>
 #include <math.h>
 #include "xmas.h"
 
