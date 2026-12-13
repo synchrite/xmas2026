@@ -184,7 +184,7 @@ memsize=16
 [cpu]
 core=auto
 cputype=pentium
-cycles=30000
+cycles=max
 
 [render]
 aspect=false
@@ -206,7 +206,7 @@ hdma=5
 mount c .
 c:
 set BLASTER=A220 I7 D1 H5 T6
-XMAS.EXE
+XMAS.EXE /NOVOICE
 """
     os.makedirs(DOCS, exist_ok=True)
     bundle = os.path.join(DOCS, 'xmas.jsdos')

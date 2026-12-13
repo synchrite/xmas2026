@@ -206,12 +206,14 @@ static void next_shot_name(char *out)
 
 int main(int argc, char **argv)
 {
+    int no_voice = 0;
     double t0, t, last, quit_at = -1;
     int running = 1, i, force_setup = 0, have_cfg;
     __djgpp_set_ctrl_c(0);                 /* Ctrl+C must not drop to DOS with the screen and sound card still set up */
     const char *dat = "XMAS.DAT";
     for (i = 1; i < argc; i++) {
         if (!stricmp(argv[i], "/setup") || !stricmp(argv[i], "-setup")) force_setup = 1;
+        if (!stricmp(argv[i], "/novoice")) no_voice = 1;
         if (!stricmp(argv[i], "/script") && i + 1 < argc) { script_load(argv[i + 1]); demo_on = scr_n > 0 ? 2 : 0; }
     }
     {
@@ -251,7 +253,7 @@ int main(int argc, char **argv)
         char p[300];
         exe_file(p, "XMASTALK.TXT");
         music_talk_script(p);
-        if (talker_init(exe_dir)) printf("SBTALKER voice ready.\n");
+        if (!no_voice && talker_init(exe_dir)) printf("SBTALKER voice ready.\n");
     }
     quiet_critical_errors();
     if (!sb_init() && cfg.sound) printf("Sound Blaster not found at %Xh - running silent.\n", cfg.port);
