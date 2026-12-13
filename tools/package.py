@@ -190,7 +190,7 @@ cycles=max
 aspect=false
 
 [mixer]
-rate=22050
+rate=48000
 blocksize=2048
 prebuffer=50
 
