@@ -432,15 +432,48 @@ Steps 1, 4 and 5 together would free roughly 200-300 KB.
 
 ## TV movie channels
 
-Nine extra channels sit between the game console and "off": very rough pixel cartoons, each three
-or four 8-second shots on a loop, drawn entirely in code (`src/tvmov.c`, no artwork on the disk,
-about 11 KB of floppy). They are our own doodles meant to remind you of well-loved films, with no
-names, logos or dialogue: an old black-and-white Christmas film (bridge and angel, main street,
-the bell on the tree), a kid left at home (burglars, hands on cheeks, paint can), a spooky mystery
-cartoon (van, corridor chase, unmasking), a great ship (night, bow at sunset, iceberg), toys that
-come alive, a green clay fellow and his pony, a robot who comes alive, a space adventure (crawl,
-chase, duel, the round station) and kids after pirate treasure. Clicking the TV steps through them;
-when the room is idle the TV goes game console, then a random film, then the snowy scene.
+Twenty-eight extra channels sit between the game console and "off": very rough pixel cartoons,
+218 eight-second shots in all (five to nine per channel) on a loop, drawn entirely in code
+(`src/tvmov.c`, no artwork on the disk). They are our own doodles meant to remind you of
+well-loved films and programmes, with no names, logos, characters or dialogue, and nothing copied
+from a real frame: pantomimes of remembered moments, nothing more.
+
+In order: an old black-and-white Christmas film (bridge and angel, main street, the bell, the
+dance floor over the pool, the collection, the stone at the window, the wings, the run on the bank,
+the boy through the ice); a boy left at home (burglars, hands on cheeks, paint can, sledge out of
+the door, the sundae, toy cars underfoot, the toy spider, the church, the pair on a rope); a spooky
+mystery cartoon (van, corridor chase, unmasking, the tall sandwich, the crate trap, the signpost,
+the laboratory, the dark lake, the walking armour); a great ship (night, bow at sunset, iceberg,
+the band playing on, the staircase, the lifeboat, the dock, the flooded corridor, the morning
+after); toys that come alive (the bedroom, falling with style, the rocket, the grabbing machine,
+the soldiers, the spring dog, the furnace, the toy box, the road); a green clay fellow (the pony,
+the ball, the storybook, the wall, the trumpet, the flying machine, the cake, flattened); a robot
+who comes alive (storm, reading, butterfly, dancing, the coat disguise, painting, switched off, the
+truck chase); a space adventure (crawl, ship chase, duel, the round station, the trench, the
+walkers, the swamp, the jump to the stars); kids after pirate treasure (bikes, boulder, the ship in
+the cavern, the map, the chute, the organ, the coins).
+
+Then: the night flight with the reindeer; the snowman who came to life; the green grump up the
+mountain; the little deer with the bright nose; the miser and the three visitors; the felt puppet
+show; a nature documentary; the shopping channel; the weather forecast; a log on the fire; the
+advert break; the children's programme; a Christmas variety special; the man in the office tower;
+a bird and a hungry one in the desert; the prices game show; the parade down the avenue; the cat
+and the mouse; the games channel (platform, maze, falling blocks, invaders, bats and ball, the dog
+and the ducks, a racing bend, hopping across the road).
+
+Each channel gets the sixteen palette entries at `PAL_TV0`; `pal_ovr` in `tvmov.c` swaps single
+entries for the channels that want a different set (fire, ice, stop-motion, the grump, the ghost
+story, the shopping chrome, the variety stage, the tower). The first channel is greyscaled.
+
+Hold **Space** and the set says what it is showing, in a line under the TV: our own plain
+descriptions (`ch_names` in `src/room.c`), never the real titles. Clicking the TV steps through
+every channel; when the room is idle the TV goes game console, then a random film, then the snowy
+scene.
+
+Cost: the channels take **50 KB** of the floppy (88,576 bytes free before, 37,376 after), of which
+about 1 KB is the Space caption. `tools/tvcap/` builds a DOS grabber that renders every shot of
+every channel to PPM contact sheets under DOSBox-X, so they can be looked at without playing
+through: `sh tools/tvcap/run.sh`.
 
 ## NES emulator (built)
 
