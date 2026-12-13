@@ -97,7 +97,7 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     const r = e.reason; if (crashy(typeof r === "string" ? r : (r && r.message))) crashPanel();
   });
 
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=7dbc400b", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=7dbc400b", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
