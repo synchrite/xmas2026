@@ -123,6 +123,15 @@ static void set_transport(int t)
     dirty_all_parts();
 }
 
+/* XMAS TALK is the computer's own tape: it needs the Dandy PC, which is in a present
+   until someone opens it.  Until then the deck declines the tape and says so out loud. */
+int deck_tape_needs_pc(int t) { return t == 8 && !room_boxes_out(); }
+
+void deck_stop(void)
+{
+    if (transport == T_PLAY || paused) { transport = T_STOP; paused = 0; music_play(0); dirty_all_parts(); }
+}
+
 void deck_insert(int t)
 {
     tape = t; side = 0; wind_to = -1; flip_t = -1;

@@ -177,3 +177,17 @@ void talker_shutdown(void)
     }
     ok = 0;
 }
+
+/* One short spoken line, outside the tape and the computer: the room uses this to
+   answer a click.  The buffer stays ours until the next line replaces it. */
+static short *line_pcm = NULL;
+void say_line(const char *text)
+{
+    int len = 0;
+    if (!talker_available()) return;
+    audio_stop_pcm();
+    if (line_pcm) { free(line_pcm); line_pcm = NULL; }
+    sb_prefill();
+    line_pcm = talker_say(text, 22050, &len);
+    if (line_pcm && len > 0) audio_play_pcm(line_pcm, len, 1.0f);
+}

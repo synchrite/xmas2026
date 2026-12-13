@@ -198,7 +198,7 @@ void nes_audio(float *L, float *R, int frames, int rate)
 static unsigned char p_ctrl, p_mask, p_stat, p_oamaddr, p_buf, p_fx, p_w, oam[256], pal[32];
 static unsigned p_v, p_t;
 static int nmi_pending;
-static unsigned char frame[240][256];            /* palette-RAM index per pixel (0..31) */
+static unsigned char frame[240][256];            /* NES colour number per pixel (0..63), settled as each line is drawn */
 
 static unsigned char ppu_mem_rd(unsigned a)
 {
@@ -296,6 +296,14 @@ static void ppu_line(int line)
             }
         }
         if (n) for (x = 0; x < 256; x++) if (spr[x] && !((spr[x] & 0x80) && out[x])) out[x] = spr[x] & 0x1F;
+    }
+    /* Settle the colours now, while this line's palette is the one in force.  A game may
+       change the palette part-way down the screen - Wizards & Warriors gives its status bar
+       a palette of its own - so a frame kept as palette indices and coloured in at the end
+       comes out in whichever palette happened to be last.  frame[] holds colour numbers. */
+    {
+        int grey = p_mask & 1 ? 0x30 : 0x3F;
+        for (x = 0; x < 256; x++) out[x] = (unsigned char)(pal[(out[x] & 3) ? out[x] : 0] & grey);
     }
     if (p_mask & 0x18) {                        /* down one line, and back to the left edge */
         if ((p_v & 0x7000) != 0x7000) p_v += 0x1000;
@@ -514,27 +522,38 @@ static unsigned char slot_rgb[48];
    entry each, and any beyond sixteen share the nearest one already given out. */
 void nes_blit(unsigned char *fb, int base)
 {
-    signed char slot_of[64];
-    unsigned char map[32];
-    int i, n = 0, x, y;
+    /* The television has sixteen palette entries and a frame may hold more colours than that,
+       so the sixteen go to the colours that cover the most of the picture; the rest are drawn
+       in the nearest of those sixteen. */
+    long use[64];
+    unsigned char map[64];
+    int i, k, n = 0, x, y;
     if (!loaded) return;
-    memset(slot_of, -1, sizeof slot_of);
-    for (i = 0; i < 32; i++) {
-        int c = pal[(i & 3) ? i : 0] & (p_mask & 1 ? 0x30 : 0x3F);
-        if (slot_of[c] < 0) {
-            if (n < 16) { memcpy(slot_rgb + n * 3, nes_rgb + c * 3, 3); slot_of[c] = (signed char)n++; }
-            else {
-                long best = 1L << 30; int k, bi = 0;
-                for (k = 0; k < 16; k++) {
-                    long dr = slot_rgb[k * 3] - nes_rgb[c * 3], dg = slot_rgb[k * 3 + 1] - nes_rgb[c * 3 + 1], db = slot_rgb[k * 3 + 2] - nes_rgb[c * 3 + 2];
-                    long d = dr * dr + dg * dg + db * db;
-                    if (d < best) { best = d; bi = k; }
-                }
-                slot_of[c] = (signed char)bi;
-            }
-        }
-        map[i] = (unsigned char)(base + slot_of[c]);
+    memset(use, 0, sizeof use);
+    for (y = 0; y < 224; y++) {
+        const unsigned char *s = frame[y + 8];
+        for (x = 0; x < 256; x++) use[s[x]]++;
     }
+    while (n < 16) {                            /* take the widest-spread colour still unplaced */
+        long best = 0; int bi = -1;
+        for (i = 0; i < 64; i++) if (use[i] > best) { best = use[i]; bi = i; }
+        if (bi < 0) break;
+        memcpy(slot_rgb + n * 3, nes_rgb + bi * 3, 3);
+        map[bi] = (unsigned char)(base + n);
+        use[bi] = -1; n++;
+    }
+    for (i = 0; i < 64; i++) {                  /* every colour that missed out: nearest slot */
+        long best = 1L << 30; int bk = 0;
+        if (use[i] < 0) continue;               /* this one has a slot of its own */
+        for (k = 0; k < n; k++) {
+            long dr = slot_rgb[k * 3] - nes_rgb[i * 3], dg = slot_rgb[k * 3 + 1] - nes_rgb[i * 3 + 1],
+                 db = slot_rgb[k * 3 + 2] - nes_rgb[i * 3 + 2];
+            long d = dr * dr + dg * dg + db * db;
+            if (d < best) { best = d; bk = k; }
+        }
+        map[i] = (unsigned char)(base + bk);
+    }
+    while (n < 16) { memcpy(slot_rgb + n * 3, slot_rgb, 3); n++; }
     for (y = 0; y < 224; y++) {
         const unsigned char *s = frame[y + 8];
         unsigned char *d = fb + y * 256;
@@ -626,5 +645,5 @@ void nes_unload(void)
     loaded = 0; sav_path[0] = 0; free(rom); rom = NULL;
 }
 #ifndef __DJGPP__     /* for the test harness on the build machine */
-const unsigned char *nes_frame_rgb(int x, int y) { return nes_rgb + (pal[(frame[y][x] & 3) ? frame[y][x] : 0] & 0x3F) * 3; }
+const unsigned char *nes_frame_rgb(int x, int y) { return nes_rgb + frame[y][x] * 3; }
 #endif

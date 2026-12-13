@@ -183,6 +183,7 @@ int  talker_available(void);
 short *talker_say(const char *text, int out_rate, int *len);
 void talker_shutdown(void);
 void talker_params(int *v, int set);
+void say_line(const char *text);          /* say one short line now (room hints) */
 
 /* speech */
 int  speech_say(const char *phonemes, short **out_samples, int rate);
@@ -261,6 +262,8 @@ void deck_draw(const Rect *clip);
 int  deck_mouse(void);                  /* returns 1 if it consumed input */
 int  deck_hover(int x, int y);
 void deck_insert(int tape);
+void deck_stop(void);                    /* the computer takes the sound: park the transport */
+int  deck_tape_needs_pc(int tape);       /* XMAS TALK, before the Dandy PC is unwrapped */
 
 int  room_nes_on(void);
 void room_sparkle(Rect r);

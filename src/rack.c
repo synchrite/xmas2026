@@ -41,7 +41,14 @@ int rack_mouse(void)
     for (i = 0; i < NUM_TAPES; i++) if (rect_hit(&r_tape[i], mouse.x, mouse.y)) h = i;
     if (h != hover) { dirty_tape(hover); dirty_tape(h); hover = h; }
     if (mouse.pressed & 1) {
-        if (h >= 0) {
+        if (h >= 0 && deck_tape_needs_pc(h)) {
+            /* the talking tape is no use without the computer it talks through: shut the
+               rack so the message is seen, and point it at the presents under the tree */
+            Rect g = dat_hot("h_gift1");
+            rack_close();
+            room_toast(g, "OPEN SOME PRESENTS FIRST.");
+            say_line("Open some presents first.");
+        } else if (h >= 0) {
             rack_close();
             deck_insert(h);
             deck_open();

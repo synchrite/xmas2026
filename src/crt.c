@@ -2,8 +2,9 @@
  * XMAS TALK tape plays. The sentence types out word by word as it is spoken,
  * asides (the computer interrupting himself) show in amber, and the phosphor
  * glows with the loudness of the voice. Colours use palette slots 88..95.
- * Once the Dandy PC has been unwrapped there is a real monitor in the room, so the
- * words appear on that instead and the pop-up monitor stays away. */
+ * The words appear on the real Dandy PC on the floor, and nowhere else: the tape
+ * cannot be played until that present is open, so the old pop-up monitor that used
+ * to float over the cassette deck is gone. */
 #include <string.h>
 #include <math.h>
 #include "xmas.h"
@@ -45,12 +46,12 @@ static void fill_round(int x, int y, int w, int h, int r, int c)
     }
 }
 
-int crt_hit(int x, int y) { return shown && !on_pc() && rect_hit(&r_mon, x, y); }
+int crt_hit(int x, int y) { (void)x; (void)y; return 0; }   /* no pop-up monitor to click any more */
 
 void crt_update(void)
 {
     const char *text; float prog, level; int aside;
-    int on = music_talk_status(&text, &prog, &level, &aside) && !games_is_open() && !pc_is_open();
+    int on = music_talk_status(&text, &prog, &level, &aside) && !games_is_open() && !pc_is_open() && on_pc();
     Rect r = r_mon;
     r.h += 14;
     if (on_pc()) r = pc_glass();

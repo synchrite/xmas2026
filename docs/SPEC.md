@@ -257,7 +257,7 @@ sound has only been checked by meters and measurement, never by ear.
 - Without SBTALKER the tape uses our own formant voice, one segment after another. **done**
 - A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
 
-## NES (Dandy Entertainment System) 4-in-1
+## NES (Dandy Entertainment System)
 - Santa's Snow Dash (platformer, Codex art): ten levels – Frosty Village, Icicle
   Caverns, Under the Ice (swim), Rooftop Run, Candy Cane Woods, Frozen Lake
   (slippery), Polar Lagoon (swim), Toy Workshop (things fall from the ceiling),

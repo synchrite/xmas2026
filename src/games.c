@@ -1,4 +1,4 @@
-/* Dandy Entertainment System - the XMAS 4-in-1 cartridge played on the TV.
+/* Dandy Entertainment System - the built-in cartridges played on the TV.
  * Original Christmas games in four classic genres:
  *   SANTA'S SNOW DASH  side-scrolling platformer (10 levels, two of them under water; its own music)
  *   PRESENT STACK      falling-block puzzle
@@ -1281,7 +1281,7 @@ static void cart_menu_draw(void)
     }
     gfill(0, 16, GW, 26, DRED);
     gtextc(20, "DANDY ENTERTAINMENT SYSTEM", YEL);
-    gtextc(31, "XMAS 2026  4-IN-1", WHT);
+    gtextc(31, "XMAS 2026", WHT);
     for (i = 0; i < N_ITEMS; i++) {
         int y = menu_y(i);
         if (i == menu_sel) {
@@ -1450,6 +1450,10 @@ void games_draw(const Rect *clip)
     y0 = clip->y > SY ? clip->y : SY;
     x1 = clip->x + clip->w < SX + GW * 2 ? clip->x + clip->w : SX + GW * 2;
     y1 = clip->y + clip->h < SY + GH * 2 ? clip->y + clip->h : SY + GH * 2;
+    /* The caption bar reaches past the picture, so a dirty rectangle can meet this view
+       without meeting the picture at all.  Then x1 < x0, and the memcpy below would be
+       asked for a negative run - which, as a length, is four thousand million bytes. */
+    if (x1 <= x0 || y1 <= y0) return;
     for (y = y0; y < y1; y++) {
         const unsigned char *src = fb + ((y - SY) >> 1) * GW;
         unsigned char *dst = back + y * SCR_W;

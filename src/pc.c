@@ -720,6 +720,7 @@ static void start_app(void)
 void pc_open(void)
 {
     int i;
+    deck_stop();                    /* the computer and the cassettes do not talk over each other */
     if (!inited) {
         static const int dc[5][3] = {{190, 40, 40}, {40, 110, 60}, {50, 90, 190}, {200, 150, 40}, {150, 60, 150}};
         static const int pc[14][3] = {{0, 0, 0}, {255, 255, 255}, {200, 30, 30}, {240, 130, 30}, {250, 220, 60}, {40, 150, 60}, {20, 90, 40},
