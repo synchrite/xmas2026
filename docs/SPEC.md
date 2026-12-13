@@ -284,6 +284,25 @@ sound has only been checked by meters and measurement, never by ear.
 - Without SBTALKER the tape uses our own formant voice, one segment after another. **done**
 - A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
 
+## Santa's Quest (src/quest.c)
+
+An overhead Christmas adventure on the Dandy Entertainment System, written for this demo
+rather than emulated: nine screens of snow that flip one screenful at a time, the way the
+old overhead adventures did.
+
+Santa walks with the arrows and throws a snowball with Z.  A snowball bursts a snowman,
+and three of the snowmen across the world are sitting on a present; carry all three back
+to the sleigh in the middle screen and the game is won.
+
+It is built for a three-year-old.  Nobody dies: a bump costs a heart and pushes Santa back
+a step, and with no hearts left he wakes at the sleigh with all three again, keeping what
+he had found.  Nothing is hidden behind a puzzle, and the presents are the only things on
+the map that glitter.  The world is generated once from a fixed seed, so it is the same
+every time and can be learned.
+
+Every tile and sprite is drawn from rectangles into the frame buffer games.c lends it, in
+the cartridge's own sixteen colours, so it costs no artwork.
+
 ## Printing the letter (src/pc.c, docs/index.html)
 
 The letter to Santa is a picture on the screen - a holly border, a MERRY CHRISTMAS 2026
