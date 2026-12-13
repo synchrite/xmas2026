@@ -1,15 +1,15 @@
 # Selected tracker modules for the gift build (source modules are tracked in Git):
 # FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place|loudness %
-# tape 0-7 in rack order, side 0 or 1, place 0-4.  Source: modarchive.org (ids in docs are not kept here).
-JINGLE.MOD|Jingle Bells - Maktone|90|1|0|0|55
-XMASCHIP.MOD|Xmaschip - Estrayk/Paradox|90|1|0|1|62
-SNOWMAN.MOD|Snowman - Ramosa|90|1|0|2|54
-SILENT1.MOD|Silent Night - Stroob/Stellar|90|1|0|3|76
-JINGLE2.MOD|Jingle Bells 2 - Maktone|90|1|0|4|66
-XMASJOFF.MOD|Xmas 1 - Nuke|90|1|1|0|63
-JBALLS.MOD|Jingleballs - Mikromission|90|1|1|1|132
-SILENT2.MOD|Silent Night - Howard of MD|90|1|1|2|61
-MUBJB.MOD|Jingle Bells - Mub/LSD|90|1|1|3|89
-CHRISTMA.MOD|Christmas Tune - unknown|90|1|1|4|230
-GOTO80.MOD|Xmas - Goto80|90|2|0|1|74
-SDREAM.MOD|Santas Dream - govatsapadam|90|2|0|2|77
+# tape 0-8 on the painted rack, 9-11 on the shelf drawn beside it, side 0 or 1, place 0-4.  Source: modarchive.org (ids in docs are not kept here).
+JINGLE.MOD|Jingle Bells - Maktone|90|9|0|0|55
+XMASCHIP.MOD|Xmaschip - Estrayk/Paradox|90|9|0|1|62
+SNOWMAN.MOD|Snowman - Ramosa|90|9|0|2|54
+SILENT1.MOD|Silent Night - Stroob/Stellar|90|9|0|3|76
+JINGLE2.MOD|Jingle Bells 2 - Maktone|90|9|0|4|66
+XMASJOFF.MOD|Xmas 1 - Nuke|90|9|1|0|63
+JBALLS.MOD|Jingleballs - Mikromission|90|9|1|1|132
+SILENT2.MOD|Silent Night - Howard of MD|90|9|1|2|61
+MUBJB.MOD|Jingle Bells - Mub/LSD|90|9|1|3|89
+CHRISTMA.MOD|Christmas Tune - unknown|90|9|1|4|230
+GOTO80.MOD|Xmas - Goto80|90|10|0|1|74
+SDREAM.MOD|Santas Dream - govatsapadam|90|10|0|2|77

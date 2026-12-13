@@ -284,6 +284,25 @@ sound has only been checked by meters and measurement, never by ear.
 - Without SBTALKER the tape uses our own formant voice, one segment after another. **done**
 - A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
 
+## The second shelf (src/rack.c)
+
+The painted rack holds nine tapes and the picture has no tenth slot, so the tapes beyond
+it stand in a unit of their own, drawn from rectangles beside it: a walnut carcass, a
+shelf board under each tape, and a cassette spine with a gold hairline and a paper label.
+Its colours are read out of the painted rack at run time - a side rail, the lit top edge,
+the plinth - so the two cannot drift apart as the artwork changes.  When the shelf is
+there both units shift left together, so the pair stays centred.
+
+It appears only when there is something on it.  Tapes 9 to 11 (SNOW TUNES, CHIP CHRISTMAS,
+DEMO BOX) hold tracker modules and nothing else, and those live in the owner's private
+gift file; on a build without them the three tapes do not exist, the shelf is not drawn,
+and the painted rack stays exactly where it always was.  A place on one of those tapes
+with no module is not a silent song - it is simply not in the running order.
+
+Those tapes have no painted spine to cut a cassette label from, so the deck borrows the
+first tape's label for its shape and paints its own over the top: cream paper, a ruled
+line and the tape's name, in both the open bay and the door window.
+
 ## Which build is this (build.sh, src/menu.c)
 
 Every build stamps itself: `build.sh` works out when it is building, which commit it is
