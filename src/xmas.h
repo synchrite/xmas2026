@@ -2,6 +2,10 @@
 #ifndef XMAS_H
 #define XMAS_H
 
+#ifndef XMAS_BUILD
+#define XMAS_BUILD "dev"          /* build.sh passes the real stamp on the command line */
+#endif
+
 #define SCR_W 800
 #define SCR_H 600
 

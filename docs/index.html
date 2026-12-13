@@ -13,12 +13,14 @@
   #dos { width: 800px; height: 600px; max-width: 100vw; max-height: 75vw; margin: 12px auto; background: #000; }
   a { color: #ffcf6a; }
   .keys { color: #b9a07a; font-size: 13px; }
+.build { margin: -10px 0 10px; font-size: 12px; opacity: .55; letter-spacing: 1px; }
   button { font: inherit; padding: 4px 12px; background: #3a2a1c; color: #ffcf6a; border: 1px solid #8a6a3a; cursor: pointer; }
   button:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
 <h1>XMAS 2026</h1>
+<p class="build">build <span id="build">2026-12-13.0022.a7b5704+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Click the screen to start.</p>
 <div id="dos"></div>
@@ -97,7 +99,7 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     const r = e.reason; if (crashy(typeof r === "string" ? r : (r && r.message))) crashPanel();
   });
 
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=a95c5a24", backend: "dosbox", backendLocked: true, autoStart: true, kiosk: true, mouseCapture: false,
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=c634bd28", backend: "dosbox", backendLocked: true, autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {

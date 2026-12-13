@@ -3,6 +3,7 @@
  * last line so the DOS prompt appears under it.  The BBS and the "full version" are jokes
  * (a 555 number, payment by typing a card number down an unencrypted modem line); a dim last
  * line says so.  No prices are shown. */
+#include <stdio.h>
 #include <string.h>
 #include <dpmi.h>
 #include <go32.h>
@@ -61,7 +62,10 @@ void end_screen(void)
                     if ((cell[(rr + 1) * 80 + cc + 1] & 0xFF) == ' ') putc_(rr + 1, cc + 1, 0x08, 176);
                     putc_(rr, cc, shade[j], 219);
                 }
-    center(8, 0x08, "\372:\372  d a n d y   r a d i o   c o r p  \372:\372  shareware release 12/2026  \372:\372");
+    {   char line[120];
+        sprintf(line, "\372:\372  d a n d y   r a d i o   c o r p  \372:\372  build %s  \372:\372", XMAS_BUILD);
+        center(8, 0x08, line);
+    }
 
     /* a small machine, still at its prompt */
     put(11, 8, 0x03, "\332\304\304\304\304\304\304\304\304\304\304\277");

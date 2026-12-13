@@ -227,6 +227,11 @@ XMAS.EXE
         stamp = '%08x' % zlib.crc32(open(bundle, 'rb').read())
         html = open(page, encoding='utf8').read()
         html2 = re.sub(r'url: "xmas\.jsdos[^"]*"', 'url: "xmas.jsdos?v=%s"' % stamp, html)
+        # and the build stamp under the heading, so it is plain which build the page runs
+        ver = os.path.join(ROOT, 'build', 'version.txt')
+        if os.path.exists(ver):
+            html2 = re.sub(r'<span id="build">[^<]*</span>',
+                           '<span id="build">%s</span>' % open(ver, encoding='utf8').read().strip(), html2)
         if html2 != html:
             open(page, 'w', encoding='utf8', newline='\n').write(html2)
 

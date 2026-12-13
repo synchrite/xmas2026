@@ -8,6 +8,15 @@ CC="$DJ/bin/i586-pc-msdosdjgpp-gcc"
 EXE2COFF="$DJ/i586-pc-msdosdjgpp/bin/exe2coff.exe"
 CFLAGS="-Os -march=i586 -ffast-math -fomit-frame-pointer -Wall -Wno-unused-result"
 
+# The build stamp the program shows on its loading line, in the Esc menu and on the
+# goodbye screen, so it is always obvious which build is running: when it was built, the commit
+# it was built from, and a + if the working tree had changes that are not in that commit.
+STAMP="$(date +%Y-%m-%d.%H%M).$(git rev-parse --short HEAD 2>/dev/null || echo local)"
+if [ -n "$(git status --porcelain 2>/dev/null)" ]; then STAMP="$STAMP+"; fi
+CFLAGS="$CFLAGS -DXMAS_BUILD=\"$STAMP\""
+mkdir -p build
+printf '%s' "$STAMP" > build/version.txt
+
 if [ "$1" != "--no-assets" ]; then
     python tools/build_assets.py
 fi

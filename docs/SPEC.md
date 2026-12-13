@@ -273,6 +273,21 @@ sound has only been checked by meters and measurement, never by ear.
 - Without SBTALKER the tape uses our own formant voice, one segment after another. **done**
 - A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
 
+## Which build is this (build.sh, src/menu.c)
+
+Every build stamps itself: `build.sh` works out when it is building, which commit it is
+building from and whether the working tree had changes that are not in that commit, and
+passes the result to the compiler as `XMAS_BUILD` - for example `2026-12-13.0022.a7b5704+`,
+where the `+` means the build was made before those changes were committed.  The same
+string goes to `build/version.txt`, which `tools/package.py` writes into the web page.
+
+It shows in four places, so there is never any doubt which build is running:
+
+- the DOS loading line, before the graphics come up;
+- the top right of the Esc menu;
+- the goodbye screen, in place of the old "shareware release" date;
+- under the heading on the web page, which is the one to compare against.
+
 ## Zak McSanta and the Aliens (src/zak.c)
 
 A point-and-click adventure on the Dandy PC's sixth floppy, for a three-year-old with a

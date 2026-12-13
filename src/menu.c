@@ -94,6 +94,7 @@ void menu_draw(const Rect *clip)
     gfx_fill(r_panel.x, r_panel.y, 2, r_panel.h, PAL_AMBER);
     gfx_fill(r_panel.x + r_panel.w - 2, r_panel.y, 2, r_panel.h, PAL_AMBER);
     gfx_text(r_panel.x + 14, r_panel.y + 8, "XMAS 2026  -  MENU", PAL_AMBER);
+    gfx_text8(r_panel.x + r_panel.w - 14 - 8 * (int)strlen(XMAS_BUILD), r_panel.y + 12, XMAS_BUILD, PAL_GRAY);
     for (i = 0; i < M_COUNT; i++) {
         Rect r = row_rect(i);
         static const char *names[M_COUNT] = {"Resume", "", "", "", "", "", "", "", "", "Apply sound settings", "",

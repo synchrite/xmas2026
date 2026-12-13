@@ -241,7 +241,7 @@ int main(int argc, char **argv)
         }
     }
     srand((unsigned)(now_seconds() * 1000) ^ (unsigned)_farpeekl(_dos_ds, 0x46C));      /* BIOS tick count, not the C library clock */
-    printf("XMAS 2026 - loading...\n");
+    printf("XMAS 2026  build %s - loading...\n", XMAS_BUILD);
     dat_load(dat);
     { char p2[300]; exe_file(p2, "PC.DAT"); dat_load_extra(p2); }      /* optional: the painted Dandy PC */
     { char p2[300]; exe_file(p2, "GIFT.DAT"); dat_load_extra(p2); }    /* optional, private: the gift floppy's tracker tunes */
