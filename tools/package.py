@@ -134,8 +134,6 @@ def gift_files():
             data = b'XM26' + struct.pack('<HH', 2, len(entries)) + bytes(768 + 1024) + b''.join(entries)
             open(out_dat, 'wb').write(data)
             extra.append(('GIFT.DAT', data))
-    for fp in sorted(glob.glob(os.path.join(GIFT, '*.nes'))):
-        extra.append((os.path.basename(fp).upper(), open(fp, 'rb').read()))
     for nm, data in extra:              # beside the program in dist/ too, so it runs from there
         if nm != 'GIFT.DAT': open(os.path.join(DIST, nm), 'wb').write(data)
     return extra
