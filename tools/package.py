@@ -206,7 +206,7 @@ hdma=5
 mount c .
 c:
 set BLASTER=A220 I7 D1 H5 T6
-XMAS.EXE /NOVOICE
+XMAS.EXE
 """
     os.makedirs(DOCS, exist_ok=True)
     bundle = os.path.join(DOCS, 'xmas.jsdos')
