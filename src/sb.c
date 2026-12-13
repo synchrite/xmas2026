@@ -275,16 +275,22 @@ int sb_init(void)
    other way it will come out at half or twice that, which is exactly what chopped-up,
    wrong-speed music sounds like. */
 static double irq_t0 = 0;
-static unsigned long irq_n0 = 0;
-static int irq_rate10 = -1;
+static unsigned long irq_n0 = 0, irq_b0 = 0;
+static int irq_rate10 = -1, irq_brate10 = -1;
+/* The BIOS tick at 0040:006C counts at 18.2065 Hz off the same timer chip, but through the
+   ordinary interrupt the clock has always used.  Measuring the card against both it and
+   uclock() says which of the two is lying when they disagree. */
+static unsigned long bios_ticks(void) { return _farpeekl(_dos_ds, 0x46CUL); }
 static void irq_rate_tick(void)
 {
     double now = now_seconds(), d;
-    if (irq_t0 <= 0) { irq_t0 = now; irq_n0 = irq_count; return; }
+    unsigned long b = bios_ticks();
+    if (irq_t0 <= 0) { irq_t0 = now; irq_n0 = irq_count; irq_b0 = b; return; }
     d = now - irq_t0;
-    if (d < 1.0) return;
+    if (d < 2.0) return;
     irq_rate10 = (int)((irq_count - irq_n0) * 10.0 / d + 0.5);
-    irq_t0 = now; irq_n0 = irq_count;
+    if (b > irq_b0) irq_brate10 = (int)((irq_count - irq_n0) * 10.0 * 18.2065 / (double)(b - irq_b0) + 0.5);
+    irq_t0 = now; irq_n0 = irq_count; irq_b0 = b;
 }
 int sb_irq_rate_x10(void) { return irq_rate10; }
 const char *sb_describe(void)
@@ -297,6 +303,7 @@ const char *sb_describe(void)
             bits16 ? "16-bit" : "8-bit", stereo ? "stereo" : "mono", audio_rate(),
             audio_rate() / FRAMES);
     if (r >= 0) sprintf(b + strlen(b), " got %d.%d", r / 10, r % 10);
+    if (irq_brate10 >= 0) sprintf(b + strlen(b), " tick %d.%d", irq_brate10 / 10, irq_brate10 % 10);
     return b;
 }
 

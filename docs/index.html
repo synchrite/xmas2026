@@ -20,7 +20,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-13.0030.e9e27aa+</span></p>
+<p class="build">build <span id="build">2026-12-13.0035.b32da2d+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Click the screen to start.</p>
 <div id="dos"></div>
@@ -126,7 +126,7 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     });
   }
 
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=0a41f968", backend: "dosbox", backendLocked: true, autoStart: true, kiosk: true, mouseCapture: false,
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=64843dea", backend: "dosbox", backendLocked: true, autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
