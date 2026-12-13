@@ -313,7 +313,7 @@ static void cat_dirty(void) { Rect r = cat_box; r.x -= 6; r.y -= 8; r.w += 12; r
 /* ====================================================== rainbow star ==== */
 #define FMIN255(v) ((v) > 255 ? 255 : (v))
 static unsigned char tint[6][256];
-static int star_step = -1, star_mode = 0;      /* 0 off, 1 lights, 2 lights + fast music */
+static int star_mode = 0;                      /* the star's lights: off or on */
 static const Asset *treestar;          /* the star on the tip of the tree */
 static Rect r_tstar;
 static void star_tint_init(void)
@@ -651,8 +651,16 @@ void props_draw(const Rect *clip, int layer)
         }
         for (i = 0; i < NORN; i++) orn_draw(i, now);
         if (treestar) {
+            int ex, ey, ew, eh;
             if (star_mode) gfx_blit_remap(treestar, treestar->x, treestar->y, tint[(int)(now / 0.07) % 6]);
             else gfx_blit(treestar, treestar->x, treestar->y);
+            /* two horizontal lines for eyes, the way a star with a face has them */
+            ew = r_tstar.w / 6; if (ew < 3) ew = 3;
+            eh = r_tstar.h / 16; if (eh < 2) eh = 2;
+            ex = r_tstar.x + r_tstar.w / 2;
+            ey = r_tstar.y + r_tstar.h / 2;
+            gfx_fill(ex - ew - ew * 2 / 3, ey, ew, eh, PAL_BLACK);
+            gfx_fill(ex + ew * 2 / 3, ey, ew, eh, PAL_BLACK);
         }
         /* snack present */
         if (present_open && present_art) {
@@ -785,13 +793,12 @@ int props_click(int x, int y)
             }
         }
     if (treestar && rect_hit(&r_tstar, x, y)) {
-        static const int seq[4] = {1, 0, 2, 0};     /* A, B, C, B */
-        star_step = (star_step + 1) % 4;
-        star_mode = seq[star_step];
+        /* One toggle, and it leaves the music alone: it used to force the tape to a fixed
+           150 beats a minute, which sped some songs up and slowed others down. */
+        star_mode = !star_mode;
         room_star_mode(star_mode);
-        music_set_tempo(star_mode == 2 ? 150 : 0);
         audio_sfx(SFX_CHIME);
-        room_toast(r_tstar, star_mode == 0 ? "Star power off." : star_mode == 1 ? "Star power: lights!" : "Star power: lights and music!");
+        room_toast(r_tstar, star_mode ? "Star power on!" : "Star power off.");
         dirty_addr(&r_tstar);
         return 1;
     }

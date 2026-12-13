@@ -46,6 +46,10 @@ def rgb(name):
 ROOM_LIT = 'Nine festive cassette cases.png'          # fire-lit, rack, deck, cat
 ROOM_EMPTY = 'Snowy window, clear navy night.png'     # empty firebox, clear window
 SCALE = SCREEN_W / 1448.0
+# The cat standing, on screen.  She is 134 x 58 curled up on the rug, and a cat that size
+# stands about this tall; every walking, rising and lying-down frame is scaled to it so she
+# is one animal whatever she is doing.
+CAT_STAND_H = 82
 
 def feather_mask(shape, box, feather):
     m = Image.new('L', (shape[1], shape[0]), 0)
@@ -1144,6 +1148,10 @@ def main():
                 out.append(Image.fromarray(a_.astype(np.uint8), 'RGBA'))
             return out
         # (no separate carrying frames: the program draws the picture she carries onto the walk frames)
+        # Every set is scaled to one standing height, not to the global room scale: the
+        # frames were drawn at whatever size they were drawn at, and left to themselves the
+        # walking cat came out a head shorter than the one who gets up off the rug.  The
+        # height is the cat standing, which is CAT_STAND_H on screen; the width follows.
         for tag, prefix in (('cw', 'cat_walk_'), ('cr', 'cat_rise_'), ('cl', 'cat_liedown_'),
                             ('cf', 'cat_walkfront_'), ('cb', 'cat_walkback_')):
             ims = frame_set(prefix)
@@ -1153,17 +1161,21 @@ def main():
             for im in ims:      # one crop for the whole set so frames never jump
                 b_ = im.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox()
                 if b_: bb = b_ if bb is None else (min(bb[0], b_[0]), min(bb[1], b_[1]), max(bb[2], b_[2]), max(bb[3], b_[3]))
+            k_ = CAT_STAND_H / float(bb[3] - bb[1])
             for k, im in enumerate(ims):
                 im = im.crop(bb)
-                im = im.resize((max(1, int(im.size[0] * SCALE)), max(1, int(im.size[1] * SCALE))), Image.LANCZOS)
+                im = im.resize((max(1, int(round(im.size[0] * k_))), max(1, int(round(im.size[1] * k_)))), Image.LANCZOS)
                 add_rgba('%s_%d' % (tag, k), im, px=im.size[0] // 2, py=im.size[1] - 1)
-            print('room art:', prefix, len(ims), 'frames')
+            print('room art: %s %d frames, %dx%d' % (prefix, len(ims), int((bb[2] - bb[0]) * k_), CAT_STAND_H))
         for fn, nm in (('cat_stand.png', 'cat_standp'), ('cat_eyesopen.png', 'cat_eyes'), ('cat_headturn.png', 'cat_head')):
             fp = os.path.join(room_dir, fn)
             if not os.path.exists(fp): continue
             im = match_colours([load_rgba(fp)])[0]
             if nm == 'cat_standp':
-                im = im.resize((int(im.size[0] * SCALE), int(im.size[1] * SCALE)), Image.LANCZOS)
+                b_ = im.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox()
+                if b_: im = im.crop(b_)
+                k_ = CAT_STAND_H / float(im.size[1])
+                im = im.resize((int(round(im.size[0] * k_)), CAT_STAND_H), Image.LANCZOS)
                 add_rgba(nm, im, px=im.size[0] // 2, py=im.size[1] - 1)
             else:   # curled poses: same footprint as the sleeping cat
                 im = im.resize((cbw, int(im.size[1] * cbw / im.size[0])), Image.LANCZOS)
