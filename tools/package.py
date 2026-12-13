@@ -93,7 +93,7 @@ def fat12_image(files, label=b'XMAS 2026  '):
     return bytes(img), free
 
 
-GIFT = os.path.join(ROOT, 'gift')     # private and git-ignored: never copied to docs/ or committed
+GIFT = os.path.join(ROOT, 'gift')     # tracker sources are tracked; generated gift outputs stay local
 
 
 def gift_floppy(files):
@@ -102,8 +102,8 @@ def gift_floppy(files):
     gift/tunes.txt  one tracker module per line:  FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place|loudness %
                     (tape 0-7 in rack order, side 0 or 1, place 0-4; the title is what the liner notes show)
     gift/*.NES      cartridge dumps for the game console (8.3 names)
-    Writes dist/GIFT.DAT (the modules, compressed, with their table) and dist/GIFT.IMG.  Nothing here
-    goes into docs/ or the repository."""
+    Writes dist/GIFT.DAT (the modules, compressed, with their table) and dist/GIFT.IMG.
+    These generated outputs do not go into docs/ or the repository."""
     import lzma, glob
     out_dat, out_img = os.path.join(DIST, 'GIFT.DAT'), os.path.join(DIST, 'GIFT.IMG')
     for f in (out_dat, out_img):

@@ -13,5 +13,17 @@ tools/upx/
 *.nes
 *.NES
 roms/
-# private gift extras (tracker tunes, cartridges): never in the repo
-gift/
+# Keep cartridge dumps and generated previews local; track the supplied tunes.
+/gift/*
+!/gift/*.mod
+!/gift/*.MOD
+!/gift/*.xm
+!/gift/*.XM
+!/gift/*.txt
+!/gift/README.md
+!/gift/dl2/
+/gift/dl2/*
+!/gift/dl2/*.mod
+!/gift/dl2/*.MOD
+!/gift/dl2/*.xm
+!/gift/dl2/*.XM

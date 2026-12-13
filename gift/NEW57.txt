@@ -1,0 +1,68 @@
+The 57 modules downloaded from modarchive.org on 2026-12-12.
+Source licence note: Mod Archive Distribution. Original module files and credits are retained.
+Project policy: the owner allows these tracker modules in the repository; see AGENTS.md.
+Previews of the MOD files are in gift/preview.  The XM files cannot be played yet.
+
+
+GAME THEMES
+FILE          FMT  TITLE                            RATING    ARCHIVE  PREVIEW
+METROID.MOD   MOD  Metroid                          10/10     10.07KB     48 s
+ZFAIRY.XM     XM   Zelda 3 fairy theme              8/10       4.37KB        -
+BUBBOB.MOD    MOD  Bubble Bobble                    8/10       7.58KB     55 s
+POKECTR.MOD   MOD  Pokemon Center                   6/10       7.72KB     30 s
+DUCKTALE.XM   XM   DuckTales                        7/10       7.54KB        -
+TETRISB.XM    XM   Tetris B theme                   8/10       9.50KB        -
+CASTLEV.XM    XM   Castlevania                      10/10     14.13KB        -
+CHRONO.XM     XM   Chrono Trigger                   8/10      19.53KB        -
+FINALFAN.MOD  MOD  Final Fantasy                    8/10      22.49KB    100 s
+TETRIS20.XM   XM   Tetris 2020                      8/10      26.77KB        -
+MM2QUICK.XM   XM   Mega Man 2 Quick Man             10/10     45.19KB        -
+MM2METAL.XM   XM   Mega Man 2 Metal Man             10/10     46.05KB        -
+CASTLEV1.MOD  MOD  Castlevania 1 (maktone)          8/10      49.10KB    390 s
+SF2.MOD       MOD  Street Fighter 2                 10/10     48.39KB     43 s
+PACMAN.MOD    MOD  Pac-Man                          8/10      58.59KB     57 s
+SONICSY.MOD   MOD  Sonic Spring Yard                9/10      57.02KB     41 s
+LEMMINGS.MOD  MOD  Lemmings                         4/10      71.41KB    193 s
+MM1CUT.XM     XM   Mega Man 1 Cut Man               8/10      74.62KB        -
+MM2AIR.MOD    MOD  Mega Man 2 Air Man               6/10      87.19KB     44 s
+SNOWLAND.XM   XM   Snowman's Land                   9/10      89.33KB        -
+SNOWLVL.MOD   MOD  Snow Level                       10/10     92.51KB     96 s
+KIRBY.MOD     MOD  Kirby                            9/10     175.25KB    185 s
+SONIC2.MOD    MOD  Sonic 2                          10/10    195.35KB    151 s
+POKETTL.XM    XM   Pokemon title                    8/10     257.26KB        -
+ZELDAINT.XM   XM   Zelda intro                      7/10     260.64KB        -
+SONICCHR.XM   XM   Sonic (Chromag)                  9/10     369.63KB        -
+KIRBYDL.MOD   MOD  Kirby's Dream Land               10/10    427.40KB    390 s
+MONKEYIS.XM   XM   Monkey Island                    10/10    483.41KB        -
+
+CHRISTMAS AND WINTER
+FILE          FMT  TITLE                            RATING    ARCHIVE  PREVIEW
+XMASEVE.XM    XM   Christmas Eve                    8/10      32.99KB        -
+NOEL.MOD      MOD  Noel                             7/10      35.57KB     38 s
+JINGLEM.XM    XM   Jingle Bells (michu)             8/10      40.68KB        -
+SNOWFALL.MOD  MOD  Snowfall                         9/10      66.76KB    148 s
+WONDRLND.XM   XM   Wonderland                       9/10      70.71KB        -
+XMASPRT.XM    XM   X-mas Spirit                     7/10      73.94KB        -
+WINTRSOL.XM   XM   Wintersoul                       10/10     83.98KB        -
+XMASRAVE.MOD  MOD  Christmas Rave 2                 6/10     118.71KB    226 s
+XMASMIX.MOD   MOD  Xmasmix                          9/10     122.23KB    308 s
+JBELLSA.XM    XM   Jingle Bells                     7/10     126.87KB        -
+XMASDRA.MOD   MOD  Christmas Spirit (Dr. Awesome)   8/10     184.88KB    199 s
+XMASJOG.MOD   MOD  Christmas (Jogeir Liljedahl)     8/10     192.48KB    175 s
+JBELLSB.XM    XM   Jingle Bells                     5/10     224.66KB        -
+SNOWMELT.XM   XM   Snowmelt                         9/10     241.20KB        -
+SNOW1.XM      XM   Snow                             10/10    252.28KB        -
+XMASHEY.XM    XM   Xmas Hey Ho                      8/10     259.15KB        -
+XMASNITE.MOD  MOD  Christmas Night                  8/10     320.97KB    261 s
+XMASJOY.MOD   MOD  Christmas Joy                    10/10    329.36KB    238 s
+SNOWBLND.MOD  MOD  Snowblind                        9/10     353.01KB    193 s
+SNOWHRT.XM    XM   Snowheart Melody                 10/10    352.82KB        -
+XMASDAZE.MOD  MOD  Christmas Daze 2                 7/10     399.80KB    239 s
+XMASDAY.XM    XM   Christmas Day (DRAX)             9/10     411.47KB        -
+XMASSSSS.XM   XM   Christmasssssss                  10/10    424.11KB        -
+BELLSHEL.XM   XM   Bells in Shells                  8/10     621.42KB        -
+WINTRSYM.XM   XM   Winter Symphony                  9/10     852.63KB        -
+XMASHERE.XM   XM   Christmas is Here                9/10       1.06MB        -
+JBELLRMX.XM   XM   Jingle Bells (remix)             7/10       1.10MB        -
+WINTRETU.XM   XM   Winter Etude                     9/10       2.24MB        -
+JJAZZ.XM      XM   Jingle Jazz                      8/10       2.41MB        -

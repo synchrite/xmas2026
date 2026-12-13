@@ -681,18 +681,19 @@ its file.
 - Space: the floppy has about 93 KB free; a 40 KB and a 131 KB cartridge will not both fit as plain
   files, so cartridges will need packing (the DAT compressor) or other art drawn in code first.
 
-## Tracker tunes from public archives (researched 2026-12-12, nothing downloaded)
+## Tracker tunes from public archives (research and project policy)
 
-- The program has no MOD/XM player yet: tapes play the built-in synth songs and the MIDI tunes.
-  Using archive tunes means adding a small player (4-channel MOD first, XM next).
+- MOD playback is implemented below; the archive XM collection is retained as source material.
 - The Mod Archive, searched for christmas, xmas, jingle, carol, noel, santa, silent night, snow:
   465 modules. 455 are under the site's default "Mod Archive Distribution" licence, which allows
   passing on the unmodified file but not bundling it in a program or game without the composer's
   permission. Ten carry a free licence (CC0, public domain, or CC BY-NC-SA); none of those is both
   a Christmas tune and small.
 - 65 of the 465 are 25 KB or smaller (chip-style MOD/XM), which is what the floppy could hold.
-- So archive tunes cannot go in the public repository or web version. Whether to put some on the
-  private gift floppy, with composer credits on the liner notes, is the owner's decision.
+- The owner explicitly allows the supplied tracker collection in this repository; see
+  `AGENTS.md` and `gift/README.md`. Keep original files, composer credits and available
+  source/licence notes. This project policy does not change individual module licences.
+  Repository inclusion alone does not add a tune to the web version or floppy.
 - Full scripted tour of the build the same day (room props, window, photos, PC present, TV
   channels, rack, deck, game, menu, exit): ran to the end, screens as expected.
 
@@ -703,13 +704,13 @@ its file.
   PAUSE, F.FWD, REW, the counter, the liner notes and the five-minute side all work as for any song.
 - A gift tune takes one place on a tape side whatever the music device. It runs to its own end or
   to the limit given for it, and fades out over the last 2.5 seconds if cut.
-- Private folder `gift/` (git-ignored): `tunes.txt` with one line per module
+- Folder `gift/` contains tracked source modules and `tunes.txt` with one line per selected module
   (`FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place`) and optional `*.NES` cartridges.
   `tools/package.py` packs the modules into `dist/GIFT.DAT` and writes `dist/GIFT.IMG`, the gift
-  floppy. Neither goes to `docs/` or the repository; the public floppy and web version are unchanged.
+  floppy. Generated gift outputs stay out of Git and `docs/`; the public floppy and web version are unchanged.
 - Tested with a home-made module: length, pitch and seek natively; on the 8-bit tape in DOSBox-X
   it played, showed its title on the liner card, faded at its limit and handed over to the next song.
-  Then with twelve real 4-channel modules from The Mod Archive (the owner's private gift folder):
+  Then with twelve real 4-channel modules from The Mod Archive (the owner's supplied gift folder):
   all loaded, ran 15 to 77 seconds each, and played on the 8-bit tape in DOSBox-X with titles and
   credits on the liner card, at the same recorded level as the other tape songs.
 - Each line in `tunes.txt` may end with a loudness percentage; the build machine's preview
