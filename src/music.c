@@ -15,7 +15,7 @@ const char *tape_titles[NUM_TAPES] = {
        painted nine - the painted rack simply has no tenth slot in the picture - and the
        three after it are tracker modules, which only the owner's own build has, so those
        appear only when there is something on them */
-    "BONUS STAGE", "SECOND SITTING",
+    "BONUS STAGE", "TEA AND TINSEL",
     "SILENT NIGHT", "SLEIGH BELLS", "PLAYER ONE"
 };
 
@@ -49,7 +49,7 @@ static const struct { int style; float tempo, swing; int lead; } tapes[NUM_TAPES
     {ST_WALTZBELL, 1.0f, 0, 79}, {ST_CHIP, 1.08f, 0, 76}, {ST_16BIT, 1.0f, 0, 74}, {ST_80S, 1.0f, 0, 74},
     {ST_CNY, 1.0f, 0, 76}, {ST_LOUNGE, 0.8f, 0, 64}, {ST_SWING, 1.05f, 1.0f, 72}, {ST_ROCK, 1.08f, 0, 67}, {ST_TALK, 1.0f, 0, 60},
     {ST_16BIT, 1.0f, 0, 74},        /* BONUS STAGE, on the drawn shelf: the console-era tape's own style */
-    {ST_LOUNGE, 0.8f, 0, 64},       /* SECOND SITTING: the Restaurant tape's other half, mixed the
+    {ST_LOUNGE, 0.8f, 0, 64},       /* TEA AND TINSEL: the Restaurant tape's other half, mixed the
                                        same way - the silk-and-bamboo songs carry their own style */
     /* the module tapes need no style: nothing on them goes through the arranger */
 };

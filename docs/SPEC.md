@@ -231,7 +231,7 @@ sound has only been checked by meters and measurement, never by ear.
 ## Tapes and music
 - Eleven tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
   New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk on the painted rack, and Bonus
-  Stage and Second Sitting on the drawn shelf beside it (both 14 Dec 2026). All eleven
+  Stage and Tea and Tinsel on the drawn shelf beside it (both 14 Dec 2026). All eleven
   load and play. **done, checked**
 - Music: built-in synth arranger playing the song book `assets/source/music/songs.txt`
   (79 songs: public-domain carols and hits, ten traditional Chinese melodies, eight
@@ -442,16 +442,17 @@ sound has only been checked by meters and measurement, never by ear.
   restaurant's changer shuffles its discs: side A is Black Velvet Ballroom, The Golden
   Fish Tank, The Tea House at Dusk, Paper Lanterns Plastic Plants, The Dim Sum Trolley;
   side B is Fibre-Optic Nightfall, The Second Pot of Jasmine, Laserdisc Sunset, Rain on
-  the Eaves, Silk and Bamboo. **The other five are on SECOND SITTING**, the eleventh tape
+  the Eaves, Silk and Bamboo. **The other five are on TEA AND TINSEL**, the eleventh tape
   and the second on the drawn shelf, with the five easy-listening originals of 13 Dec that
   they displaced - side A The Dessert Trolley, Carp Under the Stone Bridge, Candlelight
   and Carpet, The Last Cup, Last Orders Last Snow; side B The Lotus Pond at Noon, Prawn
   Cocktail Hour, Through the Moon Gate, A Table by the Window, Lanterns on the River.
   **Nothing was dropped from either tape**: the five lounge pieces that gave up their
-  places on Restaurant are the five that open Second Sitting, and both tapes read as
+  places on Restaurant are the five that open Tea and Tinsel, and both tapes read as
   dinner music throughout. All twenty places on the two tapes have an FM tune.
-  **the title Second Sitting is ours to be overruled on; the owner has heard none of the
-  ten tea-house pieces**
+  **the owner chose the name TEA AND TINSEL on 14 Dec 2026, from four we put up, after
+  turning down our own SECOND SITTING; it is the only tape title on either Restaurant
+  tape that says Christmas. The owner has heard none of the ten tea-house pieces.**
 - `ST_TEAHOUSE` is the synth style behind them, the first new one since the tape set was
   laid out: a dizi (the flute voice) over a guzheng (the plucked voice) an octave down, a
   rippling plucked figure on the off beats, one soft sustained bass note a bar, a quiet

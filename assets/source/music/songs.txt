@@ -535,7 +535,7 @@ R A3:1 A3:1 E4:1 A3:1 C4:1 A3:1 E4:1 A3:1 | G3:1 G3:1 D4:1 G3:1 B3:1 G3:1 D4:1 G
 # tape, which is where their FM versions live.
 @9A: SPEEDWAY OVERDRIVE FORTRESS FROSTBYTE PIXEL
 @9B: CRYSTAL KOROB THUNDER XJINGKOROB KING
-# 10 is SECOND SITTING, the Restaurant tape's other half: the overflow gets a tape of its
+# 10 is TEA AND TINSEL, the Restaurant tape's other half: the overflow gets a tape of its
 # own, not someone else's place.  The three tracker-module tapes moved up to 11, 12 and 13.
 @10A: TROLLEY CARPSTONE CANDLE LASTCUP LASTORDERS
 @10B: LOTUSPOND PRAWN MOONGATE WINDOW LANTERNRIVER

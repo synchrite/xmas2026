@@ -104,7 +104,7 @@ Styles (programs are General MIDI numbers, 1-based as in the reports):
 | `cny` | Chinese New Year | violin 41 | acoustic bass | koto 108: root, fifth, octave only | wood blocks, a Chinese cymbal on verse starts | glockenspiel, light |
 | `lounge` | Restaurant | vibraphone 12 | walking acoustic bass | electric piano 5 in running eighths, strings 49 | ride and pedal hat, lightly swung | flute 74 over the melody |
 | `cdchanger` | Restaurant | soprano sax 65 | synth bass 39 in eighths | FM electric piano 6 held, synth strings 51 well forward | gated kit with claps | pan flute 76 over the melody |
-| `teahouse` | Restaurant and Second Sitting | flute 74 | acoustic bass 33 on the down beats | koto 108 in running eighths, strings 49 | none | orchestral harp 47 |
+| `teahouse` | Restaurant and Tea and Tinsel | flute 74 | acoustic bass 33 on the down beats | koto 108 in running eighths, strings 49 | none | orchestral harp 47 |
 | `jazz` | XMAS Jazz | vibraphone 12 | walking acoustic bass | electric piano, Charleston rhythm | ride and pedal hat, swung | celesta 9, light |
 | `rock` | XMAS Rock | distortion guitar 31 | picked bass 35 in eighths | power chords (root and fifth) in eighths | rock kit with crashes and fills | glockenspiel |
 
@@ -879,16 +879,16 @@ cost, so the whole pass left the floppy with 19,456 bytes free.
 | FROSTBYTE ZONE | 16bit | Bonus Stage A4 | 8,569 | 0:56 |
 | WINTER HARVEST, with BELLS | owner's arrangement, Christmas layer | Bonus Stage B1 | 20,328 | 2:37 |
 | IN the HALL of the MOUNTAIN KING | 16bit | Bonus Stage B5 | 3,813 | 0:20 |
-| THE DESSERT TROLLEY | lounge | Second Sitting A1 | 4,707 | 0:34 |
-| CARP under the STONE BRIDGE | teahouse | Second Sitting A2 | 3,651 | 1:18 |
-| CANDLELIGHT and CARPET | lounge | Second Sitting A3 | 5,940 | 0:49 |
-| THE LAST CUP | teahouse | Second Sitting A4 | 3,724 | 1:14 |
-| LAST ORDERS, LAST SNOW | lounge | Second Sitting A5 | 4,626 | 0:39 |
-| THE LOTUS POND AT NOON | teahouse | Second Sitting B1 | 3,590 | 1:20 |
-| PRAWN COCKTAIL HOUR | lounge | Second Sitting B2 | 4,635 | 0:32 |
-| THROUGH the MOON GATE | teahouse | Second Sitting B3 | 3,677 | 1:05 |
-| A TABLE by the WINDOW | lounge | Second Sitting B4 | 4,729 | 0:36 |
-| LANTERNS on the RIVER | teahouse | Second Sitting B5 | 3,813 | 0:58 |
+| THE DESSERT TROLLEY | lounge | Tea and Tinsel A1 | 4,707 | 0:34 |
+| CARP under the STONE BRIDGE | teahouse | Tea and Tinsel A2 | 3,651 | 1:18 |
+| CANDLELIGHT and CARPET | lounge | Tea and Tinsel A3 | 5,940 | 0:49 |
+| THE LAST CUP | teahouse | Tea and Tinsel A4 | 3,724 | 1:14 |
+| LAST ORDERS, LAST SNOW | lounge | Tea and Tinsel A5 | 4,626 | 0:39 |
+| THE LOTUS POND AT NOON | teahouse | Tea and Tinsel B1 | 3,590 | 1:20 |
+| PRAWN COCKTAIL HOUR | lounge | Tea and Tinsel B2 | 4,635 | 0:32 |
+| THROUGH the MOON GATE | teahouse | Tea and Tinsel B3 | 3,677 | 1:05 |
+| A TABLE by the WINDOW | lounge | Tea and Tinsel B4 | 4,729 | 0:36 |
+| LANTERNS on the RIVER | teahouse | Tea and Tinsel B5 | 3,813 | 0:58 |
 
 Carol of the Bells sits on side B of the 16-bit tape, not next to Winter Harvest on side A as
 first previewed: the two together (4 min 40 s) would leave no room for the side's other three
@@ -915,7 +915,7 @@ which is most of the difference.
 It did decide which side each piece goes on, though. The slow ones cannot be shortened: The
 Lotus Pond at Noon is sixteen bars at 58 bpm, so one verse with an introduction and an ending
 is already 1:21, and `max_seconds` below that changes nothing. Putting it and The Last Cup on
-one side came to 5:24. Second Sitting's two sides were dealt again to balance them - about 2:54
+one side came to 5:24. Tea and Tinsel's two sides were dealt again to balance them - about 2:54
 each, two slow pieces on one side and three on the other - rather than any tune being cut.
 
 The same rule is why **Sleighbell Speedway, Starlight Overdrive, The Snow Fortress and Frostbyte
