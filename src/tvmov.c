@@ -2,6 +2,7 @@
  * straight into the TV's flat picture (120 x 109 or so, sixteen colours).  They are our own
  * doodles "in the manner of" well-loved films: no names, no logos, no dialogue, nothing copied.
  * No artwork on the disk at all; the whole lot is a few kilobytes of drawing calls. */
+#include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2962,6 +2963,16 @@ void tvmov_render(int m, double t, unsigned char *buf, int w, int h)
     float cyc;
     int shot;
     if (m < 0 || m >= NMOV) m = 0;
+    /* Everything below draws through R(), which clips to W and H, so a frame can only go
+       astray if the picture it is handed is itself wrong.  A page fault on 13 Dec was exactly
+       that: the clipping was intact in the generated code, and the destination was still far
+       outside a 120x109 picture, which means the pointer was bad before we were called.  So
+       refuse an implausible one and say so once, rather than write wherever it points. */
+    if (!buf || w < 8 || h < 8 || w > 1024 || h > 1024) {
+        static int told = 0;
+        if (!told) { told = 1; fprintf(stderr, "tv: refusing a bad picture (%p, %dx%d)\n", (void *)buf, w, h); }
+        return;
+    }
     B = buf; W = w; H = h;
     cyc = fmodf((float)fmod(t, 9600.0), tvmov_nshot[m] * 8.0f); shot = (int)(cyc / 8); cyc -= shot * 8;
     switch (m) {
