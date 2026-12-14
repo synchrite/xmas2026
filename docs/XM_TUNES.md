@@ -76,7 +76,7 @@ What the pipeline does, in order:
 | `title` | Shown on the deck and written on the liner-notes card (at most 34 characters) | required |
 | `targets` | Per-device instrument, level, place, effects, muting and drum substitutions (see "Four output devices") | the style's choices |
 | `source` | The supplied MIDI file | required |
-| `style` | The tape's character: `classic`, `chip`, `16bit`, `80s`, `cny`, `jazz`, `rock` (table below) | `classic` |
+| `style` | The tape's character: `classic`, `chip`, `16bit`, `80s`, `cny`, `lounge`, `jazz`, `rock` (table below) | `classic` |
 | `tape`, `side`, `slot` | Where it goes: tape 0-7 (0 Christmas 2026, 1 8-bit, 2 16-bit, 3 80s, 4 Chinese New Year, 5 Restaurant, 6 Jazz, 7 Rock), side A or B, place 1-5. It replaces the synth song in that place when the card has FM | not on a tape |
 | `approved` | `true` once the owner has said yes. Only approved tunes are packed into `XMAS.DAT` | `false` |
 | `christmas` | `amount` scales the whole layer (0 = none, 1 = the style's normal amount). `sleigh`, `glock`, `bells`, `pad` set one ingredient (0-1) instead of the style's value; `ritard` and `hold` (0-1, or more) the ending | amount 1, ritard 1, hold 1 |
@@ -102,10 +102,13 @@ Styles (programs are General MIDI numbers, 1-based as in the reports):
 | `16bit` | Christmas 16-bit | saw 82 | fingered bass 34 in eighths | electric piano 5 on the off beats, synth strings 51 | kit with fills | glockenspiel |
 | `80s` | Christmas 80s | synth brass 64 | synth bass 39 in eighths | FM electric piano 6 held, synth strings 51 | electric snare with claps, tom fills | glockenspiel, more bells |
 | `cny` | Chinese New Year | violin 41 | acoustic bass | koto 108: root, fifth, octave only | wood blocks, a Chinese cymbal on verse starts | glockenspiel, light |
+| `lounge` | Restaurant | vibraphone 12 | walking acoustic bass | electric piano 5 in running eighths, strings 49 | ride and pedal hat, lightly swung | flute 74 over the melody |
 | `jazz` | XMAS Jazz | vibraphone 12 | walking acoustic bass | electric piano, Charleston rhythm | ride and pedal hat, swung | celesta 9, light |
 | `rock` | XMAS Rock | distortion guitar 31 | picked bass 35 in eighths | power chords (root and fifth) in eighths | rock kit with crashes and fills | glockenspiel |
 
-The Restaurant tape has no style: it stays on the synth as it is.
+The `lounge` style is the Restaurant tape's: a hotel lounge trio rather than the Chinese
+restaurant the synth once played there. It is the only style whose doubling is a flute rather
+than a glockenspiel, and the only one whose lead and doubling are both melody instruments.
 
 ### Four output devices
 
@@ -187,6 +190,7 @@ doubling / bells; FM columns are in the Styles table above):
 | `16bit` | lead Saw (82 var 1), bass Fingered Bass (34), comp E.Piano 1 (5), pad Synth Strings 1 (51), double Glockenspiel (10), bell Tubular Bells (15); Power kit | lead DoctorSolo (45), bass Elec Bass 1 (67), comp ElecPiano 1 (4), pad Str Sect 2 (50), double Glock (102), bell Tube Bell (103); reverb room, time 3, level 3 | SC-55: Saw lead, electric piano with chorus, fingered bass, Power kit. MT-32: DoctorSolo lead, ElecPiano 1, Elec Bass 1, Str Sect 2. |
 | `80s` | lead Synth Brass 1 (63), bass Synth Bass 1 (39), comp E.Piano 2 (6), pad Warm Pad (90), double Glockenspiel (10), bell Tubular Bells (15); Electronic kit | lead Syn Brass 1 (25), bass Syn Bass 1 (29), comp Fantasy (33), pad Soundtrack (37), double Glock (102), bell Tube Bell (103); reverb plate, time 5, level 5 | The MT-32 is the sound of this decade: Syn Brass 1 over Fantasy and Soundtrack with plate reverb. SC-55: synth brass, FM-style E.Piano 2, Warm Pad, Electronic kit. |
 | `cny` | lead Fiddle (111), bass Acoustic Bass (33), comp Koto (108), pad Strings (49), double Glockenspiel (10), bell Tubular Bells (15); Standard kit | lead Violin 1 (53), bass Acou Bass 1 (65), comp Koto (106), pad Sho (107), double Glock (102), bell Tube Bell (103); reverb hall, time 4, level 3 | SC-55 has sampled fiddle and koto, wood blocks and a Chinese cymbal. MT-32 has Koto and Sho presets; its rhythm part has no wood block (claves and rim shot stand in). FM: violin and koto patches. |
+| `lounge` | lead Vibraphone (12), bass Acoustic Bass (33), comp E.Piano 1 (5), pad Strings (49), double Flute (74), bell Tubular Bells (15); Brush kit | lead Vibe 1 (98), bass Acou Bass 1 (65), comp ElecPiano 2 (5), pad Str Sect 1 (49), double Flute 1 (73), bell Tube Bell (103); reverb hall, time 5, level 4 | A hotel lounge trio, soft and reverberant: SC-55 vibraphone and flute over a Rhodes, upright bass, Strings and the Brush kit. MT-32: Vibe 1 and Flute 1 over ElecPiano 2 and Str Sect 1, hall reverb. |
 | `jazz` | lead Vibraphone (12), bass Acoustic Bass (33), comp Jazz Guitar (27), double Celesta (9), bell Tubular Bells (15); Brush kit | lead Vibe 1 (98), bass Acou Bass 1 (65), comp ElecPiano 2 (5), double Celesta 1 (23), bell Tube Bell (103); reverb room, time 3, level 3 | SC-55: vibraphone, jazz guitar comping, acoustic bass and the Brush kit. MT-32: Vibe 1, ElecPiano 2, Acou Bass 1. |
 | `rock` | lead Overdrive Guitar (30), bass Picked Bass (35), comp Distortion Guitar (31), double Glockenspiel (10), bell Tubular Bells (15); Power kit | lead Elec Gtr 2 (63), bass Elec Bass 2 (68), comp Elec Gtr 1 (62), double Glock (102), bell Tube Bell (103); reverb plate, time 3, level 3 | SC-55: overdrive lead over distortion power chords, picked bass, Power kit. MT-32 guitars are thin: Elec Gtr 2 lead, Elec Gtr 1 chords, Elec Bass 2. |
 
@@ -484,34 +488,67 @@ under "FM preview" is only needed by the older `opl_preview.py`.
 
 ### Tunes on the tapes
 
-Packed (approved by the owner on 12 Dec 2026 from the FM previews); the carols are public
-domain, their melodies and chords come from the song book (`python tools/xm/carols.py SILENT
-DECK ...` writes plain source files to `assets/source/music/midi/src/`):
+Packed.  The carols and the Chinese pieces are public domain and their melodies and chords come
+from the song book (`python tools/xm/carols.py SILENT DECK ...` writes plain source files to
+`assets/source/music/midi/src/`); Winter Harvest is the owner's own.  Seven were approved by the
+owner on 12 Dec 2026 from the FM previews; the rest were added on 13 Dec 2026, when the owner
+asked for the planned tunes and the new songs to go on the tapes.  **The owner has not heard the
+nineteen added that day.**
 
 | Tune | Style | Place | MIDI bytes | Length |
 | --- | --- | --- | --- | --- |
 | Winter Harvest | owner's arrangement, rebalanced | 16-bit A1 | 15,420 | 2:34 |
 | Silent Night | classic | Christmas 2026 A4 | 5,778 | 1:49 |
 | Deck the Halls | chip | 8-bit A2 | 23,749 | 2:07 |
+| Jingle Bells / Korobeiniki | chip | 8-bit B1 | 22,377 | 1:48 |
 | Carol of the Bells | 16bit | 16-bit B1 | 24,111 | 1:57 |
+| In the Hall of the Mountain King | 16bit | 16-bit B5 | 11,659 | 1:04 |
+| Deck the Halls Can-Can | 80s | 80s A5 | 19,601 | 1:52 |
 | Hark the Herald Angels Sing | 80s | 80s B4 | 18,540 | 2:16 |
+| Golden Snake Dance | cny | Chinese New Year A1 | 6,614 | 0:43 |
+| Jasmine Flower | cny | Chinese New Year A2 | 4,008 | 0:44 |
+| Thunder in a Drought | cny | Chinese New Year A3 | 6,736 | 0:44 |
+| Fengyang Flower Drum | cny | Chinese New Year A4 | 6,736 | 0:50 |
+| Colourful Clouds Chasing the Moon | cny | Chinese New Year A5 | 3,975 | 0:42 |
+| Purple Bamboo Melody | cny | Chinese New Year B1 | 6,496 | 0:50 |
+| The General's Command | cny | Chinese New Year B2 | 6,537 | 0:48 |
+| The Cowherd and the Maiden | cny | Chinese New Year B3 | 6,702 | 0:47 |
+| Kangding Love Song | cny | Chinese New Year B4 | 4,404 | 0:40 |
+| The Taihu Boat | cny | Chinese New Year B5 | 6,530 | 0:53 |
+| The Dessert Trolley | lounge | Restaurant A1 | 11,875 | 1:31 |
+| Prawn Cocktail Hour | lounge | Restaurant A5 | 11,763 | 1:26 |
+| A Table by the Window | lounge | Restaurant B1 | 7,969 | 1:07 |
+| Candlelight and Carpet | lounge | Restaurant B4 | 8,832 | 1:11 |
+| Last Orders, Last Snow | lounge | Restaurant B5 | 7,834 | 1:11 |
 | God Rest Ye Merry Gentlemen | jazz | Jazz A2 | 12,352 | 1:55 |
 | Joy to the World | rock | Rock A3 | 21,088 | 1:56 |
+| God Rest Ye Mountain King | rock | Rock B1 | 25,203 | 2:14 |
 
 Carol of the Bells sits on side B of the 16-bit tape, not next to Winter Harvest on side A as
 first previewed: the two together (4 min 40 s) would leave no room for the side's other three
-songs within five minutes. `fm_table.py` refuses such a side.
+songs within five minutes. `fm_table.py` refuses such a side, and that rule decided several
+other places: Jingle Bells / Korobeiniki went to 8-bit B1 rather than next to Deck the Halls on
+A, Deck the Halls Can-Can to 80s A5 rather than beside Hark the Herald on B, and God Rest Ye
+Mountain King to Rock B1 rather than beside Joy to the World on A. In the Hall of the Mountain
+King had no place at all until it was trimmed to 1:05 (`"max_seconds": 72`); it now fits 16-bit
+B5 beside Carol of the Bells, where the synth song is the same piece.
 
-Built as previews, not packed (`"approved": false`):
+The same rule is why **Sleighbell Speedway, Starlight Overdrive, The Snow Fortress and Frostbyte
+Zone have no FM version**: both sides of the 16-bit tape are full (Winter Harvest 2:34 on A,
+Carol of the Bells and Mountain King on B), and an FM tune short enough to fit beside them would
+be an introduction and one verse with none of the build-up the style is for. They play on the
+built-in synth on every device. The other new songs all have one: the ten Chinese pieces fill
+both sides of the Chinese New Year tape, and the five lounge originals take every new place on
+the Restaurant tape.
+
+Built as a preview, not packed (`"approved": false`):
 
 | Tune | Style | Would go on | MIDI bytes | Length | Why it is here |
 | --- | --- | --- | --- | --- | --- |
-| Jingle Bells / Korobeiniki | chip | 8-bit B1 | 22,377 | 1:48 | The owner asked (12 Dec 2026) for exciting tunes and for music the 8-bit and 16-bit era made famous, turned into Christmas tunes. Game soundtracks are copyrighted and the repository is public, so these are public-domain pieces that era made famous, from the song book's mash-ups |
-| In the Hall of the Mountain King | 16bit | no place yet | 17,611 | 1:34 | as above; both sides of the 16-bit tape already hold a long tune |
-| God Rest Ye Mountain King | rock | Rock B1 | 25,203 | 2:14 | as above |
-| Deck the Halls Can-Can | 80s | 80s A5 | 19,601 | 1:53 | as above |
-| Xin Nian Hao | cny | taken off Chinese New Year A1 | 8,449 | 1:14 | approved, then withdrawn the same day: the owner finds the tune (the melody of Oh My Darling, Clementine) too sleepy. Only the Restaurant tape is meant to be corny |
-| Winter Harvest with the Christmas layer | 16bit | - | 20,316 | 2:38 | for comparison with the plain one |
+| Winter Harvest with the Christmas layer | 16bit | - | 20,316 | 2:38 | for comparison with the plain one. Only the owner can choose between them, and the five-minute rule means only one of the two can sit on 16-bit A1 |
+
+Xin Nian Hao was approved on 12 Dec 2026 and withdrawn the same day (too sleepy; its melody is
+Oh My Darling, Clementine). Its settings file and source MIDI were deleted on 13 Dec 2026.
 
 Winter Harvest's balance: measured alone, its melody played 17 dB below the arpeggio on FM (the
 Freedoom square lead is that quiet). In the owner's stems the vocal is 8 dB below the synth

@@ -3,6 +3,8 @@
   "source": "assets/source/music/midi/src/xdeckcancan.mid",
   "asset": "fm_deck_cancan",
   "style": "80s",
-  "tape": 3, "side": "A", "slot": 5,
-  "approved": false
+  "tape": 3,
+  "side": "A",
+  "slot": 5,
+  "approved": true
 }

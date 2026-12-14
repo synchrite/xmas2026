@@ -1,0 +1,10 @@
+{
+  "title": "FENGYANG FLOWER DRUM",
+  "source": "assets/source/music/midi/src/fengyang.mid",
+  "style": "cny",
+  "tape": 4,
+  "side": "A",
+  "slot": 4,
+  "max_seconds": 52,
+  "approved": true
+}

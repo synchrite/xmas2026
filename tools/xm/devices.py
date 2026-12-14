@@ -99,6 +99,10 @@ STYLE = {
     "jazz": dict(kit=40, dry=0.8, reverb=(0, 3, 3), why="SC-55: vibraphone, jazz guitar comping, acoustic bass and the Brush kit. MT-32: Vibe 1, ElecPiano 2, Acou Bass 1.",
                  sc55=dict(lead=(11, 0), bass=(32, 0), comp=(26, 0), double=(8, 0), bell=(14, 0)),
                  mt32=dict(lead=97, bass=64, comp=4, double=22, bell=102)),
+    "lounge": dict(kit=40, dry=0.9, reverb=(1, 5, 4), why="A hotel lounge trio, soft and reverberant: SC-55 vibraphone and flute over a Rhodes, "
+                   "upright bass, Strings and the Brush kit. MT-32: Vibe 1 and Flute 1 over ElecPiano 2 and Str Sect 1, hall reverb.",
+                   sc55=dict(lead=(11, 0), bass=(32, 0), comp=(4, 0), pad=(48, 0), double=(73, 0), bell=(14, 0)),
+                   mt32=dict(lead=97, bass=64, comp=4, pad=48, double=72, bell=102)),
     "rock": dict(kit=16, dry=0.7, reverb=(2, 3, 3), why="SC-55: overdrive lead over distortion power chords, picked bass, Power kit. "
                  "MT-32 guitars are thin: Elec Gtr 2 lead, Elec Gtr 1 chords, Elec Bass 2.",
                  sc55=dict(lead=(29, 0), bass=(34, 0), comp=(30, 0), double=(9, 0), bell=(14, 0)),

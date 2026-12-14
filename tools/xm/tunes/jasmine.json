@@ -1,0 +1,10 @@
+{
+  "title": "JASMINE FLOWER",
+  "source": "assets/source/music/midi/src/jasmine.mid",
+  "style": "cny",
+  "tape": 4,
+  "side": "A",
+  "slot": 2,
+  "max_seconds": 52,
+  "approved": true
+}

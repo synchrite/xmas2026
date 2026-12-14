@@ -1,0 +1,10 @@
+{
+  "title": "KANGDING LOVE SONG",
+  "source": "assets/source/music/midi/src/kangding.mid",
+  "style": "cny",
+  "tape": 4,
+  "side": "B",
+  "slot": 4,
+  "max_seconds": 52,
+  "approved": true
+}

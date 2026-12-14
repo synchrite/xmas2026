@@ -31,7 +31,9 @@ sound has only been checked by meters and measurement, never by ear.
   lock; the alternative, `mouseCapture: true`, works but puts a "Click to capture
   mouse" panel over the demo and gives Esc to the browser instead of the menu.
   **done, checked on the room, the deck close-up and the menu**
-- Song player: `docs/player.html` (the music engine as WebAssembly). **done**
+- Song player: `docs/player.html` (the music engine as WebAssembly). Rebuilt on 13 Dec
+  2026 for the 63-song book; it plays the synth versions only, never the FM tunes.
+  **done**
 - Tune test page: `docs/tunes.html` plays every tape tune on all four sound devices
   in the browser, using the program's own MIDI driver compiled to WebAssembly: FM
   through a chip emulator, the SC-55 version through a General MIDI SoundFont, the
@@ -314,13 +316,31 @@ sound has only been checked by meters and measurement, never by ear.
   Xin Nian Hao was approved with them and withdrawn the same day (too sleepy; the
   owner wants exciting tunes, with only the Restaurant tape corny); on 13 Dec 2026 its
   settings file and source MIDI were deleted as well, the melody being an American folk
-  song. No FM tune has been made for any of the new songs; the tapes play them on the
-  built-in synth whatever the sound device. Each replaces the synth version of the same song in its place when a
-  music device is present. Previews not on a tape yet: Jingle Bells / Korobeiniki, In the Hall of the Mountain
-  King, God Rest Ye Mountain King, Deck the Halls Can-Can (public-domain pieces the
-  8-bit and 16-bit era made famous) and Winter Harvest with the Christmas layer.
-  The owner's own MIDI files go in `assets/source/music/midi/incoming/`. **done;
-  the owner's MIDI files awaited**
+  song. Each FM tune replaces the synth version of the song in its place when a music
+  device is present. The owner's own MIDI files go in
+  `assets/source/music/midi/incoming/`. **done; the owner's MIDI files awaited**
+- On 13 Dec 2026 the owner asked for the planned tunes and the new songs to go on the
+  tapes, which took the FM tunes from seven to twenty-six (306,889 bytes of MIDI, 35 FM
+  instruments). Added: the four previews that had been waiting - Jingle Bells /
+  Korobeiniki (8-bit B1), Deck the Halls Can-Can (80s A5), God Rest Ye Mountain King
+  (Rock B1) and In the Hall of the Mountain King, which only fitted 16-bit B5 once it
+  was trimmed to 1:05; the ten Chinese pieces, which fill both sides of the Chinese New
+  Year tape; and the five lounge originals, which take every new place on the Restaurant
+  tape. **The owner has heard none of these nineteen.**
+- A new `lounge` style was added to the FM pipeline for the Restaurant tape, which until
+  now had none and stayed on the synth: vibraphone lead with a flute over it, electric
+  piano in running eighths, walking upright bass, strings and a lightly swung brush kit.
+  Its files also carry set-up blocks for an SC-55 and an MT-32, which the program no
+  longer reads; only `docs/tunes.html` plays those. It is the same hotel-lounge trio
+  the synth tape was re-voiced to earlier the same day.
+- Sleighbell Speedway, Starlight Overdrive, The Snow Fortress and Frostbyte Zone have no
+  FM version: both sides of the 16-bit tape are already full of FM tunes, and one short
+  enough to fit beside them would be an introduction and a single verse. They play on
+  the built-in synth whatever the sound device. **the owner may prefer to move something
+  off that tape**
+- Winter Harvest with the Christmas layer is still a preview and still unplaced: only
+  the owner can say whether it or the plain one belongs on 16-bit A1, and the
+  five-minute rule allows only one of the two. **awaiting the owner**
 - Verified by measurement: every tune plays to its end through the real driver on
   both chips with no stuck notes, no clipping, within 9 / 18 voices, and also after a
   jump to the middle (`python tools/xm/fm_check.py --all`); all tunes are within about
@@ -343,6 +363,11 @@ sound has only been checked by meters and measurement, never by ear.
   sixteen new songs and the chip channels cost 1,024 bytes (one cluster) on the disk.
   The song book grew from 25,148 to 31,093 bytes of text but packs into `XMAS.DAT` for
   1,021 bytes more, and `XMAS.EXE` grew 140 bytes.
+- Floppy space, 13 Dec 2026, after the nineteen FM tunes: 137,216 bytes free, so they
+  cost 24,064 bytes - about 1.2 KB packed each, the Chinese pieces nearer 1.0 KB because
+  they are short. `XMAS.DAT` went from 767,194 to 791,073 bytes and `XMAS.EXE` grew 76
+  bytes for the five instrument patches the new styles need (violin, koto, two wood
+  blocks and one drum, all from the Freedoom bank already in the repository).
 - The XM module of Winter Harvest and its pipeline stay in the repo (not played).
 - XMAS Talk: Creative's SBTALKER speaks the script live through our mixer via our
   capture driver `XMASCAP.DRV`; about 20 % slower than its default; dad-joke

@@ -2,6 +2,8 @@
   "title": "JINGLE BELLS / KOROBEINIKI",
   "source": "assets/source/music/midi/src/xjingkorob.mid",
   "style": "chip",
-  "tape": 1, "side": "B", "slot": 1,
-  "approved": false
+  "tape": 1,
+  "side": "B",
+  "slot": 1,
+  "approved": true
 }

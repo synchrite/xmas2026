@@ -1,0 +1,10 @@
+{
+  "title": "PRAWN COCKTAIL HOUR",
+  "source": "assets/source/music/midi/src/prawn.mid",
+  "style": "lounge",
+  "tape": 5,
+  "side": "A",
+  "slot": 5,
+  "max_seconds": 90,
+  "approved": true
+}
