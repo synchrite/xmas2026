@@ -24,6 +24,7 @@
 #include "xmas.h"
 
 extern unsigned char rom_font[256 * 16];
+extern unsigned char rom_font8[256 * 8];
 
 /* ---- the five assembly loops (src/titleasm.S) ---- */
 void ta_plasma(unsigned char *dst, int w, int h, const unsigned char *cx,
@@ -222,12 +223,12 @@ static void small_text(int x, int y, const char *s, int c)
 {
     int r, b;
     for (; *s; s++, x += 8) {
-        const unsigned char *g = rom_font + (unsigned char)*s * 16;
+        const unsigned char *g = rom_font8 + (unsigned char)*s * 8;
         if (x > TW || x < -8) continue;
-        for (r = 0; r < 16; r += 2)
+        for (r = 0; r < 8; r++)
             for (b = 0; b < 8; b++)
-                if ((g[r] & (0x80 >> b)) && x + b >= 0 && x + b < TW && y + r / 2 >= 0 && y + r / 2 < TH)
-                    fb[(y + r / 2) * TW + x + b] = (unsigned char)c;
+                if ((g[r] & (0x80 >> b)) && x + b >= 0 && x + b < TW && y + r >= 0 && y + r < TH)
+                    fb[(y + r) * TW + x + b] = (unsigned char)c;
     }
 }
 
@@ -288,7 +289,8 @@ static int skipped(void)
 void title_run(int shots)
 {
     double t0, t, tshot = 0, fade0 = -1;
-    int shot = 0, i, running = 1, handed = 0;
+    int shot = 0, i, running = 1, handed = 0, was_mute;
+    long nframe = 0;
     Rect full = {0, 0, SCR_W, SCR_H};
 
     build_palette();
@@ -306,6 +308,11 @@ void title_run(int shots)
     memset(back, 0, (size_t)SCR_W * SCR_H);
     send_palette(0);
     vid_present(&full);
+    /* The mixer starts muted: actl.mute follows the deck's power switch, and the deck has not
+       been opened yet, so everything the title played went nowhere.  Turn it on for ourselves
+       and put it back as it was, so the room still begins with the deck off. */
+    was_mute = actl.mute;
+    actl.mute = 0;
     gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
@@ -361,6 +368,9 @@ void title_run(int shots)
         ang = (float)t * 0.55f;
         {
             float ca = cosf(ang), sa = sinf(ang);
+            /* The fir shrinks as it lifts: a tree that only moved up ran its near skirt off the
+               bottom of the frame, because the points closest to the camera project largest. */
+            float foc = 340 - title_in * 130;
             int tw = (int)(t * 6) & 7;
             for (i = 0; i < NPT; i++) {
                 float x, y, z, rx, rz, d;
@@ -370,10 +380,10 @@ void title_run(int shots)
                 y = pt[i].sy + (pt[i].ty - pt[i].sy) * formed;
                 z = pt[i].sz + (pt[i].tz - pt[i].sz) * formed;
                 rx = x * ca - z * sa; rz = x * sa + z * ca;
-                d = 3.3f + rz + title_in * 0.45f;       /* it draws back as the words come up */
+                d = 3.3f + rz + title_in * 1.30f;       /* it draws back as the words come up */
                 if (d < 0.35f) continue;
-                sx = TW / 2 + (int)(rx * 340 / d);
-                sy = TH / 2 + 18 - (int)(title_in * 104) + (int)(y * 340 / d);
+                sx = TW / 2 + (int)(rx * foc / d);
+                sy = TH / 2 + 18 - (int)(title_in * 98) + (int)(y * foc / d);
                 switch (pt[i].kind) {
                 case 1: {               /* a bauble: winks on its own count, brightest in front */
                     int b = 3 + (int)((3.4f - rz) * 0.9f);
@@ -457,8 +467,7 @@ void title_run(int shots)
                 ta_stencil(fb + yy * TW + tx, TW, mskb3, 256, 256, 64, rowcol);
             /* the greet, crawling along under it */
             {
-                static const char *g = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  "
-                                       "GREETINGS TO EVERYONE STILL LISTENING TO TAPES  *  ";
+                static const char *g = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  ";
                 int len = (int)strlen(g) * 8;
                 int x = TW - (int)((t - 16.0 * BAR) * 70);
                 while (x < -len) x += len;
@@ -469,17 +478,17 @@ void title_run(int shots)
 
         /* ---- PRESS ENTER, a plane of points turned and rippled the old way ---- */
         if (title_in >= 1) {
-            float a = sinf((float)t * 0.85f) * 0.45f, ca = cosf(a), sa = sinf(a);
+            float a = sinf((float)t * 0.85f) * 0.32f, ca = cosf(a), sa = sinf(a);
             int k, n2 = 0;
             for (k = 0; k < npe; k++) {
                 float wx = pe[k].x * 0.0145f, wy = pe[k].y * 0.0145f;
-                float wz = sinf(pe[k].x * 0.17f + (float)t * 3.4f) * 0.060f;
+                float wz = sinf(pe[k].x * 0.17f + (float)t * 3.4f) * 0.055f;
                 float rx = wx * ca - wz * sa, rz = wx * sa + wz * ca;
-                float d = 2.30f + rz;
+                float d = 3.40f + rz;
                 int sx, sy;
                 if (d < 0.40f) continue;
-                sx = TW / 2 + (int)(rx * 300 / d);
-                sy = 252 + (int)(wy * 300 / d);
+                sx = TW / 2 + (int)(rx * 440 / d);
+                sy = 252 + (int)(wy * 440 / d);
                 projb[n2 * 3] = sx;
                 projb[n2 * 3 + 1] = sy;
                 /* lit by how near it leans: the face turning towards you catches the bar */
@@ -490,6 +499,13 @@ void title_run(int shots)
         }
 
         /* ---- out to the screen ---- */
+        if (shots) {                        /* a readout, only while it photographs itself */
+            char fp[40];
+            nframe++;
+            sprintf(fp, "%d FPS  VU %d", (int)(nframe / (t > 0.5 ? t : 0.5) + 0.5),
+                    (int)(actl.vu_l * 100));
+            small_text(6, 6, fp, P_SNOW + 15);
+        }
         ta_zoom2(back, SCR_W, fb, TW, TH);
         send_palette(bright);
         vid_present(&full);
@@ -504,6 +520,7 @@ void title_run(int shots)
     }
 
     gmus_stop();
+    actl.mute = was_mute;
     music_play(0);
     music_load(-1);                 /* the room starts quiet, whatever the hold was playing */
     memset(back, 0, (size_t)SCR_W * SCR_H);

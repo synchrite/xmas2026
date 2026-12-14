@@ -64,19 +64,28 @@ static void deck_badge(int x, int y)
 {
     static const char *const name = "DANDY RADIO CORP";
     int i, r, b, pass;
-    for (i = 0; i < 3; i++) {           /* the chevron leans with the lettering */
-        gfx_fill(x + 7 - i * 3, y + 3 + i * 3, 16, 2, PAL_LGRAY);
-        gfx_fill(x + 6 - i * 3, y + 2 + i * 3, 16, 2, PAL_BLACK);
+    /* The chevron: three bars leaning right, each a parallelogram, stepping in as they go
+       down.  The printed mark was a solid block with two slashes cut out of it. */
+    for (pass = 0; pass < 2; pass++) {
+        int c = pass ? PAL_BLACK : PAL_LGRAY, o = pass ? 0 : 1;
+        for (i = 0; i < 3; i++)
+            for (r = 0; r < 3; r++)
+                gfx_fill(x + 2 - i * 3 + (2 - r) + o, y + 1 + i * 4 + r + o, 18 - i * 3, 1, c);
     }
-    for (pass = 0; pass < 2; pass++)            /* the light edge first, then the ink over it */
+    /* The name: seven pixels to a letter rather than eight so it reads condensed, each stroke
+       struck twice across so it reads bold, and leaned half a pixel a row -- which is what the
+       printed badge was, and what the dither was destroying.  Light edge first, ink over it. */
+    for (pass = 0; pass < 2; pass++)
         for (i = 0; name[i]; i++) {
             const unsigned char *g = rom_font8 + (unsigned char)name[i] * 8;
             for (r = 0; r < 8; r++) {
-                int sh = (7 - r) / 3;           /* lean the letters, the way the printing did */
+                int sh = (7 - r) / 2;
                 for (b = 0; b < 8; b++)
-                    if (g[r] & (0x80 >> b))
-                        gfx_pixel(x + 26 + i * 8 + b + sh + (pass ? 0 : 1), y + r + (pass ? 0 : 1),
-                                  pass ? PAL_BLACK : PAL_LGRAY);
+                    if (g[r] & (0x80 >> b)) {
+                        int px = x + 28 + i * 7 + b + sh + (pass ? 0 : 1), py = y + r + (pass ? 0 : 1);
+                        gfx_pixel(px, py, pass ? PAL_BLACK : PAL_LGRAY);
+                        gfx_pixel(px + 1, py, pass ? PAL_BLACK : PAL_LGRAY);
+                    }
             }
         }
 }
