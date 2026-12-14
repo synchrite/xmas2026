@@ -488,9 +488,11 @@ under "FM preview" is only needed by the older `opl_preview.py`.
 
 ### Tunes on the tapes
 
-Packed.  The carols and the Chinese pieces are public domain and their melodies and chords come
-from the song book (`python tools/xm/carols.py SILENT DECK ...` writes plain source files to
-`assets/source/music/midi/src/`); Winter Harvest is the owner's own.  Seven were approved by the
+Packed.  The carols and the Chinese folk songs are public domain and their melodies and chords
+come from the song book (`python tools/xm/carols.py SILENT DECK ...` writes plain source files to
+`assets/source/music/midi/src/`); Winter Harvest is the owner's own.  A song with no chord chart
+in the book, which is all ten of the Chinese ones, has its chords worked out by `xmasify.py` from
+the melody itself ("chords found" in its report), as the program's own `harmonize()` does.  Seven were approved by the
 owner on 12 Dec 2026 from the FM previews; nineteen more were added on 13 Dec 2026, when the
 owner asked for the planned tunes and the new songs to go on the tapes, and five on 14 Dec 2026
 with the Bonus Stage tape.  **The owner has not heard the twenty-four added on those two days.**
@@ -505,16 +507,16 @@ with the Bonus Stage tape.  **The owner has not heard the twenty-four added on t
 | In the Hall of the Mountain King | 16bit | 16-bit B5 | 11,659 | 1:04 |
 | Deck the Halls Can-Can | 80s | 80s A5 | 19,601 | 1:52 |
 | Hark the Herald Angels Sing | 80s | 80s B4 | 18,540 | 2:16 |
-| Golden Snake Dance | cny | Chinese New Year A1 | 6,614 | 0:43 |
-| Jasmine Flower | cny | Chinese New Year A2 | 4,008 | 0:44 |
-| Thunder in a Drought | cny | Chinese New Year A3 | 6,736 | 0:44 |
-| Fengyang Flower Drum | cny | Chinese New Year A4 | 6,736 | 0:50 |
-| Colourful Clouds Chasing the Moon | cny | Chinese New Year A5 | 3,975 | 0:42 |
-| Purple Bamboo Melody | cny | Chinese New Year B1 | 6,496 | 0:50 |
-| The General's Command | cny | Chinese New Year B2 | 6,537 | 0:48 |
-| The Cowherd and the Maiden | cny | Chinese New Year B3 | 6,702 | 0:47 |
-| Kangding Love Song | cny | Chinese New Year B4 | 4,404 | 0:40 |
-| The Taihu Boat | cny | Chinese New Year B5 | 6,530 | 0:53 |
+| Dragon Boat Song | cny | Chinese New Year A1 | 4,821 | 0:39 |
+| The Cowherd and the Maiden | cny | Chinese New Year A2 | 3,876 | 0:31 |
+| Fengyang Flower Drum | cny | Chinese New Year A3 | 4,129 | 0:39 |
+| The Flower-Naming Song | cny | Chinese New Year A4 | 6,222 | 0:52 |
+| Green Pomegranate | cny | Chinese New Year A5 | 3,990 | 0:44 |
+| Jasmine Flower | cny | Chinese New Year B1 | 3,699 | 0:42 |
+| Kangding Love Song | cny | Chinese New Year B2 | 3,788 | 0:33 |
+| The Taihu Boat | cny | Chinese New Year B3 | 3,556 | 0:55 |
+| The Mount Yimeng Tune | cny | Chinese New Year B4 | 2,674 | 0:32 |
+| Rainy Day | cny | Chinese New Year B5 | 4,643 | 0:48 |
 | The Dessert Trolley | lounge | Restaurant A1 | 11,875 | 1:31 |
 | Prawn Cocktail Hour | lounge | Restaurant A5 | 11,763 | 1:26 |
 | A Table by the Window | lounge | Restaurant B1 | 7,969 | 1:07 |
@@ -557,9 +559,18 @@ them apart. It is the busiest tune we have on an OPL2: 315 of its 2,601 notes ar
 want of a ninth voice, where the plain one drops 3 and Carol of the Bells 233. On an OPL3 it
 drops none.
 
-The other new songs all have an FM version too: the ten Chinese pieces fill both sides of the
+The other new songs all have an FM version too: the ten Chinese folk songs fill both sides of the
 Chinese New Year tape, and the five lounge originals take every new place on the Restaurant
 tape. Nothing in the song book is now finished and unplaced.
+
+All ten Chinese tunes were replaced on 14 Dec 2026. The first set was written out by ear and the
+owner's verdict was that they were all the same song; they shared ten times as many four-note
+figures as the carols do. The second set was written from recorded sources, with the owner's
+leave, and now matches the carols' own figure-sharing (mean 0.02, worst 0.14, against 0.02 and
+0.17). Five of the old titles went with them - Golden Snake Dance, Thunder in a Drought, Purple
+Bamboo Melody, The General's Command and Colourful Clouds Chasing the Moon - because no source
+for those could be reached; five more traditional folk songs took their places. Nothing fetched
+was kept: the melodies are written out in our own notation and the sources are outside the tree.
 
 Xin Nian Hao was approved on 12 Dec 2026 and withdrawn the same day (too sleepy; its melody is
 Oh My Darling, Clementine). Its settings file and source MIDI were deleted on 13 Dec 2026.

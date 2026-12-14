@@ -257,14 +257,37 @@ sound has only been checked by meters and measurement, never by ear.
 - Chinese New Year is Chinese throughout (13 Dec 2026). It used to be Xin Nian Hao,
   the mash-up We Wish You Xin Nian Hao and eight generated pentatonic tunes; the Xin
   Nian Hao melody is Oh My Darling, Clementine, an American folk song, so both songs
-  and the source MIDI are gone from the repo. In their place are ten traditional
-  Chinese pieces, all public domain: Golden Snake Dance, Jasmine Flower, Thunder in a
-  Drought (Han Tian Lei), Fengyang Flower Drum, Colourful Clouds Chasing the Moon (Ren
-  Guang, 1935), Purple Bamboo Melody, The General's Command, The Cowherd and the
-  Maiden, Kangding Love Song and The Taihu Boat. All pentatonic, written out by ear
-  rather than copied from an edition, and played by the CNY style on its dizi, erhu,
-  pipa, gong and drum voices. **done, checked in DOSBox-X; the melodies want the
-  owner's ear**
+  and the source MIDI are gone from the repo.
+- The ten Chinese melodies were written again on 14 Dec 2026, from sources this time.
+  The first set was written out by ear, and the owner's verdict was that all ten were
+  the same song. Measurement agreed: pairs of them shared ten times as many four-note
+  figures as pairs of carols do (mean 0.24, worst 0.49, against 0.01 and 0.16 for ten
+  carols), all ten used the same five notes, nine of ten ended on do, eight were
+  exactly sixteen bars of 2/4, and most had three-quarters of their notes at the
+  shortest value. Worse, apart from Jasmine Flower the notes were not the pieces the
+  liner card named. With the owner's leave to look the melodies up, all ten were
+  written out from recorded sources: **Dragon Boat Song** (Hubei), **The Cowherd and
+  the Maiden** (Hebei), **Fengyang Flower Drum** (Anhui), **The Flower-Naming Song**
+  (Hebei), **Green Pomegranate** (Guangxi), **Jasmine Flower** (Jiangsu), **Kangding
+  Love Song** (Sichuan), **The Taihu Boat** (Jiangsu), **The Mount Yimeng Tune**
+  (Shandong) and **Rainy Day** (Guangdong) - ten anonymous traditional folk songs from
+  nine provinces, long out of copyright. Nothing fetched was kept: each melody was
+  written out in the song book's own notation and the sources were left outside the
+  tree.
+- Five pieces went in that change because no trustworthy source for them could be
+  reached: Golden Snake Dance, Thunder in a Drought, Purple Bamboo Melody, The
+  General's Command and Colourful Clouds Chasing the Moon. They are all public domain;
+  the one source found for Golden Snake Dance (IMSLP) is behind a dialogue the browser
+  pane cannot answer. They are replaced by the five folk songs above that are not
+  Jasmine, Kangding, Taihu, Fengyang or the Cowherd.
+- The ten now differ by measurement as much as ten carols do: shared four-note figures
+  mean 0.02 and worst 0.14, against 0.02 and 0.17 for the carols. Seven key centres (C,
+  G, D, A flat, E flat, F, A); finals on do, re, mi, sol and la rather than nine on do;
+  lengths from 96 to 230 eighths; tempos from 76 to 144; one in three-four; registers
+  from B3 to D#6; and two of them are six-note, not strictly pentatonic, because the
+  tunes are. None has a chord chart: the program harmonises each from its own notes
+  (`harmonize()` in `src/music.c`), and the FM pipeline finds its own chords too.
+  **done, checked in DOSBox-X; the owner has not heard them**
 - Restaurant is the one corny tape and now has ten written tunes instead of six and
   four generated ones (13 Dec 2026). Five new easy-listening originals: The Dessert
   Trolley, Prawn Cocktail Hour, A Table by the Window, Candlelight and Carpet, Last

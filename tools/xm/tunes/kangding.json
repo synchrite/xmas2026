@@ -2,9 +2,10 @@
   "title": "KANGDING LOVE SONG",
   "source": "assets/source/music/midi/src/kangding.mid",
   "style": "cny",
+  "notes": "Chinese New Year side B place 2. Written out from a recorded source on 14 Dec 2026, not from memory.",
   "tape": 4,
   "side": "B",
-  "slot": 4,
+  "slot": 2,
   "max_seconds": 52,
   "approved": true
 }
