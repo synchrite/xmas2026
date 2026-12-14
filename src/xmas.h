@@ -129,6 +129,15 @@ void sb_update(void);
 void sb_prefill(void);                   /* call often: mixes finished halves */
 void end_screen(void);               /* text-mode goodbye page shown at exit */
 void title_run(int shots);           /* the demo intro, before the room appears */
+
+/* ---- the Dandy PC's owner's manual (src/manual.c) ---- */
+void manual_init(void);
+void manual_open(void);
+void manual_close(void);
+int  manual_is_open(void);
+void manual_key(int k);
+void manual_click(int x, int y);
+void manual_draw(void);
 int  sb_present(void);
 /* /perf: time spent per drawing stage this frame (seconds) */
 extern int perf_on;

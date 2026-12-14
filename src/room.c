@@ -1146,7 +1146,11 @@ int room_click(int x, int y)
             return 1;
         }
         r = dat_hot("h_boxup");
-        if (rect_hit(&r, x, y)) { audio_sfx(SFX_BUMP); room_toast(r, "Packing foam and a manual nobody will read."); return 1; }
+        if (rect_hit(&r, x, y)) {               /* packing foam, and the booklet that came with it */
+            audio_sfx(SFX_BUMP);
+            manual_open();
+            return 1;
+        }
     }
     r = dat_hot("h_gift1");
     if (!pc_out && rect_hit(&r, x, y)) {        /* this present holds the Dandy PC */

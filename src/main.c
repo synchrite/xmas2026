@@ -105,6 +105,12 @@ static void compose(const Rect *r)
     Rect cr = cursor_rect(cursor, cur_x, cur_y);
     Rect o;
     if (perf_on) perf_mark = now_seconds();
+    if (manual_is_open()) {                   /* the booklet is held over everything else */
+        gfx_clip(r);
+        manual_draw();
+        if (rect_overlap(r, &cr)) gfx_blit(cursor, cr.x, cr.y);
+        return;
+    }
     if (!games_covers(r) && !pc_covers(r)) {      /* skip everything hidden behind a full overlay */
         if ((games_opaque(&o) || pc_opaque(&o) || deck_opaque(&o)) && rect_overlap(r, &o)) {
             /* a close-up hides part of this rectangle: draw the room only in the strips around it */
@@ -272,6 +278,7 @@ int main(int argc, char **argv)
     setup_mouse();
     menu_init();
 
+    manual_init();
     cur_arrow = dat_get("c_arrow");
     cur_hand = dat_get("c_hand");
     cur_tap = dat_find("c_tap"); cur_grab = dat_find("c_grab"); cur_fist = dat_find("c_fist");
@@ -314,6 +321,7 @@ int main(int argc, char **argv)
         while (scr_key || kbhit()) {
             int k = scr_key ? scr_key : getkey();
             scr_key = 0;
+            if (manual_is_open()) { manual_key(k); continue; }
             if (menu_is_open()) { menu_key(k == K_F10 || k == K_F1 ? K_Escape : k); continue; }
             if (games_is_open()) { games_key(k == K_Escape ? 27 : (k == K_Return || k == 13) ? 13 : k); continue; }
             if (k == K_F10 || k == K_F1) { menu_open(); continue; }
@@ -355,7 +363,8 @@ int main(int argc, char **argv)
         if (scr_n) { mouse.x = scr_mx; mouse.y = scr_my; }
         if (scr_quit && quit_at < 0) quit_at = t;
         if (quit_at < 0) {
-            if (menu_is_open()) { menu_hover(mouse.x, mouse.y); menu_mouse(); }
+            if (manual_is_open()) { if (mouse.pressed & 1) manual_click(mouse.x, mouse.y); }
+            else if (menu_is_open()) { menu_hover(mouse.x, mouse.y); menu_mouse(); }
             else if (pc_is_open()) pc_mouse();
             else if (games_is_open()) games_mouse();
             else if (rack_is_open()) rack_mouse();

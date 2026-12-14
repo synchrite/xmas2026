@@ -579,6 +579,31 @@ the floor.  Opening the computer stops the tape, so the two never talk over each
   returns to the menu. **done, checked**
 
 ## Dandy PC
+
+### The owner's manual (src/manual.c)
+
+The booklet that came in the box, drawn in the engine: cream paper, a double rule round the
+edge, ten pages, and a pen-and-ink diagram on every one.  None of it is artwork.  Every line
+goes down through `pen()`, which wanders it by a pixel on the way and presses at the ends, so
+the drawings read as drawn by hand rather than ruled; the wobble is seeded from the endpoints,
+so a line looks the same every frame and nothing crawls.  `box3()` draws a carton in
+three-quarter view, `hatch()` shades it, `callout()` rings a figure and runs a leader out to
+the part.  The machine itself (`draw_pc`) and the cat (`draw_cat`) are drawn at whatever size
+the page asks for.
+
+The pages: the cover; what is in the box; taking it out, in three panels; the box, which is now
+the property of the cat; setting it up; the front of the system unit, with TURBO and the speed
+display; the monitor and its two wheels; the six diskettes and what each does; printing the
+letter to Santa; and care, which is four complaints and what to do about them.
+
+Opened by clicking the empty DANDY PC carton on the floor -- it used to say "packing foam and a
+manual nobody will read" -- or with M from the PC's own menu.  Left and right, the arrow keys,
+or a click on either half of the page turn the leaves; Esc puts it down.  It draws over
+everything, so `compose()` short-circuits to it.  About 5.5 KB on the floppy.
+
+Also fixed: the PC menu took only keys 1 to 5, so ZAK McSANTA could not be started from the
+keyboard.  It takes 1 to 6 now.
+
 - Oak desk, horizontal desktop, large CRT, keyboard, mouse, printer, five floppies
   in front of the room (painted art in `PC.DAT`; drawn with plain shapes without it).
   BIOS screen, DANDY-DOS, splash, disk menu. Power button or Esc at the menu closes. **done, checked**

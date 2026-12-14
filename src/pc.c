@@ -787,6 +787,7 @@ static void show_menu(void)
     cls();
     center(1, "DANDY PC  -  PUT A DISK IN DRIVE A:", PAL_YELLOW);
     for (i = 0; i < NAPP; i++) { sprintf(b, " %d  %-24s %s", i + 1, app_name[i], app_note[i]); put(4 + i * 2, 1, b, PAL_GREEN); }
+    put(4 + NAPP * 2, 1, " M  OWNER'S MANUAL          the booklet from the box", PAL_GREEN);
     hi_row = 4 + sel * 2;
     center(ROWS - 3, "or click a floppy on the desk", PAL_CYAN);
     center(ROWS - 1, "Up/Down, Enter = boot the disk      Esc = switch off", PAL_AMBERDIM);
@@ -955,7 +956,8 @@ void pc_key(int k)
         else if (k == K_Up) { sel = (sel + NAPP - 1) % NAPP; show_menu(); }
         else if (k == K_Down) { sel = (sel + 1) % NAPP; show_menu(); }
         else if (k == K_Return || k == ' ') boot_disk(sel);
-        else if (k >= '1' && k <= '5') boot_disk(k - '1');
+        else if (k >= '1' && k <= '0' + NAPP) boot_disk(k - '1');
+        else if (k == 'm' || k == 'M') manual_open();       /* the booklet that came in the box */
         return;
     }
     if (st != ST_APP) return;
