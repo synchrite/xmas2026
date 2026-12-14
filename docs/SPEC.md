@@ -112,6 +112,20 @@ pixels and there is no room for a compiler's idea of a loop:
 | `ta_map` | pushes the buffer through a 256-byte table: the fades, and the comet trails |
 | `ta_stencil` | pours the moving colour bars through the zoomed-up letters |
 
+The scene is a flight: the camera runs forward over a night city under the northern lights,
+and Santa crosses ahead of it every thirteen seconds.
+
+* **The sky.** `ta_plasma` gained a seventh argument, `rowoff[]`, which slides the column table
+  sideways for each row.  That shear is the whole trick: it turns standing bands into hanging,
+  waving curtains.  The field is bent dark twice over, so only thin ridges catch the light, and
+  it dies out above the rooftops -- below the horizon there is nothing but night and stars.
+* **The city.** Forty-four towers standing on a ground plane below the camera, each a filled
+  face with a grid of windows, about a third of them lit.  They are recycled from the back as
+  we pass them, so the flight never ends.  Faces and windows both dim with distance.
+* **Santa.** Around 300 voxels -- a red sleigh with a gold rail and curled runners, Santa at the
+  back, two of the team out in front on their reins -- built once and projected like any other
+  point cloud, banking as he crosses.
+
 The run, timed to the music (160 bpm, six eighths to the bar, twenty bars):
 
 | bars | time | what happens |

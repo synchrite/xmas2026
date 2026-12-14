@@ -18,7 +18,11 @@
 /* ---------------------------------------------------------------- plasma ----
  * void ta_plasma(unsigned char *dst, int w, int h,
  *                const unsigned char *cx, const unsigned char *cy,
- *                const unsigned char *map);
+ *                const unsigned char *map, const unsigned char *rowoff);
+ *
+ * rowoff[y] slides the column table sideways for that row.  That shear is what turns standing
+ * bands into the hanging, waving curtains of an aurora, and it costs one byte load a row.  cx
+ * must therefore be at least w + 256 long; a table of zeroes gives a field that does not wave.
  *
  * A separable plasma: cx[] carries a column's worth of phase, cy[] a row's worth.  Adding
  * two sines would read as a grid, so the sum is bent through map[], a 256-entry ramp the
@@ -49,7 +53,11 @@ _ta_plasma:
 	movzbl	(%eax), %ebx		/* bl = cy[y]: this row's phase */
 	incl	%eax
 	movl	%eax, -8(%ebp)
-	movl	20(%ebp), %esi		/* esi = cx, restarted every row */
+	movl	20(%ebp), %esi		/* esi = cx, restarted every row ... */
+	movl	32(%ebp), %eax		/* ... slid sideways by this row's own offset */
+	movzbl	(%eax), %eax
+	addl	%eax, %esi
+	incl	32(%ebp)
 	movl	12(%ebp), %ecx		/* ecx = w */
 .Lpl_col:
 	movzbl	(%esi), %eax		/* eax = cx[x], 0..255 */
