@@ -11,8 +11,11 @@
 const char *tape_titles[NUM_TAPES] = {
     "CHRISTMAS 2026", "XMAS 8-BIT", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "CHINESE NEW YEAR",
     "RESTAURANT", "XMAS JAZZ", "XMAS ROCK", "XMAS TALK",
-    /* the shelf drawn beside the painted rack: tracker modules, which only the owner's
-       own build has, so these tapes appear only when there is something on them */
+    /* the shelf drawn beside the painted rack.  The first of them is a song tape like the
+       painted nine - the painted rack simply has no tenth slot in the picture - and the
+       three after it are tracker modules, which only the owner's own build has, so those
+       appear only when there is something on them */
+    "BONUS STAGE",
     "SILENT NIGHT", "SLEIGH BELLS", "PLAYER ONE"
 };
 
@@ -44,6 +47,8 @@ static int ntunes = 0;
 static const struct { int style; float tempo, swing; int lead; } tapes[NUM_TAPES] = {
     {ST_WALTZBELL, 1.0f, 0, 79}, {ST_CHIP, 1.08f, 0, 76}, {ST_16BIT, 1.0f, 0, 74}, {ST_80S, 1.0f, 0, 74},
     {ST_CNY, 1.0f, 0, 76}, {ST_LOUNGE, 0.8f, 0, 64}, {ST_SWING, 1.05f, 1.0f, 72}, {ST_ROCK, 1.08f, 0, 67}, {ST_TALK, 1.0f, 0, 60},
+    {ST_16BIT, 1.0f, 0, 74},        /* BONUS STAGE, on the drawn shelf: the console-era tape's own style */
+    /* the module tapes need no style: nothing on them goes through the arranger */
 };
 /* FM tunes: MIDI files played by fm.c on the card's OPL chip.  The table (the 'fmtunes' entry
    of XMAS.DAT, written by tools/build_assets.py from tools/xm/tunes) says which tape, side and
@@ -76,8 +81,12 @@ static int nmdt = 0;
 static short tape_list[NUM_TAPES][2][5] = {
     {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}},
     {{TALK(0), TALK(1), TALK(2), TALK(3), TALK(4)}, {TALK(5), TALK(6), TALK(7), TALK(8), TALK(9)}},
-    {{0}}, {{0}}, {{0}},
+    {{0}}, {{0}}, {{0}}, {{0}},
 };
+/* which tapes the song book put a side list on.  The painted rack's tapes always have one;
+   a tape on the drawn shelf may be a song tape (BONUS STAGE) or modules only, and the two
+   are told apart by this and nothing else, so a tape can be added at either end. */
+static unsigned char tape_songs[NUM_TAPES];
 
 /* a tune table: asset|TITLE|seconds|tape|side|slot, one per line */
 static void read_table(const char *name, FmTune *tab, int *n, int is_mod)
@@ -149,9 +158,10 @@ static void songs_init(void)
             for (k2 = 0; k2 < 7; k2++) { char *e2; v7[k2] = (int)strtol(q, &e2, 10); if (e2 == q) break; q = e2; got++; }
             tp = v7[0]; sd = v7[1];
             for (k2 = 0; k2 < 5; k2++) n[k2] = v7[k2 + 2];
-            if (got == 7 && tp >= 0 && tp < NUM_SHELF1 - 1 && sd >= 0 && sd < 2) {
-                int k;
+            if (got == 7 && tp >= 0 && tp < NUM_TAPES && tp != NUM_SHELF1 - 1 && sd >= 0 && sd < 2) {
+                int k;                  /* the talking tape keeps its own built-in side lists */
                 for (k = 0; k < 5; k++) tape_list[tp][sd][k] = (short)((n[k] < 100 && n[k] >= ntunes) ? PENTA(k + 1) : n[k]);
+                tape_songs[tp] = 1;
             }
         }
     }
@@ -1267,6 +1277,7 @@ int music_tape_used(int tp)
     songs_init();
     if (tp < 0 || tp >= NUM_TAPES) return 0;
     if (tp < NUM_SHELF1) return 1;                  /* the painted rack is always there */
+    if (tape_songs[tp]) return 1;                   /* a song tape on the drawn shelf */
     for (side = 0; side < 2; side++)
         for (i = 0; i < 5; i++) if (mod_at(tp, side, i) >= 0) return 1;
     return 0;
@@ -1291,9 +1302,10 @@ static void build_side(int tp, int side)
         int tune = single_tune >= 0 ? single_tune : tape_list[tp][side][i], total = 0, n = 0, k;
         if (single_tune < 0 && fm_at(tp, side, i) >= 0) tune = FMT + fm_at(tp, side, i);
         if (single_tune < 0 && mod_at(tp, side, i) >= 0) tune = MODT + mod_at(tp, side, i);
-        /* the drawn shelf's tapes hold nothing but tracker modules: a place with none is
-           not a silent song, it is simply not there */
-        if (single_tune < 0 && tp >= NUM_SHELF1 && tune < MODT) continue;
+        /* a module tape on the drawn shelf holds nothing but tracker modules: a place with
+           none is not a silent song, it is simply not there.  A song tape there (BONUS
+           STAGE) is built like any of the painted nine. */
+        if (single_tune < 0 && tp >= NUM_SHELF1 && !tape_songs[tp] && tune < MODT) continue;
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
@@ -1454,7 +1466,7 @@ const char *music_side_title(int tp, int side, int i)
     if (tp < 0 || tp >= NUM_TAPES || side < 0 || side > 1 || i < 0 || i > 4) return "";
     tune = tape_list[tp][side][i];
     { const char *ft = music_fm_title(tp, side, i); if (ft) return ft; }     /* an FM tune sits in this slot */
-    if (tp >= NUM_SHELF1) return "";     /* the drawn shelf holds modules only: no slot, no line */
+    if (tp >= NUM_SHELF1 && !tape_songs[tp]) return "";   /* a module tape: no slot, no line */
     if (tune >= 200) return talk[(tune - 200) % 10];
     if (tune >= 100) { sprintf(b, "Original Tune %d", tune - 100); return b; }
     return tune < ntunes ? tunes[tune].name : "";

@@ -1,0 +1,11 @@
+{
+  "title": "FROSTBYTE ZONE",
+  "source": "assets/source/music/midi/src/frostbyte.mid",
+  "style": "16bit",
+  "notes": "On BONUS STAGE at A4. Sixty seconds, for the same reason as the rest of this side.",
+  "tape": 9,
+  "side": "A",
+  "slot": 4,
+  "approved": true,
+  "max_seconds": 60
+}

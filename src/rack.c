@@ -10,13 +10,21 @@ static Rect r_panel, r_tape[NUM_TAPES], r_caption;
    picture, so the extra tapes get a unit of their own, drawn from rectangles beside it,
    in the painted rack's own colours - which are read out of the painted rack itself, so
    the two cannot drift apart.  It is there only when there is something on it: on a build
-   without the owner's tracker modules the three tapes do not exist and nor does the shelf,
-   and the painted rack stays where it has always been. */
+   without the owner's tracker modules those tapes do not exist, and with none of the extra
+   tapes on it at all there is no shelf and the painted rack stays where it has always been.
+
+   However many extra tapes there are, the shelf takes them: it lists the ones that are
+   really there rather than counting from the first, so a tape with nothing on it leaves no
+   hole; it gives each a spine colour from a cycle rather than from a table of three; and
+   when a column would run off the bottom of the screen it starts another column beside it.
+   Adding a tape is a line in tape_titles and nothing here. */
 #define SHELF_MAX (NUM_TAPES - NUM_SHELF1)
 static int shelf_n, dx;                  /* how many extra tapes, and how far the rack moves */
+static int shelf_tape[SHELF_MAX];        /* shelf place -> tape, for the tapes that exist */
 static Rect r_shelf;
 static int c_frame, c_rail, c_back, c_lip, c_label;
 static int spine_col[SHELF_MAX];
+static int shelf_cols, shelf_percol, shelf_colw;
 
 static int rack_pix(int x, int y)        /* a colour out of the painted rack */
 {
@@ -39,7 +47,13 @@ void rack_init(void)
     if (r_caption.y < 0) r_caption.y = 0;
 }
 
-static int tape_shown(int i) { return i < NUM_SHELF1 || (i - NUM_SHELF1) < shelf_n; }
+static int shelf_place(int tape)          /* where this tape sits on the drawn shelf, or -1 */
+{
+    int k;
+    for (k = 0; k < shelf_n; k++) if (shelf_tape[k] == tape) return k;
+    return -1;
+}
+static int tape_shown(int i) { return i < NUM_SHELF1 || shelf_place(i) >= 0; }
 
 /* Worked out the first time the rack is opened, not in rack_init: whether the extra tapes
    have anything on them is a question for the song book, which is not read until later. */
@@ -49,16 +63,23 @@ static void shelf_setup(void)
     static int done = 0;
     if (done) return;
     done = 1;
-    for (i = NUM_SHELF1; i < NUM_TAPES; i++) if (music_tape_used(i)) shelf_n++;
+    for (i = NUM_SHELF1; i < NUM_TAPES; i++) if (music_tape_used(i)) shelf_tape[shelf_n++] = i;
     if (!shelf_n) return;
     {
-        int gap = 14, sw = 232, pitch = r_tape[1].y - r_tape[0].y;
+        int gap = 14, cw = 232, pitch = r_tape[1].y - r_tape[0].y, room, sw;
+        room = (SCR_H - 6 - r_panel.y - 22) / (pitch > 0 ? pitch : 1);     /* tapes in one column */
+        if (room < 1) room = 1;
+        shelf_cols = (shelf_n + room - 1) / room;
+        shelf_percol = (shelf_n + shelf_cols - 1) / shelf_cols;            /* evened out over them */
+        shelf_colw = cw;
+        sw = cw * shelf_cols;
         dx = -((sw + gap) / 2);                       /* both units together, still centred */
         r_shelf.x = r_panel.x + dx + r_panel.w + gap;
         r_shelf.y = r_panel.y;
         r_shelf.w = sw;
-        r_shelf.h = 16 + shelf_n * pitch + 6;         /* as tall as it needs to be, no more */
+        r_shelf.h = 16 + shelf_percol * pitch + 6;    /* as tall as it needs to be, no more */
         if (r_shelf.x + r_shelf.w > SCR_W - 6) r_shelf.x = SCR_W - 6 - r_shelf.w;
+        if (r_shelf.x < 2) { r_shelf.x = 2; }
         /* the painted rack's own woodwork, sampled: a side rail, the back between two
            spines, the lit top edge */
         c_rail  = rack_pix(6, a_rack->h / 2);                 /* a side rail */
@@ -66,17 +87,22 @@ static void shelf_setup(void)
         c_back  = rack_pix(a_rack->w / 2, a_rack->h - 6);     /* the plinth, in shadow */
         c_lip   = rack_pix(12, 6);                            /* the bright corner */
         c_label = pal_nearest(236, 232, 216);
-        spine_col[0] = pal_nearest(150, 26, 30);
-        spine_col[1] = pal_nearest(20, 86, 52);
-        spine_col[2] = pal_nearest(34, 56, 128);
+        {   /* a spine colour each, cycled, so any number of tapes gets one */
+            static const unsigned char sp[6][3] = {{150, 26, 30}, {20, 86, 52}, {34, 56, 128},
+                                                   {124, 78, 24}, {86, 40, 96}, {28, 92, 104}};
+            for (i = 0; i < shelf_n; i++)
+                spine_col[i] = pal_nearest(sp[i % 6][0], sp[i % 6][1], sp[i % 6][2]);
+        }
     }
     r_panel.x += dx;
     r_caption.x = r_panel.x;
     for (i = 0; i < NUM_SHELF1; i++) r_tape[i].x += dx;
-    for (i = NUM_SHELF1; i < NUM_TAPES; i++) {      /* the drawn slots, in the same rhythm */
-        r_tape[i] = r_tape[i - NUM_SHELF1];
-        r_tape[i].x = r_shelf.x + 15; r_tape[i].w = r_shelf.w - 30;
-        r_tape[i].y = r_shelf.y + 14 + (i - NUM_SHELF1) * (r_tape[1].y - r_tape[0].y);
+    for (i = 0; i < shelf_n; i++) {                 /* the drawn slots, in the same rhythm */
+        Rect *r = &r_tape[shelf_tape[i]];
+        *r = r_tape[0];
+        r->x = r_shelf.x + 15 + (i / shelf_percol) * shelf_colw;
+        r->w = shelf_colw - 30;
+        r->y = r_shelf.y + 14 + (i % shelf_percol) * (r_tape[1].y - r_tape[0].y);
     }
 }
 
@@ -139,8 +165,8 @@ static void draw_shelf(void)
     gfx_fill(s->x + 10, s->y + 11, s->w - 20, s->h - 21, c_back);   /* the well it stands in */
     gfx_fill(s->x + 10, s->y + 11, s->w - 20, 2, c_frame);
     for (i = 0; i < shelf_n; i++) {
-        const Rect *r = &r_tape[NUM_SHELF1 + i];
-        const char *t = tape_titles[NUM_SHELF1 + i];
+        const Rect *r = &r_tape[shelf_tape[i]];
+        const char *t = tape_titles[shelf_tape[i]];
         int lw = gfx_text_w(t), lh = r->h - 16;
         gfx_fill(r->x, r->y, r->w, r->h, spine_col[i]);             /* the tape's spine */
         gfx_fill(r->x, r->y, r->w, 2, c_label);                     /* its lit top edge */

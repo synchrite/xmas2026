@@ -31,9 +31,9 @@ sound has only been checked by meters and measurement, never by ear.
   lock; the alternative, `mouseCapture: true`, works but puts a "Click to capture
   mouse" panel over the demo and gives Esc to the browser instead of the menu.
   **done, checked on the room, the deck close-up and the menu**
-- Song player: `docs/player.html` (the music engine as WebAssembly). Rebuilt on 13 Dec
-  2026 for the 63-song book; it plays the synth versions only, never the FM tunes.
-  **done**
+- Song player: `docs/player.html` (the music engine as WebAssembly). Rebuilt on 14 Dec
+  2026 for the 63-song book and the Bonus Stage tape; it plays the synth versions only,
+  never the FM tunes, and it leaves out XMAS TALK, which is speech. **done**
 - Tune test page: `docs/tunes.html` plays every tape tune on all four sound devices
   in the browser, using the program's own MIDI driver compiled to WebAssembly: FM
   through a chip emulator, the SC-55 version through a General MIDI SoundFont, the
@@ -229,8 +229,10 @@ sound has only been checked by meters and measurement, never by ear.
   **done, checked in DOSBox-X on the 8-bit, jazz, 16-bit and talk tapes**
 
 ## Tapes and music
-- Nine tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
-  New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk. All nine load and play. **done, checked**
+- Ten tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
+  New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk on the painted rack, and Bonus
+  Stage first on the drawn shelf beside it (14 Dec 2026). All ten load and play.
+  **done, checked**
 - Music: built-in synth arranger playing the song book `assets/source/music/songs.txt`
   (63 songs: public-domain carols and hits, ten traditional Chinese melodies, seven
   mash-ups, eighteen originals) in each tape's style. Copyrighted hits are not used.
@@ -333,14 +335,22 @@ sound has only been checked by meters and measurement, never by ear.
   Its files also carry set-up blocks for an SC-55 and an MT-32, which the program no
   longer reads; only `docs/tunes.html` plays those. It is the same hotel-lounge trio
   the synth tape was re-voiced to earlier the same day.
-- Sleighbell Speedway, Starlight Overdrive, The Snow Fortress and Frostbyte Zone have no
-  FM version: both sides of the 16-bit tape are already full of FM tunes, and one short
-  enough to fit beside them would be an introduction and a single verse. They play on
-  the built-in synth whatever the sound device. **the owner may prefer to move something
-  off that tape**
-- Winter Harvest with the Christmas layer is still a preview and still unplaced: only
-  the owner can say whether it or the plain one belongs on 16-bit A1, and the
-  five-minute rule allows only one of the two. **awaiting the owner**
+- On 14 Dec 2026 the owner answered that the overflow should go on new cassettes rather
+  than push anything off the 16-bit tape, and left the naming to us. **BONUS STAGE** is
+  the tenth tape, the first on the drawn shelf, in the 16-bit style: side A is the four
+  console-era originals that had no FM version - Sleighbell Speedway, Starlight
+  Overdrive, The Snow Fortress and Frostbyte Zone, each now built for FM at 55-62
+  seconds - with Pixel Snowball Fight after them on the synth; side B opens with Winter
+  Harvest with the Christmas layer, the preview that had been stuck behind the plain one
+  for 16-bit A1, and goes on with Korobeiniki, Sleigh of Thunder, Jingle Bells /
+  Korobeiniki and In the Hall of the Mountain King. The 16-bit tape is untouched: those
+  four songs still play there on the synth, and the plain Winter Harvest still opens it.
+  One tape was enough; the material did not want two. **The owner has heard none of these
+  five, and the title is ours to be overruled on.**
+- Winter Harvest with the Christmas layer is `fm_wh_bells`, titled WINTER HARVEST, WITH
+  BELLS so the liner card tells it from the plain one. On an OPL2 it loses 315 of its
+  2,601 notes to the nine voices (the plain one loses 3, Carol of the Bells 233); on an
+  OPL3 it loses none.
 - Verified by measurement: every tune plays to its end through the real driver on
   both chips with no stuck notes, no clipping, within 9 / 18 voices, and also after a
   jump to the middle (`python tools/xm/fm_check.py --all`); all tunes are within about
@@ -368,6 +378,11 @@ sound has only been checked by meters and measurement, never by ear.
   they are short. `XMAS.DAT` went from 767,194 to 791,073 bytes and `XMAS.EXE` grew 76
   bytes for the five instrument patches the new styles need (violin, koto, two wood
   blocks and one drum, all from the Freedoom bank already in the repository).
+- Floppy space, 14 Dec 2026, after BONUS STAGE: 24,064 bytes free, 9 files. The five FM
+  tunes for the new tape cost 12,800 bytes (52,231 bytes of MIDI before packing); the
+  tape itself costs 40 bytes of song book and nothing else, since all ten of its songs
+  were already in the book. The 36,864 bytes free it started from are the owner's own:
+  UPX `--ultra-brute` on `XMAS.EXE` and a packed `SBTALKER.EXE` for the disk copy.
 - The XM module of Winter Harvest and its pipeline stay in the repo (not played).
 - XMAS Talk: Creative's SBTALKER speaks the script live through our mixer via our
   capture driver `XMASCAP.DRV`; about 20 % slower than its default; dad-joke
@@ -409,13 +424,29 @@ Its colours are read out of the painted rack at run time - a side rail, the lit 
 the plinth - so the two cannot drift apart as the artwork changes.  When the shelf is
 there both units shift left together, so the pair stays centred.
 
-It appears only when there is something on it.  Tapes 9 to 11 (SILENT NIGHT, SLEIGH BELLS,
-PLAYER ONE) hold tracker modules and nothing else, and those live in the owner's private
-gift file; on a build without them the three tapes do not exist, the shelf is not drawn,
-and the painted rack stays exactly where it always was.  A place on one of those tapes
-with no module is not a silent song - it is simply not in the running order.
+It appears only when there is something on it.  Tape 9 (BONUS STAGE) is a song tape like
+the painted nine and is always there; tapes 10 to 12 (SILENT NIGHT, SLEIGH BELLS, PLAYER
+ONE) hold tracker modules and nothing else, and those live in the owner's private gift
+file.  On a build without the gift file those three tapes do not exist and the shelf holds
+BONUS STAGE alone; with no extra tape at all the shelf is not drawn and the painted rack
+stays exactly where it always was.  A place on a module tape with no module is not a silent
+song - it is simply not in the running order.
 
-Those tapes have no painted spine to cut a cassette label from, so the deck borrows the
+The shelf takes however many tapes there are.  It lists the ones that really exist rather
+than counting up from the first, so a tape with nothing on it leaves no hole and a song
+tape and a module tape can sit side by side in any order; each spine takes its colour from
+a cycle of six; and when a column would run off the bottom of the screen the shelf starts
+another column beside it (about ten tapes fit in a column at 600 lines).  Adding a tape is
+a title in `tape_titles`, a style in `tapes[]` and a side list in the song book - nothing
+in `rack.c`.
+
+What tells a song tape from a module tape is the song book and nothing else: `tape_songs[]`
+is set for each tape the book writes an `@` line for, and the side builder, the liner card
+and `music_tape_used` all read it.  That is why the tape number in the `@` line may now be
+any tape but the talking one, and why `tools/build_songs.py` writes out every tape the book
+defines rather than the first eight.
+
+The shelf's tapes have no painted spine to cut a cassette label from, so the deck borrows the
 first tape's label for its shape and paints its own over the top: cream paper, a ruled
 line and the tape's name, in both the open bay and the door window.
 
@@ -879,11 +910,21 @@ through: `sh tools/tvcap/run.sh`.
 - The gift set may run over 1.44 MB while art is being moved into code: the build then says by
   how much and leaves the files in `dist/` without writing the image.
 
-## The drawn shelf's three tapes
+## The drawn shelf's tapes
 
 Beside the painted rack stands a second unit drawn entirely in code (`src/rack.c`): no
-artwork, the woodwork sampled from the painted rack so the two match. It holds three
-tapes, each a mood, filled from tracker modules in `gift/`:
+artwork, the woodwork sampled from the painted rack so the two match. It holds whatever
+tapes will not fit the painted rack's nine slots. First on it is a song tape:
+
+- **BONUS STAGE** - the console-era tape, in the 16-bit style, added on 14 Dec 2026 for
+  the tunes the 16-bit tape had no room to play on the FM chip. Side A: Sleighbell
+  Speedway, Starlight Overdrive, The Snow Fortress, Frostbyte Zone, Pixel Snowball
+  Fight. Side B: Winter Harvest with the Christmas layer, Korobeiniki, Sleigh of
+  Thunder, Jingle Bells / Korobeiniki, In the Hall of the Mountain King. Five of its ten
+  places have an FM tune; it is on every build, gift file or not.
+
+Then three tapes of tracker modules, each a mood, filled from `gift/`, which are the
+owner's own and on no build but theirs:
 
 - **SILENT NIGHT** - the slow and the hushed. Two Silent Nights, Snowman, Noel,
   Christmas Tune, Santas Dream, Goto80's Xmas.

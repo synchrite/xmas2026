@@ -1,29 +1,30 @@
 # The drawn shelf beside the painted rack.  One module per line:
 #   FILE.MOD | TITLE - COMPOSER | longest seconds | tape | side | place | loudness %
-# Tapes 9, 10 and 11 are the three on the drawn shelf.  These modules are the owner's
+# Tapes 10, 11 and 12 are the three module tapes on the drawn shelf (tape 9, BONUS
+# STAGE, is a song tape and sits before them).  These modules are the owner's
 # under their own licences: they go on the floppy and nowhere else.
 #
-# --- 9: SILENT NIGHT, the slow and the hushed -------------------------------
-SILENT1.MOD|Silent Night - Stroob/Stellar|90|9|0|0|76
-SILENT2.MOD|Silent Night - Howard of MD|90|9|0|1|61
-SNOWMAN.MOD|Snowman - Ramosa|90|9|0|2|54
-NOEL.MOD|Noel - unknown|90|9|0|3|100
-CHRISTMA.MOD|Christmas Tune - unknown|90|9|1|0|230
-SDREAM.MOD|Santas Dream - govatsapadam|90|9|1|1|77
-GOTO80.MOD|Xmas - Goto80|90|9|1|2|74
-# --- 10: SLEIGH BELLS, the bright and the busy ------------------------------
-JINGLE.MOD|Jingle Bells - Maktone|90|10|0|0|55
-XMASCHIP.MOD|Xmaschip - Estrayk/Paradox|90|10|0|1|62
-JINGLE2.MOD|Jingle Bells 2 - Maktone|90|10|0|2|66
-XMASJOFF.MOD|Xmas 1 - Nuke|90|10|0|3|63
-SNOWFALL.MOD|Snowfall - unknown|90|10|1|0|58
-JBALLS.MOD|Jingleballs - Mikromission|90|10|1|1|132
-# --- 11: PLAYER ONE, the arcade tape ----------------------------------------
-BUBBOB.MOD|Bubble Bobble|90|11|0|0|98
-METROID.MOD|Metroid|90|11|0|1|71
-POKECTR.MOD|Pokemon Center|90|11|0|2|49
-PACMAN.MOD|Pac-Man|90|11|0|3|66
-SF2.MOD|Street Fighter 2|90|11|0|4|40
-FINALFAN.MOD|Final Fantasy|90|11|1|0|44
-MM2AIR.MOD|Mega Man 2 - Air Man|90|11|1|1|148
-CASTLEV1.MOD|Castlevania|120|11|1|2|43
+# --- 10: SILENT NIGHT, the slow and the hushed -------------------------------
+SILENT1.MOD|Silent Night - Stroob/Stellar|90|10|0|0|76
+SILENT2.MOD|Silent Night - Howard of MD|90|10|0|1|61
+SNOWMAN.MOD|Snowman - Ramosa|90|10|0|2|54
+NOEL.MOD|Noel - unknown|90|10|0|3|100
+CHRISTMA.MOD|Christmas Tune - unknown|90|10|1|0|230
+SDREAM.MOD|Santas Dream - govatsapadam|90|10|1|1|77
+GOTO80.MOD|Xmas - Goto80|90|10|1|2|74
+# --- 11: SLEIGH BELLS, the bright and the busy ------------------------------
+JINGLE.MOD|Jingle Bells - Maktone|90|11|0|0|55
+XMASCHIP.MOD|Xmaschip - Estrayk/Paradox|90|11|0|1|62
+JINGLE2.MOD|Jingle Bells 2 - Maktone|90|11|0|2|66
+XMASJOFF.MOD|Xmas 1 - Nuke|90|11|0|3|63
+SNOWFALL.MOD|Snowfall - unknown|90|11|1|0|58
+JBALLS.MOD|Jingleballs - Mikromission|90|11|1|1|132
+# --- 12: PLAYER ONE, the arcade tape ----------------------------------------
+BUBBOB.MOD|Bubble Bobble|90|12|0|0|98
+METROID.MOD|Metroid|90|12|0|1|71
+POKECTR.MOD|Pokemon Center|90|12|0|2|49
+PACMAN.MOD|Pac-Man|90|12|0|3|66
+SF2.MOD|Street Fighter 2|90|12|0|4|40
+FINALFAN.MOD|Final Fantasy|90|12|1|0|44
+MM2AIR.MOD|Mega Man 2 - Air Man|90|12|1|1|148
+CASTLEV1.MOD|Castlevania|120|12|1|2|43

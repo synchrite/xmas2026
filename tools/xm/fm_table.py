@@ -23,7 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 TUNES = os.path.join(HERE, "tunes")
 MIDI = os.path.join(ROOT, "assets", "source", "music", "midi")
 TAPES = ["CHRISTMAS 2026", "XMAS 8-BIT", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "CHINESE NEW YEAR", "RESTAURANT",
-         "XMAS JAZZ", "XMAS ROCK"]
+         "XMAS JAZZ", "XMAS ROCK", "XMAS TALK", "BONUS STAGE"]
+NO_FM = {8}            # the talking tape: speech, not tunes
 SIDE_SECONDS = 300.0
 GAP = 3.0              # seconds between songs (src/music.c)
 TAIL = 1.5             # ring-out after each FM tune (FM_TAIL in src/music.c)
@@ -39,8 +40,8 @@ def table(everything=None):
         if c.get("tape") is None or not (c.get("approved") or everything):
             continue
         tape, side, slot = c["tape"], "AB".index(str(c.get("side", "A")).upper()), int(c.get("slot", 1)) - 1
-        if not (0 <= tape < len(TAPES) and 0 <= slot < 5):
-            sys.exit("%s: tape must be 0-%d and slot 1-5" % (path, len(TAPES) - 1))
+        if not (0 <= tape < len(TAPES) and 0 <= slot < 5) or tape in NO_FM:
+            sys.exit("%s: tape must be 0-%d (not %s) and slot 1-5" % (path, len(TAPES) - 1, sorted(NO_FM)))
         if (tape, side, slot) in used:
             sys.exit("%s: %s side %s place %d is already taken by %s" % (path, TAPES[tape], "AB"[side], slot + 1, used[(tape, side, slot)]))
         used[(tape, side, slot)] = name

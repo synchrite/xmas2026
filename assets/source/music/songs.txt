@@ -443,3 +443,8 @@ R A3:1 A3:1 E4:1 A3:1 C4:1 A3:1 E4:1 A3:1 | G3:1 G3:1 D4:1 G3:1 B3:1 G3:1 D4:1 G
 @6B: ENTERTAINER WISH NOEL THREESHIPS DINGDONG
 @7A: XGODRESTKING THUNDER JOY CANON JINGLE
 @7B: WENCES OCOME ANGELS EMMANUEL DECK
+# 8 is XMAS TALK, which has no songs.  9 is BONUS STAGE, the first tape on the drawn
+# shelf beside the painted rack: the console-era tunes that would not fit on the 16-bit
+# tape, which is where their FM versions live.
+@9A: SPEEDWAY OVERDRIVE FORTRESS FROSTBYTE PIXEL
+@9B: CRYSTAL KOROB THUNDER XJINGKOROB KING

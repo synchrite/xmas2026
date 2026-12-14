@@ -14,8 +14,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WASM = os.path.join(ROOT, 'build', 'player.wasm')
 SONGS = os.path.join(ROOT, 'assets', 'build', 'SONGS.BIN')
 OUT = os.path.join(ROOT, 'docs', 'player.html')
+# Indexed by the tape number src/music.c uses, so the player can ask the engine for a tape
+# by the same number.  None is a tape the player leaves out: 8 is XMAS TALK, which is speech
+# and has no synth songs to judge.
 TAPES = ["CHRISTMAS 2026", "XMAS 8-BIT", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "CHINESE NEW YEAR",
-         "RESTAURANT", "XMAS JAZZ", "XMAS ROCK"]
+         "RESTAURANT", "XMAS JAZZ", "XMAS ROCK", None, "BONUS STAGE"]
 
 
 def leb(data, pos):
@@ -120,7 +123,8 @@ async function boot() {
   new Uint8Array(mem.buffer).set(SONGS, p);
   X.p_init(p, SONGS.length);
   for (let t = 0; t < TAPES.length; t++) {
-    info[t] = [];
+    info[t] = [[], []];
+    if (!TAPES[t]) continue;
     for (let s = 0; s < 2; s++) {
       X.p_load(t, s);
       const total = X.p_len(), list = [];
@@ -138,7 +142,7 @@ async function boot() {
   loaded = [-1, -1];
   X.p_play(0);
   const sel = document.getElementById('style');
-  TAPES.forEach((n, t) => { const o = document.createElement('option'); o.value = t; o.textContent = n; sel.appendChild(o); });
+  TAPES.forEach((n, t) => { if (!n) return; const o = document.createElement('option'); o.value = t; o.textContent = n; sel.appendChild(o); });
   sel.value = style; sel.onchange = () => { style = +sel.value; drawAll(); };
   drawAll();
 }
@@ -186,6 +190,7 @@ function startLib(e) {
 function drawTabs() {
   const el = document.getElementById('tabs'); el.innerHTML = '';
   TAPES.forEach((n, t) => {
+    if (!n) return;
     const b = document.createElement('button'); b.textContent = n; b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', t === tape); b.onclick = () => { tape = t; drawTabs(); drawTape(); };
     el.appendChild(b);
@@ -222,12 +227,12 @@ function drawPicks() {
       ((rate[k] === 'good' ? good : bad)[st] = (rate[k] === 'good' ? good : bad)[st] || []).push(e.title);
     });
     lines.push('RESTAURANT tape: keep as it is');
-    TAPES.forEach((n, t) => { if (good[t]) lines.push('GOOD as ' + n + ': ' + good[t].join(', ')); });
-    TAPES.forEach((n, t) => { if (bad[t]) lines.push('NO as ' + n + ': ' + bad[t].join(', ')); });
+    TAPES.forEach((n, t) => { if (n && good[t]) lines.push('GOOD as ' + n + ': ' + good[t].join(', ')); });
+    TAPES.forEach((n, t) => { if (n && bad[t]) lines.push('NO as ' + n + ': ' + bad[t].join(', ')); });
     document.getElementById('picktext').value = lines.join('\n');
     return;
   }
-  TAPES.forEach((n, t) => { for (let s = 0; s < 2; s++) {
+  TAPES.forEach((n, t) => { if (!n) return; for (let s = 0; s < 2; s++) {
     const k = [], d = [];
     info[t][s].forEach((e, i) => (keep[t + '-' + s + '-' + i] !== false ? k : d).push(e.title));
     lines.push(n + ' side ' + 'AB'[s] + '\n  keep: ' + (k.join(', ') || '-') + (d.length ? '\n  drop: ' + d.join(', ') : ''));

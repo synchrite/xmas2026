@@ -77,7 +77,7 @@ What the pipeline does, in order:
 | `targets` | Per-device instrument, level, place, effects, muting and drum substitutions (see "Four output devices") | the style's choices |
 | `source` | The supplied MIDI file | required |
 | `style` | The tape's character: `classic`, `chip`, `16bit`, `80s`, `cny`, `lounge`, `jazz`, `rock` (table below) | `classic` |
-| `tape`, `side`, `slot` | Where it goes: tape 0-7 (0 Christmas 2026, 1 8-bit, 2 16-bit, 3 80s, 4 Chinese New Year, 5 Restaurant, 6 Jazz, 7 Rock), side A or B, place 1-5. It replaces the synth song in that place when the card has FM | not on a tape |
+| `tape`, `side`, `slot` | Where it goes: tape 0 Christmas 2026, 1 8-bit, 2 16-bit, 3 80s, 4 Chinese New Year, 5 Restaurant, 6 Jazz, 7 Rock, 9 Bonus Stage (8 is XMAS TALK, which is speech and takes no tune), side A or B, place 1-5. It replaces the synth song in that place when the card has FM | not on a tape |
 | `approved` | `true` once the owner has said yes. Only approved tunes are packed into `XMAS.DAT` | `false` |
 | `christmas` | `amount` scales the whole layer (0 = none, 1 = the style's normal amount). `sleigh`, `glock`, `bells`, `pad` set one ingredient (0-1) instead of the style's value; `ritard` and `hold` (0-1, or more) the ending | amount 1, ritard 1, hold 1 |
 | `restyle` | `full`, `light` or `auto` (see step 3) | `auto` |
@@ -491,9 +491,9 @@ under "FM preview" is only needed by the older `opl_preview.py`.
 Packed.  The carols and the Chinese pieces are public domain and their melodies and chords come
 from the song book (`python tools/xm/carols.py SILENT DECK ...` writes plain source files to
 `assets/source/music/midi/src/`); Winter Harvest is the owner's own.  Seven were approved by the
-owner on 12 Dec 2026 from the FM previews; the rest were added on 13 Dec 2026, when the owner
-asked for the planned tunes and the new songs to go on the tapes.  **The owner has not heard the
-nineteen added that day.**
+owner on 12 Dec 2026 from the FM previews; nineteen more were added on 13 Dec 2026, when the
+owner asked for the planned tunes and the new songs to go on the tapes, and five on 14 Dec 2026
+with the Bonus Stage tape.  **The owner has not heard the twenty-four added on those two days.**
 
 | Tune | Style | Place | MIDI bytes | Length |
 | --- | --- | --- | --- | --- |
@@ -523,6 +523,11 @@ nineteen added that day.**
 | God Rest Ye Merry Gentlemen | jazz | Jazz A2 | 12,352 | 1:55 |
 | Joy to the World | rock | Rock A3 | 21,088 | 1:56 |
 | God Rest Ye Mountain King | rock | Rock B1 | 25,203 | 2:14 |
+| Sleighbell Speedway | 16bit | Bonus Stage A1 | 8,734 | 0:55 |
+| Starlight Overdrive | 16bit | Bonus Stage A2 | 8,958 | 0:59 |
+| The Snow Fortress | 16bit | Bonus Stage A3 | 8,952 | 1:02 |
+| Frostbyte Zone | 16bit | Bonus Stage A4 | 8,569 | 0:57 |
+| Winter Harvest, with Bells | owner's arrangement, Christmas layer | Bonus Stage B1 | 20,328 | 2:38 |
 
 Carol of the Bells sits on side B of the 16-bit tape, not next to Winter Harvest on side A as
 first previewed: the two together (4 min 40 s) would leave no room for the side's other three
@@ -534,18 +539,27 @@ King had no place at all until it was trimmed to 1:05 (`"max_seconds": 72`); it 
 B5 beside Carol of the Bells, where the synth song is the same piece.
 
 The same rule is why **Sleighbell Speedway, Starlight Overdrive, The Snow Fortress and Frostbyte
-Zone have no FM version**: both sides of the 16-bit tape are full (Winter Harvest 2:34 on A,
-Carol of the Bells and Mountain King on B), and an FM tune short enough to fit beside them would
-be an introduction and one verse with none of the build-up the style is for. They play on the
-built-in synth on every device. The other new songs all have one: the ten Chinese pieces fill
-both sides of the Chinese New Year tape, and the five lounge originals take every new place on
-the Restaurant tape.
+Zone had no FM version** until 14 Dec 2026: both sides of the 16-bit tape are full (Winter
+Harvest 2:34 on A, Carol of the Bells and Mountain King on B), and an FM tune short enough to
+fit beside them would be an introduction and one verse with none of the build-up the style is
+for. Asked to choose, the owner said to put them on new cassettes rather than take anything off
+the 16-bit tape, so they open side A of **Bonus Stage**, the tenth tape, in the same 16-bit
+style. There each gets 55 to 62 seconds, which is two verses and a build: four FM tunes and one
+synth song come to 4 min 43 s of the five. The Snow Fortress is the odd one at 1:02 - at 60
+seconds it was cut back to a single verse, and the side had the room. The four songs still play
+on the 16-bit tape too, on the synth, exactly as before.
 
-Built as a preview, not packed (`"approved": false`):
+Side B of Bonus Stage opens with **Winter Harvest with the Christmas layer**, which had been a
+preview with nowhere to go: it and the plain one both wanted 16-bit A1 and the five-minute rule
+allows only one of the two. It keeps its own asset name (`fm_wh_bells`, since the plain one
+already owns `fm_winter_harve`) and is titled WINTER HARVEST, WITH BELLS so the liner card tells
+them apart. It is the busiest tune we have on an OPL2: 315 of its 2,601 notes are dropped for
+want of a ninth voice, where the plain one drops 3 and Carol of the Bells 233. On an OPL3 it
+drops none.
 
-| Tune | Style | Would go on | MIDI bytes | Length | Why it is here |
-| --- | --- | --- | --- | --- | --- |
-| Winter Harvest with the Christmas layer | 16bit | - | 20,316 | 2:38 | for comparison with the plain one. Only the owner can choose between them, and the five-minute rule means only one of the two can sit on 16-bit A1 |
+The other new songs all have an FM version too: the ten Chinese pieces fill both sides of the
+Chinese New Year tape, and the five lounge originals take every new place on the Restaurant
+tape. Nothing in the song book is now finished and unplaced.
 
 Xin Nian Hao was approved on 12 Dec 2026 and withdrawn the same day (too sleepy; its melody is
 Oh My Darling, Clementine). Its settings file and source MIDI were deleted on 13 Dec 2026.
