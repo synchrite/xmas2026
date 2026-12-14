@@ -22,12 +22,27 @@ static const Rect r_mon = {534, 4, 260, 122};
 static const Rect r_scr = {552, 16, 224, 80};
 #define COLS 26
 #define ROWS 9
-/* the glass of the little PC on the floor (its sprite's screen area) */
-static Rect pc_glass(void)
+/* While he is talking the machine comes forward four times the size, so the words can be read
+   across a room.  BIG is where the enlarged sprite is drawn and SCALE how much bigger; the glass
+   is the same patch of the sprite, measured out at the new size. */
+#define PC_K 4
+static Rect pc_big(void)                /* the whole enlarged machine */
 {
     const Asset *pi = dat_find("pc_icon");
     Rect q = {0, 0, 0, 0};
-    if (pi) { q.x = pi->x + 13; q.y = pi->y + 6; q.w = 82; q.h = 52; }
+    if (!pi) return q;
+    q.w = pi->w * PC_K; q.h = pi->h * PC_K;
+    q.x = (SCR_W - q.w) / 2;
+    q.y = SCR_H - 8 - q.h;
+    if (q.y < 0) q.y = 0;
+    return q;
+}
+static Rect pc_glass(void)
+{
+    const Asset *pi = dat_find("pc_icon");
+    Rect b = pc_big(), q = {0, 0, 0, 0};
+    if (!pi) return q;
+    q.x = b.x + 13 * PC_K; q.y = b.y + 6 * PC_K; q.w = 82 * PC_K; q.h = 52 * PC_K;
     return q;
 }
 static int on_pc(void) { return room_boxes_out() && pc_glass().w > 0; }
@@ -51,10 +66,13 @@ int crt_hit(int x, int y) { (void)x; (void)y; return 0; }   /* no pop-up monitor
 void crt_update(void)
 {
     const char *text; float prog, level; int aside;
-    int on = music_talk_status(&text, &prog, &level, &aside) && !games_is_open() && !pc_is_open() && on_pc();
+    /* The enlarged machine fills the middle of the room, so it only comes up when the room is
+       what you are looking at: with the deck or the rack open it would cover them. */
+    int on = music_talk_status(&text, &prog, &level, &aside) && !games_is_open() && !pc_is_open()
+             && !deck_is_open() && !rack_is_open() && on_pc();
     Rect r = r_mon;
     r.h += 14;
-    if (on_pc()) r = pc_glass();
+    if (on_pc()) r = pc_big();      /* the whole enlarged machine, not just its glass */
     glow += ((on ? level : 0) - glow) * 0.35f;
     if (on || shown) dirty_addr(&r);
     if (on != shown) { shown = on; dirty_all(); }
@@ -78,6 +96,17 @@ void crt_palette(unsigned char *pal)
 }
 
 /* the sentence so far, word-wrapped to cols and scrolled so its last rows fit in `rows` */
+static int word_k = 1;              /* how many screen pixels to a font pixel */
+extern unsigned char rom_font8[256 * 8];
+static void big_char(int x, int y, int ch, int c)
+{
+    const unsigned char *g = rom_font8 + (unsigned char)ch * 8;
+    int r, b;
+    if (word_k == 1) { char t[2] = {(char)ch, 0}; gfx_text8(x, y, t, c); return; }
+    for (r = 0; r < 8; r++)
+        for (b = 0; b < 8; b++)
+            if (g[r] & (0x80 >> b)) gfx_fill(x + b * word_k, y + r * word_k, word_k, word_k, c);
+}
 static void crt_words(int x0, int y0, int cols, int rows, const char *text, float prog, int aside)
 {
     int n = (int)strlen(text), upto = (int)(prog * n * 1.06f) + 1, i, col, row, word_start, cur_end, pass, first = 0;
@@ -97,7 +126,8 @@ static void crt_words(int x0, int y0, int cols, int rows, const char *text, floa
                 if (col >= cols) { row++; col = 0; }
                 if (pass && row >= first) {
                     ch[0] = text[i];
-                    gfx_text8(x0 + col * 8, y0 + (row - first) * 8, ch, aside ? C_ASIDE : (i >= word_start && i < cur_end ? C_TEXT : C_DIM));
+                    big_char(x0 + col * 8 * word_k, y0 + (row - first) * 8 * word_k, ch[0],
+                             aside ? C_ASIDE : (i >= word_start && i < cur_end ? C_TEXT : C_DIM));
                 }
             }
             if (i < upto && text[i] == ' ') { i++; col++; }
@@ -105,7 +135,9 @@ static void crt_words(int x0, int y0, int cols, int rows, const char *text, floa
         }
         if (!pass) first = row >= rows ? row - rows + 1 : 0;
     }
-    if (((int)(now_seconds() * 3)) & 1) gfx_fill(x0 + col * 8, y0 + (row - first) * 8, 7, 8, aside ? C_ASIDE : C_TEXT);     /* block cursor */
+    if (((int)(now_seconds() * 3)) & 1)
+        gfx_fill(x0 + col * 8 * word_k, y0 + (row - first) * 8 * word_k, 7 * word_k, 8 * word_k,
+                 aside ? C_ASIDE : C_TEXT);     /* block cursor */
 }
 
 void crt_draw(const Rect *clip)
@@ -113,13 +145,21 @@ void crt_draw(const Rect *clip)
     const char *text; float prog, level; int aside;
     Rect r = r_mon;
     r.h += 14;
-    if (on_pc()) r = pc_glass();
+    if (on_pc()) r = pc_big();
     if (!shown || !rect_overlap(clip, &r)) return;
     if (!music_talk_status(&text, &prog, &level, &aside)) return;
     gfx_clip(clip);
-    if (on_pc()) {                  /* on the real monitor in the room */
-        gfx_fill(r.x, r.y, r.w, r.h, C_BG);
-        crt_words(r.x + 5, r.y + 4, 9, 5, text, prog, aside);
+    if (on_pc()) {                  /* the real machine, brought forward and blown up */
+        const Asset *pi = dat_find("pc_icon");
+        Rect b = pc_big(), g = pc_glass();
+        /* pc_icon's pivot is its top-left corner, so that is what the enlarged copy is hung
+           from -- handing it the middle of the box put three quarters of the machine off
+           the bottom right of the screen. */
+        if (pi) gfx_blit_xform(pi, b.x, b.y, 0, (float)PC_K, (float)PC_K);
+        gfx_fill(g.x, g.y, g.w, g.h, C_BG);
+        word_k = PC_K;
+        crt_words(g.x + 5 * PC_K, g.y + 4 * PC_K, 9 * PC_K, 5 * PC_K / 2, text, prog, aside);
+        word_k = 1;
         return;
     }
     /* case, stand and screen */

@@ -695,6 +695,18 @@ def main():
     d_off, d_on, d_open = rgb(DECK_OFF), rgb(DECK_ON), rgb(DECK_OPEN)
     for a_ in (d_off, d_on, d_open): clean_knob_ticks(a_)
     deck_base = demagenta(crop_scale(d_on, DECK_CROP, DSCALE))
+    # The painted "DANDY RADIO CORP" badge comes out only 14 px tall once the deck is scaled
+    # down, and dithering it into the shared palette chews the italic strokes into speckle.
+    # Lift it off the panel here; deck.c draws it in code, where it stays crisp whatever the
+    # firelight does.  Rows 22 and 39 are clean panel either side of it, so the gap is filled
+    # by blending between them: that keeps both the brushed streaks and the vertical gradient.
+    _db = np.asarray(deck_base).astype(np.float32).copy()
+    _lx0, _ly0, _lx1, _ly1 = 556, 23, 702, 37
+    _top, _bot = _db[_ly0 - 1, _lx0:_lx1], _db[_ly1 + 2, _lx0:_lx1]
+    for _y in range(_ly0, _ly1 + 1):
+        _f = (_y - (_ly0 - 1)) / float((_ly1 + 2) - (_ly0 - 1))
+        _db[_y, _lx0:_lx1] = _top * (1 - _f) + _bot * _f
+    deck_base = Image.fromarray(_db.astype(np.uint8))
     # transparency: unit body + feet only, the patterned backdrop is dropped
     dm = Image.new('L', (DECK_CROP[2] - DECK_CROP[0], DECK_CROP[3] - DECK_CROP[1]), 0)
     dd = ImageDraw.Draw(dm)

@@ -54,6 +54,32 @@ static const Asset *knob_face(int i)
 }
 
 static const Asset *a_deck, *a_meters_off, *a_lamp_off, *a_open, *a_lev_up, *a_lev_dn;
+
+extern unsigned char rom_font8[256 * 8];
+/* The maker's badge on the brushed panel, drawn rather than painted.  The printed one was
+   fourteen pixels tall and the dither left its italic strokes speckled, so build_assets.py
+   wipes it and this puts it back: a chevron of three slanted bars, then the name leaned to
+   the right, cut dark into the metal with a light edge below. */
+static void deck_badge(int x, int y)
+{
+    static const char *const name = "DANDY RADIO CORP";
+    int i, r, b, pass;
+    for (i = 0; i < 3; i++) {           /* the chevron leans with the lettering */
+        gfx_fill(x + 7 - i * 3, y + 3 + i * 3, 16, 2, PAL_LGRAY);
+        gfx_fill(x + 6 - i * 3, y + 2 + i * 3, 16, 2, PAL_BLACK);
+    }
+    for (pass = 0; pass < 2; pass++)            /* the light edge first, then the ink over it */
+        for (i = 0; name[i]; i++) {
+            const unsigned char *g = rom_font8 + (unsigned char)name[i] * 8;
+            for (r = 0; r < 8; r++) {
+                int sh = (7 - r) / 3;           /* lean the letters, the way the printing did */
+                for (b = 0; b < 8; b++)
+                    if (g[r] & (0x80 >> b))
+                        gfx_pixel(x + 26 + i * 8 + b + sh + (pass ? 0 : 1), y + r + (pass ? 0 : 1),
+                                  pass ? PAL_BLACK : PAL_LGRAY);
+            }
+        }
+}
 static const Asset *a_doorwin, *a_cass_on, *a_cass_off, *a_bayview, *a_wlabel[NUM_TAPES];
 static const Asset *a_key[NKEYS][2], *a_reel[8], *a_dig[10][2], *a_label[NUM_TAPES];
 static Rect r_panel, r_key[NKEYS], r_knob[NKNOBS], r_reel[2], r_dig[3], r_door, r_open, r_lever, r_vu[2], r_caption;
@@ -439,6 +465,7 @@ void deck_draw(const Rect *clip)
     if (!is_open || !rect_overlap(clip, &ov)) return;
     gfx_clip(clip);
     gfx_blit(a_deck, a_deck->x, a_deck->y);
+    deck_badge(a_deck->x + 546, a_deck->y + 24);
     if (!power) {
         gfx_blit_opaque(a_meters_off, a_meters_off->x, a_meters_off->y);
         gfx_blit_opaque(a_lamp_off, a_lamp_off->x, a_lamp_off->y);

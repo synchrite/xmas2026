@@ -170,6 +170,48 @@ _ta_points:
 	popl	%ebp
 	ret
 
+/* void ta_points1(unsigned char *dst, int pitch, int xmax, int ymax, const int *pts, int n);
+ *
+ * The same, one pixel to a point.  The needles of the fir and the flakes of snow go through
+ * this: at 400 wide a single pixel still comes out 2x2 once the screen doubler has had it,
+ * which is the size a needle wants to be.  The lights keep the 2x2 routine above, so they
+ * stay four times the area of a needle and read as bulbs.
+ */
+	.globl	_ta_points1
+_ta_points1:
+	pushl	%ebp
+	movl	%esp, %ebp
+	pushl	%ebx
+	pushl	%esi
+	pushl	%edi
+	movl	24(%ebp), %esi
+	movl	28(%ebp), %ecx
+.Lp1_next:
+	testl	%ecx, %ecx
+	jle	.Lp1_done
+	movl	(%esi), %eax
+	cmpl	16(%ebp), %eax
+	jae	.Lp1_skip
+	movl	4(%esi), %ebx
+	cmpl	20(%ebp), %ebx
+	jae	.Lp1_skip
+	imull	12(%ebp), %ebx
+	movl	8(%ebp), %edi
+	addl	%ebx, %edi
+	addl	%eax, %edi
+	movl	8(%esi), %eax
+	movb	%al, (%edi)
+.Lp1_skip:
+	addl	$12, %esi
+	decl	%ecx
+	jmp	.Lp1_next
+.Lp1_done:
+	popl	%edi
+	popl	%esi
+	popl	%ebx
+	popl	%ebp
+	ret
+
 /* ------------------------------------------------------------ index remap ----
  * void ta_map(unsigned char *buf, int n, const unsigned char *map);
  *

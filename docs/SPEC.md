@@ -127,6 +127,12 @@ The music is Carol of the Bells, melody and chords from the song book
 (`gmus_play` in src/games.c), so it costs the floppy the length of four strings and nothing
 else.  The whole title screen, music included, is about 6.6 KB on the disk.
 
+When the carol ends the screen does not leave: it holds for as long as you like, the fir still
+turning, and the tapes take over -- a side at a time, chosen at random from everything the
+program has, skipping the talking tape.  PRESS ENTER sits under the year as a plane of points
+turned and rippled in 3D, and the greet crawls along the foot, from D. Jacobs.  Any key or a
+click fades it down into the room, which starts quiet whatever the hold was playing.
+
 `/notitle` skips it; `/title` forces it; `/titleshots` has it photograph itself every 1.5s.
 Scripted runs (`/script`) skip it by default so the test scripts still start their clocks on
 the room.
@@ -235,6 +241,14 @@ Dropping the two sprites gave the floppy back 7,168 bytes.
 - Brushing (needs a brush prop). **todo – art**
 
 ## Dandy Radio Corp deck
+
+The maker's badge on the brushed panel is drawn in code (`deck_badge` in src/deck.c), not
+painted.  At the deck's finished size the printed italic was fourteen pixels tall and the
+dither chewed its strokes into speckle; `build_assets.py` now blends the painted badge off the
+panel (between the clean rows above and below it, so the brushed streaks and the vertical
+gradient both survive) and the engine puts it back as a leaning chevron and leaning letters,
+cut dark with a light edge below.
+
 - Counter, lamp, power lever, door, six keys, twin VU meters, bass/treble/balance and
   volume, all animated and all affecting the sound. **done, checked (sound not heard)**
 - Cassette sits behind the door: label, side letter and reels show through the window.
@@ -521,6 +535,13 @@ all from the same drawing at different sizes.
 Every scene is drawn from rectangles, so the whole game still costs no artwork at all.
 
 ## The talking tape and the computer
+
+While XMAS TALK plays and the room is what you are looking at, the Dandy PC comes forward at
+four times its size, drawn from the same `pc_icon` sprite, and the words appear on its glass at
+four times the usual cell -- big enough to read across a room.  With the deck, the rack, the
+games or the PC's own screen open it stays as it was, since the enlarged machine would cover
+them.  `PC_K` in src/crt.c is the one number that sets the size.
+
 
 XMAS TALK is the computer's own cassette and needs the Dandy PC, which starts wrapped in a
 present.  Until that present is opened the rack declines the tape, closes, says "Open some
@@ -842,6 +863,16 @@ switch only if the owner approves. Painted originals stay in `assets/source`.
   14-51% worse. There is nothing left in the settings.
 
 ## TV movie channels
+
+The text on the channels is quoted, not paraphrased: 73 lines were replaced with the real ones.
+Dickens and 'Twas the Night Before Christmas are public domain and quoted exactly; the rest are
+catchphrases and famous short lines, two to five words each, one or two per work.  The shopping
+channel, the advert break and the game show use the trade's own stock phrases.  Sound effects
+(SPLASH!, CLANG, SNAP!) are left as sound effects, and four channels whose originals have no
+dialogue at all -- the snowman, the clay fellow, the cat and mouse, the desert bird -- keep
+theirs.  The tiny font gained an apostrophe and a comma so the lines could be punctuated.
+`build/review/tv_text.md` lists every line by channel and shot.
+
 
 Twenty-eight extra channels sit between the game console and "off": very rough pixel cartoons,
 218 eight-second shots in all (five to nine per channel) on a loop, drawn entirely in code

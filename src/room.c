@@ -50,7 +50,7 @@ static void fire_init(void)
 static void fire_step(void)
 {
     int x, y;
-    float inten = 0.58f + stoke * 0.6f;        /* a calm fire unless it has just been stoked */
+    float inten = 0.74f + stoke * 0.6f;        /* a good blaze, and more again once it is stoked */
     long sum = 0;
     unsigned char *seed = heat + seed_row * fw;
     for (x = 0; x < fw; x++) {
@@ -78,7 +78,8 @@ static void fire_step(void)
     }
     {
         float lvl = (float)sum / (fw * 31.0f);
-        fire_level = fire_level * 0.7f + lvl * 0.3f * 1.6f;
+        /* the room's firelight follows the flames closely, so the walls flicker with them */
+        fire_level = fire_level * 0.55f + lvl * 0.45f * 1.75f;
         if (fire_level > 1) fire_level = 1;
     }
 }
@@ -937,7 +938,7 @@ void room_update(double t, double dt)
     static double fire_acc = 0, tv_acc = 0, snow_acc = 0;
     int i;
     fire_acc += dt;
-    if (fire_acc > 1.0 / 11) {
+    if (fire_acc > 1.0 / 16) {          /* the flames step faster than they used to */
         fire_acc = 0;
         fire_step();
         dirty_add(r_fire.x, r_fire.y, r_fire.w, r_fire.h);

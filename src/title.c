@@ -30,11 +30,14 @@ void ta_plasma(unsigned char *dst, int w, int h, const unsigned char *cx,
                const unsigned char *cy, const unsigned char *map);
 void ta_zoom2(unsigned char *dst, int dpitch, const unsigned char *src, int sw, int sh);
 void ta_points(unsigned char *dst, int pitch, int xmax, int ymax, const int *pts, int n);
+void ta_points1(unsigned char *dst, int pitch, int xmax, int ymax, const int *pts, int n);
 void ta_map(unsigned char *buf, int n, const unsigned char *map);
 void ta_stencil(unsigned char *dst, int dpitch, const unsigned char *msk, int mpitch,
                 int w, int h, const unsigned char *rowcol);
 
 #define CLAMP01(v) ((v) < 0 ? 0 : (v) > 1 ? 1 : (v))
+
+#define NPE  700                /* the pixels of PRESS ENTER, carried into 3D */
 
 #define TW 400                  /* the intro's own resolution; doubled to the screen */
 #define TH 300
@@ -50,7 +53,9 @@ void ta_stencil(unsigned char *dst, int dpitch, const unsigned char *msk, int mp
 static unsigned char fb[TW * TH];
 static unsigned char pal[768];
 static unsigned char cxt[TW], cyt[TH], pmap[256], fademap[256];
-static unsigned char msk[128 * 16], msk2[256 * 32];
+static unsigned char msk[128 * 16], msk2[256 * 32], pemsk[96 * 16];
+static struct { float x, y; } pe[NPE];
+static int npe = 0;
 static unsigned char mskb[64 * 16], mskb2[128 * 32], mskb3[256 * 64];
 static unsigned char rowcol[64];
 static short sintab[1024];                      /* -1024..1024 */
@@ -61,7 +66,8 @@ static struct { float tx, ty, tz, sx, sy, sz; unsigned char kind, hue; } pt[NPT]
 static struct { float x, y, z; } snow[NSNOW];
 /* Room for every point, plus the three extra plots a bulb or the star needs to come out as a
    4x4 block rather than a speck -- a bulb that cannot be seen is not a Christmas tree. */
-static int proj[(NPT * 4 + NSNOW) * 3];
+static int proj[(NPT + NSNOW) * 3];     /* needles and snow: one pixel each */
+static int projb[(NPT + 64) * 3];       /* lights and the star: 2x2, four plots to a 4x4 */
 
 static unsigned seed = 0x24121926u;
 static float frnd(void) { seed = seed * 1664525u + 1013904223u; return (float)((seed >> 8) & 0xFFFF) / 65536.0f; }
@@ -88,7 +94,7 @@ static void build_palette(void)
     ramp(P_PLASMA + 16, 16,  18, 10, 48,   62, 18, 54);
     ramp(P_PLASMA + 32, 16,  62, 18, 54,  112, 68, 30);
     ramp(P_PLASMA + 48, 16, 112, 68, 30,    0,  0,  6);
-    ramp(P_TREE,   32,  18, 62,  28,  135, 255, 150);
+    ramp(P_TREE,   32,   6, 40,  10,   86, 236,  72);
     ramp(P_SNOW,   16,  40, 50,  70,  255, 255, 255);
     for (i = 0; i < 4; i++) {                   /* red, gold, blue, white baubles */
         static const unsigned char hue[4][3] = {{255, 40, 40}, {255, 190, 40}, {80, 140, 255}, {240, 240, 255}};
@@ -196,6 +202,21 @@ static void mask_text(unsigned char *m, int mp, int mw, int mh, const char *s)
     }
 }
 
+/* PRESS ENTER as a cloud of points on a plane, so it can be turned and rippled in 3D the way
+   a vector title was: one point per lit pixel of the letters, taken off the font once. */
+static void build_press(void)
+{
+    int r, b;
+    mask_text(pemsk, 96, 96, 16, "PRESS ENTER");
+    for (r = 0; r < 16; r++)
+        for (b = 0; b < 96; b++)
+            if (pemsk[r * 96 + b] && npe < NPE) {
+                pe[npe].x = b - 48.0f;
+                pe[npe].y = r - 8.0f;
+                npe++;
+            }
+}
+
 /* the greet line, drawn small and straight into the buffer a character at a time */
 static void small_text(int x, int y, const char *s, int c)
 {
@@ -237,6 +258,21 @@ static const char *const T_DRUM = "k.h.s.";
 void gmus_play(const char *lead, const char *harm, const char *bass, const char *drum, int bpm, int loop);
 void gmus_stop(void);
 
+/* Once the carol has run its course the screen holds, and the tapes take over: a side at a
+   time, chosen at random from everything the program has, until somebody presses a key.  The
+   talking tape is left out of the draw -- it is a voice, not music. */
+static void title_music_next(void)
+{
+    int usable[NUM_TAPES], n = 0, i;
+    for (i = 0; i < NUM_TAPES; i++)
+        if (i != 8 && music_tape_used(i)) usable[n++] = i;
+    if (!n) return;
+    i = (int)(frnd() * n);
+    if (i >= n) i = n - 1;
+    music_load_side(usable[i], frnd() < 0.5f ? 0 : 1);
+    music_play(1);
+}
+
 #define BPM   160
 #define STEP  (30.0 / BPM)              /* one eighth note, 0.1875s */
 #define BAR   (6 * STEP)                /* 1.125s */
@@ -251,8 +287,8 @@ static int skipped(void)
 
 void title_run(int shots)
 {
-    double t0, t, tshot = 0;
-    int shot = 0, i, running = 1;
+    double t0, t, tshot = 0, fade0 = -1;
+    int shot = 0, i, running = 1, handed = 0;
     Rect full = {0, 0, SCR_W, SCR_H};
 
     build_palette();
@@ -261,6 +297,7 @@ void title_run(int shots)
     for (i = 0; i < 1024; i++) sintab[i] = (short)(sinf(i * 6.2831853f / 1024) * 1024);
     mask_text(msk, 128, 128, 16, "MERRY CHRISTMAS");
     ta_zoom2(msk2, 256, msk, 128, 16);                  /* 256x32 of chunky 2x pixels */
+    build_press();
     mask_text(mskb, 64, 64, 16, "2026");                /* the year, doubled twice over */
     ta_zoom2(mskb2, 128, mskb, 64, 16);
     ta_zoom2(mskb3, 256, mskb2, 128, 32);               /* 256x64, the glyphs 4x */
@@ -276,11 +313,14 @@ void title_run(int shots)
 
     while (running) {
         float bright = 1, ang, formed, plasma_in, star_in, title_in;
-        int np = 0, starx = -1, stary = -1;
+        int np = 0, nb = 0, starx = -1, stary = -1;
 
         t = now_seconds() - t0;
-        if (t > TEND + 1.2) break;
-        if (!shots && skipped()) break;
+        if (fade0 < 0 && !shots && skipped()) fade0 = t;         /* pressed: fade down and go in */
+        if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
+        if (fade0 >= 0 && t - fade0 > 0.8) break;
+        if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
+        else if (handed && music_ended()) title_music_next();
 
         /* ---- where we are in the piece ---- */
         formed    = (float)((t - 4.0 * BAR) / (4.0 * BAR));         /* the fir gathers */
@@ -293,7 +333,7 @@ void title_run(int shots)
         title_in = CLAMP01(title_in);
         formed = formed * formed * (3 - 2 * formed);                /* ease, so it settles */
         if (t < 1.0) bright = (float)t;
-        if (t > TEND) bright = (float)(1 - (t - TEND) / 1.2);
+        if (fade0 >= 0) bright = (float)(1 - (t - fade0) / 0.8);
 
         /* ---- the background ---- */
         if (plasma_in > 0) {
@@ -333,7 +373,7 @@ void title_run(int shots)
                 d = 3.3f + rz + title_in * 0.45f;       /* it draws back as the words come up */
                 if (d < 0.35f) continue;
                 sx = TW / 2 + (int)(rx * 340 / d);
-                sy = TH / 2 + 18 - (int)(title_in * 66) + (int)(y * 340 / d);
+                sy = TH / 2 + 18 - (int)(title_in * 104) + (int)(y * 340 / d);
                 switch (pt[i].kind) {
                 case 1: {               /* a bauble: winks on its own count, brightest in front */
                     int b = 3 + (int)((3.4f - rz) * 0.9f);
@@ -358,14 +398,15 @@ void title_run(int shots)
                     break;
                 }
                 }
-                proj[np * 3] = sx; proj[np * 3 + 1] = sy; proj[np * 3 + 2] = c; np++;
-                if (pt[i].kind == 1 || pt[i].kind == 2) {
-                    static const signed char o[3][2] = {{-2, 0}, {0, -2}, {-2, -2}};
+                if (pt[i].kind == 1 || pt[i].kind == 2) {       /* a light: 2x2, four over, 4x4 */
+                    static const signed char o[4][2] = {{0, 0}, {-2, 0}, {0, -2}, {-2, -2}};
                     int k;
-                    for (k = 0; k < 3; k++) {
-                        proj[np * 3] = sx + o[k][0]; proj[np * 3 + 1] = sy + o[k][1];
-                        proj[np * 3 + 2] = c; np++;
+                    for (k = 0; k < 4; k++) {
+                        projb[nb * 3] = sx + o[k][0]; projb[nb * 3 + 1] = sy + o[k][1];
+                        projb[nb * 3 + 2] = c; nb++;
                     }
+                } else {
+                    proj[np * 3] = sx; proj[np * 3 + 1] = sy; proj[np * 3 + 2] = c; np++;
                 }
             }
             for (i = 0; i < NSNOW; i++) {
@@ -381,7 +422,8 @@ void title_run(int shots)
                 if (b < 1) b = 1;
                 proj[np * 3] = sx; proj[np * 3 + 1] = sy; proj[np * 3 + 2] = P_SNOW + b; np++;
             }
-            ta_points(fb, TW, TW - 1, TH - 1, proj, np);
+            ta_points1(fb, TW, TW, TH, proj, np);
+            ta_points(fb, TW, TW - 1, TH - 1, projb, nb);
         }
 
         /* ---- the star's rays, once it has caught ---- */
@@ -403,8 +445,8 @@ void title_run(int shots)
         /* ---- the title, filled with bars that slide up it ---- */
         if (title_in > 0) {
             int tx = (TW - 256) / 2;
-            int ty = (int)(176 + (1 - title_in) * 140);
-            int yy = (int)(212 + (1 - title_in) * 200);
+            int ty = (int)(140 + (1 - title_in) * 160);
+            int yy = (int)(176 + (1 - title_in) * 220);
             for (i = 0; i < 64; i++) {
                 int v = ((int)(t * 110) + i * 5) & 63;
                 rowcol[i] = (unsigned char)(P_BAR + v);
@@ -415,14 +457,36 @@ void title_run(int shots)
                 ta_stencil(fb + yy * TW + tx, TW, mskb3, 256, 256, 64, rowcol);
             /* the greet, crawling along under it */
             {
-                static const char *g = "     A MERRY CHRISTMAS TO YOU  *  FROM DANDY RADIO CORP  *  "
+                static const char *g = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  "
                                        "GREETINGS TO EVERYONE STILL LISTENING TO TAPES  *  ";
                 int len = (int)strlen(g) * 8;
                 int x = TW - (int)((t - 16.0 * BAR) * 70);
                 while (x < -len) x += len;
-                small_text(x, TH - 10, g, P_SNOW + 13);
-                small_text(x + len, TH - 10, g, P_SNOW + 13);
+                small_text(x, TH - 24, g, P_SNOW + 13);
+                small_text(x + len, TH - 24, g, P_SNOW + 13);
             }
+        }
+
+        /* ---- PRESS ENTER, a plane of points turned and rippled the old way ---- */
+        if (title_in >= 1) {
+            float a = sinf((float)t * 0.85f) * 0.45f, ca = cosf(a), sa = sinf(a);
+            int k, n2 = 0;
+            for (k = 0; k < npe; k++) {
+                float wx = pe[k].x * 0.0145f, wy = pe[k].y * 0.0145f;
+                float wz = sinf(pe[k].x * 0.17f + (float)t * 3.4f) * 0.060f;
+                float rx = wx * ca - wz * sa, rz = wx * sa + wz * ca;
+                float d = 2.30f + rz;
+                int sx, sy;
+                if (d < 0.40f) continue;
+                sx = TW / 2 + (int)(rx * 300 / d);
+                sy = 252 + (int)(wy * 300 / d);
+                projb[n2 * 3] = sx;
+                projb[n2 * 3 + 1] = sy;
+                /* lit by how near it leans: the face turning towards you catches the bar */
+                projb[n2 * 3 + 2] = P_BAR + ((((int)(t * 70) + (int)((0.12f - rz) * 260)) & 63));
+                n2++;
+            }
+            ta_points(fb, TW, TW - 1, TH - 1, projb, n2);
         }
 
         /* ---- out to the screen ---- */
@@ -440,6 +504,8 @@ void title_run(int shots)
     }
 
     gmus_stop();
+    music_play(0);
+    music_load(-1);                 /* the room starts quiet, whatever the hold was playing */
     memset(back, 0, (size_t)SCR_W * SCR_H);
     vid_present(&full);
     { static unsigned char black[768]; vid_setpal(black); }
