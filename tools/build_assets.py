@@ -1251,7 +1251,10 @@ def main():
                 im = im.resize((max(1, int(round(im.size[0] * k_))), max(1, int(round(im.size[1] * k_)))), Image.LANCZOS)
                 add_rgba('%s_%d' % (tag, k), im, px=im.size[0] // 2, py=im.size[1] - 1)
             print('room art: %s %d frames, %dx%d' % (prefix, len(ims), int((bb[2] - bb[0]) * k_), int((bb[3] - bb[1]) * k_)))
-        for fn, nm in (('cat_stand.png', 'cat_standp'), ('cat_eyesopen.png', 'cat_eyes'), ('cat_headturn.png', 'cat_head')):
+        # cat_eyesopen.png and cat_headturn.png are deliberately not built: they were separate
+        # drawings of the cat, a different shape and height from the sleeping frames, and swapping
+        # one in to wake her made her change size.  She opens her eyes in place now (props.c).
+        for fn, nm in (('cat_stand.png', 'cat_standp'),):
             fp = os.path.join(room_dir, fn)
             if not os.path.exists(fp): continue
             im = match_colours([load_rgba(fp)])[0]

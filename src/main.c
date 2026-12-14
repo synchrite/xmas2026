@@ -206,7 +206,7 @@ static void next_shot_name(char *out)
 
 int main(int argc, char **argv)
 {
-    int no_voice = 0;
+    int no_voice = 0, want_title = 1, title_shots = 0;
     double t0, t, last, quit_at = -1;
     int running = 1, i, force_setup = 0, have_cfg;
     __djgpp_set_ctrl_c(0);                 /* Ctrl+C must not drop to DOS with the screen and sound card still set up */
@@ -214,8 +214,12 @@ int main(int argc, char **argv)
     for (i = 1; i < argc; i++) {
         if (!stricmp(argv[i], "/setup") || !stricmp(argv[i], "-setup")) force_setup = 1;
         if (!stricmp(argv[i], "/novoice")) no_voice = 1;
+        if (!stricmp(argv[i], "/notitle")) want_title = 0;
+        if (!stricmp(argv[i], "/title")) want_title = 2;
+        if (!stricmp(argv[i], "/titleshots")) { want_title = 2; title_shots = 1; }
         if (!stricmp(argv[i], "/script") && i + 1 < argc) { script_load(argv[i + 1]); demo_on = scr_n > 0 ? 2 : 0; }
     }
+    if (demo_on && want_title == 1) want_title = 0;      /* scripted runs skip it unless asked */
     {
         char *s;
         strncpy(exe_dir, argv[0], sizeof exe_dir - 16);
@@ -282,6 +286,11 @@ int main(int argc, char **argv)
         perf_log = fopen("PERF.CSV", "w"); perf_on = perf_log != NULL;
         if (perf_log) fprintf(perf_log, "time,dt,update_ms,audio_ms,compose_ms,palette_ms,sync_ms,present_ms,rects,pixels,lfb\n");
     }
+    /* The title screen: a procedural intro over Carol of the Bells, skipped by any key.  It
+       is left out of scripted runs unless /title asks for it, so the test scripts still start
+       their clocks on the room; /titleshots has it photograph itself as it goes. */
+    if (want_title) title_run(title_shots);
+
     dirty_all();
     now_reset(); t0 = 0; last = 0;
     while (running) {

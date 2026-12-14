@@ -128,6 +128,7 @@ void sb_shutdown(void);
 void sb_update(void);
 void sb_prefill(void);                   /* call often: mixes finished halves */
 void end_screen(void);               /* text-mode goodbye page shown at exit */
+void title_run(int shots);           /* the demo intro, before the room appears */
 int  sb_present(void);
 /* /perf: time spent per drawing stage this frame (seconds) */
 extern int perf_on;

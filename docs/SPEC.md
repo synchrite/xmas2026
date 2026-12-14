@@ -94,6 +94,43 @@ sound has only been checked by meters and measurement, never by ear.
 - Disk errors (write-protected or missing floppy) fail quietly instead of raising
   DOS's Abort/Retry/Fail prompt; the menu says when `XMAS.CFG` could not be saved. **done, untested on a real floppy**
 
+## Title screen (src/title.c, src/titleasm.S)
+
+A demo intro before the room: twenty-two and a half seconds, no artwork at all, every pixel
+arithmetic.  It works in a 400x300 buffer that assembly doubles onto the 800x600 screen, the
+way this was done when a full-screen fill was still dear, and it keeps all 256 palette entries
+to itself until the room takes over.  Any key or a click cuts it short.
+
+Five loops in `src/titleasm.S` do the per-pixel work, because at 800x600 a frame is 480,000
+pixels and there is no room for a compiler's idea of a loop:
+
+| routine | what it does |
+| --- | --- |
+| `ta_plasma` | separable plasma: one 8-bit add and one table lookup a pixel |
+| `ta_zoom2` | the 2x doubler; `lodsb`/`stosw` across, then `rep movsl` for the row below |
+| `ta_points` | the particles, 2x2 blocks, clipped with two unsigned compares |
+| `ta_map` | pushes the buffer through a 256-byte table: the fades, and the comet trails |
+| `ta_stencil` | pours the moving colour bars through the zoomed-up letters |
+
+The run, timed to the music (160 bpm, six eighths to the bar, twenty bars):
+
+| bars | time | what happens |
+| --- | --- | --- |
+| 1-4 | 0.0-4.5s | snow rushing at the camera out of the dark, each flake with a comet behind it |
+| 5-8 | 4.5-9.0s | the snow gathers into a turning fir: 2,800 points, needles on a golden angle so it never leans |
+| 9-12 | 9.0-13.5s | plasma floods in behind it, bent dark so only thin rims catch the light; the bulbs wink |
+| 13-16 | 13.5-18.0s | the star catches at the top and throws out eight turning rays |
+| 17-20 | 18.0-22.5s | the fir lifts and draws back; MERRY CHRISTMAS 2026 rises, filled with sliding gold bars, a greet crawling under it |
+
+The music is Carol of the Bells, melody and chords from the song book
+(`assets/source/music/songs.txt`), transcribed into the little synthesiser the games use
+(`gmus_play` in src/games.c), so it costs the floppy the length of four strings and nothing
+else.  The whole title screen, music included, is about 6.6 KB on the disk.
+
+`/notitle` skips it; `/title` forces it; `/titleshots` has it photograph itself every 1.5s.
+Scripted runs (`/script`) skip it by default so the test scripts still start their clocks on
+the room.
+
 ## The room
 - Fixed 1980s living room at night, fire-lit render as the base. **done**
 - Lighting is palette work only: 30 palette entries around the hearth (solid near the
@@ -159,6 +196,13 @@ sound has only been checked by meters and measurement, never by ear.
   other: only the part of the pale box showing above it answers to a click. **done**
 
 ## The cat
+
+Waking her never swaps her body.  `cat_eyesopen.png` and `cat_headturn.png` were separate
+drawings of a cat, a different shape and height from the sleeping frames, and blitting one in
+place of the breathing frame made her change size and stop breathing whenever the pointer
+crossed the snack box.  Neither is built any more (`tools/build_assets.py`); she opens her eyes
+where she lies, with `draw_eyes()` painting the two 7x4 eye rects over the breathing frame.
+Dropping the two sprites gave the floppy back 7,168 bytes.
 - Kitty Krunch: opening the green present drops the bag straight onto the floor by
   the cat, who wakes and keeps a paw on it (it only waits in the box if she is up and
   about). Clicking it there feeds her:

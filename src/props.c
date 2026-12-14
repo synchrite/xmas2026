@@ -254,7 +254,7 @@ static void draw_paw(int x, int y)
 }
 
 /* original procedural tabby, standing/walking; x = body centre, y = feet line */
-static const Asset *cw_art[8], *cc_art[8], *cr_art[8], *cl_art[8], *cf_art[8], *cb_art[8], *stand_art, *eyes_art, *head_art, *present_art, *bag_art;
+static const Asset *cw_art[8], *cc_art[8], *cr_art[8], *cl_art[8], *cf_art[8], *cb_art[8], *stand_art, *present_art, *bag_art;
 static int ncw = 0, ncc = 0, ncr = 0, ncl = 0, ncf = 0, ncb = 0;
 
 static void draw_walk_cat_proc(int x, int y, int face, float ph, int carrying);
@@ -531,7 +531,7 @@ void props_init(void)
     star_tint_init();
     treestar = dat_find("treestar");
     if (treestar) { r_tstar.x = treestar->x; r_tstar.y = treestar->y; r_tstar.w = treestar->w; r_tstar.h = treestar->h; }
-    stand_art = dat_find("cat_standp"); eyes_art = dat_find("cat_eyes"); head_art = dat_find("cat_head");
+    stand_art = dat_find("cat_standp");
     present_art = dat_find("present_open"); bag_art = dat_find("snackbag");
     undies_art = dat_find("undies");
     r_bag.w = 22; r_bag.h = 26; r_bag.x = r_present.x + r_present.w / 2 - 11; r_bag.y = r_present.y - 18;
@@ -777,12 +777,12 @@ void props_draw(const Rect *clip, int layer)
                 if (cat_state == CS_SLEEP || cat_state == CS_GUARD) {
                     const Asset *f = cat_frame[last_breath < 0 ? 0 : last_breath];
                     gfx_blit_opaque(cat_bg, cat_bg->x, cat_bg->y);
-                    if (eyes_mode == 2 && head_art) gfx_blit(head_art, head_art->x, head_art->y);
-                    else if ((eyes_mode || cat_state == CS_GUARD) && eyes_art) gfx_blit(eyes_art, eyes_art->x, eyes_art->y);
-                    else {
-                        gfx_blit(f, f->x, f->y);
-                        if (eyes_mode || cat_state == CS_GUARD) draw_eyes(eyes_mode == 2);
-                    }
+                    /* Her body is always the breathing frame.  Waking her used to swap in a
+                       whole separate drawing of a cat with its eyes open, which was a different
+                       animal at a different height: hovering the snacks made her change size and
+                       stop breathing.  She opens her eyes where she lies instead. */
+                    gfx_blit(f, f->x, f->y);
+                    if (eyes_mode || cat_state == CS_GUARD) draw_eyes(eyes_mode == 2);
                     if (undies_state == 2) { Rect u = undies_rect(); draw_undies(u.x + u.w / 2, u.y + u.h / 2, UND_W); }
                 } else gfx_blit_opaque(cat_bg, cat_bg->x, cat_bg->y);
             }

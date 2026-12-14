@@ -2609,7 +2609,7 @@ static void mov_gameshow(int shot, float s, double t)
         R(60 - w / 2, 62, w, 16, RED); R(60 - w / 3, 50, w * 2 / 3, 13, RED); R(60 - w / 3 + 2, 52, w * 2 / 3 - 4, 9, SKY);
         Ci(60 - w / 2 + 6, 80, 5, K); Ci(60 + w / 2 - 6, 80, 5, K);
         for (i = 0; i < 7; i++) { float b = i * 0.9f + (float)t * 3; R(60 + (int)(cosf(b) * 42), 64 + (int)(sinf(b) * 26), 3, 3, WHITE); }
-        if (((int)(s * 2) & 1)) Txc(100, "A NEW ONE!", YELLOW);
+        if (((int)(s * 2) & 1)) Txc(100, "A NEW CAR!", YELLOW);
     } else if (shot == 3) {             /* the climber goes up the slope */
         int st = (int)(s * 3), over = st > 15;
         R(0, 0, W, 90, NAVY); R(0, 90, W, H - 90, BROWN);
