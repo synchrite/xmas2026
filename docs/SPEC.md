@@ -988,3 +988,63 @@ from the floppy image mounted as A:.
 
 **Not tested, and cannot be here:** real silicon.  Everything above is DOSBox-X standing
 in for it.
+
+## Planned: a second floppy that adds songs (spec, not started)
+
+Disk 2 is optional. Everything on disk 1 works without it, and nothing on disk 1
+changes when it is there. Measured figures below are from the build of 13 Dec 2026.
+
+### What already works in its favour
+
+- `dat_load_extra()` (`src/dat.c:94`) appends another `XM26` file's assets to the
+  table and shares disk 1's palette. `src/main.c:250-251` already calls it twice,
+  for `PC.DAT` and `GIFT.DAT`, and a missing file is simply skipped.
+- It reads the whole file, decompresses every blob into `malloc`ed memory, then
+  frees the file buffer. Once a `.DAT` is loaded the disk it came from can be
+  taken out: nothing is read from it again.
+- The tune tables are already data, not code. `read_table()` (`src/music.c:83`)
+  parses `asset|TITLE|seconds|tape|side|slot|gain` lines out of the `fmtunes` and
+  `modtunes` entries, and appends to one array, so a third call on an expansion
+  file's own table needs no new parser.
+
+### What has to change
+
+- `MAXFM` is 48 (`src/music.c:54`) and is the real ceiling, not the disk. Disk 1
+  carries 21 modules: 541,517 bytes raw, 177,381 packed, mean 25.8 KB raw and
+  8.4 KB packed. Twenty-seven more would fill the table and take about 230 KB of
+  disk 2 and 1.24 MB of RAM resident, leaving most of the disk empty. Raising
+  `MAXFM` is a one-line change; the RAM it costs is not, so the cap is a decision
+  about the target machine's memory, measured at about 26 KB resident per module.
+- `tape_titles[]` is compiled in (`src/music.c:11`) and `rack.c:143` indexes it
+  directly. A new tape needs its name from data: make the array writable and let
+  an expansion table fill the drawn-shelf slots.
+- `NUM_TAPES` is 12 with nine on the painted rack (`src/xmas.h:163-164`). The
+  drawn shelf already hides a slot with nothing on it (`rack.c:42,52`), so spare
+  slots cost nothing when disk 2 is absent. Four more would be `NUM_TAPES 16`.
+- `tape_list[NUM_TAPES][2][5]` fixes five songs a side. A tape of six needs that
+  dimension raised, which is cheap, or the sixth goes on side B.
+- `XMAS.CFG` is written next to the EXE (`src/config.c:47`), which is disk 1. If
+  disk 2 is in the drive when the settings are saved, the write lands on the wrong
+  disk or fails on a write-protected one. Resolve the path once at startup, and
+  treat a failed write as nothing worse than settings not sticking.
+- CWSDPMI writes `CWSDPMI.SWP` to the current directory if it runs short of
+  memory. On a floppy that is slow at best and an "Abort, Retry, Fail" at worst.
+  Either keep RAM below what the machine has, or set a swap path off the floppy.
+
+### How the swap works
+
+One drive is the normal case, so the program loads disk 1 fully, then before it
+leaves text mode asks: insert disk 2 and press a key, or press Esc to go without.
+Everything is in memory by then, so disk 1 can come out. The parent does the
+swapping; nothing in the room asks a child to change disks. A second press of the
+same prompt is not offered: this happens once, at launch.
+
+### ROMs: not possible as the program stands
+
+The emulator was deleted on 13 Dec 2026 (`8d375ce`) because it played the one
+cartridge badly. There is nothing left that can read a `.nes` file: no loader, no
+mapper, no PPU. A disk of ROMs would have nothing to run it. Putting that back is
+not an expansion-disk change; it is restoring about 37 KB of dropped source and
+then fixing the corruption that got it dropped. Songs on disk 2 are a small,
+contained change. ROMs on disk 2 are a different project, and the games the
+console plays now are ours and already on disk 1.
