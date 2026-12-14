@@ -1,0 +1,11 @@
+{
+  "title": "RAIN ON THE EAVES",
+  "source": "assets/source/music/midi/src/raineaves.mid",
+  "style": "teahouse",
+  "notes": "Restaurant side B place 4.  Our own melody in the Jiangnan Sizhu manner, not a transcription.",
+  "tape": 5,
+  "side": "B",
+  "slot": 4,
+  "max_seconds": 46,
+  "approved": true
+}

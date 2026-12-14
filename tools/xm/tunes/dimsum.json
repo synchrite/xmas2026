@@ -1,0 +1,11 @@
+{
+  "title": "THE DIM SUM TROLLEY",
+  "source": "assets/source/music/midi/src/dimsum.mid",
+  "style": "teahouse",
+  "notes": "Restaurant side A place 5.  Our own melody in the Jiangnan Sizhu manner, not a transcription.",
+  "tape": 5,
+  "side": "A",
+  "slot": 5,
+  "max_seconds": 46,
+  "approved": true
+}

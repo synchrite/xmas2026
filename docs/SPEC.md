@@ -229,13 +229,14 @@ sound has only been checked by meters and measurement, never by ear.
   **done, checked in DOSBox-X on the 8-bit, jazz, 16-bit and talk tapes**
 
 ## Tapes and music
-- Ten tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
+- Eleven tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
   New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk on the painted rack, and Bonus
-  Stage first on the drawn shelf beside it (14 Dec 2026). All ten load and play.
-  **done, checked**
+  Stage and Second Sitting on the drawn shelf beside it (both 14 Dec 2026). All eleven
+  load and play. **done, checked**
 - Music: built-in synth arranger playing the song book `assets/source/music/songs.txt`
-  (63 songs: public-domain carols and hits, ten traditional Chinese melodies, seven
-  mash-ups, eighteen originals) in each tape's style. Copyrighted hits are not used.
+  (79 songs: public-domain carols and hits, ten traditional Chinese melodies, eight
+  mash-ups, thirty-three originals of which ten are the Tea House tape) in each tape's
+  style. Copyrighted hits are not used.
   Every place on every tape now holds a written tune; the generated pentatonic
   originals (`P1`..`P14`) are no longer used by any tape. **done; the owner is
   choosing which songs stay. awaiting picks**
@@ -427,10 +428,48 @@ sound has only been checked by meters and measurement, never by ear.
   style, `teahouse` (flute lead over koto and harp, acoustic bass, strings, no drums,
   long hall reverb), and one pilot tune of our own, **The Tea House at Dusk** (D zhi
   mode, no chord chart), were built so there is something to hear while that is decided.
-  The pilot is on no tape and is not approved, so it costs the floppy nothing but the
-  273 bytes its song-book entry takes. Nobody here has heard the reference recording,
-  and none of its melodies were copied: permission to play a recording in a shop is not
-  permission to put its tunes in a repository. **waiting on the owner**
+  Asked where that material should go, the owner gave two answers on the same day: that
+  it should go on the Restaurant tape, and that when there are too many pieces for a tape
+  you make a second tape. Both are kept, and together they decide the shape. Ten melodies
+  of our own were written in the Jiangnan Sizhu manner - The Tea House at Dusk, The Second
+  Pot of Jasmine, Carp Under the Stone Bridge, The Dim Sum Trolley, Silk and Bamboo, Rain
+  on the Eaves, Through the Moon Gate, The Lotus Pond at Noon, Lanterns on the River, The
+  Last Cup. Different finals, tempos from 58 to 84, one in three-four, no chord chart on
+  any of them, so the program harmonises each from its own notes. Nobody here has heard
+  the reference recording and none of its melodies were copied: permission to play a
+  record in a shop is not permission to put its tunes in a repository.
+- **Five of the ten are on the Restaurant tape**, in among the lounge records, the way a
+  restaurant's changer shuffles its discs: side A is Black Velvet Ballroom, The Golden
+  Fish Tank, The Tea House at Dusk, Paper Lanterns Plastic Plants, The Dim Sum Trolley;
+  side B is Fibre-Optic Nightfall, The Second Pot of Jasmine, Laserdisc Sunset, Rain on
+  the Eaves, Silk and Bamboo. **The other five are on SECOND SITTING**, the eleventh tape
+  and the second on the drawn shelf, with the five easy-listening originals of 13 Dec that
+  they displaced - side A The Dessert Trolley, Carp Under the Stone Bridge, Candlelight
+  and Carpet, The Last Cup, Last Orders Last Snow; side B The Lotus Pond at Noon, Prawn
+  Cocktail Hour, Through the Moon Gate, A Table by the Window, Lanterns on the River.
+  **Nothing was dropped from either tape**: the five lounge pieces that gave up their
+  places on Restaurant are the five that open Second Sitting, and both tapes read as
+  dinner music throughout. All twenty places on the two tapes have an FM tune.
+  **the title Second Sitting is ours to be overruled on; the owner has heard none of the
+  ten tea-house pieces**
+- `ST_TEAHOUSE` is the synth style behind them, the first new one since the tape set was
+  laid out: a dizi (the flute voice) over a guzheng (the plucked voice) an octave down, a
+  rippling plucked figure on the off beats, one soft sustained bass note a bar, a quiet
+  pad on the third pass, the yangqin tremolo on long notes that the Chinese New Year style
+  already had, and **no drums at all** - the ending is a single soft gong where every
+  other style has a crash or a tom. The FM voicing of the same name is flute over koto and
+  harp with the kit switched off.
+- A mixed tape needs the style to follow the song rather than the tape, which is new:
+  **flavor bit 32** on a song means "play this one in the tea-house style whatever tape it
+  is on" (`load_entry()` in `src/music.c`). Both Restaurant tapes are `ST_LOUNGE`, and the
+  ten silk-and-bamboo songs carry their own style onto them. Checked by rendering The Tea
+  House at Dusk on the Restaurant tape with the bit and without: same length, mean sample
+  difference 1,980 on a signal whose rms is 700-2,900, so the bit is doing the work.
+- The floppy is nearly full: **6,656 bytes free**, down from 17,920. The twenty-five FM
+  tunes the two Restaurant tapes now carry are what spent it, though silk-and-bamboo music
+  is cheap - about 3.7 KB a tune against 20 KB and more for a full-band one, because the
+  style has no drum part and one melody line. Anything much further wants the second
+  floppy.
 - On 14 Dec 2026 the owner answered that the overflow should go on new cassettes rather
   than push anything off the 16-bit tape, and left the naming to us. **BONUS STAGE** is
   the tenth tape, the first on the drawn shelf, in the 16-bit style: side A is the four

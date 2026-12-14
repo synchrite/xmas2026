@@ -18,7 +18,7 @@ OUT = os.path.join(ROOT, 'docs', 'player.html')
 # by the same number.  None is a tape the player leaves out: 8 is XMAS TALK, which is speech
 # and has no synth songs to judge.
 TAPES = ["CHRISTMAS 2026", "XMAS 8-BIT", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "CHINESE NEW YEAR",
-         "RESTAURANT", "XMAS JAZZ", "XMAS ROCK", None, "BONUS STAGE"]
+         "RESTAURANT", "XMAS JAZZ", "XMAS ROCK", None, "BONUS STAGE", "SECOND SITTING"]
 
 
 def leb(data, pos):

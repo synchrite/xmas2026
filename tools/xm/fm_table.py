@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 TUNES = os.path.join(HERE, "tunes")
 MIDI = os.path.join(ROOT, "assets", "source", "music", "midi")
 TAPES = ["CHRISTMAS 2026", "XMAS 8-BIT", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "CHINESE NEW YEAR", "RESTAURANT",
-         "XMAS JAZZ", "XMAS ROCK", "XMAS TALK", "BONUS STAGE"]
+         "XMAS JAZZ", "XMAS ROCK", "XMAS TALK", "BONUS STAGE", "SECOND SITTING"]
 NO_FM = {8}            # the talking tape: speech, not tunes
 SIDE_SECONDS = 300.0
 GAP = 3.0              # seconds between songs (src/music.c)

@@ -2,7 +2,10 @@
   "title": "THE TEA HOUSE AT DUSK",
   "source": "assets/source/music/midi/src/teahouse.mid",
   "style": "teahouse",
-  "notes": "Pilot for the owner's guzheng-and-dizi reference.  Not approved and not on a tape: it is not settled which tape this is for, so it is not packed into the floppy.",
-  "max_seconds": 60,
-  "approved": false
+  "notes": "Restaurant side A place 3.  Our own melody in the Jiangnan Sizhu manner, not a transcription.",
+  "max_seconds": 52,
+  "approved": true,
+  "tape": 5,
+  "side": "A",
+  "slot": 3
 }

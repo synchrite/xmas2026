@@ -2,9 +2,9 @@
   "title": "THE DESSERT TROLLEY",
   "source": "assets/source/music/midi/src/trolley.mid",
   "style": "lounge",
-  "tape": 5,
+  "tape": 10,
   "side": "A",
-  "slot": 2,
+  "slot": 1,
   "max_seconds": 52,
   "approved": true
 }
