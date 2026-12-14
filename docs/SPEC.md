@@ -308,8 +308,14 @@ sound has only been checked by meters and measurement, never by ear.
   change every one of those records had). They take side A places 1 and 3 and side B
   places 1 and 3. What Child Is This and Auld Lang Syne came off the tape - both are
   folk tunes, which is what the owner asked the tape to stop being - and Silent Elise
-  moved to the 80s tape. Canon in D stays: a synthesised Canon is the sound in question,
-  not an exception to it. The five easy-listening originals from 13 Dec stay but were
+  moved to the 80s tape. Canon in D was kept at first - a synthesised Canon is exactly
+  that sound - but the owner then asked for all four of Fur Elise, Canon in D, Auld Lang
+  Syne and What Child Is This off the tape, so a fifth original, **Paper Lanterns,
+  Plastic Plants**, took its place at A4 and both sides are now five FM tunes with no
+  synth song between them. Fur Elise and Canon in D are on no tape at all now; both are
+  still heard inside Silent Elise and Joy to the Canon. Auld Lang Syne keeps its place
+  on the Christmas 2026 tape and What Child Is This keeps its two Christmas places: the
+  owner's objection was to those pieces on the Restaurant tape. The five easy-listening originals from 13 Dec stay but were
   cut from 70-90 seconds to about 35 each so five FM tunes fit on each side; that alone
   gave back 23,636 bytes, which paid for everything new here.
   **done, checked in DOSBox-X; the owner has not heard the four new ones**
@@ -413,6 +419,18 @@ sound has only been checked by meters and measurement, never by ear.
   in eighths and a soft gated kit, no swing. Black Velvet Ballroom stays on `lounge`.
   Both are only the FM voicing; the synth tape is `ST_LOUNGE` either way, and that
   already climbs a semitone every verse and ends on a cha-cha-cha.
+- The owner then sent a guzheng-and-dizi tea-house recording as a reference to emulate -
+  Jiangnan Sizhu, "silk and bamboo", flowing and without a kit - which is a different
+  thing again from the lounge and synth-orchestra brief of the same day. **It is not
+  settled which tape that is for**: it could be part of Restaurant, part of Chinese New
+  Year, or a flavour of its own, and all ten Restaurant places are full. A third FM
+  style, `teahouse` (flute lead over koto and harp, acoustic bass, strings, no drums,
+  long hall reverb), and one pilot tune of our own, **The Tea House at Dusk** (D zhi
+  mode, no chord chart), were built so there is something to hear while that is decided.
+  The pilot is on no tape and is not approved, so it costs the floppy nothing but the
+  273 bytes its song-book entry takes. Nobody here has heard the reference recording,
+  and none of its melodies were copied: permission to play a recording in a shop is not
+  permission to put its tunes in a repository. **waiting on the owner**
 - On 14 Dec 2026 the owner answered that the overflow should go on new cassettes rather
   than push anything off the 16-bit tape, and left the naming to us. **BONUS STAGE** is
   the tenth tape, the first on the drawn shelf, in the 16-bit style: side A is the four
