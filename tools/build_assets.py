@@ -989,17 +989,29 @@ def main():
                 patch[band][..., c] = (reg_e[band][..., c] - ev.mean()) / max(ev.std(), 1) * lv.std() + lv.mean()
     # the base room has no cat, so the patch under her is simply the room itself
     patch = room_arr[cy0:cy1, cx0:cx1]
-    assets.append(Asset('cat_bg', room_idx[cy0:cy0 + patch.shape[0], cx0:cx0 + patch.shape[1]].copy(), cx0, cy0))     # exactly the floor under her
+    # The floor she is restored from has to cover every pixel any breathing frame can touch,
+    # which is three rows above her box: a patch that stopped at cy0 left her back behind on
+    # the rug as she breathed out, because nothing ever painted those rows again.
+    assets.append(Asset('cat_bg', room_idx[cy0 - 3:cy0 + patch.shape[0], cx0:cx0 + patch.shape[1]].copy(), cx0, cy0 - 3))
     # breathing frames: quantize the cat ONCE, then stretch the indexed image by
     # repeating rows, so every pixel keeps its colour and the dither never sparkles
     cat_idx = quantize(Image.fromarray(reg_l.astype(np.uint8)), pal_h1, (m_reg * 255).astype(np.uint8))     # she is lit by the fire too
     ch_, cw_ = m_reg.shape
     seam = int(ch_ * 0.55)            # her back rises above this line as she breathes in
+    # Only her ribs rise.  Lifting the whole upper band moved her head too, and since the seam
+    # runs straight through it the chin stayed put while the skull went up and down: her head
+    # looked like it was swelling and shrinking.  So the lift is weighted across x, full over
+    # the flank and nothing at all over the head, which sits at the right (her eyes are there).
+    head_x1 = s(745) - cx0            # from here rightwards she is perfectly still
+    head_x0 = s(700) - cx0            # the lift fades out between the two
+    col = np.clip((head_x1 - np.arange(cw_)) / float(max(1, head_x1 - head_x0)), 0.0, 1.0)
     for f, lift in enumerate((0, 1, 2, 3)):
         frame = np.zeros((ch_ + 3, cw_), np.uint8)
         frame[3:] = cat_idx
         if lift:
-            frame[3 - lift:3 + seam - lift] = cat_idx[:seam]     # upper body one row higher
+            for x in range(cw_):
+                lc = int(round(lift * col[x]))
+                if lc: frame[3 - lc:3 + seam - lc, x] = cat_idx[:seam, x]
         assets.append(Asset(f'cat_{f}', frame, cx0, cy0 - 3))
     hot.append(('cat_box', (cx0, cy0, cw_, ch_)))
     for i, (ex, ey) in enumerate(CAT_EYES):
