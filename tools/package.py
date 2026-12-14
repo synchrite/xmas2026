@@ -144,6 +144,29 @@ def gift_files():
     return extra
 
 
+def talker_bytes(fp):
+    """SBTALKER.EXE packed with UPX, for the floppy and the web bundle.
+
+    The driver is a 1990 real-mode program that goes resident, and UPX takes 42,442 bytes off
+    it - a sixth of what the one disk has to give.  The packed copy is cached in build/ and the
+    original in dist/ is left alone, so a native test can still run the untouched driver.  UPX's
+    stub decompresses the whole image before the program runs, so what goes resident afterwards
+    is the same code at the same addresses; the only cost is the stub's own memory, freed when
+    the program terminates.  Without UPX on the machine the original goes on the disk."""
+    upx = os.path.join(ROOT, 'tools', 'upx', 'upx.exe')
+    if not os.path.exists(upx):
+        return open(fp, 'rb').read()
+    out = os.path.join(ROOT, 'build', 'SBTALKER.UPX')
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(fp):
+        import shutil, subprocess
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        shutil.copyfile(fp, out)
+        if subprocess.call([upx, '-q', '--best', out],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+            shutil.copyfile(fp, out)            # UPX refused it: ship it as it is
+    return open(out, 'rb').read()
+
+
 def main():
     exe = open(os.path.join(DIST, 'XMAS.EXE'), 'rb').read()
     dat = open(os.path.join(DIST, 'XMAS.DAT'), 'rb').read()
@@ -152,7 +175,7 @@ def main():
     for nm in ('PC.DAT', 'XMASCAP.DRV', 'SBTALKER.EXE', 'REMOVE.EXE', 'CTMOUSE.EXE'):
         fp = os.path.join(DIST, nm)
         if os.path.exists(fp):
-            extras.append((nm, open(fp, 'rb').read()))
+            extras.append((nm, talker_bytes(fp) if nm == 'SBTALKER.EXE' else open(fp, 'rb').read()))
     files += extras
     files += gift_files()               # one floppy, and it carries the owner's tunes too
     while True:

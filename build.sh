@@ -39,7 +39,10 @@ cp build/xmas.exe build/coff/xmas.exe
 cat tools/CWSDSTNS.EXE build/coff/xmas > dist/XMAS.EXE   # CWSDSTUB with paging disabled (floppy-only machines have no C:)
 # UPX (optional, tools/upx/upx.exe from github.com/upx/upx) packs the program to about half its
 # size; it unpacks itself in memory at start.  Without UPX the build still works, just bigger.
-if [ -x tools/upx/upx.exe ]; then tools/upx/upx.exe -q --best dist/XMAS.EXE > /dev/null; fi
+# --ultra-brute tries every filter and method rather than the quick pick --best makes: it takes
+# a couple of minutes instead of seconds, and on this program it is worth 17,712 bytes, which on
+# a disk with half a cluster spare is the difference between fitting and not.
+if [ -x tools/upx/upx.exe ]; then tools/upx/upx.exe -q --ultra-brute dist/XMAS.EXE > /dev/null; fi
 cp assets/build/XMAS.DAT dist/XMAS.DAT
 [ -f assets/build/PC.DAT ] && cp assets/build/PC.DAT dist/PC.DAT
 rm -f dist/PHOTOS.DAT dist/XMAS2026_GIFT.IMG assets/build/PHOTOS.DAT     # the cat's photos are in XMAS.DAT now
