@@ -440,6 +440,12 @@ static const char *scroll_msg = "     MERRY CHRISTMAS 2026  *  HAPPY HOLIDAYS FR
    pixel gets the point of the flat picture it shows, so whatever is on the TV sits in the glass
    the way the painted picture does. */
 static unsigned char *tv_buf, *tv_mu, *tv_mv;      /* the flat picture; per screen pixel, its picture x and y */
+/* What the data file said the glass was, kept so we can tell if it ever stops saying it.
+   A page fault on 13 Dec came down to this rectangle's height reading about 17.9 million
+   while its width was still right, which let a draw run off the end of a 120x109 picture.
+   Nothing here ever writes it after room_init, so if it changes, something else has, and
+   the demo should say which rather than fault on a child's Christmas morning. */
+static Rect r_screen0;
 static int tv_stale = 1;
 static void tv_fwd(const float *q, float u, float v, float *x, float *y)
 {
@@ -768,6 +774,7 @@ void room_init(void)
     r_win = dat_hot("h_window");
     r_tv = dat_hot("h_tv");
     r_screen = dat_hot("h_tvscreen");
+    r_screen0 = r_screen;
     r_cat = dat_hot("h_cat");
     r_hint.w = gfx_text_w(hint) + 4; r_hint.h = 18; r_hint.x = (SCR_W - r_hint.w) / 2; r_hint.y = SCR_H - 22;
     fire_init();
@@ -916,6 +923,17 @@ static void tv_idle(double t, double dt)
 void room_update(double t, double dt)
 {
     tv_stale = 1;
+    if (r_screen.x != r_screen0.x || r_screen.y != r_screen0.y ||
+        r_screen.w != r_screen0.w || r_screen.h != r_screen0.h) {
+        static int told = 0;
+        if (!told) {
+            told = 1;
+            fprintf(stderr, "tv: the glass moved from %d,%d %dx%d to %d,%d %dx%d - put back\n",
+                    r_screen0.x, r_screen0.y, r_screen0.w, r_screen0.h,
+                    r_screen.x, r_screen.y, r_screen.w, r_screen.h);
+        }
+        r_screen = r_screen0;
+    }
     static double fire_acc = 0, tv_acc = 0, snow_acc = 0;
     int i;
     fire_acc += dt;
