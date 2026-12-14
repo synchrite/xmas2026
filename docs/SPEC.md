@@ -296,6 +296,55 @@ sound has only been checked by meters and measurement, never by ear.
   keyboard's "saxophone" - so the erhu belongs to tape 4 alone. The harp run into each
   phrase, the wind chimes, the key change every verse and the cha-cha-cha ending stay.
   **done, checked in DOSBox-X**
+- On 14 Dec 2026 the owner gave the Restaurant tape a much narrower brief: the CD changer
+  of a Chinese American restaurant near them, which reminds them of a Filipino friend's
+  mother's restaurant - black velvet paintings, fibre-optic statue displays, laserdiscs,
+  late-80s and early-90s CD players, Hong Kong culture of the eighties and nineties,
+  American lounge singer records and 80s synth orchestral pieces. Four originals were
+  written for it: **Black Velvet Ballroom** (the lounge singer's spot, vibraphone and
+  walking bass), **The Golden Fish Tank** (a Hong Kong ballad, half-time, sax over
+  strings), **Fibre-Optic Nightfall** (the synthesised orchestra) and **Laserdisc
+  Sunset** (easy listening whose second half is the first half a tone higher, the key
+  change every one of those records had). They take side A places 1 and 3 and side B
+  places 1 and 3. What Child Is This and Auld Lang Syne came off the tape - both are
+  folk tunes, which is what the owner asked the tape to stop being - and Silent Elise
+  moved to the 80s tape. Canon in D stays: a synthesised Canon is the sound in question,
+  not an exception to it. The five easy-listening originals from 13 Dec stay but were
+  cut from 70-90 seconds to about 35 each so five FM tunes fit on each side; that alone
+  gave back 23,636 bytes, which paid for everything new here.
+  **done, checked in DOSBox-X; the owner has not heard the four new ones**
+- The owner also wrote that The Entertainer is not a Christmas song. It was on XMAS Jazz
+  side B. Reading that as a rule rather than one correction, every tape whose title says
+  Christmas now shows only Christmas titles, and the seven bare pieces that did not are
+  off those tapes: Korobeiniki and the Can-Can (8-bit), In the Hall of the Mountain King
+  (16-bit), Ode to Joy and Fur Elise (80s), The Entertainer (Jazz) and Canon in D (Rock).
+  None of them was dropped. Each is still heard on a Christmas tape inside a mash-up that
+  carries a carol - Jingle Bells / Korobeiniki, Deck the Halls Can-Can, God Rest Ye
+  Mountain King, Ode to Jingle Bells, Silent Elise, Joy to the Canon, and one written for
+  this: **Ragtime Wenceslas** (`XENTERWENCES`), The Entertainer with Good King Wenceslas
+  in the middle, which opens XMAS Jazz side B with an FM version at 51 seconds.
+  Korobeiniki and the Mountain King keep bare places on BONUS STAGE, which is not a
+  Christmas-titled tape, and Canon in D keeps one on Restaurant. The freed places went to
+  Carol of the Bells, God Rest Ye, O Come O Come Emmanuel, Ding Dong Merrily on High,
+  Jolly Old Saint Nicholas and What Child Is This. A mash-up no longer always opens
+  side A: on the 8-bit, 80s, 16-bit and Rock tapes the two sides' first places were
+  swapped so that each FM tune sits on the place its own song occupies, which is what
+  decides which side a long FM tune can go on at all. **done, checked in DOSBox-X**
+- Checking that turned up four FM tunes placed on a place that holds a different song,
+  so the card said one thing and the chip played another, twice listing the same title
+  on one tape. Carol of the Bells (16-bit B1, over God Rest Ye) and God Rest Ye Mountain
+  King (Rock B1, over Good King Wenceslas) were fixed by those swaps. The two Winter
+  Harvest tunes stay as they are: that piece is the owner's own arrangement and has no
+  entry in the song book, so it has to displace whatever is in its place - Crystal
+  Cavern Carol on 16-bit A1 and on Bonus Stage B1. Crystal Cavern Carol is therefore
+  the one song that is never heard when a music card is present.
+  `python tools/xm/fm_table.py` lists the places; the mismatch check is a few lines and
+  would be worth folding into it.
+- Three FM tunes had been placed on a tape place that holds a different song, so the
+  card said one thing and the chip played another. Jingle Bells / Korobeiniki and Deck
+  the Halls Can-Can were fixed by the side swap above; In the Hall of the Mountain King
+  moved from 16-bit B5 to BONUS STAGE B5, where the song itself is, and had to be cut
+  from 1:05 to 21 seconds to fit beside Winter Harvest With Bells.
 - FM tunes: Standard MIDI Files played on the card's OPL2/OPL3 chip by `src/fm.c` with the
   driver `tools/xm/dos/midiplay.c`. Each tune has a settings file in `tools/xm/tunes`
   and is built by one command (`python tools/xm/xmasify.py FILE.json`: clean-up, a band
@@ -358,6 +407,12 @@ sound has only been checked by meters and measurement, never by ear.
   Its files also carry set-up blocks for an SC-55 and an MT-32, which the program no
   longer reads; only `docs/tunes.html` plays those. It is the same hotel-lounge trio
   the synth tape was re-voiced to earlier the same day.
+- A second Restaurant style, `cdchanger`, was added on 14 Dec 2026 for the three new
+  tunes that are not lounge-trio pieces: soprano sax lead with a pan flute doubling it,
+  an FM electric piano holding the chords, synthesised strings well forward, synth bass
+  in eighths and a soft gated kit, no swing. Black Velvet Ballroom stays on `lounge`.
+  Both are only the FM voicing; the synth tape is `ST_LOUNGE` either way, and that
+  already climbs a semitone every verse and ends on a cha-cha-cha.
 - On 14 Dec 2026 the owner answered that the overflow should go on new cassettes rather
   than push anything off the 16-bit tape, and left the naming to us. **BONUS STAGE** is
   the tenth tape, the first on the drawn shelf, in the 16-bit style: side A is the four

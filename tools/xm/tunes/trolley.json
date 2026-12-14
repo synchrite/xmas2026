@@ -4,7 +4,7 @@
   "style": "lounge",
   "tape": 5,
   "side": "A",
-  "slot": 1,
-  "max_seconds": 90,
+  "slot": 2,
+  "max_seconds": 52,
   "approved": true
 }
