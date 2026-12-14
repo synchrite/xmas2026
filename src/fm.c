@@ -1,6 +1,7 @@
-/* Tape tunes: MIDI files from XMAS.DAT played on the device chosen in the settings: the sound
- * card's OPL2/OPL3 FM chip, or a General MIDI synth (Roland SC-55) or a Roland MT-32 on the
- * MPU-401 port.  Each tune file carries the instrumentation for all of them (see midiplay.c).
+/* Tape tunes: MIDI files from XMAS.DAT played on the sound card's OPL2/OPL3 FM chip.  Each tune
+ * file still carries set-up blocks for a General MIDI synth and an MT-32 as well (see
+ * midiplay.c); the program no longer reads them, since neither synth is anything the machine
+ * this is a gift for will have.  The code paths below that are not the FM chip's are dead.
  *
  * The tape engine (music.c) keeps the clock: each FM tune is a silent entry on a
  * tape, and each frame music.c tells us which tune it is (fm_select), whether it
@@ -88,8 +89,8 @@ void fm_service(int want, double pos, double ratio)
         r = actl.balance > 0.5f ? v : v * actl.balance * 2;
         if (mid_device() == MID_OPL2 || mid_device() == MID_OPL3) sb_fm_volume(l, r);
         else {
-            /* a MIDI synth is not in the card's mixer: the VOLUME and BALANCE knobs go to the synth
-               itself, at most ten times a second (an SC-55 takes both, an MT-32 volume only) */
+            /* dead since the synth devices went: an external MIDI synth is not in the card's
+               mixer, so the knobs would have had to go to the synth itself, ten times a second */
             int mv = (int)(actl.volume * 127), mp = (int)(actl.balance * 127);
             if (mv > 127) mv = 127;
             if ((mv != master_v || mp != master_p) && (t - master_t > 0.1 || t < master_t)) {

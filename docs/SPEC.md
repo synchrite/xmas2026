@@ -282,30 +282,26 @@ sound has only been checked by meters and measurement, never by ear.
   the card's FM mixer channel, the VU meters follow the notes, BASS and TREBLE do not
   affect it. Without an FM chip (or with sound off, and in the browser song player)
   the tape keeps its synth songs. **done**
-- Four output devices, chosen under "Tape music" in the first-run setup and the Esc
-  menu and saved in `XMAS.CFG` (`music=fm|gm|mt32|synth`, `mpu=330`): the FM chip
-  (AdLib / OPL2 with 9 voices, or Sound Blaster 16 / OPL3 with 18 voices and stereo,
-  found automatically), a General MIDI synth such as the Roland SC-55 on the MPU-401
-  port, a Roland MT-32 on the MPU-401 port, or the built-in synth only. "MIDI port"
-  sets the MPU-401 address (330h, 300h, 320h, 332h; `BLASTER`'s `P` value is the
-  default). "Apply sound settings" restarts the device; a tape already in the deck
-  picks the change up when it is next loaded. If the chosen device does not answer,
-  the tapes play their synth songs. **done; menu seen in DOSBox-X, setup screen
-  layout not seen**
+- Two output devices, chosen under "Tape music" in the first-run setup and the Esc
+  menu and saved in `XMAS.CFG` (`music=fm|synth`): the FM chip (AdLib / OPL2 with 9
+  voices, or Sound Blaster 16 / OPL3 with 18 voices and stereo, found automatically),
+  or the built-in synth only. "Apply sound settings" restarts the device; a tape
+  already in the deck picks the change up when it is next loaded. If the chip does
+  not answer, the tapes play their synth songs. **done; menu seen in DOSBox-X, setup
+  screen layout not seen**
 - Each tune is one MIDI file that opens with a set-up block per device (instrument,
   level, place, reverb and chorus, which parts play, drum substitutions); the notes
   are shared. Per style the instrumentation uses each device's strengths (table per
   tune and per style in `docs/XM_TUNES.md`, "Four output devices"): e.g. the classic
   style is flute, harp, glockenspiel, tubular bells and strings on FM (two voices
-  spread left and right on OPL3), sampled celesta, harp, tubular bells, jingle bell
-  and Orchestra strings with hall reverb on an SC-55, and Flute 1, Harp 1, Celesta 1,
-  Tube Bell and Str Sect 1 with hall reverb on an MT-32; the 80s style on an MT-32 is
-  Syn Brass 1 over Fantasy and Soundtrack with plate reverb. VOLUME and BALANCE reach
-  an SC-55 (GS master volume and pan) and VOLUME an MT-32; the counter, PAUSE and
-  winding work the same on every device; stop, pause and jumps send all-notes-off,
-  and the synth is reset when the device is opened and closed. **done by byte-stream
-  checks; SC-55 and MT-32 never heard: there is no such synth or emulator on the
-  build machine**
+  spread left and right on OPL3). The set-up blocks for the two synth devices are
+  still in the files, unread by the program, which is why `docs/tunes.html` can play
+  them side by side. The counter, PAUSE and
+  winding work the same on both devices; stop, pause and jumps send all-notes-off,
+  and the chip is reset when the device is opened and closed. **done by byte-stream
+  checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
+  they wanted a hardware synth or a ROM nobody has, and they were never heard here.
+  `docs/tunes.html` still renders them for comparison; the program does not.**
 - Shipped FM tune: **Winter Harvest** (the owner's song), first on side A of the
   16-bit tape, 15,112 bytes, 2 min 34 s. Its balance was corrected on 12 Dec 2026:
   measured alone the melody was 17 dB under the arpeggio on FM; it now sits where the
@@ -845,9 +841,9 @@ through: `sh tools/tvcap/run.sh`.
 - A gift tune takes one place on a tape side whatever the music device. It runs to its own end or
   to the limit given for it, and fades out over the last 2.5 seconds if cut.
 - Folder `gift/` contains tracked source modules and `tunes.txt` with one line per selected module
-  (`FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place`) and optional `*.NES` cartridges.
-  `tools/package.py` packs the modules into `dist/GIFT.DAT` and writes `dist/GIFT.IMG`, the gift
-  floppy. Generated gift outputs stay out of Git and `docs/`; the public floppy and web version are unchanged.
+  (`FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place`). `tools/package.py` packs the
+  modules into `dist/GIFT.DAT`, which rides on the one floppy beside everything else. GIFT.DAT
+  stays out of Git, `docs/` and the web bundle: the modules are the owner's under their licence.
 - Tested with a home-made module: length, pitch and seek natively; on the 8-bit tape in DOSBox-X
   it played, showed its title on the liner card, faded at its limit and handed over to the next song.
   Then with twelve real 4-channel modules from The Mod Archive (the owner's supplied gift folder):
@@ -856,7 +852,7 @@ through: `sh tools/tvcap/run.sh`.
 - Each line in `tunes.txt` may end with a loudness percentage; the build machine's preview
   renders (`gift/preview/*.wav`) are how the levels were set.
 - The gift set may run over 1.44 MB while art is being moved into code: the build then says by
-  how much and leaves the files in `dist/` without writing `GIFT.IMG`.
+  how much and leaves the files in `dist/` without writing the image.
 
 ## The drawn shelf's three tapes
 
