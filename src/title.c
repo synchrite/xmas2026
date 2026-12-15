@@ -43,7 +43,10 @@ void ta_stencil(unsigned char *dst, int dpitch, const unsigned char *msk, int mp
 
 #define NPE  700                /* the pixels of PRESS ENTER, carried into 3D */
 #define NBLD 44                 /* the towers of the city we are flying over */
-#define NVOX 420                /* the voxels Santa, his sleigh and his team are built from */
+#define NVOX 560                /* the voxels Santa, his sleigh and his team are built from.
+                                   put() drops silently once this fills, so it has to have room:
+                                   the model needs 461 and at 420 the lead reindeer lost its
+                                   antlers and nose without a word. */
 
 #define TW 400                  /* the intro's own resolution; doubled to the screen */
 #define TH 300
@@ -261,7 +264,7 @@ static void build_tree(void)
        the eye only picks it out on the brightest few -- so the coloured ones are rare and the
        scintillation is gentle.  The named constellations are laid in over the top. */
     n_star = 0;
-    for (i = 0; i < NSNOW - 64 && n_star < NSNOW; i++) {
+    for (i = 0; i < 270 && n_star < NSNOW; i++) {
         int k = (int)(frnd() * 100);
         float gx = frnd(), gy = frnd();
         star[n_star].x = (short)(gx * TW);
@@ -762,31 +765,59 @@ static void put(int x, int y, int z, int c)
 }
 static void build_sleigh(void)
 {
+    /* The old model had Santa built in the same red as the sleigh he sits in, so he vanished
+       into it and the whole thing read as one red brick.  The seven colours are used for what
+       they are now: dark red for the body, bright red for his suit, white for beard and trim,
+       skin for his face, two browns for the team and gold for runners and harness.
+       He travels towards +x, so the back of the sleigh curls up behind him. */
     int x, y, z, i;
     nvox = 0;
     for (x = -7; x <= 4; x++)
         for (z = -3; z <= 3; z++) {
-            put(x, 0, z, P_SNTA + 1);
-            if (z == -3 || z == 3 || x == -7)
-                for (y = 1; y <= 3; y++) put(x, y, z, P_SNTA);
+            put(x, 0, z, P_SNTA + 1);                       /* the floor */
+            if (z == -3 || z == 3) {                        /* and the sides, rising aft */
+                int h = x < -4 ? 4 : x < 0 ? 3 : 2;
+                for (y = 1; y <= h; y++) put(x, y, z, P_SNTA + 1);
+                put(x, h, z, P_SNTA + 6);                   /* a gold rail along the top */
+            }
         }
-    for (x = -7; x <= 4; x++) { put(x, 4, -3, P_SNTA + 6); put(x, 4, 3, P_SNTA + 6); }
-    for (x = -8; x <= 5; x++) {
-        int yy = x >= 4 ? -(x - 3) : -1;
-        put(x, yy - 1, -3, P_SNTA + 6); put(x, yy - 1, 3, P_SNTA + 6);
+    for (y = 1; y <= 5; y++) for (z = -3; z <= 3; z++) put(-7, y, z, P_SNTA + 1);
+    for (y = 5; y <= 7; y++) for (z = -3; z <= 3; z++)      /* the back curling over */
+        put(-7 - (y - 4), y, z, y == 7 ? P_SNTA + 6 : P_SNTA + 1);
+    for (x = -9; x <= 6; x++) {                             /* runners, curling up at the front */
+        int yy = x >= 4 ? -1 + (x - 3) : -1;
+        put(x, yy, -3, P_SNTA + 6); put(x, yy, 3, P_SNTA + 6);
     }
-    for (y = 1; y <= 4; y++) for (z = -1; z <= 1; z++) put(-4, y, z, P_SNTA);
-    for (z = -1; z <= 1; z++) { put(-4, 5, z, P_SNTA + 2); put(-4, 6, z, P_SNTA + 3); }
-    put(-4, 7, 0, P_SNTA); put(-3, 7, 0, P_SNTA + 2);
-    put(-3, 6, 0, P_SNTA + 2);
+    for (x = -6; x <= -4; x++)                              /* the sack of toys, aft */
+        for (y = 1; y <= 3; y++) for (z = -2; z <= 2; z++) put(x, y, z, P_SNTA + 4);
+    for (y = 1; y <= 3; y++) for (z = -2; z <= 2; z++) put(-1, y, z, P_SNTA);   /* his coat */
+    for (z = -2; z <= 2; z++) put(-1, 2, z, P_SNTA + 2);                        /* and his belt */
+    for (z = -1; z <= 1; z++) {
+        put(-1, 4, z, P_SNTA + 3);                          /* his face */
+        put(0, 4, z, P_SNTA + 2);                           /* his beard, out in front */
+        put(-1, 5, z, P_SNTA);                              /* his hat */
+    }
+    put(-2, 5, 0, P_SNTA); put(-3, 5, 0, P_SNTA + 2);       /* its tail, and the bobble */
+    put(-1, 3, 2, P_SNTA); put(0, 3, 2, P_SNTA);            /* an arm, holding the reins */
     for (i = 0; i < 2; i++) {
         int bx = 14 + i * 12, bz = i ? 3 : -3;
-        for (x = bx; x <= bx + 7; x++) for (z = bz - 1; z <= bz + 1; z++) put(x, 1, z, P_SNTA + 4);
-        for (x = bx; x <= bx + 7; x += 7) { put(x, 0, bz - 1, P_SNTA + 5); put(x, 0, bz + 1, P_SNTA + 5); }
+        for (x = bx; x <= bx + 7; x++)                      /* the body of a reindeer */
+            for (z = bz - 1; z <= bz + 1; z++) {
+                put(x, 1, z, P_SNTA + 4);
+                if (x > bx + 1 && x < bx + 6) put(x, 2, z, P_SNTA + 4);
+            }
+        for (x = bx; x <= bx + 7; x += 7) {                 /* its legs */
+            put(x, 0, bz - 1, P_SNTA + 5); put(x, 0, bz + 1, P_SNTA + 5);
+            put(x, -1, bz - 1, P_SNTA + 5); put(x, -1, bz + 1, P_SNTA + 5);
+        }
         put(bx + 8, 2, bz, P_SNTA + 4); put(bx + 9, 3, bz, P_SNTA + 4);
-        put(bx + 9, 4, bz - 1, P_SNTA + 5); put(bx + 9, 4, bz + 1, P_SNTA + 5);
-        put(bx + 10, 5, bz - 1, P_SNTA + 5); put(bx + 10, 5, bz + 1, P_SNTA + 5);
-        for (x = 5; x < bx; x += 3) put(x, 2, bz, P_SNTA + 6);
+        put(bx + 9, 4, bz, P_SNTA + 4);                     /* its head */
+        put(bx + 10, 4, bz, P_SNTA + 3);
+        put(bx + 9, 5, bz - 1, P_SNTA + 5); put(bx + 9, 5, bz + 1, P_SNTA + 5);
+        put(bx + 10, 6, bz - 1, P_SNTA + 5); put(bx + 10, 6, bz + 1, P_SNTA + 5);
+        put(bx + 8, 6, bz - 1, P_SNTA + 5); put(bx + 8, 6, bz + 1, P_SNTA + 5);
+        if (!i) put(bx + 11, 4, bz, P_SNTA);                /* and the nose that leads them */
+        for (x = 5; x < bx; x += 3) put(x, 2, bz, P_SNTA + 6);   /* the traces */
     }
 }
 
@@ -999,6 +1030,10 @@ void title_run(int shots)
                     u = 1.0f - y / (float)besth;
                     v = besta * u * u * (y < 3 ? 0.45f + 0.18f * y : 1.0f);   /* crisp at the foot */
                     if (v > 1) v = 1;
+                    /* Below this the curtain is not visible anyway, and painting it laid a
+                       near-black value over the sky which then counted as "something is in
+                       front" and swallowed every star behind it. */
+                    if (v < 0.025f) continue;
                     fb[py * TW + x] = (unsigned char)(P_PLASMA + (int)(v * 62));
                 }
             }
@@ -1009,7 +1044,13 @@ void title_run(int shots)
                 float a2 = (float)t * 0.9f + star[i].ph * 0.0246f;
                 float tw2 = 0.86f + 0.14f * sinf(a2) * sinf(a2 * 2.3f);
                 int lv = star[i].lo + (int)((star[i].hi - star[i].lo) * tw2);
-                if (fb[star[i].y * TW + star[i].x]) continue;   /* a curtain is in front of it */
+                {   /* A curtain only hides a star once it is bright enough to: a faint one
+                       is seen straight through, which is what it looks like from the ground. */
+                    unsigned char was = fb[star[i].y * TW + star[i].x];
+                    if (was >= P_PLASMA + 10 && was < P_PLASMA + 64) continue;
+                    if (was && (was < P_PLASMA || was >= P_PLASMA + 64)) continue;
+                    if (was) lv = lv > 1 ? lv - 1 : 0;      /* dimmed, not erased */
+                }
                 fb[star[i].y * TW + star[i].x] = (unsigned char)(star[i].base + lv);
             }
         }
