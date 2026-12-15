@@ -2,10 +2,10 @@
   "title": "THE LOTUS POND AT NOON",
   "source": "assets/source/music/midi/src/lotuspond.mid",
   "style": "teahouse",
-  "notes": "Tea and Tinsel side B place 1.  Our own melody in the Jiangnan Sizhu manner, not a transcription.",
+  "notes": "Tea and Tinsel side B place 1.  Our own melody in the Jiangnan Sizhu manner, not a transcription.  The FM version is not built: it was 3,590 bytes and the merged floppy was 739 bytes over, and this is the tea-house piece that loses least on the synth -- at 58 bpm its FM rendering is one verse at 1:21, barely longer than what the arranger makes of it.  The song itself is untouched and still plays.",
   "tape": 10,
   "side": "B",
   "slot": 1,
   "max_seconds": 34,
-  "approved": true
+  "approved": false
 }
