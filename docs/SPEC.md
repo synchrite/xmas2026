@@ -502,6 +502,14 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
   they wanted a hardware synth or a ROM nobody has, and they were never heard here.
   `docs/tunes.html` still renders them for comparison; the program does not.**
+- **2026-12-15, Restaurant and Chinese New Year are dropped.** The owner, offered three choices
+  (drop, keep their built-in songs as an exception, look for modules that fit): "Drop both
+  tapes." Their thirty songs are out of the song book (57 remain), with the three tape lists
+  that used them (4, 5 and the Tea and Tinsel overflow, 10), their thirty FM tune settings and
+  sixty MIDI files. The tape numbers stay, so nothing else moves: `tape_titles[4]` and `[5]` are
+  empty and those places are never shown. The lounge, tea-house and Chinese styles are still in
+  `src/music.c`, unused. Nine files, 14,848 bytes free; rack and Bonus Stage seen in DOSBox-X.
+  Everything below about those two tapes is history.
 - **2026-12-15, the tapes rebuilt around the modules.** The owner approved the lineup and added
   "make sure no two songs are duplicates". Eight music tapes, 72 songs, none on two tapes:
   CHRISTMAS MIX (tape 0, was Christmas 2026), 8-BIT ARCADE (1, was XMAS 8-bit), CHRISTMAS

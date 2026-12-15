@@ -9,8 +9,8 @@
 #include "xmas.h"
 
 const char *tape_titles[NUM_TAPES] = {
-    "CHRISTMAS MIX", "8-BIT ARCADE", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "CHINESE NEW YEAR",
-    "RESTAURANT", "XMAS JAZZ", "XMAS ROCK", "XMAS TALK",
+    "CHRISTMAS MIX", "8-BIT ARCADE", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "",
+    "", "XMAS JAZZ", "XMAS ROCK", "XMAS TALK",      /* 4 and 5 were Chinese New Year and Restaurant: dropped 15 Dec 2026, the places stay so the numbers do not move */
     /* the shelf drawn beside the painted rack.  The first of them is a song tape like the
        painted nine - the painted rack simply has no tenth slot in the picture - and the
        three after it are tracker modules, which only the owner's own build has, so those
