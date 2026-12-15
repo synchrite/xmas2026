@@ -14,18 +14,22 @@ sound has only been checked by meters and measurement, never by ear.
 The approved detailed tabby source now lives in `assets/source/cat_v2/`. The DOS
 asset builder replaces the legacy cat frames, retaining the original paintings.
 Registered breathing/ear frames, standing, walking, running, a stepping turn,
-rise/lie and ground eating use the existing general scene palette, with cooler
-fur and stronger stripe/highlight contrast so the cat separates from the rug.
-The room still applies its global warm firelight. Feeding lowers
+rise/lie and ground eating use 16 dedicated fur colours within the shared scene
+palette. Native 2x pixel scaling makes the face larger and avoids uneven pixel
+widths; separate shadow, midtone and highlight values preserve its markings.
+A fixed face mask lifts the sleeping cheek/muzzle while preserving dark eyelids;
+the sleeping face stays identical across breathing/ear frames.
+The main room uses 92 colours, while hearth/star and all reserved effect slots
+retain their existing positions. Global warm firelight still affects the cat. Feeding lowers
 her complete body and head before zooming; later snacks return her to sleep.
 The existing photo-fetch, packing-box and underwear interactions remain.
 Grooming and blink clips are archived as source for later interaction work.
 Sleeping hover currently retains the closed-eye art instead of the old bright
 procedural eye overlay.
 
-Validation: DJGPP build and four cat-asset checks pass. DOSBox-X scripted captures
+Validation: DJGPP build and five cat-asset checks pass. DOSBox-X scripted captures
 show sleep, head-down eating, running, photo carrying, the stepping circle and
-return to the rug. The complete 1.44 MB FAT12 image has 46,592 bytes free with
+return to the rug. The complete 1.44 MB FAT12 image has 61,952 bytes free with
 all nine packaged files, including speech and music. No real-hardware test.
 
 ## Platform and delivery

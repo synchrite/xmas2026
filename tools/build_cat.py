@@ -9,6 +9,14 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+CAT_SIZE = 192
+CAT_SCALE = 2
+# A dedicated, ordered ramp prevents room colours collapsing distinct facial
+# markings to the same lavender/cream swatches. These remain scene indices.
+CAT_PALETTE = [(round(v * 1.025), v, round(v * .94))
+               for v in (8, 18, 30, 44, 60, 78, 98, 120, 144, 168, 190, 210, 228, 246)]
+CAT_PALETTE += [(95, 65, 57), (155, 116, 98)]
+
 
 def compose(root, clip):
     meta = json.loads((root / 'animations.json').read_text())
@@ -27,7 +35,7 @@ def compose(root, clip):
         yield im, (pivot[0] - off[0], pivot[1] - off[1])
 
 
-def contrast_fur(im):
+def contrast_fur(im, sleeping_face=False):
     """Separate the tabby from the orange rug without moving any pixels.
 
     A pointwise transform keeps all unchanged body/eye pixels consistent across
@@ -35,7 +43,16 @@ def contrast_fur(im):
     """
     rgba = np.asarray(im.convert('RGBA')).copy()
     lum = rgba[..., :3].astype(np.float32) @ np.array([.299, .587, .114])
-    value = np.clip((lum - 75) * 1.45 + 105, 8, 242)
+    value = np.clip((lum - 80) * 1.15 + 110, 8, 246)
+    if sleeping_face:
+        # The grounded cheek shares its midtones with dense body striping.
+        # Separate the muzzle/cheek highlights and closed eyelids, using the
+        # same fixed mask for all breathing frames; no moving head pixels.
+        yy, xx = np.mgrid[:rgba.shape[0], :rgba.shape[1]] / CAT_SCALE
+        radius = ((xx - 75) / 13) ** 2 + ((yy - 82) / 9) ** 2
+        weight = np.clip((1 - radius) * 2, 0, 1)
+        detail = np.clip((lum - 80) * 1.9 + 130, 8, 246)
+        value = value * (1 - weight) + detail * weight
     rgba[..., :3] = np.clip(np.stack((value * 1.025, value, value * .94), axis=-1), 0, 255).astype(np.uint8)
     return Image.fromarray(rgba, 'RGBA')
 
@@ -57,11 +74,11 @@ def replace_cat(assets, hot, pal_cat, quantize, Asset, source):
             frames = frames[:1]
         for k, (im, pivot) in enumerate(frames):
             # The original art is pixel art: one nearest-neighbour scale only.
-            im = im.resize((144, 144), Image.Resampling.NEAREST)
+            im = im.resize((CAT_SIZE, CAT_SIZE), Image.Resampling.NEAREST)
             bb = im.getchannel('A').getbbox()
+            im = contrast_fur(im, sleeping_face=family == 'sleep')
             im = im.crop(bb)
-            im = contrast_fur(im)
-            px, py = round(pivot[0] * 1.5) - bb[0], round(pivot[1] * 1.5) - bb[1]
+            px, py = round(pivot[0] * CAT_SCALE) - bb[0], round(pivot[1] * CAT_SCALE) - bb[1]
             # Stable colour lookup preserves identical body pixels between
             # micro-animation frames; no frame-dependent error diffusion.
             idx = quantize(im, pal_cat, np.asarray(im.getchannel('A')), dither=False)
@@ -80,5 +97,5 @@ def replace_cat(assets, hot, pal_cat, quantize, Asset, source):
     for a in assets:
         if a.name.startswith(('cat_', 'cw_', 'cl_', 'cr_', 'cv_')) and a.name != 'cat_bg':
             assert a.img.dtype == np.uint8 and a.img.max() <= 255
-            assert a.img.shape[0] <= 144 and a.img.shape[1] <= 144
+            assert a.img.shape[0] <= CAT_SIZE and a.img.shape[1] <= CAT_SIZE
     print('cat v2: registered sleep, walk, run, rise/lie and ground eating')

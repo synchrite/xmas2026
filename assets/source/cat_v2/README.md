@@ -19,12 +19,18 @@ The old raw binary exports and 64-pixel duplicates are deliberately omitted.
 Use PNG paths in these manifests. Index 0 is transparent.
 
 `tools/build_cat.py` converts only the clips used by the current game, once at
-1.5x nearest-neighbour scale, into tightly cropped indexed sprites. Each frame
+native 2x nearest-neighbour scale, into tightly cropped indexed sprites. Each frame
 keeps its original ground pivot, including the feeding family's different pivot.
-A pointwise contrast grade separates cool gray-brown fur, dark stripes and pale
-highlights from the orange rug. Mapping into the general scene ramp keeps the
-shared palette and reserved lighting indices intact; the room still applies its
-global warm firelight. Stable colour mapping prevents stationary fur from
+A pointwise grade separates gray-brown fur, dark stripes and pale highlights
+from the orange rug. Sixteen scene palette entries are dedicated to fur so the
+face keeps distinct shadow, midtone and highlight values. The main room uses
+92 entries; the existing 30 hearth and six star entries retain their slots.
+Reserved UI/fire/ember/bulb/TV slots are unchanged, and global warm firelight
+still affects the cat. Native 2x scaling avoids uneven 1.5x pixel widths.
+A fixed face mask separates the sleeping cheek/muzzle and closed eyelids without
+changing registration or introducing head motion.
+The wider dirty rectangles include every enlarged frame; box sleep keeps the
+previous footprint with a 0.75 draw scale. Stable colour mapping prevents stationary fur from
 changing between frames. XMAS.DAT groups and aliases compress shared pixels.
 
 Runtime clips: sleeping/breathing/ear, standing, walking, running, stepping circle,

@@ -358,9 +358,9 @@ static Rect undies_rect(void)
     return q;
 }
 
-static Rect walk_rect(void) { Rect r; r.x = (int)walk_x - 90; r.y = (int)walk_y - 110; r.w = 180; r.h = 116; return r; }
+static Rect walk_rect(void) { Rect r; r.x = (int)walk_x - 120; r.y = (int)walk_y - 150; r.w = 240; r.h = 158; return r; }
 
-static void cat_dirty(void) { Rect r = cat_box; r.x -= 6; r.y -= 8; r.w += 12; r.h += 14; dirty_addr(&r); }
+static void cat_dirty(void) { Rect r = cat_box; r.x -= 40; r.y -= 40; r.w += 80; r.h += 50; dirty_addr(&r); }
 
 /* ====================================================== rainbow star ==== */
 #define FMIN255(v) ((v) > 255 ? 255 : (v))
@@ -774,7 +774,7 @@ void props_draw(const Rect *clip, int layer)
             }
         /* the cat in her spot */
         {
-            Rect cb = cat_box; cb.y -= 6; cb.h += 10;
+            Rect cb = cat_box; cb.x -= 40; cb.y -= 40; cb.w += 80; cb.h += 50;
             if (rect_overlap(clip, &cb)) {
                 if (cat_state == CS_SLEEP || cat_state == CS_GUARD) {
                     const Asset *f = cat_frame[last_breath < 0 ? 0 : last_breath];
@@ -825,7 +825,8 @@ void props_draw(const Rect *clip, int layer)
             Rect b = box_in();
             const Asset *f = cat_frame[last_breath < 0 ? 0 : last_breath];
             int ox = (b.x + b.w / 2) - (cat_box.x + cat_box.w / 2), oy = (b.y + b.h) - (cat_box.y + cat_box.h);
-            gfx_blit(f, f->x + ox, f->y + oy);
+            /* Keep the original box footprint while the rug uses native 2x art. */
+            gfx_blit_xform(f, (int)spot_x() + ox, (int)spot_y() + oy, 0, 0.75f, 0.75f);
             if (undies_state == 2) draw_undies(cat_box.x + cat_box.w * 3 / 4 + ox, cat_box.y + cat_box.h - 12 + oy, UND_W);
         }
         if (cat_state == CS_TOBOX || cat_state == CS_OUTBOX || cat_state == CS_ZOOM) draw_walk_cat((int)walk_x, (int)walk_y, walk_face, 1, -1);

@@ -883,7 +883,9 @@ def main():
     wood = (ra_[..., 0] > ra_[..., 1] * 1.25) & (ra_[..., 0] > ra_[..., 2] * 1.4) & (ra_.sum(2) < 430)
     ds = np.sqrt((xx - TREE_STAR_AT[0]) ** 2 + (yy - TREE_STAR_AT[1]) ** 2) / 64.0
     zone[(ds < 1.0 + 0.3 * th) & wood & (zone == 0)] = 3
-    NM, N1, N2, N3 = NGEN - 36, 30, 0, 6
+    from build_cat import CAT_PALETTE
+    NC = len(CAT_PALETTE)
+    NM, N1, N2, N3 = NGEN - 36 - NC, 30, 0, 6
     def samp_sel(im, sel, n):
         a = np.asarray(im.convert('RGB')).astype(np.float32)[sel]
         return a[rng.integers(0, len(a), n)]
@@ -906,7 +908,7 @@ def main():
     g_h1 = group(np.concatenate([samp_sel(room, zone == 1, 30000), samp(logs_im, 3000), cat_smp]), N1)
     g_h2 = []
     g_s = group(samp_sel(room, zone == 3, 8000), N3)
-    gen = g_main + g_h1 + g_h2 + g_s
+    gen = g_main + CAT_PALETTE + g_h1 + g_h2 + g_s
     pal_img = Image.new('P', (1, 1))
     flat = []
     for c in gen:
@@ -915,10 +917,11 @@ def main():
     pal_img.putpalette(flat)
     pal_full = pal_img                       # close-ups (deck, rack, PC, games) may use every scene colour:
                                              # the light holds still while one of them is open
-    pal_main, pal_h1 = (g_main, 0), (g_h1, NM)
-    pal_h2, pal_s = (g_h2, NM + N1), (g_s, NM + N1 + N2)
+    pal_main, pal_h1 = (g_main, 0), (g_h1, NM + NC)
+    pal_cat = (CAT_PALETTE, NM)
+    pal_h2, pal_s = (g_h2, NM + NC + N1), (g_s, NM + NC + N1 + N2)
     pal_img = pal_main                       # everything else seen in the room stays off the flickering entries
-    hot += [('pz_h1', (GEN0 + NM, 0, N1, 1)), ('pz_h2', (GEN0 + NM + N1, 0, N2, 1)), ('pz_s', (GEN0 + NM + N1 + N2, 0, N3, 1))]
+    hot += [('pz_h1', (GEN0 + NM + NC, 0, N1, 1)), ('pz_h2', (GEN0 + NM + NC + N1, 0, N2, 1)), ('pz_s', (GEN0 + NM + NC + N1 + N2, 0, N3, 1))]
 
     palette = ui_palette() + fire_palette() + ember_palette() + bulb_palette() + tv_palette() + gen
     assert len(palette) == 256, len(palette)
@@ -1463,7 +1466,7 @@ def main():
     talk = open(os.path.join(SRC, 'talk', 'xmastalk.txt'), 'rb').read().replace(b'\r', b'')
     assets.append(Asset('talktxt', np.frombuffer(talk, np.uint8).reshape(1, -1).copy(), 0, 0))
     from build_cat import replace_cat
-    replace_cat(assets, hot, pal_main, quantize, Asset, SRC)
+    replace_cat(assets, hot, pal_cat, quantize, Asset, SRC)
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
 
