@@ -640,6 +640,15 @@ int main(int argc, char **argv)
         ins[best].mod_no = ++nins;
         make_sample(&ins[best], best, 3546894.6 / target_period);
     }
+    if (verbose) {
+        long per_v[8] = {0};
+        for (k = 0; k < nkon; k++) per_v[kons[k].v]++;
+        fprintf(stderr, "key-ons per voice:");
+        for (v = 0; v < 8; v++) fprintf(stderr, " %ld", per_v[v]);
+        fprintf(stderr, "\nsamples (number: notes, length, loop):");
+        for (i = 0; i <= 256; i++) if (ins[i].used) fprintf(stderr, " %02X: %d, %d, %d%s;", i, ins[i].used, ins[i].len, ins[i].llen, ins[i].mod_no ? "" : " DROPPED");
+        fprintf(stderr, "\n");
+    }
     if (noise_used) {
         Ins *q = &ins[256]; unsigned r = 12345;
         q->mod_no = ++nins; q->len = q->llen = 4096; q->lstart = 0; q->ratio = 1; q->peak = 0.5; q->data = malloc(4096);

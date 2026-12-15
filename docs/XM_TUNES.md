@@ -1383,8 +1383,18 @@ back: 30 of 30 notes, 300 ms apart to the row, worst pitch error 3.4 cents, the 
 as ten falling volume steps, key-off silencing the held voice. Played through `modplay.c` the
 five pitches measure within 3.4 cents of the driver's.
 
-**What is not.** The test uses about forty of the processor's 256 instructions, and no real
-game's dump has been through the tool yet. The instruction set is written from the processor's
+**Real dumps (2026-12-14).** Twenty-five `.spc` files the owner supplied, from seven games and
+at least four different sound drivers (Super Mario World, Super Mario Kart, Super Metroid,
+Street Fighter II, Ganbare Goemon, Sim City, Air Management), all ran to the end with no
+unhandled instruction and all play in `modplay.c`. Measured, not heard: for nearly every sample
+the notes sit on a semitone grid (0.90-1.00 on a scale where random pitches score about 0), and
+eleven of the songs have key-ons on a regular grid, which garbage would not. Packed the way the
+floppy packs them they run from 1.2 KB (Invincible, 9 s) to 43 KB (Norfair, 133 s); nine are
+under 10 KB. They come out 5-15 dB quieter than downloaded modules; the loudness column of
+`gift/tunes.txt` makes that up.
+
+**What is not.** The test uses about forty of the processor's 256 instructions. Nobody has
+compared a converted song with the original by ear. The instruction set is written from the processor's
 documentation and its cycle counts are approximate (timing comes from the timers, so tempo does
 not depend on them). An instruction it does not know stops the run with its number and address.
 A real `.spc` is the real test. Drivers that wait on the main processor for every note will play
