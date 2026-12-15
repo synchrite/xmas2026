@@ -957,7 +957,58 @@ static void title_music_next(void)
 #define STEP  (30.0 / BPM)              /* one eighth note, 0.1875s */
 #define BAR   (6 * STEP)                /* 1.125s */
 #define TEND  (20 * BAR)                /* 22.5s of music */
-#define TITLE_SECS 237.55               /* the title tune, start to end: 97 bars at 98 bpm (tools/xm/title_xmas.py); it loops on that */
+/* How long the title tune runs, read from the tune itself.
+   This was a constant, and when the tune grew from 17 bars to 97 the constant stayed at the
+   old 41.6 s -- so the music jumped back to the start every 41.6 s and the rondo never got
+   past its first carol.  Nobody could see that in the code; it took listening to it.  A
+   number that has to be kept in step with a file by hand will drift from it again, so this
+   walks the tune's own delta times and adds them up.  Measured against the 97-bar tune it
+   gives 237.55 s, which is what the hand-computed constant was. */
+static double tune_seconds(const char *asset)
+{
+    const Asset *a_ = dat_find(asset);
+    const unsigned char *m;
+    unsigned long i, end, tlen, len, v;
+    unsigned long div, usec = 500000;
+    double secs = 0;
+    int st = 0, b;
+    if (!a_ || !a_->pix) return 237.55;
+    m = a_->pix;
+    len = (unsigned long)a_->w * a_->h;
+    if (len < 23 || m[0] != 'M' || m[1] != 'T' || m[2] != 'h' || m[3] != 'd') return 237.55;
+    div = ((unsigned long)m[12] << 8) | m[13];
+    if (!div || (div & 0x8000)) return 237.55;          /* SMPTE timing: not ours */
+    i = 14;
+    if (m[i] != 'M' || m[i+1] != 'T' || m[i+2] != 'r' || m[i+3] != 'k') return 237.55;
+    tlen = ((unsigned long)m[i+4] << 24) | ((unsigned long)m[i+5] << 16) |
+           ((unsigned long)m[i+6] << 8) | m[i+7];
+    i += 8;
+    end = i + tlen;
+    if (end > len) end = len;
+    while (i < end) {
+        v = 0;
+        do { b = m[i++]; v = (v << 7) | (b & 0x7F); } while ((b & 0x80) && i < end);
+        secs += (double)v * ((double)usec / 1000000.0) / (double)div;
+        if (i >= end) break;
+        b = m[i];
+        if (b & 0x80) { st = b; i++; } else b = st;
+        if (b == 0xFF) {
+            int mt = m[i++];
+            unsigned long ln = 0;
+            do { int c = m[i++]; ln = (ln << 7) | (c & 0x7F); if (!(c & 0x80)) break; } while (i < end);
+            if (mt == 0x51 && i + 2 < end)
+                usec = ((unsigned long)m[i] << 16) | ((unsigned long)m[i+1] << 8) | m[i+2];
+            i += ln;
+        } else if (b == 0xF0 || b == 0xF7) {
+            unsigned long ln = 0;
+            do { int c = m[i++]; ln = (ln << 7) | (c & 0x7F); if (!(c & 0x80)) break; } while (i < end);
+            i += ln;
+        } else {
+            i += ((b & 0xF0) == 0xC0 || (b & 0xF0) == 0xD0) ? 1 : 2;
+        }
+    }
+    return secs > 1.0 ? secs : 237.55;
+}
 
 static int skipped(double t)
 {
@@ -977,6 +1028,7 @@ static int skipped(double t)
 void title_run(int shots)
 {
     double t0, t, tshot = 0, fade0 = -1, tprev = 0;
+    double tune_secs = 237.55;
     int shot = 0, i, running = 1, handed = 0, was_mute, use_fm;
     Rect full = {0, 0, SCR_W, SCR_H};
 
@@ -1007,6 +1059,7 @@ void title_run(int shots)
        settings are not set to the little synthesiser; the carol on that synthesiser otherwise,
        so a machine with no OPL still gets music rather than silence. */
     use_fm = fm_ready() && dat_find("fm_simcity") != NULL;
+    tune_secs = use_fm ? tune_seconds("fm_simcity") : 237.55;
     if (use_fm) fm_select("fm_simcity");
     else gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
     for (i = 0; i < 4; i++) sb_update();
@@ -1025,7 +1078,7 @@ void title_run(int shots)
         if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
         if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
-        if (use_fm) fm_service(1, fmod(t, TITLE_SECS), 1.0);    /* round again when it ends */
+        if (use_fm) fm_service(1, fmod(t, tune_secs), 1.0);     /* round again when it ends */
         else if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
         else if (handed && music_ended()) title_music_next();
 
