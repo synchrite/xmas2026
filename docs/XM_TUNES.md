@@ -1343,6 +1343,56 @@ Renders are made at 44.1 kHz because players use a whole number of samples per t
 and 105 BPM libopenmpt runs 0.075 % fast (about 0.1 s over the song), which is the player's
 rounding and not an error in the module.
 
+## SNES music to modules: `spc2mod`
+
+`tools/xm/spc2mod.c` turns an SNES music dump (`.spc`) into a `.mod` the tape deck's module
+player (`src/modplay.c`) plays.
+
+    zig cc -O2 tools/xm/spc2mod.c -o build/spc2mod.exe
+    build/spc2mod song.spc song.mod [--secs N] [--period N] [--row MS] [-v]
+    python tools/xm/spc2mod_test.py
+
+**The input is `.spc`, not `.smc`.** An `.smc` (or `.sfc`) file is a whole cartridge. A song is
+not a file inside it: it is whatever the game's sound driver is playing at that moment. An `.spc`
+is a snapshot of the SNES sound unit taken while one song starts (64 KB of memory and the chip's
+registers). Emulators save them, and sets exist for most games (`.rsn` is a RAR archive of
+`.spc` files). Given an `.smc` the tool says so and stops.
+
+**How it works.** Every game's song data is in its own format, so the tool does not read it. It
+runs the snapshot: a SPC700 processor core executes the game's driver with its three timers, and
+every write to the sound chip is followed (key on, key off, pitch, volume, envelope, sample).
+What the chip was told to play is written out as tracker rows:
+
+| In the SNES | In the module |
+| --- | --- |
+| BRR samples | decoded, resampled per sample so its notes sit near period 300 (`--period`), 8 bit; a short wave loop keeps at least 8 samples |
+| key on | a note with a raw period (the deck's player and OpenMPT take any period) |
+| ADSR and GAIN envelopes, voice volume | simulated at the chip's rates, sampled once a row, written as volume commands |
+| glides and bends over a third of a semitone | tone-portamento rows |
+| tempo | the largest grid all key-ons sit on is found, then cut into rows of 35 ms or less; no grid: 20 ms rows (`--row`) |
+| stereo | each voice goes to a left or a right channel, whichever it leans to |
+| noise voices | a looped noise sample at the chip's noise rate |
+| up to 8 voices | 4, 6 or 8 channels (`M.K.`, `6CHN`, `8CHN`); repeated patterns are stored once |
+
+Not carried over: echo, pitch modulation, vibrato under a third of a semitone, more than 31
+samples, anything past 8192 rows.
+
+**What is checked.** `spc2mod_test.py` builds a dump by hand (a BRR sine and about 150 bytes of
+driver code playing a five-note tune and a decaying voice every 300 ms) and reads the module
+back: 30 of 30 notes, 300 ms apart to the row, worst pitch error 3.4 cents, the decay written
+as ten falling volume steps, key-off silencing the held voice. Played through `modplay.c` the
+five pitches measure within 3.4 cents of the driver's.
+
+**What is not.** The test uses about forty of the processor's 256 instructions, and no real
+game's dump has been through the tool yet. The instruction set is written from the processor's
+documentation and its cycle counts are approximate (timing comes from the timers, so tempo does
+not depend on them). An instruction it does not know stops the run with its number and address.
+A real `.spc` is the real test. Drivers that wait on the main processor for every note will play
+nothing from a snapshot.
+
+**Rights.** The music in an `.spc` is the game publisher's. Converted modules are for the
+owner's own floppy (`gift/`), like the other modules, and stay out of the web pages.
+
 ## What the DOS program needs to play XM
 
 Not implemented. Facts and estimates for the decision:
