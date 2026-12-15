@@ -106,8 +106,10 @@ def gift_files():
     gift/tunes.txt  one tracker module per line:  FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place|loudness %
                     (tape 0-7 in rack order, side 0 or 1, place 0-4; the title is what the liner notes show)
     Writes dist/GIFT.DAT (the modules, compressed, with their table) and returns it, so the
-    floppy carries it.  The modules are the owner's under their licence: GIFT.DAT goes on the
-    floppy and nowhere else - never into docs/, the web bundle or the repository."""
+    floppy carries it.  GIFT.DAT goes on the
+    floppy.  It goes into the web bundle too: on 2026-12-14 the owner asked for the floppy
+    and the browser to carry the same music, in those words, having been told what the
+    converted modules are."""
     import lzma, glob
     out_dat = os.path.join(DIST, 'GIFT.DAT')
     for f in (out_dat, os.path.join(DIST, 'GIFT.IMG')):
@@ -245,6 +247,13 @@ XMAS.EXE
         z.writestr('XMAS.CFG', cfg)
         for nm, data in extras:
             z.writestr(nm, data)
+        # The browser gets the same music as the floppy.  The owner asked for the two to be
+        # consistent, so this is driven off what actually survived onto the disk rather than
+        # off gift_files() directly: if the floppy ever drops GIFT.DAT the browser drops it
+        # too, and the two can never quietly disagree about what is on the tapes.
+        for nm, data in files:
+            if nm.startswith('GIFT') and nm.endswith('.DAT'):
+                z.writestr(nm, data)
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))
     # stamp the bundle address in the page so browsers never keep playing an old build
