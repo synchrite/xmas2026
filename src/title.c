@@ -76,9 +76,33 @@ static short sintab[1024];                      /* -1024..1024 */
 #define NSNOW 620               /* the stars */
 static struct { float tx, ty, tz, sx, sy, sz; unsigned char kind, hue; } pt[NPT];
 static struct { short x, y; unsigned char base, lo, hi, ph; } star[NSNOW];
+
+/* The winter sky over Washington, in December, looking south and up.  Offsets are in pixels
+   from each group's anchor and magnitudes are the real ones rounded to a brightness step;
+   only the few stars that genuinely look coloured get a colour.  h: 0 white, 1 blue-white,
+   2 amber, 3 orange-red. */
+static const struct { signed char dx, dy; unsigned char mag, h; } con_orion[] = {
+    { -14, -18, 5, 3 }, {  12, -16, 3, 1 },                   /* Betelgeuse, Bellatrix */
+    {  -5,   0, 4, 0 }, {   0,   2, 4, 0 }, {   5,   4, 4, 0 },  /* the Belt */
+    { -16,  20, 3, 0 }, {  14,  22, 6, 1 }                    /* Saiph, Rigel */
+};
+static const struct { signed char dx, dy; unsigned char mag, h; } con_cass[] = {
+    { -20,   4, 3, 0 }, { -10,  -4, 3, 0 }, {   0,   2, 4, 0 },
+    {  10,  -5, 3, 0 }, {  20,   1, 3, 0 }                    /* the W */
+};
+static const struct { signed char dx, dy; unsigned char mag, h; } con_dipper[] = {
+    { -24,   6, 3, 0 }, { -24,  -2, 3, 0 }, { -14,  -4, 3, 0 }, { -13,   5, 3, 0 },
+    {  -4,  -7, 3, 0 }, {   6, -10, 4, 0 }, {  16,  -6, 3, 0 }  /* bowl, then handle */
+};
+static const struct { signed char dx, dy; unsigned char mag, h; } con_taurus[] = {
+    {   0,   0, 5, 3 },                                        /* Aldebaran */
+    {  -8,  -4, 2, 0 }, {  -4,   3, 2, 0 }, {   5,   4, 2, 0 }, /* the Hyades V */
+    { -22, -12, 2, 1 }, { -25, -14, 2, 1 }, { -19, -15, 2, 1 }, /* the Pleiades */
+    { -23, -10, 2, 1 }, { -20, -11, 2, 1 }
+};
 static struct { float x; short w, h, kind; unsigned char cols, rows, seed, layer; } bld[NBLD];
 static struct { signed char x, y, z; unsigned char c; } vox[NVOX];
-static int nvox = 0;
+static int nvox = 0, n_star = 0;
 static float fly_z = 0;         /* how far we have flown */
 static float strip_len[2];      /* how long each layer's loop came out */
 /* Room for every point, plus the three extra plots a bulb or the star needs to come out as a
@@ -111,12 +135,15 @@ static void build_palette(void)
        midnight blue, through violet to an ember red, up to gold, and back down again. */
     /* The northern lights: out of a black sky into deep teal, up through the green a curtain
        burns at, to a pale crown, and off into the violet its edges fray to. */
-    ramp(P_PLASMA +  0, 10,   0,  0,  4,   28,  6, 40);     /* the thin tops: violet */
-    ramp(P_PLASMA + 10, 12,  28,  6, 40,   78, 18, 86);     /* deepening to purple */
-    ramp(P_PLASMA + 22, 12,  78, 18, 86,   38, 96, 86);     /* through teal into the green */
-    ramp(P_PLASMA + 34, 14,  38, 96, 86,   48,196,100);
-    ramp(P_PLASMA + 48, 12,  48,196,100,  146,244,156);     /* the body of the curtain */
-    ramp(P_PLASMA + 60,  4, 146,244,156,  214,255,224);     /* and its bright foot */
+    /* An aurora is green with a purple fringe, not purple with a green one: the violet and
+       magenta belong to the thin top of a curtain only, and the green has to own the body. */
+    ramp(P_PLASMA +  0,  7,   0,  0,  4,   34,  8, 46);     /* the thin tops: violet */
+    ramp(P_PLASMA +  7,  8,  34,  8, 46,   92, 26,110);     /* a purple fringe, and no more */
+    ramp(P_PLASMA + 15,  7,  92, 26,110,   44, 70, 92);     /* falling away through teal */
+    ramp(P_PLASMA + 22, 14,  44, 70, 92,   40,150, 92);     /* and into the green */
+    ramp(P_PLASMA + 36, 16,  40,150, 92,   66,214,112);     /* the oxygen green, the body */
+    ramp(P_PLASMA + 52, 10,  66,214,112,  160,246,170);
+    ramp(P_PLASMA + 62,  2, 160,246,170,  220,255,228);     /* and its bright foot */
     /* A fir at night is not a highlighter.  Deep blue-green in shadow, sage through the body,
        and only the lit edges go anywhere near a bright green. */
     ramp(P_TREE,      11,  14, 44,  32,   34, 86,  48);     /* shadowed, blue-green */
@@ -135,7 +162,7 @@ static void build_palette(void)
         pal[(P_BAUBLE + i * 6 + 5) * 3 + 2] = (unsigned char)(160 + hue[i][2] / 3);
     }
     ramp(P_STAR,   24,  60, 45,  10,  255, 252, 220);
-    ramp(P_SEA, 5,   6, 12, 34,   34, 66,116);          /* the bay, deep navy to a lit swell */
+    ramp(P_SEA, 5,   2,  5, 18,   26, 54, 98);          /* the bay: very dark navy to a swell */
     /* the title's bars: gold, white, gold again, so a bar sweeping up reads as polished metal */
     ramp(P_BAR +  0, 16,  90, 50,  10,  255, 205,  70);
     ramp(P_BAR + 16, 16, 255, 205,  70,  255, 255, 255);
@@ -175,11 +202,13 @@ static void send_palette(float bright)
    then steps back in, which is what gives a conifer its skirts instead of a plain cone. */
 static float tier_r(float t)
 {
-    float k = t * 5.0f, f;
+    /* Four tiers where there were five: the bottom skirt was the widest and made the tree
+       squat, and it is where the trunk and the presents want to be. */
+    float k = t * 4.0f, f;
     int i = (int)k;
-    if (i > 4) i = 4;
+    if (i > 3) i = 3;
     f = k - i;
-    return (0.26f + 0.74f * (i / 4.0f)) * (0.42f + 0.58f * f);
+    return (0.26f + 0.62f * (i / 3.0f)) * (0.42f + 0.58f * f);
 }
 
 static void build_tree(void)
@@ -188,11 +217,22 @@ static void build_tree(void)
     for (i = 0; i < NPT; i++) {
         float t, a, r, sph, sr;
         pt[i].kind = 0; pt[i].hue = 0;
-        if (i < 40) {                                   /* the trunk, a stub below the skirt */
-            pt[i].tx = (frnd() - 0.5f) * 0.10f;
-            pt[i].ty = 1.00f + frnd() * 0.13f;
-            pt[i].tz = (frnd() - 0.5f) * 0.10f;
-            pt[i].kind = 3;
+        if (i < 150) {                                  /* the trunk, and presents round it */
+            if (i < 70) {                               /* a dark brown trunk */
+                pt[i].tx = (frnd() - 0.5f) * 0.13f;
+                pt[i].ty = 0.86f + frnd() * 0.30f;
+                pt[i].tz = (frnd() - 0.5f) * 0.13f;
+                pt[i].kind = 3;
+            } else {                                    /* parcels heaped at its foot */
+                int b = (i - 70) / 20;                  /* four of them, round the trunk */
+                float ba = b * 1.57f + 0.4f, br = 0.26f + (b & 1) * 0.1f;
+                float sz = 0.10f + (b % 3) * 0.035f;
+                pt[i].tx = cosf(ba) * br + (frnd() - 0.5f) * sz * 2;
+                pt[i].ty = 1.16f - frnd() * sz * 1.6f;
+                pt[i].tz = sinf(ba) * br + (frnd() - 0.5f) * sz * 2;
+                pt[i].kind = 4;
+                pt[i].hue = (unsigned char)(b % NHUE);
+            }
         } else if (i < 52) {                            /* the star, a knot at the very top */
             a = frnd() * 6.2832f; r = frnd() * 0.05f;
             pt[i].tx = cosf(a) * r; pt[i].ty = -1.06f + sinf(a) * r * 0.8f; pt[i].tz = 0;
@@ -217,26 +257,54 @@ static void build_tree(void)
         pt[i].sy = (frnd() - 0.5f) * 9.0f;
         pt[i].sz = sinf(sph) * sr - 1.0f;
     }
-    /* Stars, in the colours they really are: blue-white, white, pale yellow, orange.  The
-       hues are borrowed off the ends of ramps already in the palette, so they cost nothing.
-       Each has its own range to scintillate through and its own phase to do it on. */
-    for (i = 0; i < NSNOW; i++) {
+    /* The field: faint, almost all of it white.  A real sky has very little colour in it --
+       the eye only picks it out on the brightest few -- so the coloured ones are rare and the
+       scintillation is gentle.  The named constellations are laid in over the top. */
+    n_star = 0;
+    for (i = 0; i < NSNOW - 64 && n_star < NSNOW; i++) {
         int k = (int)(frnd() * 100);
         float gx = frnd(), gy = frnd();
-        star[i].x = (short)(gx * TW);
-        /* a third of them crowd into a band across the sky, the way the galaxy does */
-        star[i].y = (short)(i % 3 == 0
-                            ? 26 + gx * 54 + (frnd() - 0.5f) * 30
-                            : gy * (MTN_BASE - 14));
-        if (star[i].y < 2) star[i].y = 2;
-        if (star[i].y > MTN_BASE - 14) star[i].y = (short)(MTN_BASE - 14);
-        if (k < 6) { star[i].base = P_BAUBLE + 3 * 6; star[i].lo = 1; star[i].hi = 4; }
-        else if (k < 13) { star[i].base = P_BAUBLE + 1 * 6; star[i].lo = 1; star[i].hi = 3; }
-        else if (k < 17) { star[i].base = P_BAUBLE + 0 * 6; star[i].lo = 0; star[i].hi = 2; }
-        else if (k < 76) { star[i].base = P_SNOW; star[i].lo = 1; star[i].hi = 3; }  /* faint */
-        else if (k < 95) { star[i].base = P_SNOW; star[i].lo = 3; star[i].hi = 6; }
-        else { star[i].base = P_SNOW; star[i].lo = 6; star[i].hi = 11; }             /* a few blaze */
-        star[i].ph = (unsigned char)(frnd() * 255);
+        star[n_star].x = (short)(gx * TW);
+        star[n_star].y = (short)(i % 3 == 0 ? 26 + gx * 54 + (frnd() - 0.5f) * 30
+                                            : gy * (MTN_BASE - 16));
+        if (star[n_star].y < 2) star[n_star].y = 2;
+        if (star[n_star].y > MTN_BASE - 16) star[n_star].y = (short)(MTN_BASE - 16);
+        if (k < 3) { star[n_star].base = P_BAUBLE + 1 * 6; star[n_star].lo = 0; star[n_star].hi = 2; }
+        else if (k < 5) { star[n_star].base = P_BAUBLE + 3 * 6; star[n_star].lo = 0; star[n_star].hi = 2; }
+        else if (k < 82) { star[n_star].base = P_SNOW; star[n_star].lo = 1; star[n_star].hi = 2; }
+        else if (k < 96) { star[n_star].base = P_SNOW; star[n_star].lo = 2; star[n_star].hi = 4; }
+        else { star[n_star].base = P_SNOW; star[n_star].lo = 4; star[n_star].hi = 7; }
+        star[n_star].ph = (unsigned char)(frnd() * 255);
+        n_star++;
+    }
+    {   /* and the constellations, where they stand over Puget Sound in December */
+        static const struct { const void *t; unsigned char n; short ax, ay; } groups[] = {
+            { con_orion,  7, 196,  96 },        /* Orion, south and well up */
+            { con_taurus, 9, 128,  54 },        /* Taurus and the Pleiades, above and right */
+            { con_cass,   5, 310,  34 },        /* Cassiopeia, high in the north */
+            { con_dipper, 7,  66,  26 }         /* the Dipper, low and to the north-east */
+        };
+        int g, k;
+        for (g = 0; g < 4; g++) {
+            const struct { signed char dx, dy; unsigned char mag, h; } *c = groups[g].t;
+            for (k = 0; k < groups[g].n && n_star < NSNOW; k++) {
+                static const unsigned char hue[4] = {P_SNOW, P_BAUBLE + 3 * 6,
+                                                     P_BAUBLE + 1 * 6, P_BAUBLE + 0 * 6};
+                star[n_star].x = (short)(groups[g].ax + c[k].dx);
+                star[n_star].y = (short)(groups[g].ay + c[k].dy);
+                star[n_star].base = hue[c[k].h];
+                star[n_star].lo = (unsigned char)(c[k].h ? 1 : c[k].mag - 1);
+                star[n_star].hi = (unsigned char)(c[k].h ? 2 + c[k].mag / 3 : c[k].mag + 2);
+                star[n_star].ph = (unsigned char)(frnd() * 255);
+                n_star++;
+            }
+        }
+        /* Sirius, the brightest star in the sky, below and left of Orion's belt */
+        if (n_star < NSNOW) {
+            star[n_star].x = 170; star[n_star].y = 136;
+            star[n_star].base = P_SNOW; star[n_star].lo = 7; star[n_star].hi = 11;
+            star[n_star].ph = 90; n_star++;
+        }
     }
 }
 
@@ -314,7 +382,7 @@ static void build_city(void)
         { 122, 26,  54, 0 }, { 150, 30,  72, 0 }, { 182, 22,  48, 0 },
         { 206, 28,  88, 1 }, { 236, 24,  62, 0 }, { 262, 32, 104, 0 },
         { 296, 34, 124, 5 },                                   /* Columbia Center, tallest */
-        { 332, 22,  70, 2 }, { 356, 30,  96, 6 },              /* a pyramid cap, Rainier Tower */
+        { 332, 22,  70, 2 }, { 356, 30,  96, 0 },              /* a capped tower, then a plain slab */
         { 388, 26,  58, 0 }, { 416, 30,  78, 0 }, { 448, 24,  44, 0 },
         { 474, 96,  34, 4 },                                   /* the stadium */
         { 578, 26,  40, 0 }, { 606, 30,  30, 7 }               /* and out to the trees again */
@@ -546,21 +614,28 @@ static void draw_rainier_t(int x, int base, int w, int c, int lit, unsigned seed
 static void draw_ferry(int fx, int fy)
 {
     int x, k;
-    int hull = P_SNOW + 2, white = P_SNOW + 8, win = P_WIN + 7, dk = P_CITY + 1;
-    int grn = P_BAUBLE + 2 * 6 + 3;
-    vfill(fx + 6, fx + 110, fy + 9, fy + 15, hull);         /* the hull, blunt at both ends */
-    vfill(fx, fx + 116, fy + 11, fy + 14, hull);
-    vfill(fx, fx + 116, fy + 14, fy + 15, dk);              /* its boot stripe at the waterline */
-    vfill(fx + 10, fx + 106, fy + 3, fy + 9, white);        /* the passenger deck */
-    for (x = 0; x < 92; x += 6)                             /* and its lit windows */
-        vfill(fx + 13 + x, fx + 17 + x, fy + 5, fy + 8, win);
-    vfill(fx + 44, fx + 72, fy, fy + 3, white);             /* the pilothouse on top */
-    for (x = 0; x < 22; x += 6) vfill(fx + 47 + x, fx + 50 + x, fy + 1, fy + 3, win);
-    vfill(fx + 56, fx + 60, fy - 4, fy, white);             /* the mast */
-    vfill(fx + 57, fx + 59, fy - 6, fy - 4, grn);           /* a green light at its head */
-    for (k = 0; k < 3; k++) {                               /* a wake trailing behind */
-        int wx = fx - 8 - k * 7;
-        vfill(wx, wx + 5, fy + 15 + k, fy + 16 + k, P_SEA + 3);
+    int hull = P_SNOW + 1, white = P_SNOW + 7, trim = P_BAUBLE + 2 * 6 + 2;
+    int win = P_WIN + 7, dk = P_CITY + 0, grn = P_BAUBLE + 2 * 6 + 4, red = P_BAUBLE + 0 * 6 + 4;
+    /* the hull: long, low, and blunt at both ends, the way a double-ender is */
+    for (k = 0; k < 7; k++) {
+        int in = k < 2 ? 0 : (k - 1) * 3;
+        vfill(fx + in, fx + 132 - in, fy + 10 + k, fy + 11 + k, k < 5 ? hull : dk);
+    }
+    vfill(fx, fx + 132, fy + 9, fy + 10, white);            /* the deck edge, catching light */
+    vfill(fx + 8, fx + 124, fy + 4, fy + 9, white);         /* the car deck, open at the sides */
+    for (x = 0; x < 112; x += 8) vfill(fx + 12 + x, fx + 15 + x, fy + 5, fy + 8, dk);
+    vfill(fx + 38, fx + 96, fy - 4, fy + 4, white);         /* the house amidships */
+    for (x = 0; x < 50; x += 7) vfill(fx + 42 + x, fx + 46 + x, fy - 2, fy + 2, win);
+    vfill(fx + 56, fx + 78, fy - 9, fy - 4, white);         /* the pilothouse on top of it */
+    for (x = 0; x < 16; x += 6) vfill(fx + 59 + x, fx + 62 + x, fy - 7, fy - 5, win);
+    vfill(fx + 64, fx + 70, fy - 14, fy - 9, trim);         /* the funnel */
+    vfill(fx + 66, fx + 68, fy - 18, fy - 14, white);       /* and the mast above it */
+    vfill(fx + 66, fx + 68, fy - 20, fy - 18, grn);
+    vfill(fx + 2, fx + 5, fy + 6, fy + 8, red);             /* her running lights */
+    vfill(fx + 127, fx + 130, fy + 6, fy + 8, grn);
+    for (k = 0; k < 4; k++) {                               /* a wake trailing off astern */
+        int wx = fx - 10 - k * 9;
+        vfill(wx, wx + 7 - k, fy + 15 + k, fy + 16 + k, P_SEA + 3);
     }
 }
 
@@ -591,17 +666,24 @@ static void draw_waterfront(float off, float t)
             }
         }
     }
-    /* A few long, irregular highlights rather than a regular dash pattern: evenly spaced
-       dashes crossed with the reflection streaks and the whole bay came out looking woven. */
-    for (k = 0; k < 6; k++) {
-        int yy = SEA_Y + 3 + k * 7 + (k & 1);
-        float ph = off * 0.4f + k * 37.0f;
+    /* Ripples with a shape to them: each one is a shallow arc, brighter along its crest and
+       dark in its trough, drifting at its own speed.  Flat dashes read as a dotted line. */
+    for (k = 0; k < 7; k++) {
+        int yy = SEA_Y + 3 + k * 6;
+        float ph = off * (0.30f + k * 0.07f) + k * 53.0f;
         int j;
-        for (j = 0; j < 3; j++) {
-            int wx = (int)(fmodf(ph + j * 151.0f + sinf(t * 0.7f + k + j) * 26.0f, (float)(TW + 120))) - 60;
-            int ww = 26 + ((k * 7 + j * 13) % 34);
-            vfill(wx, wx + ww, yy, yy + 1, P_SEA + (k < 3 ? 2 : 1));
-            if (k < 2) vfill(wx + 4, wx + ww - 6, yy + 1, yy + 2, P_SEA + 1);
+        for (j = 0; j < 4; j++) {
+            int wx = (int)(fmodf(ph + j * 113.0f + sinf(t * 0.6f + k + j) * 20.0f,
+                                 (float)(TW + 140))) - 70;
+            int ww = 22 + ((k * 11 + j * 17) % 40), q;
+            for (q = 0; q < ww; q++) {
+                int bow = (int)(sinf(q * 3.1416f / ww) * 2.2f);
+                int px = wx + q;
+                if (px < 0 || px >= TW || yy - bow < SEA_Y || yy - bow >= TH) continue;
+                fb[(yy - bow) * TW + px] = (unsigned char)(P_SEA + (k < 3 ? 3 : 2));
+                if (yy - bow + 1 < TH)
+                    fb[(yy - bow + 1) * TW + px] = (unsigned char)(P_SEA + 1);
+            }
         }
     }
     for (k = -1; k < 4; k++) {                              /* the piers, on their pilings */
@@ -879,9 +961,10 @@ void title_run(int shots)
             }
             memset(fb + (size_t)AUR_H * TW, 0, (size_t)(TH - AUR_H) * TW);
             /* the stars, scintillating, each on its own phase and through its own range */
-            for (i = 0; i < NSNOW; i++) {
-                float a2 = (float)t * 1.4f + star[i].ph * 0.0246f;
-                float tw2 = 0.72f + 0.28f * sinf(a2) * sinf(a2 * 2.3f);
+            for (i = 0; i < n_star; i++) {
+                /* gentler than it was: a real star shimmers, it does not blink */
+                float a2 = (float)t * 0.9f + star[i].ph * 0.0246f;
+                float tw2 = 0.86f + 0.14f * sinf(a2) * sinf(a2 * 2.3f);
                 int lv = star[i].lo + (int)((star[i].hi - star[i].lo) * tw2);
                 if (fb[star[i].y * TW + star[i].x]) continue;   /* a curtain is in front of it */
                 fb[star[i].y * TW + star[i].x] = (unsigned char)(star[i].base + lv);
@@ -915,11 +998,13 @@ void title_run(int shots)
                     if (bld[i].kind == 1) {         /* shoulders stepped in on the way up */
                         vfill(x0, x1, top + bld[i].h / 3, base, P_CITY + shade);
                         vfill(x0 + 4, x1 - 4, top, top + bld[i].h / 3, P_CITY + shade);
-                    } else if (bld[i].kind == 2) {  /* a pyramid cap on an older tower */
-                        int k;
-                        vfill(x0, x1, top + 10, base, P_CITY + shade);
-                        for (k = 0; k < 10; k++)
-                            vfill(x0 + k * bld[i].w / 20, x1 - k * bld[i].w / 20, top + 10 - k, top + 11 - k, P_CITY + shade);
+                    } else if (bld[i].kind == 2) {  /* an angled cap, cleanly cut */
+                        int k, cap = bld[i].w / 2;
+                        vfill(x0, x1, top + cap, base, P_CITY + shade);
+                        for (k = 0; k < cap; k++) {
+                            int in = k * bld[i].w / (2 * cap);
+                            vfill(x0 + in, x1 - in, top + cap - k, top + cap - k + 1, P_CITY + shade);
+                        }
                     } else {
                         vfill(x0, x1, top, base, P_CITY + shade);
                     }
@@ -949,7 +1034,7 @@ void title_run(int shots)
                 float sx0 = TW + 60 - f * (TW + 150);        /* right to left, with the city */
                 float sy0 = 46 + sinf(f * 9.4f) * 7 - f * 10;
                 float tilt = sinf(f * 6.2832f) * 0.13f;
-                float ca2 = cosf(tilt), sa2 = sinf(tilt), k = 0.46f;
+                float ca2 = cosf(tilt), sa2 = sinf(tilt), k = 0.62f;
                 int v, nb2 = 0;
                 for (v = 0; v < nvox; v++) {
                     float mx = vox[v].x * k, my = -vox[v].y * k;
@@ -999,8 +1084,12 @@ void title_run(int shots)
                     c = P_STAR + 6 + (int)(star_in * 17);
                     if (starx < 0) { starx = sx; stary = sy; }
                     break;
-                case 3:                 /* the trunk */
-                    c = P_TREE + 2 + (int)((3.4f - rz) * 2);
+                case 3:                 /* the trunk: dark brown, not green */
+                    c = P_SNTA + 5;
+                    break;
+                case 4:                 /* a present, in its wrapping */
+                    c = P_BAUBLE + pt[i].hue * 6 + 2 + (int)((3.4f - rz) * 0.8f);
+                    if (c > P_BAUBLE + pt[i].hue * 6 + 4) c = P_BAUBLE + pt[i].hue * 6 + 4;
                     break;
                 default: {
                     int b = 9 + (int)((3.4f - rz) * 7);     /* depth-shaded, but the far side still lit */
