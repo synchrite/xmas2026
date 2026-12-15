@@ -502,6 +502,17 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
   they wanted a hardware synth or a ROM nobody has, and they were never heard here.
   `docs/tunes.html` still renders them for comparison; the program does not.**
+- **2026-12-14, after that: songs play whole, Home Alone's theme is out.** The owner: "don't cut
+  off the songs at 56 seconds each unless there's a really good reason to. Also remove the home
+  alone theme it's awful in this version". Every converted song now plays once through at the
+  length its dump gives (7 s to 4 min 20 s; four long ones use longer rows to fit a module's
+  8192). A side that carries modules is no longer held to five minutes and the songs beside
+  them are not sped up (`src/music.c`). Whole songs cost more, so Ice Cave Chant went to the
+  waiting list: Christmas 16-bit has eight SNES songs and two built-in ones, Bonus Stage ten,
+  Player One one more (Sim City Title). Nine files, 1,536 bytes free, nothing left out; card
+  and playback of Christmas 16-bit seen in DOSBox-X. Seventeen wait, 401 KB at full length.
+  On the same day the owner had the 37 converted modules tracked in git ("put them in the
+  github anyway"); the 56-second figures in the next entry are superseded.
 - **2026-12-14, last: the SNES songs fill the floppy.** With the painted rack gone (`1bfacd9`)
   and the owner's "put all the music in", twenty converted songs are on tapes through
   `gift/tunes.txt`: ten holiday songs fill Christmas 16-bit and ten game themes (Super Mario

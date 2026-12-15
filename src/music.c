@@ -1423,7 +1423,10 @@ static void build_side(int tp, int side)
         t = 0;
         for (i = 0; i < nent; i++) { ent_[i].start = t; t += ent_[i].dur + GAP; }
     }
-    /* still over five minutes (long songs played once): take the tempo up a little */
+    /* still over five minutes (long songs played once): take the tempo up a little.  Not on a
+       side that carries tracker modules: they play at their own length (the owner wants them
+       whole), the side simply runs long, and a song beside them is not rushed to make up. */
+    for (i = 0; i < nent; i++) if (ent_[i].tune >= MODT) { side_len = t; return; }
     if (t > 300) {
         double music = t - GAP * nent, fixed = 0, f;
         for (i = 0; i < nent; i++) if (ent_[i].tune >= 200) fixed += ent_[i].dur;

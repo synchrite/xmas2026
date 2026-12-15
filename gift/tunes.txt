@@ -29,50 +29,54 @@ FINALFAN.MOD|Final Fantasy|90|13|1|0|44
 MM2AIR.MOD|Mega Man 2 - Air Man|90|13|1|1|148
 CASTLEV1.MOD|Castlevania|120|13|1|2|43
 #
-# --- 2: CHRISTMAS 16-BIT, SNES holiday music converted from .spc dumps -------
-# Made with tools/xm/spc2mod.c from the owner's own dumps (gift/spc/holiday), each cut to 56 s
-# so five fit a five-minute side.  A module takes its tape place over the song listed there.
-# The #WAIT lines are converted and ready but there is not the room on the floppy yet: give
-# each a tape, side and place and take the "#WAIT nnn bytes: " off.  DKCNORTH is cut from 70 s
-# in (spc2mod --from 70): the piece is nearly silent before that.
-HAMAIN.MOD|Home Alone - Main Theme|56|2|0|0|295
-EBSNOW.MOD|EarthBound - Snowman|56|2|0|1|136
-DK3JANGL.MOD|DKC3 - Jangle Bells|56|2|0|2|145
-EBWINTER.MOD|EarthBound - Winters White|56|2|0|3|140
-DAZEFLT.MOD|Daze Before Xmas - Eve Flight|56|2|0|4|174
-CTSINGMT.MOD|Chrono Trigger - Singing Mountain|56|2|1|0|120
-HAHARRY.MOD|Home Alone - Harry and Marv|56|2|1|1|116
-#WAIT 29956 bytes: DKCNORTH.MOD|DKC - Northern Hemispheres|56|?|?|?|366
-HAWALTZ.MOD|Home Alone - Waltz of the Flowers|56|2|1|2|221
-DKCICE.MOD|DKC - Ice Cave Chant|56|2|1|3|224
-DAZEXMAS.MOD|Daze Before Xmas - Merry Christmas|56|2|1|4|184
-#WAIT 30963 bytes: PARGALS.MOD|Parodius - Beautiful Gals|56|?|?|?|229
+# --- SNES music converted from the owner's .spc dumps (gift/spc) by tools/xm/spc2mod.c ---
+# Each song plays at its own length, once through, as the dump's tag gives it: the owner does
+# not want them cut short.  A module takes its tape place over the song listed there.  Lines
+# starting "#WAIT nnn bytes:" are converted and in gift/ but there is no room on the floppy:
+# give one a tape, side and place and take that prefix off.  Home Alone - Main Theme was taken
+# out on 2026-12-14 (the owner: "it's awful in this version").  DKCNORTH starts 70 s in
+# (spc2mod --from 70): the piece is nearly silent before that.
 #
-# --- 9: BONUS STAGE, SNES game music converted from .spc dumps --------------
-# The owner's dumps (gift/spc), through tools/xm/spc2mod.c, 56 s each.  The ten below fill the
-# tape; the #WAIT ones are converted and sit in gift/ until there is room for them.
-SMKDRIVR.MOD|Mario Kart - Choose Your Driver|56|9|0|0|269
-SMKDONUT.MOD|Mario Kart - Donut Plains|56|9|0|1|180
-SMKKOOPA.MOD|Mario Kart - Koopa Beach|56|9|0|2|157
-SMKVANIL.MOD|Mario Kart - Vanilla Lake|56|9|0|3|234
-SMWATHL.MOD|Mario World - Athletic|56|9|0|4|170
-SMWPLAIN.MOD|Mario World - Wandering the Plains|56|9|1|0|207
-SMWHAUNT.MOD|Mario World - Haunted House|56|9|1|1|372
-SMWFORT.MOD|Mario World - Fortress|56|9|1|2|400
-SMWINVNC.MOD|Mario World - Invincible|56|9|1|3|132
-AIRNAMER.MOD|Air Management - North America|56|9|1|4|140
-#WAIT 16495 bytes: SMKMAIN.MOD|Mario Kart - Main Theme|56|?|?|?|385
-#WAIT 24895 bytes: SMKCIRC.MOD|Mario Kart - Mario Circuit|56|?|?|?|363
-#WAIT 20708 bytes: SMKGHOST.MOD|Mario Kart - Ghost Valley|56|?|?|?|216
-#WAIT 19681 bytes: SMKBATTL.MOD|Mario Kart - Battle Mode|56|?|?|?|305
-#WAIT 13680 bytes: SF2WORLD.MOD|Street Fighter II - World Warrior|56|?|?|?|200
-#WAIT 14275 bytes: SF2SELCT.MOD|Street Fighter II - Player Select|56|?|?|?|122
-#WAIT 16522 bytes: SF2GUILE.MOD|Street Fighter II - Guile|56|?|?|?|138
-#WAIT 14147 bytes: SF2KEN.MOD|Street Fighter II - Ken|56|?|?|?|133
-#WAIT 36896 bytes: SMTHEME.MOD|Super Metroid - Theme|56|?|?|?|174
-#WAIT 40617 bytes: SMNORFAR.MOD|Super Metroid - Norfair|56|?|?|?|157
-#WAIT 10901 bytes: GOEFANF.MOD|Goemon - Title Fanfare|56|?|?|?|400
-#WAIT 32005 bytes: GOETHEME.MOD|Goemon - Theme of Goemon|56|?|?|?|243
-#WAIT 11237 bytes: GOEADV.MOD|Goemon - The Adventure Begins|56|?|?|?|310
-#WAIT 6525 bytes: SIMCTITL.MOD|Sim City - Title|56|?|?|?|195
-#WAIT 5392 bytes: AIROPEN.MOD|Air Management - Opening|56|?|?|?|122
+# --- 2: CHRISTMAS 16-BIT, holiday music -------------------------------------
+EBSNOW.MOD|EarthBound - Snowman|137|2|0|0|140
+DK3JANGL.MOD|DKC3 - Jangle Bells|188|2|0|1|141
+EBWINTER.MOD|EarthBound - Winters White|137|2|0|2|136
+DAZEFLT.MOD|Daze Before Xmas - Eve Flight|91|2|0|3|172
+CTSINGMT.MOD|Chrono Trigger - Singing Mountain|111|2|0|4|120
+HAHARRY.MOD|Home Alone - Harry and Marv|82|2|1|0|114
+HAWALTZ.MOD|Home Alone - Waltz of the Flowers|71|2|1|1|216
+DAZEXMAS.MOD|Daze Before Xmas - Merry Christmas|125|2|1|2|184
+#WAIT 33155 bytes: DKCICE.MOD|DKC - Ice Cave Chant|196|?|?|?|219
+#WAIT 36522 bytes: DKCNORTH.MOD|DKC - Northern Hemispheres|171|?|?|?|398
+#WAIT 31729 bytes: PARGALS.MOD|Parodius - Beautiful Gals|87|?|?|?|221
+#
+# --- 9: BONUS STAGE, game music ----------------------------------------------
+SMKDRIVR.MOD|Mario Kart - Choose Your Driver|23|9|0|0|275
+SMKDONUT.MOD|Mario Kart - Donut Plains|64|9|0|1|180
+SMKKOOPA.MOD|Mario Kart - Koopa Beach|81|9|0|2|153
+SMKVANIL.MOD|Mario Kart - Vanilla Lake|61|9|0|3|234
+SMWATHL.MOD|Mario World - Athletic|75|9|0|4|176
+SMWPLAIN.MOD|Mario World - Wandering the Plains|28|9|1|0|209
+SMWHAUNT.MOD|Mario World - Haunted House|166|9|1|1|363
+SMWFORT.MOD|Mario World - Fortress|162|9|1|2|400
+SMWINVNC.MOD|Mario World - Invincible|9|9|1|3|141
+AIRNAMER.MOD|Air Management - North America|67|9|1|4|138
+#
+# --- 13: PLAYER ONE, one more ----------------------------------------------
+SIMCTITL.MOD|Sim City - Title|34|13|1|3|214
+#
+# --- waiting for room ---------------------------------------------------------
+#WAIT 15135 bytes: SMKMAIN.MOD|Mario Kart - Main Theme|34|?|?|?|389
+#WAIT 24008 bytes: SMKCIRC.MOD|Mario Kart - Mario Circuit|73|?|?|?|343
+#WAIT 21334 bytes: SMKGHOST.MOD|Mario Kart - Ghost Valley|71|?|?|?|188
+#WAIT 19462 bytes: SMKBATTL.MOD|Mario Kart - Battle Mode|70|?|?|?|299
+#WAIT 13685 bytes: SF2WORLD.MOD|Street Fighter II - World Warrior|30|?|?|?|146
+#WAIT 12611 bytes: SF2SELCT.MOD|Street Fighter II - Player Select|32|?|?|?|126
+#WAIT 20733 bytes: SF2GUILE.MOD|Street Fighter II - Guile|132|?|?|?|164
+#WAIT 19811 bytes: SF2KEN.MOD|Street Fighter II - Ken|125|?|?|?|132
+#WAIT 39500 bytes: SMTHEME.MOD|Super Metroid - Theme|194|?|?|?|168
+#WAIT 42897 bytes: SMNORFAR.MOD|Super Metroid - Norfair|132|?|?|?|148
+#WAIT 10886 bytes: GOEFANF.MOD|Goemon - Title Fanfare|6|?|?|?|400
+#WAIT 37657 bytes: GOETHEME.MOD|Goemon - Theme of Goemon|128|?|?|?|254
+#WAIT 11228 bytes: GOEADV.MOD|Goemon - The Adventure Begins|8|?|?|?|127
+#WAIT 10947 bytes: AIROPEN.MOD|Air Management - Opening|261|?|?|?|117
