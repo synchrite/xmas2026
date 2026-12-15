@@ -43,7 +43,7 @@ void ta_stencil(unsigned char *dst, int dpitch, const unsigned char *msk, int mp
 
 #define NPE  700                /* the pixels of PRESS ENTER, carried into 3D */
 #define NBLD 44                 /* the towers of the city we are flying over */
-#define NVOX 560                /* the voxels Santa, his sleigh and his team are built from.
+#define NVOX 820                /* the voxels Santa, his sleigh and his team are built from.
                                    put() drops silently once this fills, so it has to have room:
                                    the model needs 461 and at 420 the lead reindeer lost its
                                    antlers and nose without a word. */
@@ -416,7 +416,9 @@ static void build_city(void)
            from the waterfront in life, and on the near layer they loomed over the foreground.
            Out there they scroll at a third the speed, sit higher against the horizon and take
            the darker shade, which is what reads as distance. */
-        if (!far_ && (plan[i].kind == 3 || plan[i].h >= 112)) far_ = 1;
+        /* The Needle comes back to the front at the owner's word; only the two tallest
+           towers stay out on the far layer. */
+        if (!far_ && plan[i].kind != 3 && plan[i].h >= 112) far_ = 1;
         bld[i].layer = (unsigned char)far_;
         if (!far_) {
             bld[i].x = plan[i].x; bld[i].w = plan[i].w;
@@ -543,7 +545,12 @@ static void draw_needle(int x, int base, int c, int lit)
         int y = top + k, pc = k * 100 / (h - 1), hw;
         if (pc < 13) {              /* the spire, with the aircraft lamp burning at its tip */
             if (k < 3) {
-                int g = P_BAUBLE + 3 + (int)(1.9f * (0.5f + 0.5f * sinf((float)now_seconds() * 2.2f)));
+                /* An obstruction lamp does not shimmer: it swells, holds, and dies right
+                   down to dark, about once every four seconds.  Raising a sine to a power
+                   keeps the long dark part and the soft rise of a filament lamp. */
+                float ph_ = (float)now_seconds() * 1.57f;
+                float w_ = 0.5f + 0.5f * sinf(ph_);
+                int g = P_BAUBLE + 2 + (int)(2.9f * w_ * w_ * w_);
                 vfill(x - (k == 1), x + 1 + (k == 1), y, y + 1, g);
             } else vfill(x, x + 1, y, y + 1, pale);
             continue;
@@ -827,25 +834,36 @@ static void build_sleigh(void)
     }
     put(-2, 5, 0, P_SNTA); put(-3, 5, 0, P_SNTA + 2);       /* its tail, and the bobble */
     put(-1, 3, 2, P_SNTA); put(0, 3, 2, P_SNTA);            /* an arm, holding the reins */
-    for (i = 0; i < 2; i++) {
-        int bx = 14 + i * 12, bz = i ? 3 : -3;
-        for (x = bx; x <= bx + 7; x++)                      /* the body of a reindeer */
+    /* Six of them, in two files of three, and Rudolph out at the head of the near file with
+       his nose lit.  Two reindeer never looked like a team pulling anything. */
+    for (i = 0; i < 6; i++) {
+        int lead = (i == 5);
+        int bz = (i & 1) ? 3 : -3;
+        int bx = 13 + (i / 2) * 13 + (lead ? 5 : 0);
+        for (x = bx; x <= bx + 6; x++)                      /* the body */
             for (z = bz - 1; z <= bz + 1; z++) {
                 put(x, 1, z, P_SNTA + 4);
-                if (x > bx + 1 && x < bx + 6) put(x, 2, z, P_SNTA + 4);
+                if (x > bx + 1 && x < bx + 5) put(x, 2, z, P_SNTA + 4);
             }
-        for (x = bx; x <= bx + 7; x += 7) {                 /* its legs */
+        for (x = bx; x <= bx + 6; x += 6) {                 /* fore and hind legs */
             put(x, 0, bz - 1, P_SNTA + 5); put(x, 0, bz + 1, P_SNTA + 5);
             put(x, -1, bz - 1, P_SNTA + 5); put(x, -1, bz + 1, P_SNTA + 5);
         }
-        put(bx + 8, 2, bz, P_SNTA + 4); put(bx + 9, 3, bz, P_SNTA + 4);
-        put(bx + 9, 4, bz, P_SNTA + 4);                     /* its head */
-        put(bx + 10, 4, bz, P_SNTA + 3);
-        put(bx + 9, 5, bz - 1, P_SNTA + 5); put(bx + 9, 5, bz + 1, P_SNTA + 5);
-        put(bx + 10, 6, bz - 1, P_SNTA + 5); put(bx + 10, 6, bz + 1, P_SNTA + 5);
-        put(bx + 8, 6, bz - 1, P_SNTA + 5); put(bx + 8, 6, bz + 1, P_SNTA + 5);
-        if (!i) put(bx + 11, 4, bz, P_SNTA);                /* and the nose that leads them */
-        for (x = 5; x < bx; x += 3) put(x, 2, bz, P_SNTA + 6);   /* the traces */
+        put(bx + 7, 2, bz, P_SNTA + 4);                     /* neck */
+        put(bx + 8, 3, bz, P_SNTA + 4);
+        put(bx + 8, 4, bz, P_SNTA + 4);                     /* head */
+        put(bx + 9, 4, bz, P_SNTA + 3);                     /* muzzle */
+        put(bx + 8, 5, bz - 1, P_SNTA + 5);                 /* antlers */
+        put(bx + 8, 5, bz + 1, P_SNTA + 5);
+        put(bx + 9, 6, bz - 1, P_SNTA + 5);
+        put(bx + 9, 6, bz + 1, P_SNTA + 5);
+        if (lead) put(bx + 10, 4, bz, P_SNTA);              /* and the nose that leads them */
+    }
+    /* One trace down each file, not one per reindeer.  Six of them each drawing a line back
+       to the sleigh piled up into a solid gold plank the length of the whole rig. */
+    for (i = 0; i < 2; i++) {
+        int bz = i ? 3 : -3;
+        for (x = 6; x < 44; x += 5) put(x, 2, bz, P_SNTA + 5);
     }
 }
 
@@ -1128,7 +1146,10 @@ void title_run(int shots)
                     } else {
                         vfill(x0, x1, top, base, P_CITY + shade);
                     }
-                    vfill(x0, x1, top, top + 1, P_CITY + shade + 2);        /* the roof edge catches */
+                    /* There was a roof highlight here, one pixel of P_CITY+shade+2 along the
+                       top of every building.  At this resolution the screen doubles it, so it
+                       read as a stray two-pixel band ruled across every roof.  A building is
+                       one flat silhouette at night; it has gone. */
                     for (r = 0; r < bld[i].rows; r++)                       /* and the windows */
                         for (cc = 0; cc < bld[i].cols; cc++) {
                             int wx = x0 + 3 + cc * (bld[i].w - 5) / bld[i].cols;
@@ -1143,6 +1164,19 @@ void title_run(int shots)
                 }
             }
             ta_points1(fb, TW, TW, TH, proj, np2);
+            /* The far layer's feet are at y=240 and the water starts at SEA_Y, so under the
+               back of the skyline there was a band of bare black -- the city appeared to float
+               and you could see the night straight through beneath it.  That strip is ground. */
+            {
+                int gy;
+                for (gy = 240; gy < SEA_Y; gy++) {
+                    int gx;
+                    unsigned char *row = fb + gy * TW;
+                    for (gx = 0; gx < TW; gx++)
+                        if (!row[gx] || (row[gx] >= P_PLASMA && row[gx] < P_PLASMA + 64))
+                            row[gx] = (unsigned char)(P_CITY + (gy < 246 ? 1 : 0));
+                }
+            }
             draw_waterfront(fly_z, (float)t);
         }
 
