@@ -72,7 +72,7 @@ static unsigned char rowcol[64];
 static short sintab[1024];                      /* -1024..1024 */
 
 #define NPT  1900
-#define NSNOW 360
+#define NSNOW 620               /* the stars */
 static struct { float tx, ty, tz, sx, sy, sz; unsigned char kind, hue; } pt[NPT];
 static struct { short x, y; unsigned char base, lo, hi, ph; } star[NSNOW];
 static struct { float x; short w, h, kind; unsigned char cols, rows, seed, layer; } bld[NBLD];
@@ -137,7 +137,7 @@ static void build_palette(void)
     ramp(P_BAR + 48, 16, 255, 205,  70,   90,  50,  10);
     /* The city: faces almost black, a touch bluer and lighter as they come near, and windows
        from a dull ember to a warm lit square. */
-    ramp(P_CITY, 8,  20, 24, 38,   58, 66, 92);
+    ramp(P_CITY, 8,  30, 34, 54,   92,100,130);
     ramp(P_WIN,  8,  70, 48, 16,  255, 226, 150);
     {   /* Santa, his sleigh and the team, in seven colours */
         static const unsigned char sc[7][3] = {{206, 36, 36}, {120, 18, 20}, {240, 240, 240},
@@ -216,13 +216,20 @@ static void build_tree(void)
        Each has its own range to scintillate through and its own phase to do it on. */
     for (i = 0; i < NSNOW; i++) {
         int k = (int)(frnd() * 100);
-        star[i].x = (short)(frnd() * TW);
-        star[i].y = (short)(frnd() * (MTN_BASE - 14));
-        if (k < 14) { star[i].base = P_BAUBLE + 3 * 6; star[i].lo = 2; star[i].hi = 5; }
-        else if (k < 30) { star[i].base = P_BAUBLE + 1 * 6; star[i].lo = 1; star[i].hi = 4; }
-        else if (k < 38) { star[i].base = P_BAUBLE + 0 * 6; star[i].lo = 1; star[i].hi = 3; }
-        else { star[i].base = P_SNOW; star[i].lo = (unsigned char)(2 + k % 4);
-               star[i].hi = (unsigned char)(star[i].lo + 3 + k % 4); }
+        float gx = frnd(), gy = frnd();
+        star[i].x = (short)(gx * TW);
+        /* a third of them crowd into a band across the sky, the way the galaxy does */
+        star[i].y = (short)(i % 3 == 0
+                            ? 26 + gx * 54 + (frnd() - 0.5f) * 30
+                            : gy * (MTN_BASE - 14));
+        if (star[i].y < 2) star[i].y = 2;
+        if (star[i].y > MTN_BASE - 14) star[i].y = (short)(MTN_BASE - 14);
+        if (k < 6) { star[i].base = P_BAUBLE + 3 * 6; star[i].lo = 1; star[i].hi = 4; }
+        else if (k < 13) { star[i].base = P_BAUBLE + 1 * 6; star[i].lo = 1; star[i].hi = 3; }
+        else if (k < 17) { star[i].base = P_BAUBLE + 0 * 6; star[i].lo = 0; star[i].hi = 2; }
+        else if (k < 76) { star[i].base = P_SNOW; star[i].lo = 1; star[i].hi = 3; }  /* faint */
+        else if (k < 95) { star[i].base = P_SNOW; star[i].lo = 3; star[i].hi = 6; }
+        else { star[i].base = P_SNOW; star[i].lo = 6; star[i].hi = 11; }             /* a few blaze */
         star[i].ph = (unsigned char)(frnd() * 255);
     }
 }
@@ -372,28 +379,56 @@ static void draw_moon(int cx, int cy)
         }
 }
 
-/* The Space Needle: three legs that curve in to a waist, the saucer with its ring, the spire.
-   Drawn tall and clear -- it is the one shape in the skyline everybody knows. */
+/* The Space Needle, from the owner's silhouette.  What I had before was a tripod splaying
+   outward from the ground, which is not the shape at all: the legs leave the saucer wide,
+   pinch to a waist about three fifths of the way down, then splay out again to the feet --
+   an hourglass.  The saucer is a layered disc with an upturned brim and tabs at its widest,
+   not an ellipse, and the spire above it is long and very thin. */
+static int needle_half(float u)         /* u: 0 at the saucer, 1 at the ground */
+{
+    float w;
+    if (u < 0.62f) { float k = (0.62f - u) / 0.62f; w = 3.4f + 10.4f * k * k * (0.55f + 0.45f * k); }
+    else           { float k = (u - 0.62f) / 0.38f; w = 3.4f + 9.8f * k * k * (0.5f + 0.5f * k); }
+    return (int)(w + 0.5f);
+}
 static void draw_needle(int x, int base, int c, int lit)
 {
-    int k, top = base - 84;
-    for (k = 0; k <= base - top; k++) {
-        int yy = base - k, i;
-        float u = k / (float)(base - top);
-        for (i = 0; i < 3; i++) {
-            int lx = x + (i - 1) * 15;
-            int xx = lx + (int)((x - lx) * (u * u * 0.95f));
-            vfill(xx - 1, xx + 2, yy, yy + 1, c);
+    /* From the owner's photograph.  The tower is pale concrete and reads light against the
+       sky, not as a silhouette, so it is drawn in the snow ramp rather than the city's.  The
+       saucer is a wide flat disc with a ribbed, lit underside and a small dome sitting on top
+       of it; the spire tapers to a red light; and there is a pavilion ring down by the feet. */
+    static const unsigned char sauc[7] = {21, 22, 21, 18, 14, 10, 6};   /* the disc, top down */
+    int k, h = 92, sy = base - (int)(h * 0.70f), top = base - h;
+    int pale = P_SNOW + 7, edge = P_SNOW + 10, dark = P_CITY + 1;
+    int redtip = P_BAUBLE + 0 * 6 + 4;
+    (void)c;
+    for (k = 0; k < 5; k++) {                       /* the dome on top, turquoise-lit */
+        int hw = 9 - k * 2 + (k == 0);
+        vfill(x - hw, x + hw + 1, sy - 13 + k, sy - 12 + k, k < 2 ? lit : pale);
+    }
+    for (k = 0; k < 7; k++) {                       /* the saucer, widest at its brim */
+        int hw = sauc[k], yy = sy - 8 + k;
+        vfill(x - hw, x + hw + 1, yy, yy + 1, k == 1 ? lit : k < 3 ? edge : pale);
+    }
+    for (k = -20; k <= 20; k += 4)                  /* the ribs under it */
+        vfill(x + k, x + k + 1, sy - 2, sy, dark);
+    vfill(x - 1, x + 2, top + 5, sy - 13, pale);    /* the spire */
+    vfill(x, x + 1, top + 1, top + 6, pale);
+    vfill(x, x + 1, top, top + 2, redtip);          /* and its light */
+    for (k = 0; k <= base - (sy + 1); k++) {        /* the legs, pinched to a waist */
+        int yy = sy + 1 + k, u = base - sy - 1, hw = needle_half(k / (float)u);
+        vfill(x - hw - 1, x - hw + 2, yy, yy + 1, pale);
+        vfill(x + hw - 1, x + hw + 2, yy, yy + 1, pale);
+        if (k < u * 3 / 4) {                        /* the dark core, with its lift slots */
+            vfill(x - 2, x + 3, yy, yy + 1, dark);
+            if ((k % 9) < 4) vfill(x - 1, x + 2, yy, yy + 1, lit);
         }
     }
-    vfill(x - 4, x + 5, top + 6, base - 46, c);              /* the waist */
-    for (k = -6; k <= 5; k++) {                              /* the saucer */
-        int hw = (int)(20 * sqrtf(1.0f - (k + 0.5f) * (k + 0.5f) / 42.0f));
-        vfill(x - hw, x + hw + 1, top + k, top + k + 1, k >= -2 && k <= 1 ? lit : c);
+    {   /* the pavilion ring down at the feet */
+        int py = base - 13, hw = needle_half((base - 13 - sy - 1) / (float)(base - sy - 1)) + 9;
+        vfill(x - hw, x + hw + 1, py, py + 2, pale);
+        vfill(x - hw + 2, x + hw - 1, py + 2, py + 4, dark);
     }
-    vfill(x - 21, x + 22, top - 1, top, c);                  /* its rim */
-    vfill(x - 1, x + 2, top - 22, top - 6, c);               /* the spire */
-    vfill(x - 1, x + 2, top - 26, top - 23, lit);
 }
 
 /* The Kingdome: a wide shallow concrete dome on a ring wall, ribbed. */
@@ -728,9 +763,9 @@ void title_run(int shots)
             memset(fb + (size_t)AUR_H * TW, 0, (size_t)(TH - AUR_H) * TW);
             /* the stars, scintillating, each on its own phase and through its own range */
             for (i = 0; i < NSNOW; i++) {
-                float a2 = (float)t * 2.3f + star[i].ph * 0.0246f;
-                int lv = star[i].lo + (int)((star[i].hi - star[i].lo)
-                                            * (0.5f + 0.5f * sinf(a2) * sinf(a2 * 1.7f)));
+                float a2 = (float)t * 1.4f + star[i].ph * 0.0246f;
+                float tw2 = 0.72f + 0.28f * sinf(a2) * sinf(a2 * 2.3f);
+                int lv = star[i].lo + (int)((star[i].hi - star[i].lo) * tw2);
                 if (fb[star[i].y * TW + star[i].x]) continue;   /* a curtain is in front of it */
                 fb[star[i].y * TW + star[i].x] = (unsigned char)(star[i].base + lv);
             }
