@@ -502,6 +502,17 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
   they wanted a hardware synth or a ROM nobody has, and they were never heard here.
   `docs/tunes.html` still renders them for comparison; the program does not.**
+- **2026-12-14, then: a second disk, and modules packed smaller.** The owner chose a second
+  floppy for the songs that do not fit, in the web version meanwhile. They are `#DISK2 ` lines
+  in `gift/tunes.txt` with tape places (Tea and Tinsel becomes game music on that disk);
+  `src/music.c` reads a second table `modtunes2` and holds 96 modules. Writing GIFT2.DAT, loading
+  it and the web bundle are the packer's and loader's side, not done here. He also asked for
+  better compression: the packer is already LZMA at its best, so modules are reshaped before
+  packing (`tools/xm/modpack.py`: patterns by column, samples as differences) and put back at
+  load (`src/modpack.h`). All 81 modules come back byte for byte; packed they are 10.6 % smaller,
+  which freed 25 KB on disk one and paid for Mario Kart Main Theme (Tea and Tinsel A1) and Air
+  Management Opening (Player One B5). Nine files, 1,536 bytes free, nothing left out; in
+  DOSBox-X the 16-bit tape's first song matches the host render (0.99).
 - **2026-12-14, after that: songs play whole, Home Alone's theme is out.** The owner: "don't cut
   off the songs at 56 seconds each unless there's a really good reason to. Also remove the home
   alone theme it's awful in this version". Every converted song now plays once through at the

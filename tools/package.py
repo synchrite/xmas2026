@@ -131,7 +131,10 @@ def gift_files():
             if len(f) != 7 or not os.path.exists(fp):
                 print('gift: skipping', line); continue
             name = 'mod%d' % len(table)
-            n = add(name, open(fp, 'rb').read())
+            # reshaped so the packer does better (about a tenth smaller); src/modpack.h puts it back at load
+            sys.path.insert(0, os.path.join(ROOT, 'tools', 'xm'))
+            from modpack import pack_mod
+            n = add(name, pack_mod(open(fp, 'rb').read()))
             table.append('%s|%s|%s|%s|%s|%s|%s' % (name, f[1][:34], f[2], f[3], f[4], f[5], f[6]))
             print('gift tune: %-14s %6d bytes packed  %s' % (f[0], n, f[1]))
         if table:

@@ -59,7 +59,7 @@ static const struct { int style; float tempo, swing; int lead; } tapes[NUM_TAPES
    its entry here is silent and only keeps time.  Entry numbers FMT + index. */
 #define FMT 300
 #define FM_TAIL 1.5         /* seconds of silence kept after a tune so its last notes can ring out */
-#define MAXFM 48
+#define MAXFM 96
 typedef struct { const char *asset, *title; double secs; int tape, side, slot, gain; } FmTune;
 static FmTune fmt_[MAXFM];
 static int nfmt = 0;
@@ -68,6 +68,7 @@ static int nfmt = 0;
    run (it fades out there).  A gift tune takes its place on the tape whatever the music device.
    Entry numbers MODT + index. */
 #define MODT 400
+#include "modpack.h"
 int mod_open(const unsigned char *d, long len, double rate);
 void mod_frame(float *l, float *r);
 void mod_seek(double secs);
@@ -116,7 +117,9 @@ static void read_table(const char *name, FmTune *tab, int *n, int is_mod)
         x->gain = *q == '|' ? (int)strtol(q + 1, &q, 10) : 100;      /* loudness, percent (gift tunes) */
         m = dat_find(x->asset);
         if (is_mod && m && m->pix) {            /* a module runs to its end or to the given limit, whichever is sooner */
-            double len = mod_length(m->pix, (long)m->w * m->h);
+            double len;
+            mod_unpack((unsigned char *)m->pix, (long)m->w * m->h);     /* stored reshaped for the packer: see modpack.h */
+            len = mod_length(m->pix, (long)m->w * m->h);
             if (len < x->secs || x->secs <= 1) x->secs = len;
         }
         if (x->secs > 1 && m) (*n)++;
@@ -134,6 +137,7 @@ static void songs_init(void)
     if (!a || !a->pix) return;
     read_table("fmtunes", fmt_, &nfmt, 0);
     read_table("modtunes", mdt_, &nmdt, 1);
+    read_table("modtunes2", mdt_, &nmdt, 1);      /* the second disk's modules (GIFT2.DAT), when it is there */
     buf = malloc(a->w * a->h + 1);
     memcpy(buf, a->pix, a->w * a->h);
     buf[a->w * a->h] = 0;

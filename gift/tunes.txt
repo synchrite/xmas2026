@@ -32,8 +32,10 @@ CASTLEV1.MOD|Castlevania|120|13|1|2|43
 # --- SNES music converted from the owner's .spc dumps (gift/spc) by tools/xm/spc2mod.c ---
 # Each song plays at its own length, once through, as the dump's tag gives it: the owner does
 # not want them cut short.  A module takes its tape place over the song listed there.  Lines
-# starting "#WAIT nnn bytes:" are converted and in gift/ but there is no room on the floppy:
-# give one a tape, side and place and take that prefix off.  Home Alone - Main Theme was taken
+# starting "#DISK2 " are for the second floppy (and the web version, which has no size limit):
+# the owner chose a second disk on 2026-12-14.  They are whole tune lines with their tape places;
+# the packer is to put them in GIFT2.DAT with a table named "modtunes2" and module names that
+# carry on from this disk's (src/music.c reads both tables).  Until it does they are comments.  Home Alone - Main Theme was taken
 # out on 2026-12-14 (the owner: "it's awful in this version").  DKCNORTH starts 70 s in
 # (spc2mod --from 70): the piece is nearly silent before that.
 #
@@ -46,9 +48,9 @@ CTSINGMT.MOD|Chrono Trigger - Singing Mountain|111|2|0|4|120
 HAHARRY.MOD|Home Alone - Harry and Marv|82|2|1|0|114
 HAWALTZ.MOD|Home Alone - Waltz of the Flowers|71|2|1|1|216
 DAZEXMAS.MOD|Daze Before Xmas - Merry Christmas|125|2|1|2|184
-#WAIT 33155 bytes: DKCICE.MOD|DKC - Ice Cave Chant|196|?|?|?|219
-#WAIT 36522 bytes: DKCNORTH.MOD|DKC - Northern Hemispheres|171|?|?|?|398
-#WAIT 31729 bytes: PARGALS.MOD|Parodius - Beautiful Gals|87|?|?|?|221
+#DISK2 DKCICE.MOD|DKC - Ice Cave Chant|196|2|1|3|219
+#DISK2 DKCNORTH.MOD|DKC - Northern Hemispheres|171|2|1|4|398
+#DISK2 PARGALS.MOD|Parodius - Beautiful Gals|87|12|1|2|221
 #
 # --- 9: BONUS STAGE, game music ----------------------------------------------
 SMKDRIVR.MOD|Mario Kart - Choose Your Driver|23|9|0|0|275
@@ -65,18 +67,18 @@ AIRNAMER.MOD|Air Management - North America|67|9|1|4|138
 # --- 13: PLAYER ONE, one more ----------------------------------------------
 SIMCTITL.MOD|Sim City - Title|34|13|1|3|214
 #
-# --- waiting for room ---------------------------------------------------------
-#WAIT 15135 bytes: SMKMAIN.MOD|Mario Kart - Main Theme|34|?|?|?|389
-#WAIT 24008 bytes: SMKCIRC.MOD|Mario Kart - Mario Circuit|73|?|?|?|343
-#WAIT 21334 bytes: SMKGHOST.MOD|Mario Kart - Ghost Valley|71|?|?|?|188
-#WAIT 19462 bytes: SMKBATTL.MOD|Mario Kart - Battle Mode|70|?|?|?|299
-#WAIT 13685 bytes: SF2WORLD.MOD|Street Fighter II - World Warrior|30|?|?|?|146
-#WAIT 12611 bytes: SF2SELCT.MOD|Street Fighter II - Player Select|32|?|?|?|126
-#WAIT 20733 bytes: SF2GUILE.MOD|Street Fighter II - Guile|132|?|?|?|164
-#WAIT 19811 bytes: SF2KEN.MOD|Street Fighter II - Ken|125|?|?|?|132
-#WAIT 39500 bytes: SMTHEME.MOD|Super Metroid - Theme|194|?|?|?|168
-#WAIT 42897 bytes: SMNORFAR.MOD|Super Metroid - Norfair|132|?|?|?|148
-#WAIT 10886 bytes: GOEFANF.MOD|Goemon - Title Fanfare|6|?|?|?|400
-#WAIT 37657 bytes: GOETHEME.MOD|Goemon - Theme of Goemon|128|?|?|?|254
-#WAIT 11228 bytes: GOEADV.MOD|Goemon - The Adventure Begins|8|?|?|?|127
-#WAIT 10947 bytes: AIROPEN.MOD|Air Management - Opening|261|?|?|?|117
+# --- second disk: TEA AND TINSEL (10) becomes game music; the rest fill free places ---
+SMKMAIN.MOD|Mario Kart - Main Theme|34|10|0|0|389
+#DISK2 SMKCIRC.MOD|Mario Kart - Mario Circuit|73|10|0|1|343
+#DISK2 SMKGHOST.MOD|Mario Kart - Ghost Valley|71|10|0|2|188
+#DISK2 SMKBATTL.MOD|Mario Kart - Battle Mode|70|10|0|3|299
+#DISK2 SF2WORLD.MOD|Street Fighter II - World Warrior|30|10|0|4|146
+#DISK2 SF2SELCT.MOD|Street Fighter II - Player Select|32|10|1|0|126
+#DISK2 SF2GUILE.MOD|Street Fighter II - Guile|132|10|1|1|164
+#DISK2 SF2KEN.MOD|Street Fighter II - Ken|125|10|1|2|132
+#DISK2 SMTHEME.MOD|Super Metroid - Theme|194|10|1|3|168
+#DISK2 SMNORFAR.MOD|Super Metroid - Norfair|132|10|1|4|148
+#DISK2 GOEFANF.MOD|Goemon - Title Fanfare|6|11|0|4|400
+#DISK2 GOETHEME.MOD|Goemon - Theme of Goemon|128|11|1|3|254
+#DISK2 GOEADV.MOD|Goemon - The Adventure Begins|8|11|1|4|127
+AIROPEN.MOD|Air Management - Opening|261|13|1|4|117
