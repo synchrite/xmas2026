@@ -65,7 +65,7 @@ SMWFORT.MOD|Mario World - Fortress|162|9|1|2|400
 AIRNAMER.MOD|Air Management - North America|67|9|1|4|138
 #
 # --- 13: PLAYER ONE, one more ----------------------------------------------
-SIMCTITL.MOD|Sim City - Title|34|13|1|3|214
+#DISK2 SIMCTITL.MOD|Sim City - Title|34|13|1|3|214
 #
 # --- second disk: TEA AND TINSEL (10) becomes game music; the rest fill free places ---
 SMKMAIN.MOD|Mario Kart - Main Theme|34|10|0|0|389
