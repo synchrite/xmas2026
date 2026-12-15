@@ -543,7 +543,12 @@ static void draw_needle(int x, int base, int c, int lit)
         int y = top + k, pc = k * 100 / (h - 1), hw;
         if (pc < 13) {              /* the spire, with the aircraft lamp burning at its tip */
             if (k < 3) {
-                int g = P_BAUBLE + 3 + (int)(1.9f * (0.5f + 0.5f * sinf((float)now_seconds() * 2.2f)));
+                /* An obstruction lamp does not shimmer: it swells, holds, and dies right
+                   down to dark, about once every four seconds.  Raising a sine to a power
+                   keeps the long dark part and the soft rise of a filament lamp. */
+                float ph_ = (float)now_seconds() * 1.57f;
+                float w_ = 0.5f + 0.5f * sinf(ph_);
+                int g = P_BAUBLE + 2 + (int)(2.9f * w_ * w_ * w_);
                 vfill(x - (k == 1), x + 1 + (k == 1), y, y + 1, g);
             } else vfill(x, x + 1, y, y + 1, pale);
             continue;
