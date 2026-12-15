@@ -913,11 +913,19 @@ static void title_music_next(void)
 #define TEND  (20 * BAR)                /* 22.5s of music */
 #define TITLE_SECS 41.6                 /* the owner's MIDI, start to end; it loops on that */
 
-static int skipped(void)
+static int skipped(double t)
 {
+    /* In the browser you have to click the canvas to start js-dos and give it focus, and that
+       very click was still registered as "pressed" when the title came up -- so the intro was
+       dismissed before a single frame of it was seen, and the whole title screen was invisible
+       on the web.  Two guards: nothing counts for the first moment, and the button has to be
+       seen up before a press counts, so a click that was already down cannot skip anything. */
+    static int armed = 0;
+    if (t < 1.2) { if (kbhit()) getch(); mouse_poll(); return 0; }
     if (kbhit()) { getch(); return 1; }
     mouse_poll();
-    return mouse.pressed != 0;
+    if (!mouse.pressed) { armed = 1; return 0; }
+    return armed;
 }
 
 void title_run(int shots)
@@ -968,7 +976,7 @@ void title_run(int shots)
         dt = t - tprev;
         if (dt < 0 || dt > 0.25) dt = 0.016;        /* a hitch must not jump the flight */
         tprev = t;
-        if (fade0 < 0 && !shots && skipped()) fade0 = t;         /* pressed: fade down and go in */
+        if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
         if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
         if (use_fm) fm_service(1, fmod(t, TITLE_SECS), 1.0);    /* round again when it ends */
