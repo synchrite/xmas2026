@@ -91,6 +91,7 @@ static short tape_list[NUM_TAPES][2][5] = {
    a tape on the drawn shelf may be a song tape (BONUS STAGE) or modules only, and the two
    are told apart by this and nothing else, so a tape can be added at either end. */
 static unsigned char tape_songs[NUM_TAPES];
+#define TALK_TAPE (NUM_SHELF1 - 1)      /* XMAS TALK: speech, the one tape that is not tracker modules */
 
 /* a tune table: asset|TITLE|seconds|tape|side|slot, one per line */
 static void read_table(const char *name, FmTune *tab, int *n, int is_mod)
@@ -1325,8 +1326,10 @@ int music_tape_used(int tp)
     int side, i;
     songs_init();
     if (tp < 0 || tp >= NUM_TAPES) return 0;
-    if (tp < NUM_SHELF1) return 1;                  /* the painted rack is always there */
-    if (tape_songs[tp]) return 1;                   /* a song tape on the drawn shelf */
+    /* The owner, 14 Dec 2026: "all of these songs suck. Lets only use our mod tracker tunes".
+       A music tape is its tracker modules and nothing else, so a tape with none is not in the
+       rack.  The talking tape is speech, not songs, and stays. */
+    if (tp == TALK_TAPE) return 1;
     for (side = 0; side < 2; side++)
         for (i = 0; i < 5; i++) if (mod_at(tp, side, i) >= 0) return 1;
     return 0;
@@ -1351,10 +1354,10 @@ static void build_side(int tp, int side)
         int tune = single_tune >= 0 ? single_tune : tape_list[tp][side][i], total = 0, n = 0, k;
         if (single_tune < 0 && fm_at(tp, side, i) >= 0) tune = FMT + fm_at(tp, side, i);
         if (single_tune < 0 && mod_at(tp, side, i) >= 0) tune = MODT + mod_at(tp, side, i);
-        /* a module tape on the drawn shelf holds nothing but tracker modules: a place with
-           none is not a silent song, it is simply not there.  A song tape there (BONUS
-           STAGE) is built like any of the painted nine. */
-        if (single_tune < 0 && tp >= NUM_SHELF1 && !tape_songs[tp] && tune < MODT) continue;
+        /* every music tape holds nothing but tracker modules: a place with none is not a
+           silent song, it is simply not there.  (The song book and the FM tunes are still in
+           the program for the song-library preview; no tape plays them.) */
+        if (single_tune < 0 && tp != TALK_TAPE && tune < MODT) continue;
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
@@ -1518,7 +1521,7 @@ const char *music_side_title(int tp, int side, int i)
     if (tp < 0 || tp >= NUM_TAPES || side < 0 || side > 1 || i < 0 || i > 4) return "";
     tune = tape_list[tp][side][i];
     { const char *ft = music_fm_title(tp, side, i); if (ft) return ft; }     /* an FM tune sits in this slot */
-    if (tp >= NUM_SHELF1 && !tape_songs[tp]) return "";   /* a module tape: no slot, no line */
+    if (tp != TALK_TAPE) return "";                      /* a music tape: no module in this place, no line */
     if (tune >= 200) return talk[(tune - 200) % 10];
     if (tune >= 100) { sprintf(b, "Original Tune %d", tune - 100); return b; }
     return tune < ntunes ? tunes[tune].name : "";

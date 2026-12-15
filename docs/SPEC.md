@@ -502,6 +502,17 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
   they wanted a hardware synth or a ROM nobody has, and they were never heard here.
   `docs/tunes.html` still renders them for comparison; the program does not.**
+- **2026-12-14, modules only.** The owner, looking at the tape menu: "all of these songs suck.
+  Lets only use our mod tracker tunes". Every music tape now plays its tracker modules and
+  nothing else (`build_side` in `src/music.c`); a tape with none is not in the rack
+  (`music_tape_used`). XMAS TALK is speech and stays; the title screen's tune is not a tape and
+  stays. The song book and the FM tunes remain in the program for the song-library preview but
+  no tape plays them. On disk one that leaves seven tapes: Christmas 16-bit (8 songs), XMAS
+  Talk, Bonus Stage (9), Tea and Tinsel (1), Silent Night (7), Sleigh Bells (6), Player One
+  (10); Christmas 2026, 8-bit, 80s, Chinese New Year, Restaurant, Jazz and Rock have no modules
+  and are gone until some are given to them. Nine files, 512 bytes free (Invincible, nine
+  seconds, moved to the second disk's list to fit after the title art grew). Seen in DOSBox-X:
+  the rack lists those seven, and Tea and Tinsel shows and plays its one song.
 - **2026-12-14, then: a second disk, and modules packed smaller.** The owner chose a second
   floppy for the songs that do not fit, in the web version meanwhile. They are `#DISK2 ` lines
   in `gift/tunes.txt` with tape places (Tea and Tinsel becomes game music on that disk);

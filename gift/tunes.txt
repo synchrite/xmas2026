@@ -61,7 +61,7 @@ SMWATHL.MOD|Mario World - Athletic|75|9|0|4|176
 SMWPLAIN.MOD|Mario World - Wandering the Plains|28|9|1|0|209
 SMWHAUNT.MOD|Mario World - Haunted House|166|9|1|1|363
 SMWFORT.MOD|Mario World - Fortress|162|9|1|2|400
-SMWINVNC.MOD|Mario World - Invincible|9|9|1|3|141
+#DISK2 SMWINVNC.MOD|Mario World - Invincible|9|9|1|3|141
 AIRNAMER.MOD|Air Management - North America|67|9|1|4|138
 #
 # --- 13: PLAYER ONE, one more ----------------------------------------------
