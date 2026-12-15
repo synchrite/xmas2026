@@ -556,21 +556,46 @@ static void draw_needle(int x, int base, int c, int lit)
 /* The Kingdome: a wide shallow concrete dome on a ring wall, ribbed. */
 static void draw_dome(int x, int base, int c, int lit)
 {
-    int k, r = 46;
-    for (k = 0; k < 22; k++) {                               /* the shell */
-        int hw = (int)(r * sqrtf(1.0f - (k / 22.0f) * (k / 22.0f)));
-        vfill(x - hw, x + hw + 1, base - 10 - k, base - 9 - k, c);
+    /* The Kingdome's profile is the thing people knew it by: a very wide, very shallow
+       concrete cap -- 660 feet across and only about a fifth of that in rise -- with ribs
+       radiating from a small crown at the apex down to the rim, and a flat ring of ramps
+       standing out all round the base.  A tall half-dome is some other stadium. */
+    const int r = 48, rise = 17, ring = 9;
+    int k, j;
+    float tilt = 0.30f;                 /* just enough of a look down to show the shell */
+    for (k = 0; k <= rise; k++) {       /* the shell, drawn in flat courses */
+        float u = k / (float)rise;
+        int hw = (int)(r * sqrtf(1.0f - u * u));
+        vfill(x - hw, x + hw + 1, base - ring - k, base - ring - k + 1, c);
     }
-    for (k = -4; k <= 4; k++) {                              /* its ribs */
-        int a2 = k * 11;
-        int hx = x + a2, hy = base - 10 - (int)(22 * sqrtf(1.0f - (a2 / (float)r) * (a2 / (float)r)));
-        if (hy < base - 10) vfill(hx, hx + 1, hy, base - 10, c + 1);
+    for (j = 0; j < 13; j++) {          /* the ribs, fanning out from the crown */
+        float th = -1.5708f + j * (3.1416f / 12.0f);
+        int pv = -1, pu = 0;
+        for (k = 0; k <= 12; k++) {
+            float ph = k * (1.5708f / 12.0f);
+            float sx = r * sinf(ph) * sinf(th);
+            float sy = rise * cosf(ph) - tilt * r * sinf(ph) * cosf(th);
+            int px = x + (int)sx, py = base - ring - (int)sy;
+            if (px < 0 || px >= TW || py < 0 || py >= TH) { pv = -1; continue; }
+            if (pv >= 0) {              /* join to the last point so the rib is continuous */
+                int dx = px - pu, dy = py - pv, n = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy)
+                        ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy), q;
+                for (q = 0; q <= n; q++) {
+                    int lx = pu + (n ? dx * q / n : 0), ly = pv + (n ? dy * q / n : 0);
+                    if (lx >= 0 && lx < TW && ly >= 0 && ly < TH) fb[ly * TW + lx] = (unsigned char)(c + 1);
+                }
+            }
+            pu = px; pv = py;
+        }
     }
-    vfill(x - r, x + r + 1, base - 11, base, c);             /* the ring wall */
-    for (k = -3; k <= 3; k++) vfill(x + k * 13 - 1, x + k * 13 + 2, base - 7, base - 4, lit);
+    for (k = -3; k <= 3; k++)           /* the crown at the top of the ribs */
+        vfill(x + k, x + k + 1, base - ring - rise + 1, base - ring - rise + 3, c + 1);
+    vfill(x - r, x + r + 1, base - ring, base - 3, c);          /* the ring wall under it */
+    for (k = -5; k <= 5; k++)           /* lit at the concourse */
+        vfill(x + k * 9 - 1, x + k * 9 + 1, base - ring + 3, base - ring + 5, lit);
+    vfill(x - r - 5, x + r + 6, base - 3, base, c + 1);         /* the flat ring of ramps */
 }
 
-/* Columbia Center: three dark tiers stepping back, the tallest thing on the hill. */
 static void draw_columbia(int x, int base, int w, int c, int lit, unsigned seed)
 {
     int t, h = 128, r, cc;
@@ -645,27 +670,30 @@ static void draw_waterfront(float off, float t)
     int x, y, k;
     memset(lit_col, 0, sizeof lit_col);
     vfill(0, TW, SEA_Y, TH, P_SEA + 0);                     /* the bay */
-    /* the city reflected: the band above the waterline, smeared down and wobbling */
-    for (y = SEA_Y; y < TH; y++) {
-        int d = y - SEA_Y;
-        int sy = SEA_Y - 1 - (int)(d * 1.6f);
-        int wob = (int)(sinf(d * 0.42f + t * 2.6f) * 2.2f + sinf(d * 0.17f - t * 1.7f) * 1.6f);
-        if (sy < 0) break;
-        for (x = 0; x < TW; x++) {
-            int sxp = x + wob, v;
-            if (sxp < 0 || sxp >= TW) continue;
-            v = fb[sy * TW + sxp];
-            /* a light on the water is a streak, not a dot: once a column has caught one it
-               keeps it for a few rows down, which is what makes it run and shimmer */
-            if (v >= P_WIN && v < P_WIN + 8) { lit_col[x] = (unsigned char)(10 + (d < 8 ? 8 : 0)); }
-            else if (v >= P_SNOW + 2 && v < P_SNOW + 12) { if (!lit_col[x]) lit_col[x] = 5; }
-            if (lit_col[x]) {
-                fb[y * TW + x] = (unsigned char)(lit_col[x] > 8 ? P_WIN + (d < 12 ? 3 : 1)
-                                                                : P_SEA + (d < 14 ? 3 : 2));
-                lit_col[x]--;
+    /* Reflections, broken up.  A light on the far shore does not lay an unbroken bar down the
+       water: the swell chops it into a ladder of dashes that wanders from side to side and
+       gets shorter the further the light is from you.  Drawn as unbroken columns it read as
+       vertical scratches, which is what it looked like. */
+    for (x = 0; x < TW; x++) {
+        int src = lit_col[x];
+        if (!src) continue;
+        {
+            int len = 10 + (src & 7) * 3, q;
+            for (q = 0; q < len; q++) {
+                int yy = SEA_Y + 1 + q;
+                float w = sinf(q * 0.9f + x * 0.21f + t * 2.3f)
+                        + 0.5f * sinf(q * 2.1f - t * 1.7f + x * 0.07f);
+                int wx = x + (int)(w * (1.4f + q * 0.16f));
+                if (yy >= TH || wx < 0 || wx >= TW) continue;
+                /* the gaps: where the swell tips away, the light simply is not there */
+                if (sinf(q * 1.6f + x * 0.11f - t * 2.9f) < -0.15f) continue;
+                fb[yy * TW + wx] = (unsigned char)(q < len / 3 ? src : P_SEA + 3);
+                if (q < len / 4 && wx + 1 < TW)
+                    fb[yy * TW + wx + 1] = (unsigned char)(P_SEA + 2);
             }
         }
     }
+
     /* Ripples with a shape to them: each one is a shallow arc, brighter along its crest and
        dark in its trough, drifting at its own speed.  Flat dashes read as a dotted line. */
     for (k = 0; k < 7; k++) {
