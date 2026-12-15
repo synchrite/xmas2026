@@ -502,6 +502,11 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
   they wanted a hardware synth or a ROM nobody has, and they were never heard here.
   `docs/tunes.html` still renders them for comparison; the program does not.**
+- **2026-12-14: Winter Harvest moved** from Christmas 16-bit side A place 1 to Christmas 2026
+  side B place 1, at the owner's word, to clear the 16-bit tape for SNES music converted with
+  `tools/xm/spc2mod.c` (docs/XM_TUNES.md). Crystal Cavern Carol opens 16-bit side A again and is
+  heard with its card; Hark the Herald on Christmas 2026 B1 is now the title it plays over.
+  Where the lines below say 16-bit A1, read Christmas 2026 B1.
 - Shipped FM tune: **Winter Harvest** (the owner's song), first on side A of the
   16-bit tape, 15,112 bytes, 2 min 34 s. Its balance was corrected on 12 Dec 2026:
   measured alone the melody was 17 dB under the arpeggio on FM; it now sits where the

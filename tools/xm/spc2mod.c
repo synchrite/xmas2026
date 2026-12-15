@@ -1,7 +1,7 @@
 /* spc2mod: an SNES music dump (.spc) to a module (.mod) the tape deck's player can play.
  *
  *   zig cc -O2 tools/xm/spc2mod.c -o build/spc2mod.exe
- *   build/spc2mod song.spc song.mod [--secs N] [--period N] [--row MS] [-v]
+ *   build/spc2mod song.spc song.mod [--secs N] [--period N] [--row MS] [--volstep N] [-v]
  *
  * An .spc file is a snapshot of the SNES sound unit: its 64 KB of memory (the game's sound
  * driver, the song data and the samples) and its registers, taken while a song starts.  The
@@ -549,6 +549,7 @@ int main(int argc, char **argv)
     static u8 file[0x10200];
     const char *inp = NULL, *outp = NULL;
     double secs = 0, max_secs = 150, target_period = 300, row_ms = 0, d = 0.02, off = 0, amax = 1e-9;
+    int volstep = 1;
     int verbose = 0, i, v, speed = 2, bpm = 250, nch, used_v = 0, nrows, npat, nins = 0, noise_used = 0, chan_of[8], vused[8] = {0};
     long n, k, k0;
     FILE *f;
@@ -562,11 +563,12 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "--secs") && i + 1 < argc) max_secs = secs = atof(argv[++i]);
         else if (!strcmp(argv[i], "--period") && i + 1 < argc) target_period = atof(argv[++i]);
         else if (!strcmp(argv[i], "--row") && i + 1 < argc) row_ms = atof(argv[++i]);
+        else if (!strcmp(argv[i], "--volstep") && i + 1 < argc) volstep = atoi(argv[++i]);
         else if (!strcmp(argv[i], "-v")) verbose = 1;
         else if (!inp) inp = argv[i];
         else if (!outp) outp = argv[i];
     }
-    if (!inp || !outp) { fprintf(stderr, "usage: spc2mod in.spc out.mod [--secs N] [--period N] [--row MS] [-v]\n"); return 2; }
+    if (!inp || !outp) { fprintf(stderr, "usage: spc2mod in.spc out.mod [--secs N] [--period N] [--row MS] [--volstep N] [-v]\n"); return 2; }
     f = fopen(inp, "rb");
     if (!f) { fprintf(stderr, "spc2mod: cannot open %s\n", inp); return 1; }
     n = (long)fread(file, 1, sizeof file, f);
@@ -730,7 +732,7 @@ int main(int argc, char **argv)
                 if (per > 4095) per = 4095;
                 PUT(p, 0, per, 3, 255);
                 lastpitch[v] = s->pitch;
-            } else if (vol != lastvol[v]) { PUT(p, 0, 0, 12, vol); lastvol[v] = vol; }
+            } else if (vol != lastvol[v] && (abs(vol - lastvol[v]) >= volstep || vol == 0)) { PUT(p, 0, 0, 12, vol); lastvol[v] = vol; }
         }
     }
 
