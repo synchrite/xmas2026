@@ -256,6 +256,26 @@ Dropping the two sprites gave the floppy back 7,168 bytes.
 
 ## Dandy Radio Corp deck
 
+### The cassette shells (src/cass.c)
+
+There was one painted shell -- `d_cass_on` and `d_cass_off`, two 217x110 images, 19,362 bytes
+packed -- and all fourteen tapes wore it.  They are drawn now, one design per tape, after the
+owner's references of twenty real cassettes: shells in black, orange, grey, cream, clear and
+green; labels plain, banded, striped or with concentric rings round the hubs; side letters in
+boxes.  The brands in those references are trademarks, so none appears -- the marks are the
+house brand or invented, in the manner of the originals rather than copied from them.
+
+The layout is taken from the hotspots rather than guessed: the closed door shows only y 21 to
+93 of the shell, `d_label` sits at 13,10 and is 190x34, and the hub openings are centred at
+60,55 and 157,55.  Nothing outside that strip is drawn, because nothing outside it is ever
+seen.  The lamp sits behind the tape, so the slot shows the ribbon lit from the back rather
+than a panel of amber.
+
+A shell is built once when the tape or the power changes, not per frame.  Fourteen designs for
+the length of one file, and the floppy got 19,362 bytes back -- which is what took it from
+1,763 bytes over to 16,896 free.
+
+
 The maker's badge on the brushed panel is drawn in code (`deck_badge` in src/deck.c), not
 painted.  At the deck's finished size the printed italic was fourteen pixels tall and the
 dither chewed its strokes into speckle; `build_assets.py` now blends the painted badge off the
@@ -1138,8 +1158,17 @@ Each channel gets the sixteen palette entries at `PAL_TV0`; `pal_ovr` in `tvmov.
 entries for the channels that want a different set (fire, ice, stop-motion, the grump, the ghost
 story, the shopping chrome, the variety stage, the tower). The first channel is greyscaled.
 
-Hold **Space** and the set says what it is showing, in a line under the TV: our own plain
-descriptions (`ch_names` in `src/room.c`), never the real titles. Clicking the TV steps through
+Hold **Space** and the set says what it is showing, in a line under the TV (`ch_names` in
+`src/room.c`). Since 14 Dec 2026 that line names the film or programme outright - It's a
+Wonderful Life, Home Alone, Scooby-Doo, Titanic, Toy Story, Gumby, Short Circuit, Star Wars,
+The Goonies, The Snowman, How the Grinch Stole Christmas, Rudolph the Red-Nosed Reindeer, A
+Christmas Carol, The Muppet Show, The Yule Log, Die Hard, Road Runner and Wile E. Coyote, The
+Price Is Right, Tom and Jerry - and keeps a plain description for the nine channels that spoof
+no single title (the night flight, the nature documentary, the shopping channel, the forecast,
+the advert break, the children's programme, the variety special, the parade, the games channel).
+The owner asked for the names on 14 Dec, having judged the fan-art use of short lines and titles
+to be no copyright risk; before that the line carried descriptions only. `docs/TV_CHANNELS.md`
+lists every channel, what it spoofs, each shot in order and the exact words on screen. Clicking the TV steps through
 every channel; when the room is idle the TV goes game console, then a random film, then the snowy
 scene.
 

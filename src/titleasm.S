@@ -15,67 +15,6 @@
 	.file	"titleasm.S"
 	.text
 
-/* ---------------------------------------------------------------- plasma ----
- * void ta_plasma(unsigned char *dst, int w, int h,
- *                const unsigned char *cx, const unsigned char *cy,
- *                const unsigned char *map, const unsigned char *rowoff);
- *
- * rowoff[y] slides the column table sideways for that row.  That shear is what turns standing
- * bands into the hanging, waving curtains of an aurora, and it costs one byte load a row.  cx
- * must therefore be at least w + 256 long; a table of zeroes gives a field that does not wave.
- *
- * A separable plasma: cx[] carries a column's worth of phase, cy[] a row's worth.  Adding
- * two sines would read as a grid, so the sum is bent through map[], a 256-entry ramp the
- * caller rebuilds as the intro goes on - that non-linearity is what makes it roll and fold.
- * One add and one lookup per pixel, which is as cheap as plasma gets.  The add is 8-bit on
- * purpose: addb wraps at 256, so there is no mask to pay for, and the zero-extended load
- * means the sum is a ready-made table index.
- */
-	.globl	_ta_plasma
-_ta_plasma:
-	pushl	%ebp
-	movl	%esp, %ebp
-	subl	$8, %esp		/* -4(%ebp): rows left   -8(%ebp): cy walker */
-	pushl	%ebx
-	pushl	%esi
-	pushl	%edi
-	movl	8(%ebp), %edi		/* edi = dst, walked by stosb */
-	movl	16(%ebp), %eax
-	movl	%eax, -4(%ebp)
-	movl	24(%ebp), %eax
-	movl	%eax, -8(%ebp)
-	movl	28(%ebp), %edx		/* edx = map, held for the whole run */
-	cld
-.Lpl_row:
-	cmpl	$0, -4(%ebp)
-	jle	.Lpl_done
-	movl	-8(%ebp), %eax
-	movzbl	(%eax), %ebx		/* bl = cy[y]: this row's phase */
-	incl	%eax
-	movl	%eax, -8(%ebp)
-	movl	20(%ebp), %esi		/* esi = cx, restarted every row ... */
-	movl	32(%ebp), %eax		/* ... slid sideways by this row's own offset */
-	movzbl	(%eax), %eax
-	addl	%eax, %esi
-	incl	32(%ebp)
-	movl	12(%ebp), %ecx		/* ecx = w */
-.Lpl_col:
-	movzbl	(%esi), %eax		/* eax = cx[x], 0..255 */
-	incl	%esi
-	addb	%bl, %al		/* wraps inside al; eax stays a valid index */
-	movb	(%edx,%eax), %al
-	stosb
-	decl	%ecx
-	jnz	.Lpl_col
-	decl	-4(%ebp)
-	jmp	.Lpl_row
-.Lpl_done:
-	popl	%edi
-	popl	%esi
-	popl	%ebx
-	leave
-	ret
-
 /* ----------------------------------------------------------- 2x doubler ----
  * void ta_zoom2(unsigned char *dst, int dpitch, const unsigned char *src, int sw, int sh);
  *
@@ -214,43 +153,6 @@ _ta_points1:
 	decl	%ecx
 	jmp	.Lp1_next
 .Lp1_done:
-	popl	%edi
-	popl	%esi
-	popl	%ebx
-	popl	%ebp
-	ret
-
-/* ------------------------------------------------------------ index remap ----
- * void ta_map(unsigned char *buf, int n, const unsigned char *map);
- *
- * Pushes a whole buffer through a 256-byte table in place.  The intro fades with this rather
- * than with the DAC, because the DAC is shared with the room's own palette and because a
- * table lets different parts of the picture fade at different rates - the snow can hold on
- * while the plasma goes dark.  It is also how the trails are done: a map that walks every
- * index one step down its own ramp leaves a comet behind every particle.
- */
-	.globl	_ta_map
-_ta_map:
-	pushl	%ebp
-	movl	%esp, %ebp
-	pushl	%ebx
-	pushl	%esi
-	pushl	%edi
-	movl	8(%ebp), %edi
-	movl	%edi, %esi		/* read and write the same bytes, in step */
-	movl	12(%ebp), %ecx
-	movl	16(%ebp), %edx
-	cld
-.Lm_next:
-	testl	%ecx, %ecx
-	jle	.Lm_done
-	lodsb
-	movzbl	%al, %eax
-	movb	(%edx,%eax), %al
-	stosb
-	decl	%ecx
-	jmp	.Lm_next
-.Lm_done:
 	popl	%edi
 	popl	%esi
 	popl	%ebx
