@@ -1,0 +1,21 @@
+1 shot SLEEP.BMP
+2 click h_gift0
+3 click cat_paw
+6.2 shot EAT.BMP
+8 shot RUN.BMP
+12 shot C12.BMP
+14 shot C14.BMP
+16 shot C16.BMP
+18 shot C18.BMP
+20 shot C20.BMP
+22 shot C22.BMP
+24 shot C24.BMP
+26 shot C26.BMP
+28 shot C28.BMP
+30 shot C30.BMP
+32 shot C32.BMP
+34 shot C34.BMP
+36 shot C36.BMP
+38 shot C38.BMP
+40 shot C40.BMP
+42 quit

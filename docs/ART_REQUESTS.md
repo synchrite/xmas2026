@@ -66,6 +66,11 @@ Wanted later (not wired yet; name them like this): `bg_village.png` and
 ---
 
 ## 2. Room and cat → `assets/source/room/`
+The replacement branch uses `assets/source/cat_v2/` for sleep/breath/ear,
+walk/run, stepping turn, rise/lie and ground eating. The cat filenames below
+describe the legacy request. A registered eyes-open patch on the new grounded
+sleeping head is still needed for the hover response.
+
 Match the existing room renders (1448×1086, same camera, lighting and painterly
 pixel style as `Nine festive cassette cases.png`).
 

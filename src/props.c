@@ -199,11 +199,11 @@ static int floor_count(void)
 /* ================================================================= cat ==== */
 enum { CS_SLEEP, CS_RISE, CS_TO_CARD, CS_PICK, CS_EXIT, CS_AWAY, CS_RETURN, CS_CIRCLE, CS_LIEDOWN, CS_GUARD,
        CS_BOXRISE, CS_TOBOX, CS_INBOX, CS_OUTBOX, CS_BOXLIE,         /* into the packing box and back */
-       CS_SNACKRISE, CS_ZOOM };                                      /* fed: up, and a mad dash round the rug */
+       CS_SNACKRISE, CS_ZOOM, CS_EAT };                                      /* fed: up, and a mad dash round the rug */
 static int cat_state = CS_SLEEP;
 static float cat_t0 = 0, walk_x = 0, walk_y = 0, walk_tx = 0, walk_ty = 0, walk_v = 0, walk_dist = 0, walk_dx = 1, walk_dy = 0, hearts_t = -10;
 static int walk_face = 1;
-static const Asset *cat_frame[4], *cat_bg;
+static const Asset *cat_frame[8], *cat_bg;
 static Rect cat_box, cat_eye[2], cat_paw;
 static int fur[4], c_white, c_eye, c_pupil, c_nose, c_undies, c_band, c_shade;
 static int eyes_mode = 0;       /* 0 closed (sprite), 1 open, 2 open looking at snacks */
@@ -234,18 +234,6 @@ static Rect bag_floor_rect(void);
 static void xp_pose(int k, double now, float *x, float *y, float *ang, float *sy);
 static Rect xp_rect(int k, double now);
 
-static void draw_eyes(int look)
-{
-    int i;
-    for (i = 0; i < 2; i++) {
-        Rect e = cat_eye[i];
-        gfx_fill(e.x, e.y, e.w, e.h, c_eye);
-        gfx_fill(e.x + 1, e.y - 1, e.w - 2, 1, fur[0]);
-        gfx_fill(e.x + e.w / 2 + (look ? 2 : 0), e.y, 1, e.h, c_pupil);
-        gfx_pixel(e.x + 1, e.y, PAL_WHITE);
-    }
-}
-
 static void draw_paw(int x, int y)
 {
     fill_ellipse(x, y, 6, 4, fur[2]);
@@ -255,6 +243,7 @@ static void draw_paw(int x, int y)
 
 /* original procedural tabby, standing/walking; x = body centre, y = feet line */
 static const Asset *cw_art[8], *cc_art[8], *cr_art[8], *cl_art[8], *cf_art[8], *cb_art[8], *stand_art, *present_art, *bag_art;
+static const Asset *eat_art[12], *run_art[8], *turn_art[8];
 static int ncw = 0, ncc = 0, ncr = 0, ncl = 0, ncf = 0, ncb = 0;
 
 static void draw_walk_cat_proc(int x, int y, int face, float ph, int carrying);
@@ -277,8 +266,16 @@ static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
         if (walk_dy > 0 && ncf) { set = cf_art; n = ncf; }
         else if (walk_dy < 0 && ncb) { set = cb_art; n = ncb; }
     }
+    if (cat_state == CS_ZOOM) { set = run_art; n = 8; }
+    if (cat_state == CS_CIRCLE) { set = turn_art; n = 8; face = 1; }
     if (n) {
         const Asset *a = (ph == 0 && stand_art && carrying < 0) ? stand_art : set[((int)(walk_dist / 7.0f) % n + n) % n];
+        if (cat_state == CS_CIRCLE) {
+            int k = (int)((now_seconds() - cat_t0) * 8 / 2.6);
+            if (k < 0) k = 0;
+            if (k > 7) k = 7;
+            a = turn_art[k];
+        }
         int view = set == cf_art ? 1 : set == cb_art ? 2 : 0;
         gfx_blit_xform(a, x, y, 0, (float)face, 1);
         if (undies_state == 2) undies_on(a, x, y, face, view);
@@ -452,6 +449,8 @@ static void snack_feed(double now)
     } else {
         room_toast(cat_box, "Crunch crunch crunch. Purrrr.");
         bag_state = 0; dirty_addr(&r_bag);
+        cat_state = CS_SNACKRISE; cat_t0 = (float)now;
+        walk_x = spot_x(); walk_y = spot_y(); walk_dx = 1; walk_dy = 0;
     }
     cat_dirty();
 }
@@ -489,7 +488,8 @@ void props_init(void)
         wall_state[i] = W_WALL;
         wall_pose(i, 0);
     }
-    for (i = 0; i < 4; i++) { sprintf(nm, "cat_%d", i); cat_frame[i] = dat_get(nm); }
+    for (i = 0; i < 8; i++) { sprintf(nm, "cat_%d", i); cat_frame[i] = dat_get(nm); sprintf(nm, "cv_run%d", i); run_art[i] = dat_get(nm); sprintf(nm, "cv_turn%d", i); turn_art[i] = dat_get(nm); }
+    for (i = 0; i < 12; i++) { sprintf(nm, "cv_eat%d", i); eat_art[i] = dat_get(nm); }
     cat_bg = dat_get("cat_bg");
     cat_box = dat_hot("cat_box");
     cat_eye[0] = dat_hot("cat_eye0"); cat_eye[1] = dat_hot("cat_eye1");
@@ -587,8 +587,7 @@ void props_update(double t, double dt)
                 static double next_z = 20;
                 if (!n && !room_window_open() && t > next_z) { room_zzz(); next_z = t + 35 + (rand() % 30); }
             }
-            frame = (int)(fmod(t, period) / period * 4);
-            frame = frame == 3 ? 1 : frame;
+            frame = (int)(fmod(t, period) / period * 8);
             if (!content && n >= 1 && n < 3 && fmod(t, 5.0) < 0.15) frame = 3;
             if (frame != last_breath || want_eyes != eyes_mode) { last_breath = frame; eyes_mode = want_eyes; cat_dirty(); }
             break;
@@ -674,11 +673,14 @@ void props_update(double t, double dt)
             }
             break;
         case CS_GUARD: {
-            int fr = (int)(fmod(t, 3.2) / 3.2 * 4); fr = fr == 3 ? 1 : fr;
+            int fr = (int)(fmod(t, 3.2) / 3.2 * 8);
             if (fr != last_breath) { last_breath = fr; cat_dirty(); }
             break; }
         case CS_SNACKRISE:
-            if (t - cat_t0 > (ncr ? ncr * 0.28 : 0.6)) { cat_state = CS_ZOOM; cat_t0 = (float)t; walk_dist = 0; }
+            if (t - cat_t0 > (ncr ? ncr * 0.28 : 0.6)) { cat_state = undies_run ? CS_ZOOM : CS_EAT; cat_t0 = (float)t; walk_dist = 0; }
+            break;
+        case CS_EAT:
+            if (t - cat_t0 >= 2.32) { cat_state = snack_run ? CS_ZOOM : CS_LIEDOWN; cat_t0 = (float)t; walk_dist = 0; }
             break;
         case CS_ZOOM: {                     /* two fast laps of the rug, then out of the room */
             float u = (float)((t - cat_t0) / 2.4), a, nx, ny;
@@ -714,7 +716,7 @@ void props_update(double t, double dt)
             }
             break;
         case CS_INBOX: {
-            int fr = (int)(fmod(t, 3.2) / 3.2 * 4); fr = fr == 3 ? 1 : fr;
+            int fr = (int)(fmod(t, 3.2) / 3.2 * 8);
             if (fr != last_breath) { Rect b = box_in(); last_breath = fr; dirty_addr(&b); }
             if (n == NWALL && !content) props_cat_box(0);          /* every picture is down: she comes out to deal with it */
             break; }
@@ -777,12 +779,13 @@ void props_draw(const Rect *clip, int layer)
                 if (cat_state == CS_SLEEP || cat_state == CS_GUARD) {
                     const Asset *f = cat_frame[last_breath < 0 ? 0 : last_breath];
                     gfx_blit_opaque(cat_bg, cat_bg->x, cat_bg->y);
-                    /* Her body is always the breathing frame.  Waking her used to swap in a
+                    /* The approved sleeping body stays registered to the floor.
+                       Her body is always the breathing frame.  Waking her used to swap in a
                        whole separate drawing of a cat with its eyes open, which was a different
                        animal at a different height: hovering the snacks made her change size and
                        stop breathing.  She opens her eyes where she lies instead. */
                     gfx_blit(f, f->x, f->y);
-                    if (eyes_mode || cat_state == CS_GUARD) draw_eyes(eyes_mode == 2);
+                    /* Eyes are part of the approved sprite; no bright procedural overlay. */
                     if (undies_state == 2) { Rect u = undies_rect(); draw_undies(u.x + u.w / 2, u.y + u.h / 2, UND_W); }
                 } else gfx_blit_opaque(cat_bg, cat_bg->x, cat_bg->y);
             }
@@ -829,7 +832,12 @@ void props_draw(const Rect *clip, int layer)
         {   int k;
             for (k = 0; k < 2; k++) if (xp_art[k] && xp_state[k] == XP_BACK) { float x, y, a, sy; xp_pose(k, now, &x, &y, &a, &sy); gfx_blit_xform(xp_art[k], (int)x, (int)y, a, 1, sy); }
         }
-        if (cat_state == CS_RISE || cat_state == CS_LIEDOWN || cat_state == CS_BOXRISE || cat_state == CS_BOXLIE || cat_state == CS_SNACKRISE) {
+        if (cat_state == CS_EAT) {
+            static const int ms[12] = {200,140,140,240,170,170,170,160,160,160,160,450};
+            int k = 0, elapsed = (int)((now - cat_t0) * 1000);
+            while (k < 11 && elapsed >= ms[k]) { elapsed -= ms[k]; k++; }
+            gfx_blit_xform(eat_art[k], (int)spot_x(), (int)spot_y(), 0, 1, 1);
+        } else if (cat_state == CS_RISE || cat_state == CS_LIEDOWN || cat_state == CS_BOXRISE || cat_state == CS_BOXLIE || cat_state == CS_SNACKRISE) {
             int rising = cat_state == CS_RISE || cat_state == CS_BOXRISE || cat_state == CS_SNACKRISE;
             const Asset **set = rising ? cr_art : cl_art;
             int n = rising ? ncr : ncl;

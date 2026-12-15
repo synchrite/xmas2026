@@ -1462,6 +1462,8 @@ def main():
     print(f'PC disks: {len(pct)} bytes of text')
     talk = open(os.path.join(SRC, 'talk', 'xmastalk.txt'), 'rb').read().replace(b'\r', b'')
     assets.append(Asset('talktxt', np.frombuffer(talk, np.uint8).reshape(1, -1).copy(), 0, 0))
+    from build_cat import replace_cat
+    replace_cat(assets, hot, pal_h1, quantize, Asset, SRC)
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
 
@@ -1537,6 +1539,7 @@ def validate(assets, hot):
 # Frames that are alike enough to be worth compressing as one blob.  Everything not
 # matched here is still compressed on its own.
 DAT_GROUPS = [
+    (r'^cv_', 'catnew'),
     (r'^c[rlwbf]_\d+$', 'catwalk'), (r'^cat_', 'catsleep'),
     (r'^g_\d+h?$', 'digits'), (r'^(o|ob)_', 'orn'),
     (r'^k_\w+_(up|dn)$', 'keys'), (r'^w_\d$', 'spines'), (r'^t_\d$', 'tspines'),

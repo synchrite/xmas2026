@@ -1,0 +1,172 @@
+{
+  "version": 2,
+  "frame_size": [
+    96,
+    96
+  ],
+  "pivot_px": [
+    48,
+    90
+  ],
+  "base": {
+    "png": "bases/sleep.png"
+  },
+  "patches": {
+    "1fa88cd065c50ca0": {
+      "x": 31,
+      "y": 54,
+      "w": 29,
+      "h": 27,
+      "part": "flank",
+      "png": "patches/1fa88cd065c50ca0.png"
+    },
+    "6c3173cf52d3f408": {
+      "x": 86,
+      "y": 80,
+      "w": 5,
+      "h": 7,
+      "part": "ear_tip",
+      "png": "patches/6c3173cf52d3f408.png"
+    },
+    "bb84f61a771888ee": {
+      "x": 88,
+      "y": 82,
+      "w": 3,
+      "h": 6,
+      "part": "ear_tip",
+      "png": "patches/bb84f61a771888ee.png"
+    }
+  },
+  "animations": {
+    "sleep_still": {
+      "frames": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "durations_ms": [
+        500,
+        500,
+        500,
+        500,
+        500,
+        500,
+        500,
+        500
+      ],
+      "loop": true
+    },
+    "sleep_breathe": {
+      "frames": [
+        [],
+        [],
+        [
+          "1fa88cd065c50ca0"
+        ],
+        [
+          "1fa88cd065c50ca0"
+        ],
+        [
+          "1fa88cd065c50ca0"
+        ],
+        [],
+        [],
+        []
+      ],
+      "durations_ms": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400
+      ],
+      "loop": true
+    },
+    "sleep_ear": {
+      "frames": [
+        [],
+        [],
+        [
+          "6c3173cf52d3f408"
+        ],
+        [
+          "6c3173cf52d3f408"
+        ],
+        [
+          "bb84f61a771888ee"
+        ],
+        [],
+        [],
+        []
+      ],
+      "durations_ms": [
+        700,
+        100,
+        80,
+        90,
+        100,
+        100,
+        200,
+        700
+      ],
+      "loop": false
+    },
+    "sleep_breathe_ear": {
+      "frames": [
+        [],
+        [],
+        [
+          "1fa88cd065c50ca0",
+          "6c3173cf52d3f408"
+        ],
+        [
+          "1fa88cd065c50ca0",
+          "6c3173cf52d3f408"
+        ],
+        [
+          "1fa88cd065c50ca0",
+          "bb84f61a771888ee"
+        ],
+        [],
+        [],
+        []
+      ],
+      "durations_ms": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400
+      ],
+      "loop": true
+    }
+  },
+  "transparent_index": 0,
+  "palette": "../palette.json",
+  "protected_face": "masks/protected_face.png",
+  "patch_operation": "restore base, REPLACE all pixels including zero; apply every patch in frame list",
+  "checks": {
+    "face_neck_identical": true,
+    "outside_parts_identical": true,
+    "disjoint_layers": true
+  },
+  "statistics": {
+    "base_bytes": 9216,
+    "patch_bytes": 836,
+    "total_raw_bytes": 10052,
+    "full_unique_frame_bytes": 55296,
+    "unique_composite_frames": 6,
+    "max_ear_patch_pixels": 35
+  }
+}

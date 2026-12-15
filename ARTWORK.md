@@ -57,3 +57,9 @@
 | 1980s Christmas Eve: CRT, Fire, Tree.png | 3599548 | [Source](https://chatgpt.com/library?file_id=libfile_37d8473416a08191b346c99a9d2f542e&account_id=personal) |
 | Pixel Christmas Eve by Firelight.png | 3368702 | [Source](https://chatgpt.com/library?file_id=libfile_295e5f709ecc8191950e65a0f9c11a9c&account_id=personal) |
 
+## Approved tabby replacement - 15 December 2026
+
+`assets/source/cat_v2/` contains the approved 96-pixel tabby PNG patch packs,
+including the revised dark eyes and grounded sleeping/feeding artwork. See its
+README for provenance, registration, conversion and remaining interaction work.
+Original room paintings and legacy cat artwork are preserved.

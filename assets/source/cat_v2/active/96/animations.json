@@ -1,0 +1,1479 @@
+{
+  "version": 2,
+  "frame_size": [
+    96,
+    96
+  ],
+  "pivot_px": [
+    48,
+    90
+  ],
+  "palette": "../palette.json",
+  "transparent_index": 0,
+  "animations": {
+    "standing_still": {
+      "base": "standing",
+      "frames": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "durations_ms": [
+        500,
+        500,
+        500,
+        500,
+        500,
+        500,
+        500,
+        500
+      ],
+      "loop": true,
+      "description": "Relaxed alert standing pose. No breathing or idle motion unless another clip is selected.",
+      "moving_parts": [],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": null,
+      "root_motion": false
+    },
+    "standing_breathe": {
+      "base": "standing",
+      "frames": [
+        [],
+        [],
+        [
+          "a8aefdc212caa241"
+        ],
+        [
+          "a8aefdc212caa241"
+        ],
+        [
+          "a8aefdc212caa241"
+        ],
+        [],
+        [],
+        []
+      ],
+      "durations_ms": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400
+      ],
+      "loop": true,
+      "description": "One-pixel chest rise, then settle. Eyes, head, legs and back remain fixed.",
+      "moving_parts": [
+        "breathe"
+      ],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": "standing_breathe",
+      "root_motion": false
+    },
+    "standing_blink": {
+      "base": "standing",
+      "frames": [
+        [],
+        [
+          "b83392dbc1ab46e6"
+        ],
+        [
+          "9dedd46e59436f6c"
+        ],
+        [
+          "a57f1dd63fe233e5"
+        ],
+        [
+          "9dedd46e59436f6c"
+        ],
+        [
+          "b83392dbc1ab46e6"
+        ],
+        [],
+        []
+      ],
+      "durations_ms": [
+        700,
+        120,
+        80,
+        80,
+        100,
+        150,
+        200,
+        600
+      ],
+      "loop": false,
+      "description": "Eyelids narrow small mostly-dark pupil eyes through half-open, one-pixel slit and closed-lid shapes, then reopen. No solid eye-color block; trigger occasionally.",
+      "moving_parts": [
+        "blink"
+      ],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": "standing_breathe",
+      "root_motion": false
+    },
+    "standing_ear": {
+      "base": "standing",
+      "frames": [
+        [],
+        [],
+        [
+          "a859408a2886d47e"
+        ],
+        [
+          "a859408a2886d47e"
+        ],
+        [
+          "a859408a2886d47e"
+        ],
+        [],
+        [],
+        []
+      ],
+      "durations_ms": [
+        700,
+        120,
+        80,
+        80,
+        100,
+        150,
+        200,
+        600
+      ],
+      "loop": false,
+      "description": "Near ear tip flicks and returns. Face, muzzle and neck stay identical.",
+      "moving_parts": [
+        "ear"
+      ],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": "standing_breathe",
+      "root_motion": false
+    },
+    "standing_snack": {
+      "base": "standing",
+      "frames": [
+        [
+          "efc85bbff4407dcb"
+        ],
+        [
+          "60ed695233323c50"
+        ],
+        [
+          "934199e14590712e"
+        ],
+        [
+          "b9272dcda3f226b7"
+        ],
+        [
+          "934199e14590712e"
+        ],
+        [
+          "87f36acbb9bfc309"
+        ],
+        [
+          "87f36acbb9bfc309"
+        ],
+        []
+      ],
+      "durations_ms": [
+        700,
+        120,
+        80,
+        80,
+        100,
+        150,
+        200,
+        600
+      ],
+      "loop": false,
+      "description": "Take a tiny offered treat at the muzzle, chew twice, lick lips, then return to standing. No floor pickup or head-bending action.",
+      "moving_parts": [
+        "snack"
+      ],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": "standing_breathe",
+      "root_motion": false
+    },
+    "walk": {
+      "base": "gait_body",
+      "frames": [
+        [
+          "6fdccb6d36e47c64",
+          "b68751fdb3011ca2"
+        ],
+        [
+          "8db1ceb77ea40756",
+          "2d3ed6eebc8b6885"
+        ],
+        [
+          "7a645db0953d55e3",
+          "c15ce031ea0d4eb5"
+        ],
+        [
+          "8db1ceb77ea40756",
+          "b62f6cd04b90c07e"
+        ],
+        [
+          "999da89ab96faae1",
+          "af7e57f34e183d2e"
+        ],
+        [
+          "9dcb37b582aa5922",
+          "fcf1edc823351124"
+        ],
+        [
+          "bc7fdabb14a77f29",
+          "c12382ec0601622d"
+        ],
+        [
+          "9dcb37b582aa5922",
+          "d54a078b5ff51674"
+        ]
+      ],
+      "durations_ms": [
+        120,
+        120,
+        120,
+        120,
+        120,
+        120,
+        120,
+        120
+      ],
+      "loop": true,
+      "description": "Four-beat restrained walk with fixed torso/head artwork and articulated leg/paw pixels.",
+      "moving_parts": [
+        "four legs",
+        "paws"
+      ],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": null,
+      "root_motion": false
+    },
+    "run": {
+      "base": "gait_body",
+      "frames": [
+        [
+          "91bb57068638492f",
+          "00f278c57165e50a"
+        ],
+        [
+          "b0daad0445b5557a",
+          "2af5b81d4f42762d"
+        ],
+        [
+          "aeccf9c0fa8e2184",
+          "141e9070ef850143"
+        ],
+        [
+          "912bfef774d301cb",
+          "0c6b46605a670aab"
+        ],
+        [
+          "bdb05234314fc607",
+          "53ff8ab3cd676e9d"
+        ],
+        [
+          "87009c2aef3adc3e",
+          "4d845c8d4556cff9"
+        ],
+        [
+          "299d0387eee81e10",
+          "1a3ba11e134d47fc"
+        ],
+        [
+          "889278896af63490",
+          "3f442f1307d871fe"
+        ]
+      ],
+      "durations_ms": [
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85
+      ],
+      "loop": true,
+      "description": "Compact bounding run using the same four leg parts. Optional <=2px vertical offset gives weight without redrawing torso fur. A stylized rig loop, not new anatomical paintings.",
+      "moving_parts": [
+        "four legs",
+        "paws"
+      ],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": null,
+      "root_motion": false
+    },
+    "ground_eat": {
+      "base": "standing_ground",
+      "frames": [
+        [
+          "33bd8837ba63612d"
+        ],
+        [
+          "dbd368e3870bcf09"
+        ],
+        [
+          "f8b8037d8c801abc"
+        ],
+        [
+          "cfa547fdf164cf49"
+        ],
+        [
+          "368b69f91997cb2a"
+        ],
+        [
+          "d689ed81b5625890"
+        ],
+        [
+          "368b69f91997cb2a"
+        ],
+        [
+          "309100b7fc919471"
+        ],
+        [
+          "17f7e69994f2d650"
+        ],
+        [
+          "27c1dcfd4287b934"
+        ],
+        [
+          "27c1dcfd4287b934"
+        ],
+        []
+      ],
+      "durations_ms": [
+        200,
+        140,
+        140,
+        240,
+        170,
+        170,
+        170,
+        160,
+        160,
+        160,
+        160,
+        450
+      ],
+      "loop": false,
+      "description": "Whole-body feeding poses let the shoulders and neck bend naturally until the muzzle reaches the ground. Hold one complete head-down pose for chewing, then lift back to this feeding-family standing rest. No rigid-body/head splice.",
+      "moving_parts": [
+        "head/neck/shoulder pose",
+        "small weight shifts",
+        "jaw/tongue",
+        "ground treat"
+      ],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": "ground_eat_rest",
+      "root_motion": false,
+      "pivot_px": [
+        42,
+        90
+      ],
+      "ground_contact_px": [
+        75,
+        88
+      ],
+      "ground_contact_frames": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "whole_body_repose": true
+    },
+    "ground_eat_rest": {
+      "base": "standing_ground",
+      "frames": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "durations_ms": [
+        500,
+        500,
+        500,
+        500,
+        500,
+        500,
+        500,
+        500
+      ],
+      "loop": true,
+      "description": "Upright resting pose matching the new full-body feeding family. Use after ground_eat so there is no body-art pop to the older standing model.",
+      "moving_parts": [],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": null,
+      "root_motion": false,
+      "pivot_px": [
+        42,
+        90
+      ]
+    },
+    "prone_still": {
+      "base": "prone",
+      "frames": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "durations_ms": [
+        500,
+        500,
+        500,
+        500,
+        500,
+        500,
+        500,
+        500
+      ],
+      "loop": true,
+      "description": "Comfortable awake belly-down rest. Head remains up; use katmai_sleep_v2 for fully sleeping head-on-floor poses.",
+      "moving_parts": [],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": null,
+      "root_motion": false
+    },
+    "paw_lick": {
+      "base": "groom_body",
+      "frames": [
+        [
+          "86d648e137d3282d"
+        ],
+        [
+          "256f72d28606589b"
+        ],
+        [
+          "21195edfc68dfae2"
+        ],
+        [
+          "a884537ae34bb037"
+        ],
+        [
+          "21195edfc68dfae2"
+        ],
+        [
+          "a884537ae34bb037"
+        ],
+        [
+          "256f72d28606589b"
+        ],
+        [
+          "86d648e137d3282d"
+        ]
+      ],
+      "durations_ms": [
+        220,
+        220,
+        220,
+        220,
+        220,
+        220,
+        220,
+        220
+      ],
+      "loop": false,
+      "description": "Lift the same near forearm to the mouth; two small tongue touches; lower it. Body and hindquarters remain planted.",
+      "moving_parts": [
+        "near forearm/paw",
+        "tongue"
+      ],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": "prone_still",
+      "root_motion": false
+    },
+    "face_wash": {
+      "base": "groom_body",
+      "frames": [
+        [
+          "86d648e137d3282d"
+        ],
+        [
+          "91558105de405212"
+        ],
+        [
+          "3b79c6bed3306dc6"
+        ],
+        [
+          "1231464af5b3321d"
+        ],
+        [
+          "3e0ebc060ce4f074"
+        ],
+        [
+          "d507116e67b5de9f"
+        ],
+        [
+          "510f644a20a63cd9"
+        ],
+        [
+          "86d648e137d3282d"
+        ]
+      ],
+      "durations_ms": [
+        220,
+        220,
+        220,
+        220,
+        220,
+        220,
+        220,
+        220
+      ],
+      "loop": false,
+      "description": "Sweep the same raised forepaw over cheek/forehead and lower it. Face artwork stays fixed underneath the paw rather than sliding as a block.",
+      "moving_parts": [
+        "near forearm/paw",
+        "eyelids"
+      ],
+      "offsets_px": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "next_state": "prone_still",
+      "root_motion": false
+    }
+  },
+  "patches": {
+    "a8aefdc212caa241": {
+      "x": 64,
+      "y": 54,
+      "w": 12,
+      "h": 11,
+      "png": "patches/a8aefdc212caa241.png"
+    },
+    "b83392dbc1ab46e6": {
+      "x": 79,
+      "y": 41,
+      "w": 3,
+      "h": 2,
+      "png": "patches/b83392dbc1ab46e6.png"
+    },
+    "9dedd46e59436f6c": {
+      "x": 79,
+      "y": 41,
+      "w": 3,
+      "h": 2,
+      "png": "patches/9dedd46e59436f6c.png"
+    },
+    "a57f1dd63fe233e5": {
+      "x": 79,
+      "y": 41,
+      "w": 3,
+      "h": 2,
+      "png": "patches/a57f1dd63fe233e5.png"
+    },
+    "a859408a2886d47e": {
+      "x": 68,
+      "y": 28,
+      "w": 6,
+      "h": 5,
+      "png": "patches/a859408a2886d47e.png"
+    },
+    "efc85bbff4407dcb": {
+      "x": 88,
+      "y": 51,
+      "w": 1,
+      "h": 1,
+      "png": "patches/efc85bbff4407dcb.png"
+    },
+    "60ed695233323c50": {
+      "x": 86,
+      "y": 51,
+      "w": 3,
+      "h": 2,
+      "png": "patches/60ed695233323c50.png"
+    },
+    "934199e14590712e": {
+      "x": 86,
+      "y": 51,
+      "w": 1,
+      "h": 2,
+      "png": "patches/934199e14590712e.png"
+    },
+    "b9272dcda3f226b7": {
+      "x": 86,
+      "y": 51,
+      "w": 1,
+      "h": 2,
+      "png": "patches/b9272dcda3f226b7.png"
+    },
+    "87f36acbb9bfc309": {
+      "x": 87,
+      "y": 51,
+      "w": 1,
+      "h": 1,
+      "png": "patches/87f36acbb9bfc309.png"
+    },
+    "6fdccb6d36e47c64": {
+      "x": 25,
+      "y": 69,
+      "w": 25,
+      "h": 21,
+      "png": "patches/6fdccb6d36e47c64.png"
+    },
+    "b68751fdb3011ca2": {
+      "x": 50,
+      "y": 69,
+      "w": 31,
+      "h": 21,
+      "png": "patches/b68751fdb3011ca2.png"
+    },
+    "8db1ceb77ea40756": {
+      "x": 23,
+      "y": 69,
+      "w": 27,
+      "h": 21,
+      "png": "patches/8db1ceb77ea40756.png"
+    },
+    "2d3ed6eebc8b6885": {
+      "x": 50,
+      "y": 69,
+      "w": 29,
+      "h": 21,
+      "png": "patches/2d3ed6eebc8b6885.png"
+    },
+    "7a645db0953d55e3": {
+      "x": 22,
+      "y": 69,
+      "w": 28,
+      "h": 21,
+      "png": "patches/7a645db0953d55e3.png"
+    },
+    "c15ce031ea0d4eb5": {
+      "x": 50,
+      "y": 69,
+      "w": 25,
+      "h": 21,
+      "png": "patches/c15ce031ea0d4eb5.png"
+    },
+    "b62f6cd04b90c07e": {
+      "x": 50,
+      "y": 69,
+      "w": 25,
+      "h": 21,
+      "png": "patches/b62f6cd04b90c07e.png"
+    },
+    "999da89ab96faae1": {
+      "x": 25,
+      "y": 69,
+      "w": 24,
+      "h": 21,
+      "png": "patches/999da89ab96faae1.png"
+    },
+    "af7e57f34e183d2e": {
+      "x": 56,
+      "y": 69,
+      "w": 20,
+      "h": 21,
+      "png": "patches/af7e57f34e183d2e.png"
+    },
+    "9dcb37b582aa5922": {
+      "x": 27,
+      "y": 69,
+      "w": 21,
+      "h": 21,
+      "png": "patches/9dcb37b582aa5922.png"
+    },
+    "fcf1edc823351124": {
+      "x": 56,
+      "y": 69,
+      "w": 19,
+      "h": 21,
+      "png": "patches/fcf1edc823351124.png"
+    },
+    "bc7fdabb14a77f29": {
+      "x": 28,
+      "y": 69,
+      "w": 20,
+      "h": 21,
+      "png": "patches/bc7fdabb14a77f29.png"
+    },
+    "c12382ec0601622d": {
+      "x": 56,
+      "y": 69,
+      "w": 19,
+      "h": 21,
+      "png": "patches/c12382ec0601622d.png"
+    },
+    "d54a078b5ff51674": {
+      "x": 51,
+      "y": 69,
+      "w": 28,
+      "h": 21,
+      "png": "patches/d54a078b5ff51674.png"
+    },
+    "91bb57068638492f": {
+      "x": 25,
+      "y": 69,
+      "w": 23,
+      "h": 20,
+      "png": "patches/91bb57068638492f.png"
+    },
+    "00f278c57165e50a": {
+      "x": 56,
+      "y": 69,
+      "w": 23,
+      "h": 21,
+      "png": "patches/00f278c57165e50a.png"
+    },
+    "b0daad0445b5557a": {
+      "x": 21,
+      "y": 69,
+      "w": 26,
+      "h": 19,
+      "png": "patches/b0daad0445b5557a.png"
+    },
+    "2af5b81d4f42762d": {
+      "x": 56,
+      "y": 69,
+      "w": 28,
+      "h": 20,
+      "png": "patches/2af5b81d4f42762d.png"
+    },
+    "aeccf9c0fa8e2184": {
+      "x": 20,
+      "y": 69,
+      "w": 27,
+      "h": 19,
+      "png": "patches/aeccf9c0fa8e2184.png"
+    },
+    "141e9070ef850143": {
+      "x": 56,
+      "y": 69,
+      "w": 28,
+      "h": 19,
+      "png": "patches/141e9070ef850143.png"
+    },
+    "912bfef774d301cb": {
+      "x": 21,
+      "y": 69,
+      "w": 27,
+      "h": 20,
+      "png": "patches/912bfef774d301cb.png"
+    },
+    "0c6b46605a670aab": {
+      "x": 56,
+      "y": 69,
+      "w": 23,
+      "h": 21,
+      "png": "patches/0c6b46605a670aab.png"
+    },
+    "bdb05234314fc607": {
+      "x": 25,
+      "y": 69,
+      "w": 25,
+      "h": 20,
+      "png": "patches/bdb05234314fc607.png"
+    },
+    "53ff8ab3cd676e9d": {
+      "x": 50,
+      "y": 69,
+      "w": 25,
+      "h": 21,
+      "png": "patches/53ff8ab3cd676e9d.png"
+    },
+    "87009c2aef3adc3e": {
+      "x": 29,
+      "y": 69,
+      "w": 21,
+      "h": 21,
+      "png": "patches/87009c2aef3adc3e.png"
+    },
+    "4d845c8d4556cff9": {
+      "x": 50,
+      "y": 69,
+      "w": 25,
+      "h": 21,
+      "png": "patches/4d845c8d4556cff9.png"
+    },
+    "299d0387eee81e10": {
+      "x": 29,
+      "y": 69,
+      "w": 21,
+      "h": 21,
+      "png": "patches/299d0387eee81e10.png"
+    },
+    "1a3ba11e134d47fc": {
+      "x": 50,
+      "y": 69,
+      "w": 25,
+      "h": 20,
+      "png": "patches/1a3ba11e134d47fc.png"
+    },
+    "889278896af63490": {
+      "x": 29,
+      "y": 69,
+      "w": 21,
+      "h": 21,
+      "png": "patches/889278896af63490.png"
+    },
+    "3f442f1307d871fe": {
+      "x": 50,
+      "y": 69,
+      "w": 25,
+      "h": 21,
+      "png": "patches/3f442f1307d871fe.png"
+    },
+    "33bd8837ba63612d": {
+      "x": 77,
+      "y": 89,
+      "w": 1,
+      "h": 1,
+      "png": "patches/33bd8837ba63612d.png"
+    },
+    "dbd368e3870bcf09": {
+      "x": 8,
+      "y": 28,
+      "w": 76,
+      "h": 62,
+      "png": "patches/dbd368e3870bcf09.png"
+    },
+    "f8b8037d8c801abc": {
+      "x": 8,
+      "y": 28,
+      "w": 75,
+      "h": 62,
+      "png": "patches/f8b8037d8c801abc.png"
+    },
+    "cfa547fdf164cf49": {
+      "x": 8,
+      "y": 28,
+      "w": 75,
+      "h": 62,
+      "png": "patches/cfa547fdf164cf49.png"
+    },
+    "368b69f91997cb2a": {
+      "x": 8,
+      "y": 28,
+      "w": 75,
+      "h": 62,
+      "png": "patches/368b69f91997cb2a.png"
+    },
+    "d689ed81b5625890": {
+      "x": 8,
+      "y": 28,
+      "w": 75,
+      "h": 62,
+      "png": "patches/d689ed81b5625890.png"
+    },
+    "309100b7fc919471": {
+      "x": 8,
+      "y": 28,
+      "w": 75,
+      "h": 62,
+      "png": "patches/309100b7fc919471.png"
+    },
+    "17f7e69994f2d650": {
+      "x": 8,
+      "y": 28,
+      "w": 76,
+      "h": 62,
+      "png": "patches/17f7e69994f2d650.png"
+    },
+    "27c1dcfd4287b934": {
+      "x": 84,
+      "y": 51,
+      "w": 1,
+      "h": 1,
+      "png": "patches/27c1dcfd4287b934.png"
+    },
+    "86d648e137d3282d": {
+      "x": 58,
+      "y": 76,
+      "w": 21,
+      "h": 13,
+      "png": "patches/86d648e137d3282d.png"
+    },
+    "256f72d28606589b": {
+      "x": 58,
+      "y": 75,
+      "w": 23,
+      "h": 12,
+      "png": "patches/256f72d28606589b.png"
+    },
+    "21195edfc68dfae2": {
+      "x": 58,
+      "y": 72,
+      "w": 23,
+      "h": 14,
+      "png": "patches/21195edfc68dfae2.png"
+    },
+    "a884537ae34bb037": {
+      "x": 58,
+      "y": 70,
+      "w": 23,
+      "h": 15,
+      "png": "patches/a884537ae34bb037.png"
+    },
+    "91558105de405212": {
+      "x": 58,
+      "y": 71,
+      "w": 23,
+      "h": 15,
+      "png": "patches/91558105de405212.png"
+    },
+    "3b79c6bed3306dc6": {
+      "x": 58,
+      "y": 62,
+      "w": 19,
+      "h": 20,
+      "png": "patches/3b79c6bed3306dc6.png"
+    },
+    "1231464af5b3321d": {
+      "x": 58,
+      "y": 58,
+      "w": 16,
+      "h": 21,
+      "png": "patches/1231464af5b3321d.png"
+    },
+    "3e0ebc060ce4f074": {
+      "x": 58,
+      "y": 59,
+      "w": 16,
+      "h": 21,
+      "png": "patches/3e0ebc060ce4f074.png"
+    },
+    "d507116e67b5de9f": {
+      "x": 58,
+      "y": 62,
+      "w": 21,
+      "h": 21,
+      "png": "patches/d507116e67b5de9f.png"
+    },
+    "510f644a20a63cd9": {
+      "x": 58,
+      "y": 74,
+      "w": 23,
+      "h": 13,
+      "png": "patches/510f644a20a63cd9.png"
+    }
+  },
+  "bases": {
+    "standing": {
+      "png": "bases/standing.png"
+    },
+    "prone": {
+      "png": "bases/prone.png"
+    },
+    "gait_body": {
+      "png": "bases/gait_body.png"
+    },
+    "groom_body": {
+      "png": "bases/groom_body.png"
+    },
+    "standing_ground": {
+      "png": "bases/standing_ground.png"
+    }
+  },
+  "patch_operation": "restore selected base, REPLACE all patch pixels including zero, then blit using transparent index 0",
+  "statistics": {
+    "raw_base_and_patch_bytes": 97425,
+    "unique_full_frame_bytes": 433152,
+    "unique_full_frames": 47,
+    "frames": 100
+  },
+  "review_sheet_layout": {
+    "standing_still": {
+      "first_row": 0,
+      "rows": 1,
+      "frames": 8
+    },
+    "standing_breathe": {
+      "first_row": 1,
+      "rows": 1,
+      "frames": 8
+    },
+    "standing_blink": {
+      "first_row": 2,
+      "rows": 1,
+      "frames": 8
+    },
+    "standing_ear": {
+      "first_row": 3,
+      "rows": 1,
+      "frames": 8
+    },
+    "standing_snack": {
+      "first_row": 4,
+      "rows": 1,
+      "frames": 8
+    },
+    "walk": {
+      "first_row": 5,
+      "rows": 1,
+      "frames": 8
+    },
+    "run": {
+      "first_row": 6,
+      "rows": 1,
+      "frames": 8
+    },
+    "ground_eat": {
+      "first_row": 7,
+      "rows": 2,
+      "frames": 12
+    },
+    "ground_eat_rest": {
+      "first_row": 9,
+      "rows": 1,
+      "frames": 8
+    },
+    "prone_still": {
+      "first_row": 10,
+      "rows": 1,
+      "frames": 8
+    },
+    "paw_lick": {
+      "first_row": 11,
+      "rows": 1,
+      "frames": 8
+    },
+    "face_wash": {
+      "first_row": 12,
+      "rows": 1,
+      "frames": 8
+    }
+  },
+  "mixable_layers": {
+    "standing": [
+      "standing_breathe",
+      "standing_blink",
+      "standing_ear",
+      "standing_snack"
+    ]
+  },
+  "checks": {
+    "gait_torso_face_locked": true,
+    "prone_torso_locked": true,
+    "raw_png_reconstruction": true
+  }
+}

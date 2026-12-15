@@ -9,6 +9,23 @@ request since, with the current state of each item. Status words: **done**,
 (`XMAS.EXE /script FILE`, see Testing). Nothing has been run on real hardware, and
 sound has only been checked by meters and measurement, never by ear.
 
+## Cat replacement branch (15 December 2026)
+
+The approved detailed tabby source now lives in `assets/source/cat_v2/`. The DOS
+asset builder replaces the legacy cat frames, retaining the original paintings.
+Registered breathing/ear frames, standing, walking, running, a stepping turn,
+rise/lie and ground eating use the existing firelit palette ramp. Feeding lowers
+her complete body and head before zooming; later snacks return her to sleep.
+The existing photo-fetch, packing-box and underwear interactions remain.
+Grooming and blink clips are archived as source for later interaction work.
+Sleeping hover currently retains the closed-eye art instead of the old bright
+procedural eye overlay.
+
+Validation: DJGPP build and four cat-asset checks pass. DOSBox-X scripted captures
+show sleep, head-down eating, running, photo carrying, the stepping circle and
+return to the rug. The complete 1.44 MB FAT12 image has 53,760 bytes free with
+all nine packaged files, including speech and music. No real-hardware test.
+
 ## Platform and delivery
 - DOS, Pentium class, VESA SVGA 800×600×256, 2 MB VRAM, Sound Blaster, mouse. **done**
 - One 1.44 MB floppy holds everything: `XMAS.EXE` (CWSDPMI embedded), `XMAS.DAT`,
