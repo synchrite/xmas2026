@@ -59,6 +59,7 @@ void ta_stencil(unsigned char *dst, int dpitch, const unsigned char *msk, int mp
 #define P_CITY   227            /* 8: the faces of the buildings, by distance */
 #define P_WIN    235            /* 8: their lit windows */
 #define P_SNTA   244            /* 7: red, dark red, white, skin, hide, dark hide, gold */
+#define P_SEA    251            /* 5: Elliott Bay, deep navy up to the shimmer on its face */
 
 static unsigned char fb[TW * TH];
 static unsigned char pal[768];
@@ -110,9 +111,12 @@ static void build_palette(void)
        midnight blue, through violet to an ember red, up to gold, and back down again. */
     /* The northern lights: out of a black sky into deep teal, up through the green a curtain
        burns at, to a pale crown, and off into the violet its edges fray to. */
-    ramp(P_PLASMA +  0, 20,   0,  0,  4,   10, 56, 30);
-    ramp(P_PLASMA + 20, 24,  10, 56, 30,   66,206,108);
-    ramp(P_PLASMA + 44, 20,  66,206,108,  196,255,214);
+    ramp(P_PLASMA +  0, 10,   0,  0,  4,   28,  6, 40);     /* the thin tops: violet */
+    ramp(P_PLASMA + 10, 12,  28,  6, 40,   78, 18, 86);     /* deepening to purple */
+    ramp(P_PLASMA + 22, 12,  78, 18, 86,   38, 96, 86);     /* through teal into the green */
+    ramp(P_PLASMA + 34, 14,  38, 96, 86,   48,196,100);
+    ramp(P_PLASMA + 48, 12,  48,196,100,  146,244,156);     /* the body of the curtain */
+    ramp(P_PLASMA + 60,  4, 146,244,156,  214,255,224);     /* and its bright foot */
     /* A fir at night is not a highlighter.  Deep blue-green in shadow, sage through the body,
        and only the lit edges go anywhere near a bright green. */
     ramp(P_TREE,      11,  14, 44,  32,   34, 86,  48);     /* shadowed, blue-green */
@@ -131,6 +135,7 @@ static void build_palette(void)
         pal[(P_BAUBLE + i * 6 + 5) * 3 + 2] = (unsigned char)(160 + hue[i][2] / 3);
     }
     ramp(P_STAR,   24,  60, 45,  10,  255, 252, 220);
+    ramp(P_SEA, 5,   6, 12, 34,   34, 66,116);          /* the bay, deep navy to a lit swell */
     /* the title's bars: gold, white, gold again, so a bar sweeping up reads as polished metal */
     ramp(P_BAR +  0, 16,  90, 50,  10,  255, 205,  70);
     ramp(P_BAR + 16, 16, 255, 205,  70,  255, 255, 255);
@@ -138,7 +143,7 @@ static void build_palette(void)
     ramp(P_BAR + 48, 16, 255, 205,  70,   90,  50,  10);
     /* The city: faces almost black, a touch bluer and lighter as they come near, and windows
        from a dull ember to a warm lit square. */
-    ramp(P_CITY, 8,  30, 34, 54,   92,100,130);
+    ramp(P_CITY, 8,  18, 20, 30,   60, 64, 78);
     ramp(P_WIN,  8,  70, 48, 16,  255, 226, 150);
     {   /* Santa, his sleigh and the team, in seven colours */
         static const unsigned char sc[7][3] = {{206, 36, 36}, {120, 18, 20}, {240, 240, 240},
@@ -436,16 +441,22 @@ static void draw_needle(int x, int base, int c, int lit)
         { 22, 15, 3 }, { 23, 16, 3 }, { 24, 16, 3 },   /* the wide brim, ribbed */
         { 26, 13, 2 }, { 27,  9, 2 }, { 28,  5, 2 }    /* the flange beneath */
     };
-    int h = 104, top = base - h, k, j;
-    int pale = P_SNOW + 7, edge = P_SNOW + 10, shade = P_SNOW + 4, dark = P_CITY + 1;
+    int h = 88, top = base - h, k, j;
+    int pale = P_SNOW + 4, edge = P_SNOW + 6, shade = P_SNOW + 2, dark = P_CITY + 1;
     (void)c;
     for (k = 0; k < h; k++) {
         int y = top + k, pc = k * 100 / (h - 1), hw;
-        if (pc < 13) { vfill(x, x + 1, y, y + 1, k < 3 ? P_BAUBLE + 4 : pale); continue; }
+        if (pc < 13) {              /* the spire, with the aircraft lamp burning at its tip */
+            if (k < 3) {
+                int g = P_BAUBLE + 3 + (int)(1.9f * (0.5f + 0.5f * sinf((float)now_seconds() * 2.2f)));
+                vfill(x - (k == 1), x + 1 + (k == 1), y, y + 1, g);
+            } else vfill(x, x + 1, y, y + 1, pale);
+            continue;
+        }
         if (pc <= 28) {                                 /* the head, layer by layer */
             for (j = 0; j < (int)(sizeof head / sizeof head[0]); j++) if (pc <= head[j].at) break;
             if (j >= (int)(sizeof head / sizeof head[0])) j--;
-            hw = head[j].hw * h / 104;
+            hw = head[j].hw * h / 88;
             vfill(x - hw, x + hw + 1, y, y + 1,
                   head[j].kind == 1 ? lit : head[j].kind == 2 ? shade : pale);
             if (head[j].kind == 0 || head[j].kind == 3)
@@ -528,34 +539,95 @@ static void draw_rainier_t(int x, int base, int w, int c, int lit, unsigned seed
         }
 }
 
-/* Elliott Bay in the foreground: the water, the piers on their pilings, and a ferry. */
-static void draw_waterfront(float off)
+/* Elliott Bay in the foreground: deep blue water with the city shimmering in it, and a
+   Washington State ferry crossing, lit up.  The reflection is the skyline itself sampled back
+   out of the buffer and smeared downward with a sideways wobble, which is what water does to
+   a light; it costs one pass over forty rows. */
+static void draw_ferry(int fx, int fy)
 {
-    int x, k, fx;
-    vfill(0, TW, SEA_Y, TH, P_CITY + 0);                     /* the bay */
-    for (k = 0; k < 7; k++) {                                /* the city's light on the water */
-        int yy = SEA_Y + 2 + k * 6;
-        for (x = (int)(off * 0.4f) % 12; x < TW; x += 12)
-            vfill(x, x + 5 + (k & 1) * 3, yy, yy + 1, P_CITY + 2 - (k > 3));
+    int x, k;
+    int hull = P_SNOW + 2, white = P_SNOW + 8, win = P_WIN + 7, dk = P_CITY + 1;
+    int grn = P_BAUBLE + 2 * 6 + 3;
+    vfill(fx + 6, fx + 110, fy + 9, fy + 15, hull);         /* the hull, blunt at both ends */
+    vfill(fx, fx + 116, fy + 11, fy + 14, hull);
+    vfill(fx, fx + 116, fy + 14, fy + 15, dk);              /* its boot stripe at the waterline */
+    vfill(fx + 10, fx + 106, fy + 3, fy + 9, white);        /* the passenger deck */
+    for (x = 0; x < 92; x += 6)                             /* and its lit windows */
+        vfill(fx + 13 + x, fx + 17 + x, fy + 5, fy + 8, win);
+    vfill(fx + 44, fx + 72, fy, fy + 3, white);             /* the pilothouse on top */
+    for (x = 0; x < 22; x += 6) vfill(fx + 47 + x, fx + 50 + x, fy + 1, fy + 3, win);
+    vfill(fx + 56, fx + 60, fy - 4, fy, white);             /* the mast */
+    vfill(fx + 57, fx + 59, fy - 6, fy - 4, grn);           /* a green light at its head */
+    for (k = 0; k < 3; k++) {                               /* a wake trailing behind */
+        int wx = fx - 8 - k * 7;
+        vfill(wx, wx + 5, fy + 15 + k, fy + 16 + k, P_SEA + 3);
     }
-    for (k = -1; k < 5; k++) {                               /* the piers, on their pilings */
-        int px = (int)(k * 190 - off * 0.55f);
-        while (px < -180) px += 950;
-        while (px > 950 - 180) px -= 950;
-        vfill(px, px + 108, SEA_Y - 5, SEA_Y + 1, P_CITY + 3);
-        vfill(px, px + 108, SEA_Y - 11, SEA_Y - 5, P_CITY + 4);
-        for (x = 0; x < 108; x += 13) vfill(px + x, px + x + 2, SEA_Y, SEA_Y + 11, P_CITY + 1);
-        for (x = 6; x < 100; x += 22) vfill(px + x, px + x + 5, SEA_Y - 9, SEA_Y - 7, P_WIN + 5);
-    }
-    fx = (int)(TW - (off * 0.22f)) % (TW + 220) - 110;       /* the ferry, crossing the bay */
-    vfill(fx, fx + 62, SEA_Y + 12, SEA_Y + 20, P_SNOW + 4);
-    vfill(fx + 6, fx + 56, SEA_Y + 5, SEA_Y + 12, P_SNOW + 6);
-    vfill(fx + 24, fx + 38, SEA_Y, SEA_Y + 5, P_SNOW + 5);
-    for (x = 0; x < 48; x += 7) vfill(fx + 8 + x, fx + 11 + x, SEA_Y + 7, SEA_Y + 9, P_WIN + 6);
 }
 
-/* Santa, his sleigh and two of the team, as a little cloud of voxels.  Built once, in model
-   units, so the whole rig is about three units long. */
+static void draw_waterfront(float off, float t)
+{
+    static unsigned char lit_col[TW];       /* how many rows this column keeps a reflection */
+    int x, y, k;
+    memset(lit_col, 0, sizeof lit_col);
+    vfill(0, TW, SEA_Y, TH, P_SEA + 0);                     /* the bay */
+    /* the city reflected: the band above the waterline, smeared down and wobbling */
+    for (y = SEA_Y; y < TH; y++) {
+        int d = y - SEA_Y;
+        int sy = SEA_Y - 1 - (int)(d * 1.6f);
+        int wob = (int)(sinf(d * 0.42f + t * 2.6f) * 2.2f + sinf(d * 0.17f - t * 1.7f) * 1.6f);
+        if (sy < 0) break;
+        for (x = 0; x < TW; x++) {
+            int sxp = x + wob, v;
+            if (sxp < 0 || sxp >= TW) continue;
+            v = fb[sy * TW + sxp];
+            /* a light on the water is a streak, not a dot: once a column has caught one it
+               keeps it for a few rows down, which is what makes it run and shimmer */
+            if (v >= P_WIN && v < P_WIN + 8) { lit_col[x] = (unsigned char)(10 + (d < 8 ? 8 : 0)); }
+            else if (v >= P_SNOW + 2 && v < P_SNOW + 12) { if (!lit_col[x]) lit_col[x] = 5; }
+            if (lit_col[x]) {
+                fb[y * TW + x] = (unsigned char)(lit_col[x] > 8 ? P_WIN + (d < 12 ? 3 : 1)
+                                                                : P_SEA + (d < 14 ? 3 : 2));
+                lit_col[x]--;
+            }
+        }
+    }
+    /* A few long, irregular highlights rather than a regular dash pattern: evenly spaced
+       dashes crossed with the reflection streaks and the whole bay came out looking woven. */
+    for (k = 0; k < 6; k++) {
+        int yy = SEA_Y + 3 + k * 7 + (k & 1);
+        float ph = off * 0.4f + k * 37.0f;
+        int j;
+        for (j = 0; j < 3; j++) {
+            int wx = (int)(fmodf(ph + j * 151.0f + sinf(t * 0.7f + k + j) * 26.0f, (float)(TW + 120))) - 60;
+            int ww = 26 + ((k * 7 + j * 13) % 34);
+            vfill(wx, wx + ww, yy, yy + 1, P_SEA + (k < 3 ? 2 : 1));
+            if (k < 2) vfill(wx + 4, wx + ww - 6, yy + 1, yy + 2, P_SEA + 1);
+        }
+    }
+    for (k = -1; k < 4; k++) {                              /* the piers, on their pilings */
+        int px = (int)(k * 230 - off * 0.55f);
+        while (px < -200) px += 920;
+        while (px > 920 - 200) px -= 920;
+        vfill(px, px + 120, SEA_Y - 6, SEA_Y + 1, P_CITY + 2);
+        vfill(px, px + 120, SEA_Y - 12, SEA_Y - 6, P_CITY + 3);
+        for (x = 0; x < 120; x += 14) vfill(px + x, px + x + 2, SEA_Y, SEA_Y + 12, P_CITY + 0);
+        for (x = 7; x < 112; x += 24) vfill(px + x, px + x + 5, SEA_Y - 10, SEA_Y - 8, P_WIN + 5);
+    }
+    {   /* the ferry, crossing in the foreground */
+        int fx = (int)(TW + 130 - fmodf(off * 0.30f, TW + 280.0f));
+        draw_ferry(fx, SEA_Y + 14);
+        for (y = 0; y < 10; y++) {                          /* its lights, running in the water */
+            int wob = (int)(sinf(y * 0.5f + t * 3.1f) * 2.4f);
+            for (x = 0; x < 100; x += 6) {
+                int px = fx + 13 + x + wob;
+                if (px < 0 || px >= TW || SEA_Y + 31 + y >= TH) continue;
+                fb[(SEA_Y + 31 + y) * TW + px] = (unsigned char)(P_WIN + (y < 4 ? 3 : 1));
+            }
+        }
+    }
+}
+
+/* Santa, his sleigh and two of the team, as a cloud of voxels, built once. */
 static void put(int x, int y, int z, int c)
 {
     if (nvox >= NVOX) return;
@@ -569,20 +641,20 @@ static void build_sleigh(void)
     nvox = 0;
     for (x = -7; x <= 4; x++)
         for (z = -3; z <= 3; z++) {
-            put(x, 0, z, P_SNTA + 1);                       /* the floor */
+            put(x, 0, z, P_SNTA + 1);
             if (z == -3 || z == 3 || x == -7)
                 for (y = 1; y <= 3; y++) put(x, y, z, P_SNTA);
         }
     for (x = -7; x <= 4; x++) { put(x, 4, -3, P_SNTA + 6); put(x, 4, 3, P_SNTA + 6); }
-    for (x = -8; x <= 5; x++) {                              /* the runners */
+    for (x = -8; x <= 5; x++) {
         int yy = x >= 4 ? -(x - 3) : -1;
         put(x, yy - 1, -3, P_SNTA + 6); put(x, yy - 1, 3, P_SNTA + 6);
     }
     for (y = 1; y <= 4; y++) for (z = -1; z <= 1; z++) put(-4, y, z, P_SNTA);
     for (z = -1; z <= 1; z++) { put(-4, 5, z, P_SNTA + 2); put(-4, 6, z, P_SNTA + 3); }
     put(-4, 7, 0, P_SNTA); put(-3, 7, 0, P_SNTA + 2);
-    put(-3, 6, 0, P_SNTA + 2);                               /* the beard, ahead of him */
-    for (i = 0; i < 2; i++) {                                /* two of the team, and the reins */
+    put(-3, 6, 0, P_SNTA + 2);
+    for (i = 0; i < 2; i++) {
         int bx = 14 + i * 12, bz = i ? 3 : -3;
         for (x = bx; x <= bx + 7; x++) for (z = bz - 1; z <= bz + 1; z++) put(x, 1, z, P_SNTA + 4);
         for (x = bx; x <= bx + 7; x += 7) { put(x, 0, bz - 1, P_SNTA + 5); put(x, 0, bz + 1, P_SNTA + 5); }
@@ -775,15 +847,17 @@ void title_run(int shots)
                 float wx = x * 0.055f + ph;
                 int c, bestb = 0, besth = 0;
                 float besta = 0;
-                for (c = 0; c < 3; c++) {
-                    static const float f[3] = {0.7f, 1.13f, 1.9f}, g[3] = {5.3f, 8.1f, 3.7f};
-                    static const float sp[3] = {0.31f, -0.23f, 0.17f};
-                    static const short b0[3] = {118, 96, 132}, hh[3] = {74, 92, 58};
+                for (c = 0; c < 5; c++) {
+                    static const float f[5] = {0.47f, 0.79f, 1.21f, 1.7f, 2.4f};
+                    static const float g[5] = {4.1f, 6.7f, 3.3f, 9.1f, 5.9f};
+                    static const float sp[5] = {0.31f, -0.23f, 0.17f, -0.37f, 0.11f};
+                    static const short b0[5] = {126, 104, 138, 92, 118};
+                    static const short hh[5] = {96, 118, 74, 128, 88};
                     /* where this curtain exists at all: a broad hump, zero between humps */
                     float env = sinf(wx * f[c] + ph * sp[c] * 6.0f);
                     float ray, amp;
-                    if (env <= 0.12f) continue;
-                    env = (env - 0.12f) / 0.88f;
+                    if (env <= 0.06f) continue;         /* wider bands: they start sooner */
+                    env = (env - 0.06f) / 0.94f;
                     ray = 0.52f + 0.48f * sinf(wx * g[c] * 3.1f + ph * 2.0f);   /* its striations */
                     amp = env * env * ray;
                     if (amp <= besta) continue;
@@ -864,7 +938,7 @@ void title_run(int shots)
                 }
             }
             ta_points1(fb, TW, TW, TH, proj, np2);
-            draw_waterfront(fly_z);
+            draw_waterfront(fly_z, (float)t);
         }
 
         /* ---- Santa, crossing the sky ---- */
@@ -875,7 +949,7 @@ void title_run(int shots)
                 float sx0 = TW + 60 - f * (TW + 150);        /* right to left, with the city */
                 float sy0 = 46 + sinf(f * 9.4f) * 7 - f * 10;
                 float tilt = sinf(f * 6.2832f) * 0.13f;
-                float ca2 = cosf(tilt), sa2 = sinf(tilt), k = 0.34f;
+                float ca2 = cosf(tilt), sa2 = sinf(tilt), k = 0.46f;
                 int v, nb2 = 0;
                 for (v = 0; v < nvox; v++) {
                     float mx = vox[v].x * k, my = -vox[v].y * k;
