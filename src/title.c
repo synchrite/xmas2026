@@ -957,7 +957,7 @@ static void title_music_next(void)
 #define STEP  (30.0 / BPM)              /* one eighth note, 0.1875s */
 #define BAR   (6 * STEP)                /* 1.125s */
 #define TEND  (20 * BAR)                /* 22.5s of music */
-#define TITLE_SECS 41.6                 /* the owner's MIDI, start to end; it loops on that */
+#define TITLE_SECS 237.55               /* the title tune, start to end: 97 bars at 98 bpm (tools/xm/title_xmas.py); it loops on that */
 
 static int skipped(double t)
 {
