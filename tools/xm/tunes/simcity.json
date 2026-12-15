@@ -1,9 +1,12 @@
 {
   "title": "TITLE THEME",
-  "source": "assets/source/music/midi/src/simcity.mid",
+  "source": "assets/source/music/midi/src/simcity_xmas.mid",
   "style": "80s",
   "restyle": "light",
-  "notes": "The title screen's music, from the owner's own MIDI. It has no tape: \"standalone\" packs it as an asset the title screen plays directly, with no place in the rack.",
+  "notes": "The title screen's music, from the owner's own MIDI. It has no tape: \"standalone\" packs it as an asset the title screen plays directly. On 2026-12-14 the owner asked for a jingle bell on the beat and for the melody to turn into a Christmas tune after the first time through: tools/xm/title_xmas.py writes the source, whose second eight bars are Jingle Bells on the tune's own instruments, and the sleigh bells are raised from the style's -10 dB to -3.",
   "standalone": true,
-  "approved": true
+  "approved": true,
+  "mix": {
+    "sleigh": -3
+  }
 }
