@@ -777,8 +777,11 @@ def main():
     cy_ = hole[1] - int(round(46 * cscale))          # window top sits just above the label strip
     cass_on = Image.fromarray(np.clip(ca * np.array([1.08, 1.0, 0.86]), 0, 255).astype(np.uint8)).resize(csz, Image.LANCZOS)
     cass_off = Image.fromarray(np.clip(ca * 0.5, 0, 255).astype(np.uint8)).resize(csz, Image.LANCZOS)
-    deck_parts.append(('d_cass_on', cass_on, cx_, cy_))
-    deck_parts.append(('d_cass_off', cass_off, cx_, cy_))
+    # The painted shell is not built any more.  There was one of it and every tape wore it;
+    # src/cass.c draws a shell per tape instead, after the owner's references, which gives
+    # fourteen designs for the length of that file and hands back the 19,362 bytes this pair
+    # cost.  cass_on/cass_off are still prepared above in case the art is ever wanted back.
+    (void_cass_on, void_cass_off) = (cass_on, cass_off)
     # empty bay view (door closed, no tape): the open-door render's bay, shrunk into the window
     bay = Image.fromarray(d_open.astype(np.uint8)).crop((306, 338, 712, 520)).resize((hole[2], hole[3]), Image.LANCZOS)
     deck_parts.append(('d_bayview', bay, hole[0], hole[1]))
@@ -1534,7 +1537,6 @@ DAT_GROUPS = [
     (r'^lt_', 'pcprogs'), (r'^pc_disk\d$', 'disks'), (r'^s_sleigh\d$', 'sleigh'),
     (r'^c_(arrow|hand|tap|grab|fist)$', 'cursors'),
     (r'^(gift\w*|present\w*|box_\w+|snackbag|cart_sb|undies)$', 'gifts'),
-    (r'^d_cass_(on|off)$', 'cassette'),
 ]
 
 def write_dat(assets, hot, palette, lite, path=None):
@@ -1628,7 +1630,7 @@ def write_previews(assets, palette, prefix=''):
         im = Image.fromarray(canvas, 'P'); im.putpalette(flat)
         im.convert('RGB').save(os.path.join(PREV, out))
     comp(['logs'], '_room.png')
-    comp(['deck', 'd_cass_on', 'd_doorwin', 'k_play_dn'], '_deck.png')
+    comp(['deck', 'd_doorwin', 'k_play_dn'], '_deck.png')
     comp(['rack'], '_rack.png')
     im = Image.open(os.path.join(PREV, '_room.png')).convert('RGB')
     d = ImageDraw.Draw(im)

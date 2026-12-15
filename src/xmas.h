@@ -138,6 +138,9 @@ int  manual_is_open(void);
 void manual_key(int k);
 void manual_click(int x, int y);
 void manual_draw(void);
+
+/* the cassette shells, drawn per tape (src/cass.c) */
+const Asset *cass_art(int tape, int lit);
 int  sb_present(void);
 /* /perf: time spent per drawing stage this frame (seconds) */
 extern int perf_on;

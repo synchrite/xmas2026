@@ -89,7 +89,7 @@ static void deck_badge(int x, int y)
             }
         }
 }
-static const Asset *a_doorwin, *a_cass_on, *a_cass_off, *a_bayview, *a_wlabel[NUM_TAPES];
+static const Asset *a_doorwin, *a_bayview, *a_wlabel[NUM_TAPES];
 static const Asset *a_key[NKEYS][2], *a_reel[8], *a_dig[10][2], *a_label[NUM_TAPES];
 static Rect r_panel, r_key[NKEYS], r_knob[NKNOBS], r_reel[2], r_dig[3], r_door, r_open, r_lever, r_vu[2], r_caption;
 static Rect r_window, r_label;
@@ -102,8 +102,6 @@ void deck_init(void)
     a_meters_off = dat_get("d_meters_off");
     a_lamp_off = dat_get("d_lamp_off");
     a_doorwin = dat_get("d_doorwin");
-    a_cass_on = dat_get("d_cass_on");
-    a_cass_off = dat_get("d_cass_off");
     a_bayview = dat_get("d_bayview");
     r_window = dat_hot("d_window");
     r_label = dat_hot("d_label");
@@ -503,7 +501,7 @@ void deck_draw(const Rect *clip)
         /* closed door: the cassette is seen only through the door window */
         int f = ((int)(reel_angle * 8 * 6 / 6.28318f) % 8 + 8) % 8;
         if (tape >= 0) {
-            const Asset *c = power ? a_cass_on : a_cass_off;
+            const Asset *c = cass_art(tape, power);      /* each tape has its own shell */
             const Asset *l = a_wlabel[tape];
             gfx_fill(r_window.x, r_window.y, r_window.w, r_window.h, PAL_BLACK);
             gfx_blit_opaque(c, c->x, c->y);
