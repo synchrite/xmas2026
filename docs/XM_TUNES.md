@@ -1393,8 +1393,10 @@ floppy packs them they run from 1.2 KB (Invincible, 9 s) to 43 KB (Norfair, 133 
 under 10 KB. They come out 5-15 dB quieter than downloaded modules; the loudness column of
 `gift/tunes.txt` makes that up.
 
-**What is not.** The test uses about forty of the processor's 256 instructions. Nobody has
-compared a converted song with the original by ear. The instruction set is written from the processor's
+The owner listened to previews of all twenty-five the same day and said they sound right.
+
+**What is not.** The test uses about forty of the processor's 256 instructions; the real dumps
+are what exercise the rest, and other games' drivers may still turn something up. The instruction set is written from the processor's
 documentation and its cycle counts are approximate (timing comes from the timers, so tempo does
 not depend on them). An instruction it does not know stops the run with its number and address.
 A real `.spc` is the real test. Drivers that wait on the main processor for every note will play
