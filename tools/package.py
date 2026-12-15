@@ -184,7 +184,16 @@ def main():
             break
         except SystemExit as e:
             dropped = files.pop()       # last optional file does not fit
-            print('floppy: leaving out', dropped[0], '-', e)
+            # Loud on purpose.  This used to be one tidy line, and a build check that grepped
+            # for 'floppy image' would report a healthy free-space figure for a disk that was
+            # quietly missing a file.  It cost two sessions a day of wrong numbers.
+            print('')
+            print('  ' + '!' * 68)
+            print('  !!  FLOPPY FULL - %-44s !!' % ('LEAVING OUT ' + dropped[0]))
+            print('  !!  %-60s !!' % str(e)[:60])
+            print('  !!  %-60s !!' % 'The disk this builds is INCOMPLETE.')
+            print('  ' + '!' * 68)
+            print('')
     open(os.path.join(DIST, 'XMAS2026.IMG'), 'wb').write(img)
     print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk, %d files)' % (free, len(files)))
 
