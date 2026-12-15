@@ -1,7 +1,7 @@
 /* spc2mod: an SNES music dump (.spc) to a module (.mod) the tape deck's player can play.
  *
  *   zig cc -O2 tools/xm/spc2mod.c -o build/spc2mod.exe
- *   build/spc2mod song.spc song.mod [--secs N] [--period N] [--row MS] [--volstep N] [-v]
+ *   build/spc2mod song.spc song.mod [--from S] [--secs N] [--period N] [--row MS] [--volstep N] [-v]
  *
  * An .spc file is a snapshot of the SNES sound unit: its 64 KB of memory (the game's sound
  * driver, the song data and the samples) and its registers, taken while a song starts.  The
@@ -550,6 +550,8 @@ int main(int argc, char **argv)
     const char *inp = NULL, *outp = NULL;
     double secs = 0, max_secs = 150, target_period = 300, row_ms = 0, d = 0.02, off = 0, amax = 1e-9;
     int volstep = 1;
+    double from = 0;
+    unsigned long base = 0;
     int verbose = 0, i, v, speed = 2, bpm = 250, nch, used_v = 0, nrows, npat, nins = 0, noise_used = 0, chan_of[8], vused[8] = {0};
     long n, k, k0;
     FILE *f;
@@ -564,11 +566,12 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--period") && i + 1 < argc) target_period = atof(argv[++i]);
         else if (!strcmp(argv[i], "--row") && i + 1 < argc) row_ms = atof(argv[++i]);
         else if (!strcmp(argv[i], "--volstep") && i + 1 < argc) volstep = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--from") && i + 1 < argc) from = atof(argv[++i]);
         else if (!strcmp(argv[i], "-v")) verbose = 1;
         else if (!inp) inp = argv[i];
         else if (!outp) outp = argv[i];
     }
-    if (!inp || !outp) { fprintf(stderr, "usage: spc2mod in.spc out.mod [--secs N] [--period N] [--row MS] [--volstep N] [-v]\n"); return 2; }
+    if (!inp || !outp) { fprintf(stderr, "usage: spc2mod in.spc out.mod [--from S] [--secs N] [--period N] [--row MS] [--volstep N] [-v]\n"); return 2; }
     f = fopen(inp, "rb");
     if (!f) { fprintf(stderr, "spc2mod: cannot open %s\n", inp); return 1; }
     n = (long)fread(file, 1, sizeof file, f);
@@ -590,7 +593,15 @@ int main(int argc, char **argv)
         secs = ok && tag > 0 ? tag + 2 : 90;
         if (secs > max_secs) secs = max_secs;
     }
-    limit = (unsigned long long)(secs * 1024000.0);
+    if (from > 0) {                               /* start the module part-way into the song */
+        while (!halted && ((unsigned long long)scount * 32 < (unsigned long long)(from * 1024000.0) || scount % 64)) step();
+        base = scount; nkon = 0; nsnap = 0;
+        for (v = 0; v < 8; v++) if (vo[v].on) {   /* notes already sounding start with it */
+            if (nkon == capkon) { capkon = capkon ? capkon * 2 : 4096; kons = realloc(kons, capkon * sizeof *kons); }
+            kons[nkon].s = scount; kons[nkon].v = v; nkon++;
+        }
+    }
+    limit = (unsigned long long)((from + secs) * 1024000.0);
     while (!halted && (unsigned long long)scount * 32 < limit) step();
     cyc = (unsigned long long)scount * 32;
     if (verbose) fprintf(stderr, "ran %.1f s%s, %ld key-ons\n", cyc / 1024000.0, halted ? " (the program stopped)" : "", nkon);
@@ -598,7 +609,7 @@ int main(int argc, char **argv)
 
     /* the row grid */
     kt = malloc(nkon * sizeof *kt);
-    for (k = 0; k < nkon; k++) kt[k] = kons[k].s / 32000.0;
+    for (k = 0; k < nkon; k++) kt[k] = (kons[k].s - base) / 32000.0;
     if (row_ms > 0) d = row_ms / 1000.0;
     else if (nkon >= 8) {
         double d0, best = 0, boff = 0;

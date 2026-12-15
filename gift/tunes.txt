@@ -33,7 +33,8 @@ CASTLEV1.MOD|Castlevania|120|13|1|2|43
 # Made with tools/xm/spc2mod.c from the owner's own dumps (gift/spc/holiday), each cut to 56 s
 # so five fit a five-minute side.  A module takes its tape place over the song listed there.
 # The #WAIT lines are converted and ready but there is not the room on the floppy yet: give
-# each a side and place (2|1|1 .. 2|1|4, then a second tape) and take the #WAIT off.
+# each a tape, side and place and take the "#WAIT nnn bytes: " off.  DKCNORTH is cut from 70 s
+# in (spc2mod --from 70): the piece is nearly silent before that.
 HAMAIN.MOD|Home Alone - Main Theme|56|2|0|0|295
 EBSNOW.MOD|EarthBound - Snowman|56|2|0|1|136
 DK3JANGL.MOD|DKC3 - Jangle Bells|56|2|0|2|145
@@ -41,8 +42,37 @@ EBWINTER.MOD|EarthBound - Winters White|56|2|0|3|140
 DAZEFLT.MOD|Daze Before Xmas - Eve Flight|56|2|0|4|174
 CTSINGMT.MOD|Chrono Trigger - Singing Mountain|56|2|1|0|120
 HAHARRY.MOD|Home Alone - Harry and Marv|56|2|1|1|116
-#WAIT DKCNORTH.MOD|DKC - Northern Hemispheres|56|2|1|2|400
-#WAIT HAWALTZ.MOD|Home Alone - Waltz of the Flowers|56|2|1|3|221
-#WAIT DKCICE.MOD|DKC - Ice Cave Chant|56|2|1|4|224
-#WAIT DAZEXMAS.MOD|Daze Before Xmas - Merry Christmas|56|?|?|?|184
-#WAIT PARGALS.MOD|Parodius - Beautiful Gals|56|?|?|?|229
+#WAIT 29956 bytes: DKCNORTH.MOD|DKC - Northern Hemispheres|56|?|?|?|366
+HAWALTZ.MOD|Home Alone - Waltz of the Flowers|56|2|1|2|221
+DKCICE.MOD|DKC - Ice Cave Chant|56|2|1|3|224
+DAZEXMAS.MOD|Daze Before Xmas - Merry Christmas|56|2|1|4|184
+#WAIT 30963 bytes: PARGALS.MOD|Parodius - Beautiful Gals|56|?|?|?|229
+#
+# --- 9: BONUS STAGE, SNES game music converted from .spc dumps --------------
+# The owner's dumps (gift/spc), through tools/xm/spc2mod.c, 56 s each.  The ten below fill the
+# tape; the #WAIT ones are converted and sit in gift/ until there is room for them.
+SMKDRIVR.MOD|Mario Kart - Choose Your Driver|56|9|0|0|269
+SMKDONUT.MOD|Mario Kart - Donut Plains|56|9|0|1|180
+SMKKOOPA.MOD|Mario Kart - Koopa Beach|56|9|0|2|157
+SMKVANIL.MOD|Mario Kart - Vanilla Lake|56|9|0|3|234
+SMWATHL.MOD|Mario World - Athletic|56|9|0|4|170
+SMWPLAIN.MOD|Mario World - Wandering the Plains|56|9|1|0|207
+SMWHAUNT.MOD|Mario World - Haunted House|56|9|1|1|372
+SMWFORT.MOD|Mario World - Fortress|56|9|1|2|400
+SMWINVNC.MOD|Mario World - Invincible|56|9|1|3|132
+AIRNAMER.MOD|Air Management - North America|56|9|1|4|140
+#WAIT 16495 bytes: SMKMAIN.MOD|Mario Kart - Main Theme|56|?|?|?|385
+#WAIT 24895 bytes: SMKCIRC.MOD|Mario Kart - Mario Circuit|56|?|?|?|363
+#WAIT 20708 bytes: SMKGHOST.MOD|Mario Kart - Ghost Valley|56|?|?|?|216
+#WAIT 19681 bytes: SMKBATTL.MOD|Mario Kart - Battle Mode|56|?|?|?|305
+#WAIT 13680 bytes: SF2WORLD.MOD|Street Fighter II - World Warrior|56|?|?|?|200
+#WAIT 14275 bytes: SF2SELCT.MOD|Street Fighter II - Player Select|56|?|?|?|122
+#WAIT 16522 bytes: SF2GUILE.MOD|Street Fighter II - Guile|56|?|?|?|138
+#WAIT 14147 bytes: SF2KEN.MOD|Street Fighter II - Ken|56|?|?|?|133
+#WAIT 36896 bytes: SMTHEME.MOD|Super Metroid - Theme|56|?|?|?|174
+#WAIT 40617 bytes: SMNORFAR.MOD|Super Metroid - Norfair|56|?|?|?|157
+#WAIT 10901 bytes: GOEFANF.MOD|Goemon - Title Fanfare|56|?|?|?|400
+#WAIT 32005 bytes: GOETHEME.MOD|Goemon - Theme of Goemon|56|?|?|?|243
+#WAIT 11237 bytes: GOEADV.MOD|Goemon - The Adventure Begins|56|?|?|?|310
+#WAIT 6525 bytes: SIMCTITL.MOD|Sim City - Title|56|?|?|?|195
+#WAIT 5392 bytes: AIROPEN.MOD|Air Management - Opening|56|?|?|?|122

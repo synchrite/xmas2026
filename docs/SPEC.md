@@ -502,6 +502,15 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
   they wanted a hardware synth or a ROM nobody has, and they were never heard here.
   `docs/tunes.html` still renders them for comparison; the program does not.**
+- **2026-12-14, last: the SNES songs fill the floppy.** With the painted rack gone (`1bfacd9`)
+  and the owner's "put all the music in", twenty converted songs are on tapes through
+  `gift/tunes.txt`: ten holiday songs fill Christmas 16-bit and ten game themes (Super Mario
+  Kart, Super Mario World, Air Management) fill Bonus Stage, 56 s each. Built with every file
+  present: nine files, 512 bytes free, nothing left out. Scripted DOSBox-X run: both cards list
+  their ten titles and both tapes play. Seventeen more are converted and wait as `#WAIT` lines
+  with their sizes (317 KB together): all the music does not fit one floppy at this sample
+  quality, even without the three older module tapes (177 KB). The module table in
+  `src/music.c` holds 48 (`MAXFM`); 41 are in use.
 - **2026-12-14, later: every MIDI (FM) tune is off the floppy.** The owner: "all of our existing
   tapes with midi, they all sound bad", and on replacing them with SNES songs, "Yes, replace
   them". All 46 settings files in `tools/xm/tunes` are `"approved": false` (kept, not deleted),
