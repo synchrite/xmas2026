@@ -5,5 +5,5 @@
   "restyle": "light",
   "notes": "The title screen's music, from the owner's own MIDI. It has no tape: \"standalone\" packs it as an asset the title screen plays directly, with no place in the rack.",
   "standalone": true,
-  "approved": true
+  "approved": false
 }

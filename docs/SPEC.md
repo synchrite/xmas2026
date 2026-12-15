@@ -502,6 +502,17 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
   they wanted a hardware synth or a ROM nobody has, and they were never heard here.
   `docs/tunes.html` still renders them for comparison; the program does not.**
+- **2026-12-14, later: every MIDI (FM) tune is off the floppy.** The owner: "all of our existing
+  tapes with midi, they all sound bad", and on replacing them with SNES songs, "Yes, replace
+  them". All 46 settings files in `tools/xm/tunes` are `"approved": false` (kept, not deleted),
+  which frees about 62 KB; the FM driver is still in the program. Tape places that had an FM
+  tune play the built-in song again until a module takes them. Seven SNES holiday songs
+  converted with `tools/xm/spc2mod.c` are on Christmas 16-bit (side A all five, side B the
+  first two) through `gift/tunes.txt`; five more are converted and wait for room (`#WAIT`
+  lines there). Built: nine files, 5,632 bytes free, nothing left out. Not run under DOSBox-X.
+  The converted `.MOD` files are in `gift/` but not committed: they are game music, and whether
+  they belong in a public repository is the owner's call. What follows about FM tunes on
+  tapes describes the state before this.
 - **2026-12-14: Winter Harvest moved** from Christmas 16-bit side A place 1 to Christmas 2026
   side B place 1, at the owner's word, to clear the 16-bit tape for SNES music converted with
   `tools/xm/spc2mod.c` (docs/XM_TUNES.md). Crystal Cavern Carol opens 16-bit side A again and is

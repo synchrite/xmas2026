@@ -10,7 +10,7 @@
   "tape": 9,
   "side": "B",
   "slot": 1,
-  "approved": true,
+  "approved": false,
   "max_seconds": 200,
   "christmas": {
     "amount": 0.8

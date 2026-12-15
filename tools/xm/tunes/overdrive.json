@@ -6,6 +6,6 @@
   "tape": 9,
   "side": "A",
   "slot": 2,
-  "approved": true,
+  "approved": false,
   "max_seconds": 60
 }

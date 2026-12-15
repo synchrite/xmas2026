@@ -3,6 +3,6 @@
   "source": "assets/source/music/midi/src/silent.mid",
   "style": "classic",
   "tape": 0, "side": "A", "slot": 4,
-  "approved": true,
+  "approved": false,
   "christmas": {"amount": 1.0}
 }

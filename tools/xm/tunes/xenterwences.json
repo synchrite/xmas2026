@@ -8,5 +8,5 @@
   "side": "B",
   "slot": 1,
   "max_seconds": 60,
-  "approved": true
+  "approved": false
 }

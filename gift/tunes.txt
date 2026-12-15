@@ -28,3 +28,21 @@ SF2.MOD|Street Fighter 2|90|13|0|4|40
 FINALFAN.MOD|Final Fantasy|90|13|1|0|44
 MM2AIR.MOD|Mega Man 2 - Air Man|90|13|1|1|148
 CASTLEV1.MOD|Castlevania|120|13|1|2|43
+#
+# --- 2: CHRISTMAS 16-BIT, SNES holiday music converted from .spc dumps -------
+# Made with tools/xm/spc2mod.c from the owner's own dumps (gift/spc/holiday), each cut to 56 s
+# so five fit a five-minute side.  A module takes its tape place over the song listed there.
+# The #WAIT lines are converted and ready but there is not the room on the floppy yet: give
+# each a side and place (2|1|1 .. 2|1|4, then a second tape) and take the #WAIT off.
+HAMAIN.MOD|Home Alone - Main Theme|56|2|0|0|295
+EBSNOW.MOD|EarthBound - Snowman|56|2|0|1|136
+DK3JANGL.MOD|DKC3 - Jangle Bells|56|2|0|2|145
+EBWINTER.MOD|EarthBound - Winters White|56|2|0|3|140
+DAZEFLT.MOD|Daze Before Xmas - Eve Flight|56|2|0|4|174
+CTSINGMT.MOD|Chrono Trigger - Singing Mountain|56|2|1|0|120
+HAHARRY.MOD|Home Alone - Harry and Marv|56|2|1|1|116
+#WAIT DKCNORTH.MOD|DKC - Northern Hemispheres|56|2|1|2|400
+#WAIT HAWALTZ.MOD|Home Alone - Waltz of the Flowers|56|2|1|3|221
+#WAIT DKCICE.MOD|DKC - Ice Cave Chant|56|2|1|4|224
+#WAIT DAZEXMAS.MOD|Daze Before Xmas - Merry Christmas|56|?|?|?|184
+#WAIT PARGALS.MOD|Parodius - Beautiful Gals|56|?|?|?|229
