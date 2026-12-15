@@ -4,8 +4,8 @@
   "style": "16bit",
   "approved": true,
   "notes": "On the 16-bit tape at B5, where the synth song is In the Hall of the Mountain King. Trimmed to 72 s so that side still fits five minutes beside Carol of the Bells.",
-  "tape": 2,
+  "tape": 9,
   "side": "B",
   "slot": 5,
-  "max_seconds": 72
+  "max_seconds": 33
 }

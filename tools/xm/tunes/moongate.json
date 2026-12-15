@@ -1,0 +1,11 @@
+{
+  "title": "THROUGH THE MOON GATE",
+  "source": "assets/source/music/midi/src/moongate.mid",
+  "style": "teahouse",
+  "notes": "Tea and Tinsel side B place 3.  Our own melody in the Jiangnan Sizhu manner, not a transcription.",
+  "tape": 10,
+  "side": "B",
+  "slot": 3,
+  "max_seconds": 46,
+  "approved": true
+}

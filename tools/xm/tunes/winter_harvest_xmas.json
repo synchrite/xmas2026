@@ -1,12 +1,16 @@
 {
-  "title": "Winter Harvest",
+  "title": "WINTER HARVEST, WITH BELLS",
   "source": "assets/source/music/midi/src/winter_harvest.mid",
-  "notes": "Preview only: Winter Harvest with the Christmas layer, for the owner to compare with the plain one.",
+  "asset": "fm_wh_bells",
+  "notes": "Winter Harvest with the Christmas layer. It and the plain one both wanted CHRISTMAS 16-BIT side A place 1 and only one could have it, so this one opens side B of BONUS STAGE, where the song in that place is Crystal Cavern Carol. The owner can still compare the two.",
   "style": "16bit",
   "restyle": "light",
   "melody": 1,
   "bass": 4,
-  "approved": false,
+  "tape": 9,
+  "side": "B",
+  "slot": 1,
+  "approved": true,
   "max_seconds": 200,
   "christmas": {
     "amount": 0.8

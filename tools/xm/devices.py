@@ -103,6 +103,14 @@ STYLE = {
                    "upright bass, Strings and the Brush kit. MT-32: Vibe 1 and Flute 1 over ElecPiano 2 and Str Sect 1, hall reverb.",
                    sc55=dict(lead=(11, 0), bass=(32, 0), comp=(4, 0), pad=(48, 0), double=(73, 0), bell=(14, 0)),
                    mt32=dict(lead=97, bass=64, comp=4, pad=48, double=72, bell=102)),
+    "cdchanger": dict(kit=24, dry=1.0, reverb=(1, 5, 5), why="The disc in the changer: SC-55 Soprano Sax and Pan Flute over E.Piano 2, SynthStrings 1 "
+                      "and Synth Bass 1 with the Electronic kit, long hall reverb. MT-32: Sax 1 and Pan Pipes over ElecPiano 2, Str Sect 1 and Syn Bass 1.",
+                      sc55=dict(lead=(64, 0), bass=(38, 0), comp=(5, 0), pad=(50, 0), double=(75, 0), bell=(14, 0)),
+                      mt32=dict(lead=79, bass=29, comp=5, pad=48, double=78, bell=102)),
+    "teahouse": dict(kit=0, dry=1.0, reverb=(1, 6, 4), why="Silk and bamboo: SC-55 Flute over Koto and Orchestral Harp with Acoustic Bass, no kit, long hall reverb. "
+                     "MT-32: Flute 1 over Koto and Harp 1, hall reverb.",
+                     sc55=dict(lead=(73, 0), bass=(32, 0), comp=(107, 0), pad=(48, 0), double=(46, 0), bell=(14, 0)),
+                     mt32=dict(lead=73, bass=65, comp=106, pad=49, double=58, bell=102)),
     "rock": dict(kit=16, dry=0.7, reverb=(2, 3, 3), why="SC-55: overdrive lead over distortion power chords, picked bass, Power kit. "
                  "MT-32 guitars are thin: Elec Gtr 2 lead, Elec Gtr 1 chords, Elec Bass 2.",
                  sc55=dict(lead=(29, 0), bass=(34, 0), comp=(30, 0), double=(9, 0), bell=(14, 0)),

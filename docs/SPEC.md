@@ -31,9 +31,9 @@ sound has only been checked by meters and measurement, never by ear.
   lock; the alternative, `mouseCapture: true`, works but puts a "Click to capture
   mouse" panel over the demo and gives Esc to the browser instead of the menu.
   **done, checked on the room, the deck close-up and the menu**
-- Song player: `docs/player.html` (the music engine as WebAssembly). Rebuilt on 13 Dec
-  2026 for the 63-song book; it plays the synth versions only, never the FM tunes.
-  **done**
+- Song player: `docs/player.html` (the music engine as WebAssembly). Rebuilt on 14 Dec
+  2026 for the 63-song book and the Bonus Stage tape; it plays the synth versions only,
+  never the FM tunes, and it leaves out XMAS TALK, which is speech. **done**
 - Tune test page: `docs/tunes.html` plays every tape tune on all four sound devices
   in the browser, using the program's own MIDI driver compiled to WebAssembly: FM
   through a chip emulator, the SC-55 version through a General MIDI SoundFont, the
@@ -301,11 +301,14 @@ cut dark with a light edge below.
   **done, checked in DOSBox-X on the 8-bit, jazz, 16-bit and talk tapes**
 
 ## Tapes and music
-- Nine tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
-  New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk. All nine load and play. **done, checked**
+- Eleven tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
+  New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk on the painted rack, and Bonus
+  Stage and Tea and Tinsel on the drawn shelf beside it (both 14 Dec 2026). All eleven
+  load and play. **done, checked**
 - Music: built-in synth arranger playing the song book `assets/source/music/songs.txt`
-  (63 songs: public-domain carols and hits, ten traditional Chinese melodies, seven
-  mash-ups, eighteen originals) in each tape's style. Copyrighted hits are not used.
+  (79 songs: public-domain carols and hits, ten traditional Chinese melodies, eight
+  mash-ups, thirty-three originals of which ten are the Tea House tape) in each tape's
+  style. Copyrighted hits are not used.
   Every place on every tape now holds a written tune; the generated pentatonic
   originals (`P1`..`P14`) are no longer used by any tape. **done; the owner is
   choosing which songs stay. awaiting picks**
@@ -327,14 +330,37 @@ cut dark with a light edge below.
 - Chinese New Year is Chinese throughout (13 Dec 2026). It used to be Xin Nian Hao,
   the mash-up We Wish You Xin Nian Hao and eight generated pentatonic tunes; the Xin
   Nian Hao melody is Oh My Darling, Clementine, an American folk song, so both songs
-  and the source MIDI are gone from the repo. In their place are ten traditional
-  Chinese pieces, all public domain: Golden Snake Dance, Jasmine Flower, Thunder in a
-  Drought (Han Tian Lei), Fengyang Flower Drum, Colourful Clouds Chasing the Moon (Ren
-  Guang, 1935), Purple Bamboo Melody, The General's Command, The Cowherd and the
-  Maiden, Kangding Love Song and The Taihu Boat. All pentatonic, written out by ear
-  rather than copied from an edition, and played by the CNY style on its dizi, erhu,
-  pipa, gong and drum voices. **done, checked in DOSBox-X; the melodies want the
-  owner's ear**
+  and the source MIDI are gone from the repo.
+- The ten Chinese melodies were written again on 14 Dec 2026, from sources this time.
+  The first set was written out by ear, and the owner's verdict was that all ten were
+  the same song. Measurement agreed: pairs of them shared ten times as many four-note
+  figures as pairs of carols do (mean 0.24, worst 0.49, against 0.01 and 0.16 for ten
+  carols), all ten used the same five notes, nine of ten ended on do, eight were
+  exactly sixteen bars of 2/4, and most had three-quarters of their notes at the
+  shortest value. Worse, apart from Jasmine Flower the notes were not the pieces the
+  liner card named. With the owner's leave to look the melodies up, all ten were
+  written out from recorded sources: **Dragon Boat Song** (Hubei), **The Cowherd and
+  the Maiden** (Hebei), **Fengyang Flower Drum** (Anhui), **The Flower-Naming Song**
+  (Hebei), **Green Pomegranate** (Guangxi), **Jasmine Flower** (Jiangsu), **Kangding
+  Love Song** (Sichuan), **The Taihu Boat** (Jiangsu), **The Mount Yimeng Tune**
+  (Shandong) and **Rainy Day** (Guangdong) - ten anonymous traditional folk songs from
+  nine provinces, long out of copyright. Nothing fetched was kept: each melody was
+  written out in the song book's own notation and the sources were left outside the
+  tree.
+- Five pieces went in that change because no trustworthy source for them could be
+  reached: Golden Snake Dance, Thunder in a Drought, Purple Bamboo Melody, The
+  General's Command and Colourful Clouds Chasing the Moon. They are all public domain;
+  the one source found for Golden Snake Dance (IMSLP) is behind a dialogue the browser
+  pane cannot answer. They are replaced by the five folk songs above that are not
+  Jasmine, Kangding, Taihu, Fengyang or the Cowherd.
+- The ten now differ by measurement as much as ten carols do: shared four-note figures
+  mean 0.02 and worst 0.14, against 0.02 and 0.17 for the carols. Seven key centres (C,
+  G, D, A flat, E flat, F, A); finals on do, re, mi, sol and la rather than nine on do;
+  lengths from 96 to 230 eighths; tempos from 76 to 144; one in three-four; registers
+  from B3 to D#6; and two of them are six-note, not strictly pentatonic, because the
+  tunes are. None has a chord chart: the program harmonises each from its own notes
+  (`harmonize()` in `src/music.c`), and the FM pipeline finds its own chords too.
+  **done, checked in DOSBox-X; the owner has not heard them**
 - Restaurant is the one corny tape and now has ten written tunes instead of six and
   four generated ones (13 Dec 2026). Five new easy-listening originals: The Dessert
   Trolley, Prawn Cocktail Hour, A Table by the Window, Candlelight and Carpet, Last
@@ -343,6 +369,61 @@ cut dark with a light edge below.
   keyboard's "saxophone" - so the erhu belongs to tape 4 alone. The harp run into each
   phrase, the wind chimes, the key change every verse and the cha-cha-cha ending stay.
   **done, checked in DOSBox-X**
+- On 14 Dec 2026 the owner gave the Restaurant tape a much narrower brief: the CD changer
+  of a Chinese American restaurant near them, which reminds them of a Filipino friend's
+  mother's restaurant - black velvet paintings, fibre-optic statue displays, laserdiscs,
+  late-80s and early-90s CD players, Hong Kong culture of the eighties and nineties,
+  American lounge singer records and 80s synth orchestral pieces. Four originals were
+  written for it: **Black Velvet Ballroom** (the lounge singer's spot, vibraphone and
+  walking bass), **The Golden Fish Tank** (a Hong Kong ballad, half-time, sax over
+  strings), **Fibre-Optic Nightfall** (the synthesised orchestra) and **Laserdisc
+  Sunset** (easy listening whose second half is the first half a tone higher, the key
+  change every one of those records had). They take side A places 1 and 3 and side B
+  places 1 and 3. What Child Is This and Auld Lang Syne came off the tape - both are
+  folk tunes, which is what the owner asked the tape to stop being - and Silent Elise
+  moved to the 80s tape. Canon in D was kept at first - a synthesised Canon is exactly
+  that sound - but the owner then asked for all four of Fur Elise, Canon in D, Auld Lang
+  Syne and What Child Is This off the tape, so a fifth original, **Paper Lanterns,
+  Plastic Plants**, took its place at A4 and both sides are now five FM tunes with no
+  synth song between them. Fur Elise and Canon in D are on no tape at all now; both are
+  still heard inside Silent Elise and Joy to the Canon. Auld Lang Syne keeps its place
+  on the Christmas 2026 tape and What Child Is This keeps its two Christmas places: the
+  owner's objection was to those pieces on the Restaurant tape. The five easy-listening originals from 13 Dec stay but were
+  cut from 70-90 seconds to about 35 each so five FM tunes fit on each side; that alone
+  gave back 23,636 bytes, which paid for everything new here.
+  **done, checked in DOSBox-X; the owner has not heard the four new ones**
+- The owner also wrote that The Entertainer is not a Christmas song. It was on XMAS Jazz
+  side B. Reading that as a rule rather than one correction, every tape whose title says
+  Christmas now shows only Christmas titles, and the seven bare pieces that did not are
+  off those tapes: Korobeiniki and the Can-Can (8-bit), In the Hall of the Mountain King
+  (16-bit), Ode to Joy and Fur Elise (80s), The Entertainer (Jazz) and Canon in D (Rock).
+  None of them was dropped. Each is still heard on a Christmas tape inside a mash-up that
+  carries a carol - Jingle Bells / Korobeiniki, Deck the Halls Can-Can, God Rest Ye
+  Mountain King, Ode to Jingle Bells, Silent Elise, Joy to the Canon, and one written for
+  this: **Ragtime Wenceslas** (`XENTERWENCES`), The Entertainer with Good King Wenceslas
+  in the middle, which opens XMAS Jazz side B with an FM version at 51 seconds.
+  Korobeiniki and the Mountain King keep bare places on BONUS STAGE, which is not a
+  Christmas-titled tape, and Canon in D keeps one on Restaurant. The freed places went to
+  Carol of the Bells, God Rest Ye, O Come O Come Emmanuel, Ding Dong Merrily on High,
+  Jolly Old Saint Nicholas and What Child Is This. A mash-up no longer always opens
+  side A: on the 8-bit, 80s, 16-bit and Rock tapes the two sides' first places were
+  swapped so that each FM tune sits on the place its own song occupies, which is what
+  decides which side a long FM tune can go on at all. **done, checked in DOSBox-X**
+- Checking that turned up four FM tunes placed on a place that holds a different song,
+  so the card said one thing and the chip played another, twice listing the same title
+  on one tape. Carol of the Bells (16-bit B1, over God Rest Ye) and God Rest Ye Mountain
+  King (Rock B1, over Good King Wenceslas) were fixed by those swaps. The two Winter
+  Harvest tunes stay as they are: that piece is the owner's own arrangement and has no
+  entry in the song book, so it has to displace whatever is in its place - Crystal
+  Cavern Carol on 16-bit A1 and on Bonus Stage B1. Crystal Cavern Carol is therefore
+  the one song that is never heard when a music card is present.
+  `python tools/xm/fm_table.py` lists the places; the mismatch check is a few lines and
+  would be worth folding into it.
+- Three FM tunes had been placed on a tape place that holds a different song, so the
+  card said one thing and the chip played another. Jingle Bells / Korobeiniki and Deck
+  the Halls Can-Can were fixed by the side swap above; In the Hall of the Mountain King
+  moved from 16-bit B5 to BONUS STAGE B5, where the song itself is, and had to be cut
+  from 1:05 to 21 seconds to fit beside Winter Harvest With Bells.
 - FM tunes: Standard MIDI Files played on the card's OPL2/OPL3 chip by `src/fm.c` with the
   driver `tools/xm/dos/midiplay.c`. Each tune has a settings file in `tools/xm/tunes`
   and is built by one command (`python tools/xm/xmasify.py FILE.json`: clean-up, a band
@@ -405,14 +486,79 @@ cut dark with a light edge below.
   Its files also carry set-up blocks for an SC-55 and an MT-32, which the program no
   longer reads; only `docs/tunes.html` plays those. It is the same hotel-lounge trio
   the synth tape was re-voiced to earlier the same day.
-- Sleighbell Speedway, Starlight Overdrive, The Snow Fortress and Frostbyte Zone have no
-  FM version: both sides of the 16-bit tape are already full of FM tunes, and one short
-  enough to fit beside them would be an introduction and a single verse. They play on
-  the built-in synth whatever the sound device. **the owner may prefer to move something
-  off that tape**
-- Winter Harvest with the Christmas layer is still a preview and still unplaced: only
-  the owner can say whether it or the plain one belongs on 16-bit A1, and the
-  five-minute rule allows only one of the two. **awaiting the owner**
+- A second Restaurant style, `cdchanger`, was added on 14 Dec 2026 for the three new
+  tunes that are not lounge-trio pieces: soprano sax lead with a pan flute doubling it,
+  an FM electric piano holding the chords, synthesised strings well forward, synth bass
+  in eighths and a soft gated kit, no swing. Black Velvet Ballroom stays on `lounge`.
+  Both are only the FM voicing; the synth tape is `ST_LOUNGE` either way, and that
+  already climbs a semitone every verse and ends on a cha-cha-cha.
+- The owner then sent a guzheng-and-dizi tea-house recording as a reference to emulate -
+  Jiangnan Sizhu, "silk and bamboo", flowing and without a kit - which is a different
+  thing again from the lounge and synth-orchestra brief of the same day. **It is not
+  settled which tape that is for**: it could be part of Restaurant, part of Chinese New
+  Year, or a flavour of its own, and all ten Restaurant places are full. A third FM
+  style, `teahouse` (flute lead over koto and harp, acoustic bass, strings, no drums,
+  long hall reverb), and one pilot tune of our own, **The Tea House at Dusk** (D zhi
+  mode, no chord chart), were built so there is something to hear while that is decided.
+  Asked where that material should go, the owner gave two answers on the same day: that
+  it should go on the Restaurant tape, and that when there are too many pieces for a tape
+  you make a second tape. Both are kept, and together they decide the shape. Ten melodies
+  of our own were written in the Jiangnan Sizhu manner - The Tea House at Dusk, The Second
+  Pot of Jasmine, Carp Under the Stone Bridge, The Dim Sum Trolley, Silk and Bamboo, Rain
+  on the Eaves, Through the Moon Gate, The Lotus Pond at Noon, Lanterns on the River, The
+  Last Cup. Different finals, tempos from 58 to 84, one in three-four, no chord chart on
+  any of them, so the program harmonises each from its own notes. Nobody here has heard
+  the reference recording and none of its melodies were copied: permission to play a
+  record in a shop is not permission to put its tunes in a repository.
+- **Five of the ten are on the Restaurant tape**, in among the lounge records, the way a
+  restaurant's changer shuffles its discs: side A is Black Velvet Ballroom, The Golden
+  Fish Tank, The Tea House at Dusk, Paper Lanterns Plastic Plants, The Dim Sum Trolley;
+  side B is Fibre-Optic Nightfall, The Second Pot of Jasmine, Laserdisc Sunset, Rain on
+  the Eaves, Silk and Bamboo. **The other five are on TEA AND TINSEL**, the eleventh tape
+  and the second on the drawn shelf, with the five easy-listening originals of 13 Dec that
+  they displaced - side A The Dessert Trolley, Carp Under the Stone Bridge, Candlelight
+  and Carpet, The Last Cup, Last Orders Last Snow; side B The Lotus Pond at Noon, Prawn
+  Cocktail Hour, Through the Moon Gate, A Table by the Window, Lanterns on the River.
+  **Nothing was dropped from either tape**: the five lounge pieces that gave up their
+  places on Restaurant are the five that open Tea and Tinsel, and both tapes read as
+  dinner music throughout. All twenty places on the two tapes have an FM tune.
+  **the owner chose the name TEA AND TINSEL on 14 Dec 2026, from four we put up, after
+  turning down our own SECOND SITTING; it is the only tape title on either Restaurant
+  tape that says Christmas. The owner has heard none of the ten tea-house pieces.**
+- `ST_TEAHOUSE` is the synth style behind them, the first new one since the tape set was
+  laid out: a dizi (the flute voice) over a guzheng (the plucked voice) an octave down, a
+  rippling plucked figure on the off beats, one soft sustained bass note a bar, a quiet
+  pad on the third pass, the yangqin tremolo on long notes that the Chinese New Year style
+  already had, and **no drums at all** - the ending is a single soft gong where every
+  other style has a crash or a tom. The FM voicing of the same name is flute over koto and
+  harp with the kit switched off.
+- A mixed tape needs the style to follow the song rather than the tape, which is new:
+  **flavor bit 32** on a song means "play this one in the tea-house style whatever tape it
+  is on" (`load_entry()` in `src/music.c`). Both Restaurant tapes are `ST_LOUNGE`, and the
+  ten silk-and-bamboo songs carry their own style onto them. Checked by rendering The Tea
+  House at Dusk on the Restaurant tape with the bit and without: same length, mean sample
+  difference 1,980 on a signal whose rms is 700-2,900, so the bit is doing the work.
+- The floppy is nearly full: **6,656 bytes free**, down from 17,920. The twenty-five FM
+  tunes the two Restaurant tapes now carry are what spent it, though silk-and-bamboo music
+  is cheap - about 3.7 KB a tune against 20 KB and more for a full-band one, because the
+  style has no drum part and one melody line. Anything much further wants the second
+  floppy.
+- On 14 Dec 2026 the owner answered that the overflow should go on new cassettes rather
+  than push anything off the 16-bit tape, and left the naming to us. **BONUS STAGE** is
+  the tenth tape, the first on the drawn shelf, in the 16-bit style: side A is the four
+  console-era originals that had no FM version - Sleighbell Speedway, Starlight
+  Overdrive, The Snow Fortress and Frostbyte Zone, each now built for FM at 55-62
+  seconds - with Pixel Snowball Fight after them on the synth; side B opens with Winter
+  Harvest with the Christmas layer, the preview that had been stuck behind the plain one
+  for 16-bit A1, and goes on with Korobeiniki, Sleigh of Thunder, Jingle Bells /
+  Korobeiniki and In the Hall of the Mountain King. The 16-bit tape is untouched: those
+  four songs still play there on the synth, and the plain Winter Harvest still opens it.
+  One tape was enough; the material did not want two. **The owner has heard none of these
+  five, and the title is ours to be overruled on.**
+- Winter Harvest with the Christmas layer is `fm_wh_bells`, titled WINTER HARVEST, WITH
+  BELLS so the liner card tells it from the plain one. On an OPL2 it loses 315 of its
+  2,601 notes to the nine voices (the plain one loses 3, Carol of the Bells 233); on an
+  OPL3 it loses none.
 - Verified by measurement: every tune plays to its end through the real driver on
   both chips with no stuck notes, no clipping, within 9 / 18 voices, and also after a
   jump to the middle (`python tools/xm/fm_check.py --all`); all tunes are within about
@@ -440,6 +586,11 @@ cut dark with a light edge below.
   they are short. `XMAS.DAT` went from 767,194 to 791,073 bytes and `XMAS.EXE` grew 76
   bytes for the five instrument patches the new styles need (violin, koto, two wood
   blocks and one drum, all from the Freedoom bank already in the repository).
+- Floppy space, 14 Dec 2026, after BONUS STAGE: 24,064 bytes free, 9 files. The five FM
+  tunes for the new tape cost 12,800 bytes (52,231 bytes of MIDI before packing); the
+  tape itself costs 40 bytes of song book and nothing else, since all ten of its songs
+  were already in the book. The 36,864 bytes free it started from are the owner's own:
+  UPX `--ultra-brute` on `XMAS.EXE` and a packed `SBTALKER.EXE` for the disk copy.
 - The XM module of Winter Harvest and its pipeline stay in the repo (not played).
 - XMAS Talk: Creative's SBTALKER speaks the script live through our mixer via our
   capture driver `XMASCAP.DRV`; about 20 % slower than its default; dad-joke
@@ -481,13 +632,29 @@ Its colours are read out of the painted rack at run time - a side rail, the lit 
 the plinth - so the two cannot drift apart as the artwork changes.  When the shelf is
 there both units shift left together, so the pair stays centred.
 
-It appears only when there is something on it.  Tapes 9 to 11 (SILENT NIGHT, SLEIGH BELLS,
-PLAYER ONE) hold tracker modules and nothing else, and those live in the owner's private
-gift file; on a build without them the three tapes do not exist, the shelf is not drawn,
-and the painted rack stays exactly where it always was.  A place on one of those tapes
-with no module is not a silent song - it is simply not in the running order.
+It appears only when there is something on it.  Tape 9 (BONUS STAGE) is a song tape like
+the painted nine and is always there; tapes 10 to 12 (SILENT NIGHT, SLEIGH BELLS, PLAYER
+ONE) hold tracker modules and nothing else, and those live in the owner's private gift
+file.  On a build without the gift file those three tapes do not exist and the shelf holds
+BONUS STAGE alone; with no extra tape at all the shelf is not drawn and the painted rack
+stays exactly where it always was.  A place on a module tape with no module is not a silent
+song - it is simply not in the running order.
 
-Those tapes have no painted spine to cut a cassette label from, so the deck borrows the
+The shelf takes however many tapes there are.  It lists the ones that really exist rather
+than counting up from the first, so a tape with nothing on it leaves no hole and a song
+tape and a module tape can sit side by side in any order; each spine takes its colour from
+a cycle of six; and when a column would run off the bottom of the screen the shelf starts
+another column beside it (about ten tapes fit in a column at 600 lines).  Adding a tape is
+a title in `tape_titles`, a style in `tapes[]` and a side list in the song book - nothing
+in `rack.c`.
+
+What tells a song tape from a module tape is the song book and nothing else: `tape_songs[]`
+is set for each tape the book writes an `@` line for, and the side builder, the liner card
+and `music_tape_used` all read it.  That is why the tape number in the `@` line may now be
+any tape but the talking one, and why `tools/build_songs.py` writes out every tape the book
+defines rather than the first eight.
+
+The shelf's tapes have no painted spine to cut a cassette label from, so the deck borrows the
 first tape's label for its shape and paints its own over the top: cream paper, a ruled
 line and the tape's name, in both the open bay and the door window.
 
@@ -993,11 +1160,21 @@ through: `sh tools/tvcap/run.sh`.
 - The gift set may run over 1.44 MB while art is being moved into code: the build then says by
   how much and leaves the files in `dist/` without writing the image.
 
-## The drawn shelf's three tapes
+## The drawn shelf's tapes
 
 Beside the painted rack stands a second unit drawn entirely in code (`src/rack.c`): no
-artwork, the woodwork sampled from the painted rack so the two match. It holds three
-tapes, each a mood, filled from tracker modules in `gift/`:
+artwork, the woodwork sampled from the painted rack so the two match. It holds whatever
+tapes will not fit the painted rack's nine slots. First on it is a song tape:
+
+- **BONUS STAGE** - the console-era tape, in the 16-bit style, added on 14 Dec 2026 for
+  the tunes the 16-bit tape had no room to play on the FM chip. Side A: Sleighbell
+  Speedway, Starlight Overdrive, The Snow Fortress, Frostbyte Zone, Pixel Snowball
+  Fight. Side B: Winter Harvest with the Christmas layer, Korobeiniki, Sleigh of
+  Thunder, Jingle Bells / Korobeiniki, In the Hall of the Mountain King. Five of its ten
+  places have an FM tune; it is on every build, gift file or not.
+
+Then three tapes of tracker modules, each a mood, filled from `gift/`, which are the
+owner's own and on no build but theirs:
 
 - **SILENT NIGHT** - the slow and the hushed. Two Silent Nights, Snowman, Noel,
   Christmas Tune, Santas Dream, Goto80's Xmas.

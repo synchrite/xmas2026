@@ -171,7 +171,7 @@ enum { SFX_CLICK, SFX_KEY, SFX_CHIME, SFX_STATIC, SFX_PURR, SFX_GONG, SFX_WHOOSH
 
 /* music / tape transport */
 #define NUM_SHELF1 9                 /* tapes on the painted rack */
-#define NUM_TAPES 12                 /* ... and three more on the shelf drawn beside it */
+#define NUM_TAPES 14                 /* ... and five more on the shelf drawn beside it */
 extern const char *tape_titles[NUM_TAPES];
 int  music_tape_used(int tape);     /* has this tape anything on it at all */
 void music_load(int tape);              /* -1 = none */

@@ -11,15 +11,19 @@
 const char *tape_titles[NUM_TAPES] = {
     "CHRISTMAS 2026", "XMAS 8-BIT", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "CHINESE NEW YEAR",
     "RESTAURANT", "XMAS JAZZ", "XMAS ROCK", "XMAS TALK",
-    /* the shelf drawn beside the painted rack: tracker modules, which only the owner's
-       own build has, so these tapes appear only when there is something on them */
+    /* the shelf drawn beside the painted rack.  The first of them is a song tape like the
+       painted nine - the painted rack simply has no tenth slot in the picture - and the
+       three after it are tracker modules, which only the owner's own build has, so those
+       appear only when there is something on them */
+    "BONUS STAGE", "TEA AND TINSEL",
     "SILENT NIGHT", "SLEIGH BELLS", "PLAYER ONE"
 };
 
 enum { I_SQ25, I_SQ50, I_TRI, I_SAW, I_PAD, I_BELL, I_EPIANO, I_ORGAN, I_PLUCK, I_DIST, I_SINEB,
        I_FLUTE, I_VIBES, I_KICK, I_SNARE, I_HAT, I_RIDE, I_WOOD, I_GONG, I_CHIPN, I_CRASH, I_TOM, I_ERHU,
        I_BRASS, I_CLAR, I_FMBASS, I_UPR, I_MUTE, I_OHAT, I_CLAP, I_SLEIGH, I_GSNARE, I_SEQ, NINS };
-enum { ST_WALTZBELL, ST_CHIP, ST_16BIT, ST_80S, ST_CNY, ST_LOUNGE, ST_SWING, ST_ROCK, ST_TALK };
+enum { ST_WALTZBELL, ST_CHIP, ST_16BIT, ST_80S, ST_CNY, ST_LOUNGE, ST_SWING, ST_ROCK, ST_TALK,
+       ST_TEAHOUSE };
 
 typedef struct {
     int bpm, bar8;            /* tempo (quarter notes), bar length in eighths */
@@ -44,6 +48,10 @@ static int ntunes = 0;
 static const struct { int style; float tempo, swing; int lead; } tapes[NUM_TAPES] = {
     {ST_WALTZBELL, 1.0f, 0, 79}, {ST_CHIP, 1.08f, 0, 76}, {ST_16BIT, 1.0f, 0, 74}, {ST_80S, 1.0f, 0, 74},
     {ST_CNY, 1.0f, 0, 76}, {ST_LOUNGE, 0.8f, 0, 64}, {ST_SWING, 1.05f, 1.0f, 72}, {ST_ROCK, 1.08f, 0, 67}, {ST_TALK, 1.0f, 0, 60},
+    {ST_16BIT, 1.0f, 0, 74},        /* BONUS STAGE, on the drawn shelf: the console-era tape's own style */
+    {ST_LOUNGE, 0.8f, 0, 64},       /* TEA AND TINSEL: the Restaurant tape's other half, mixed the
+                                       same way - the silk-and-bamboo songs carry their own style */
+    /* the module tapes need no style: nothing on them goes through the arranger */
 };
 /* FM tunes: MIDI files played by fm.c on the card's OPL chip.  The table (the 'fmtunes' entry
    of XMAS.DAT, written by tools/build_assets.py from tools/xm/tunes) says which tape, side and
@@ -76,8 +84,12 @@ static int nmdt = 0;
 static short tape_list[NUM_TAPES][2][5] = {
     {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}},
     {{TALK(0), TALK(1), TALK(2), TALK(3), TALK(4)}, {TALK(5), TALK(6), TALK(7), TALK(8), TALK(9)}},
-    {{0}}, {{0}}, {{0}},
+    {{0}}, {{0}}, {{0}}, {{0}},
 };
+/* which tapes the song book put a side list on.  The painted rack's tapes always have one;
+   a tape on the drawn shelf may be a song tape (BONUS STAGE) or modules only, and the two
+   are told apart by this and nothing else, so a tape can be added at either end. */
+static unsigned char tape_songs[NUM_TAPES];
 
 /* a tune table: asset|TITLE|seconds|tape|side|slot, one per line */
 static void read_table(const char *name, FmTune *tab, int *n, int is_mod)
@@ -149,9 +161,10 @@ static void songs_init(void)
             for (k2 = 0; k2 < 7; k2++) { char *e2; v7[k2] = (int)strtol(q, &e2, 10); if (e2 == q) break; q = e2; got++; }
             tp = v7[0]; sd = v7[1];
             for (k2 = 0; k2 < 5; k2++) n[k2] = v7[k2 + 2];
-            if (got == 7 && tp >= 0 && tp < NUM_SHELF1 - 1 && sd >= 0 && sd < 2) {
-                int k;
+            if (got == 7 && tp >= 0 && tp < NUM_TAPES && tp != NUM_SHELF1 - 1 && sd >= 0 && sd < 2) {
+                int k;                  /* the talking tape keeps its own built-in side lists */
                 for (k = 0; k < 5; k++) tape_list[tp][sd][k] = (short)((n[k] < 100 && n[k] >= ntunes) ? PENTA(k + 1) : n[k]);
+                tape_songs[tp] = 1;
             }
         }
     }
@@ -748,6 +761,12 @@ static void play_lead(const Chord *c, int note, int len, int sch)
         if (sch != 1) { note_on(I_FLUTE, note, len, hum(0.85f), 0.45f); note_on(I_PLUCK, note - 12, len, 0.35f, 0.65f); }
         if (sch >= 1) note_on(I_ERHU, note - (sch == 2 ? 12 : 0), len, hum(0.8f), 0.55f);
         break;
+    case ST_TEAHOUSE:           /* a dizi over a guzheng: breathy on top, plucked underneath */
+        if (sch < 0) { note_on(I_PLUCK, note, len, 0.7f, 0.5f); break; }
+        note_on(I_FLUTE, note, len, hum(0.85f), 0.5f);
+        if (sch >= 1) note_on(I_PLUCK, note - 12, len, 0.3f, 0.65f);
+        if (sch == 2) note_on(I_PAD, note - 12, len, 0.2f, 0.5f);
+        break;
     case ST_LOUNGE:
         /* a hotel lounge trio, not the Chinese New Year band: vibraphone, flute and the
            keyboard's "saxophone" take the tune; the erhu stays on tape 4 */
@@ -864,6 +883,16 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
         if (dense && sub == 2) note_on(I_OHAT, -1, 1, 0.4f, 0.6f);
         else note_on(I_HAT, -1, 1, (inbar & 1) ? 0.3f : 0.55f, 0.6f);
         break; }
+    case ST_TEAHOUSE: {         /* the guzheng ripples under it, and nothing at all is struck */
+        static const int rip[4] = {0, 4, 7, 11};
+        if ((inbar & 1) == 0)
+            note_on(I_PLUCK, ctone(c, (inbar >> 1) % 3, 60), 3, hum(0.42f), 0.25f + 0.5f * (((inbar >> 1) & 1)));
+        if (inbar == 0) {
+            note_on(I_SINEB, ctone(c, 0, 36), 8, 0.5f, 0.5f);
+            if (!light) note_on(I_PAD, ctone(c, 0, 48), bar16, 0.18f, 0.5f);
+        }
+        if (!light && (inbar & 3) == 1) note_on(I_PLUCK, 72 + tr + rip[(t / 2) & 3], 3, 0.22f, 0.7f);
+        break; }
     case ST_CNY: {
         static const int run[8] = {0, 2, 4, 7, 9, 12, 14, 16};
         int ph = t % (bar16 * 4);
@@ -961,7 +990,7 @@ static void ending(int to, int bar16, int sch)
     if (!c) return;
     if (to == 0) {
         if (st != ST_CHIP) chord3(I_PAD, ctone(c, 0, 48), ctone(c, 1, 48), ctone(c, 2, 48), bar16, 0.7f);
-        note_on(st == ST_CHIP ? I_TRI : st == ST_SWING || st == ST_WALTZBELL ? I_UPR : st == ST_CNY || st == ST_LOUNGE ? I_SINEB : I_FMBASS,
+        note_on(st == ST_CHIP ? I_TRI : st == ST_SWING || st == ST_WALTZBELL ? I_UPR : st == ST_CNY || st == ST_LOUNGE || st == ST_TEAHOUSE ? I_SINEB : I_FMBASS,
                 ctone(c, 0, 36), bar16, 0.9f, 0.5f);
         if (nmel) play_lead(c, mel[nmel - 1].note + kshift, bar16, sch);
         switch (st) {
@@ -974,6 +1003,7 @@ static void ending(int to, int bar16, int sch)
             note_on(I_DIST, root, bar16, 0.55f, 0.25f); note_on(I_DIST, root + 7, bar16, 0.5f, 0.75f); note_on(I_DIST, root + 12, bar16, 0.35f, 0.5f);
             break; }
         case ST_CNY: note_on(I_GONG, 43, 16, 0.9f, 0.5f); note_on(I_TOM, 41, 2, 0.9f, 0.4f); break;
+        case ST_TEAHOUSE: note_on(I_GONG, 43, 16, 0.45f, 0.5f); break;   /* one soft gong, no drum */
         case ST_SWING: note_on(I_CRASH, -1, 1, 0.35f, 0.4f); note_on(I_KICK, -1, 1, 0.3f, 0.5f); break;
         }
     }
@@ -1032,7 +1062,7 @@ static void on_tick(int tk)
         if (S->style == ST_CHIP && sch != 1 && sch >= 0 && mel[i].start + 2 == t)
             note_on(I_SQ50, mel[i].note + (sch == 2 ? 12 : 0), mel[i].len - 1, 0.22f, 0.7f);
         /* yangqin tremolo on long notes */
-        if (S->style == ST_CNY && sch >= 1 && mel[i].len >= 6 && t > mel[i].start && t < mel[i].start + mel[i].len)
+        if ((S->style == ST_CNY || S->style == ST_TEAHOUSE) && sch >= 1 && mel[i].len >= 6 && t > mel[i].start && t < mel[i].start + mel[i].len)
             note_on(I_PLUCK, mel[i].note, 1, 0.26f, 0.6f);
     }
     if (!c) return;
@@ -1224,6 +1254,10 @@ static void load_entry(const Entry *e)
     }
     cur_song.bpm = e->bpm; cur_song.bar8 = bar8; cur_song.swing = tapes[cur].swing;
     cur_song.style = tapes[cur].style; cur_song.transpose = e->transpose;
+    /* flavor bit 32: this song brings its own style with it, whatever tape it is on.  The two
+       Restaurant tapes are mixed - lounge records and silk-and-bamboo pieces side by side, the
+       way a restaurant's CD changer is - so the style has to follow the song, not the tape. */
+    if (flavor & 32) cur_song.style = ST_TEAHOUSE;
     cur_song.melody = melody ? melody : "R:32"; cur_song.chords = chords ? chords : "";
     cur_song.riff = riff; cur_song.flavor = flavor;
     cur_bar8 = bar8;
@@ -1267,6 +1301,7 @@ int music_tape_used(int tp)
     songs_init();
     if (tp < 0 || tp >= NUM_TAPES) return 0;
     if (tp < NUM_SHELF1) return 1;                  /* the painted rack is always there */
+    if (tape_songs[tp]) return 1;                   /* a song tape on the drawn shelf */
     for (side = 0; side < 2; side++)
         for (i = 0; i < 5; i++) if (mod_at(tp, side, i) >= 0) return 1;
     return 0;
@@ -1291,9 +1326,10 @@ static void build_side(int tp, int side)
         int tune = single_tune >= 0 ? single_tune : tape_list[tp][side][i], total = 0, n = 0, k;
         if (single_tune < 0 && fm_at(tp, side, i) >= 0) tune = FMT + fm_at(tp, side, i);
         if (single_tune < 0 && mod_at(tp, side, i) >= 0) tune = MODT + mod_at(tp, side, i);
-        /* the drawn shelf's tapes hold nothing but tracker modules: a place with none is
-           not a silent song, it is simply not there */
-        if (single_tune < 0 && tp >= NUM_SHELF1 && tune < MODT) continue;
+        /* a module tape on the drawn shelf holds nothing but tracker modules: a place with
+           none is not a silent song, it is simply not there.  A song tape there (BONUS
+           STAGE) is built like any of the painted nine. */
+        if (single_tune < 0 && tp >= NUM_SHELF1 && !tape_songs[tp] && tune < MODT) continue;
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
@@ -1454,7 +1490,7 @@ const char *music_side_title(int tp, int side, int i)
     if (tp < 0 || tp >= NUM_TAPES || side < 0 || side > 1 || i < 0 || i > 4) return "";
     tune = tape_list[tp][side][i];
     { const char *ft = music_fm_title(tp, side, i); if (ft) return ft; }     /* an FM tune sits in this slot */
-    if (tp >= NUM_SHELF1) return "";     /* the drawn shelf holds modules only: no slot, no line */
+    if (tp >= NUM_SHELF1 && !tape_songs[tp]) return "";   /* a module tape: no slot, no line */
     if (tune >= 200) return talk[(tune - 200) % 10];
     if (tune >= 100) { sprintf(b, "Original Tune %d", tune - 100); return b; }
     return tune < ntunes ? tunes[tune].name : "";

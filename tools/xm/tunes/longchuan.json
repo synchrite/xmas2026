@@ -1,0 +1,11 @@
+{
+  "title": "DRAGON BOAT SONG",
+  "source": "assets/source/music/midi/src/longchuan.mid",
+  "style": "cny",
+  "notes": "Chinese New Year side A place 1. Written out from a recorded source on 14 Dec 2026, not from memory.",
+  "tape": 4,
+  "side": "A",
+  "slot": 1,
+  "max_seconds": 52,
+  "approved": true
+}

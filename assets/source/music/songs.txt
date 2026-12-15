@@ -8,7 +8,8 @@
 # @tape side: five song IDs (P1.. = generated pentatonic originals)
 #
 # All tunes are public domain (traditional, or published 1930 or earlier) or original to this project.
-# flavor: 1 = brass riff, 2 = half-time ballad (80s); +16 = sleigh bells
+# flavor: 1 = brass riff, 2 = half-time ballad (80s); +16 = sleigh bells;
+#         +32 = play it in the tea-house style whatever tape it is on
 
 # ---------------------------------------------------------------- carols
 
@@ -101,14 +102,6 @@ M A5:2 G5:1 F5:1 E5:2 D5:2 C5:1 B4:1 A4:2 A5:2 G5:1 F5:1 E5:2 D5:2 C5:1 B4:1 A4:
 M A4:1 B4:1 C5:1 D5:1 E5:1 F5:1 G5:2 F5:2 E5:2 F5:1 E5:1 D5:1 C5:1 B4:1 A4:1 E5:6
 M C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 C5:2 B4:1 C5:1 A4:2 A4:6
 C Am:6 G:6 F:6 Em:6 Am:6 G:6 F:6 Em:6 Am:6 Dm:6 Am:6 E7:6 Am:6 C:6 Dm:3 Am:3 E7:6 Am:6 G:6 F:6 Am:6
-
-=JASMINE | JASMINE FLOWER | 96 | 8 | 0 | 0
-M E5:2 E5:1 G5:1 A5:1 C6:1 C6:1 A5:1 G5:2 G5:1 A5:1 G5:4
-M E5:2 E5:1 G5:1 A5:1 C6:1 C6:1 A5:1 G5:2 G5:1 A5:1 G5:4
-M G5:2 G5:2 G5:2 E5:1 G5:1 A5:2 A5:2 G5:4 E5:2 D5:1 E5:1 G5:2 E5:1 D5:1 C5:2 C5:1 D5:1 C5:4
-M E5:1 D5:1 C5:1 E5:1 D5:3 E5:1 G5:2 A5:1 C6:1 G5:4 D5:2 E5:1 G5:1 D5:1 E5:1 C5:1 A4:1
-M G4:4 A4:2 C5:2 D5:3 E5:1 C5:1 D5:1 C5:1 A4:1 G4:8
-C C:8 C:8 Am:8 C:8 C:8 F:8 Am:8 C:8 Am:8 C:8 G:8 C:8 G:8 C:8
 
 # ------------------------------------------------------------ more carols
 =OCOME | O COME ALL YE FAITHFUL | 112 | 8 | 7 | 0
@@ -241,6 +234,10 @@ X SAINTS 1-16 ; JINGLE 17-32 ; SAINTS 1-16
 =XGODRESTKING | GOD REST YE MOUNTAIN KING | 132 | 8 | 4 | 1
 X KING 1-8 -5 ; GODREST 1-19 ; KING 1-8 -5
 
+# The Entertainer is not a Christmas song, so on the jazz tape it only turns up carrying one.
+=XENTERWENCES | RAGTIME WENCESLAS | 152 | 8 | 0 | 0
+X ENTERTAINER 1-9 ; WENCES 1-12 +5 ; ENTERTAINER 10-17
+
 # ------------------------------------------------- originals (written for this project)
 # 80s tape: four candidates, each after a different corner of the decade
 =NEON | NEON SLEIGH RIDE | 126 | 8 | 9 | 1 | 16
@@ -295,84 +292,170 @@ M E5:4 G5:2 | C6:6 | D6:4 C6:2 | A5:6 | F5:2 A5:2 C6:2 | B5:4 G5:2 | A5:2 B5:2 D
 C C:6 C:6 G:6 Em:6 F:6 C:6 Dm:6 G:6 C:6 C:6 Dm:6 F:6 F:6 G:6 G7:6 C:6
 
 # ------------------------------------- Chinese New Year: traditional Chinese melodies
-# All traditional folk tunes or pieces published before 1936 whose composers died long enough
-# ago to be public domain.  Pentatonic throughout; the CNY style plays them on dizi, erhu,
-# pipa, gong and drum voices.  Melodies written out by ear, not copied from an edition.
+# Ten traditional folk songs, one from each of nine provinces.  All are anonymous traditional
+# tunes, long out of copyright.  Written out on 14 Dec 2026 from recorded sources rather than
+# from memory: the first set was written by ear and came out as ten turns of one template, all
+# on the same five notes, nearly all ending on do.  These keep their own modes (gong, shang,
+# zhi and yu finals), metres, phrase lengths, registers and tempos; no chords are given, so the
+# program harmonises each from its own notes.  The CNY style plays them on dizi, erhu, pipa,
+# gong and drum voices.
 
-=GOLDSNAKE | GOLDEN SNAKE DANCE | 152 | 4 | 0 | 0
-# Jin She Kuang Wu, from the folk tune Dao Ba Ban; the phrases shorten towards the gong
-M G5:1 A5:1 G5:1 E5:1 | D5:1 E5:1 G5:1 A5:1 | C6:2 A5:1 G5:1 | E5:2 D5:2
-M C5:1 D5:1 E5:1 G5:1 | A5:1 G5:1 E5:1 D5:1 | E5:2 G5:2 | C5:4
-M G5:2 A5:1 C6:1 | A5:2 G5:2 | E5:1 G5:1 A5:1 C6:1 | A5:2 G5:2
-M G5:1 A5:1 G5:1 E5:1 | D5:1 E5:1 D5:1 C5:1 | E5:1 G5:1 A5:1 G5:1 | C5:4
-C C:4 C:4 Am:4 G:4 C:4 Am:4 G:4 C:4 C:4 F:4 C:4 G:4 C:4 Am:4 G:4 C:4
+=LONGCHUAN | DRAGON BOAT SONG | 144 | 8 | 0 | 0
+# Hubei; zhi mode, ends on sol; 10 bars of 8 eighths, 45 notes
+M E5:2 C5:1 C5:1 C5:2 E5:2 C5:2 D5:4 C5:1 D5:1 E5:0h G5:0h E5:1h
+M D5:1 C5:1 D5:1 C5:1 A4:1 A4:8 E4:1 C5:1 A4:1 A4:1 C5:2 D5:1
+M C5:1 A4:2 C5:4 A4:2 A4:0h G4:7h C5:1 C5:1 E4:1 C5:1 A4:4 E4:1
+M E4:1 E4:1 C5:1 A4:4 C5:1 D5:1 E5:2 D5:2 R:2h
 
-=HONTIN | THUNDER IN A DROUGHT | 150 | 4 | 0 | 0
-# Han Tian Lei, Cantonese traditional
-M C6:1 A5:1 G5:1 A5:1 | C6:1 D6:1 C6:1 A5:1 | G5:1 A5:1 C6:1 A5:1 | G5:2 E5:2
-M D5:1 E5:1 G5:1 A5:1 | G5:1 E5:1 D5:1 C5:1 | D5:1 E5:1 G5:1 E5:1 | D5:4
-M G5:1 A5:1 C6:1 D6:1 | E6:2 D6:2 | C6:1 D6:1 C6:1 A5:1 | G5:4
-M A5:1 G5:1 E5:1 G5:1 | A5:1 C6:1 A5:1 G5:1 | E5:1 D5:1 E5:1 G5:1 | C5:4
-C C:4 F:4 C:4 C:4 G:4 C:4 G:4 G:4 C:4 Am:4 F:4 C:4 Am:4 F:4 G:4 C:4
+=XIAOFANG | THE COWHERD AND THE MAIDEN | 112 | 8 | 0 | 0
+# Hebei; zhi mode, running eighths; 11 bars of 8 eighths, 72 notes
+M G5:1 E5:1 G5:3 A5:2 G5:1 E5:1h G5:0h A5:1 C6:1 G5:1 E5:1 D5:2
+M G5:1 E5:1 G5:1h E5:0h D5:1 G5:1 E5:1 D5:1 C5:1 D5:1 C5:1 A4:1
+M G4:3 A4:1 C5:1 A4:1 C5:3 A5:2 G5:1 E5:1h G5:0h A5:1 C6:1 G5:1
+M E5:1 D5:2 G5:1 E5:1 G5:1h E5:0h D5:1 G5:1 E5:1 D5:1 C5:1h D5:0h
+M E5:1 G5:1 D5:1 C5:1 A4:1 C5:1 G4:4 G5:1 E5:1 G5:1h E5:0h D5:1
+M G5:1 E5:1 D5:1 C5:1h D5:0h E5:1 G5:1 D5:1 C5:1 A4:1 C5:1 G4:4
 
-=ZIZHU | PURPLE BAMBOO MELODY | 132 | 4 | 0 | 0
-# Zi Zhu Diao, Jiangnan folk
-M A5:1 C6:1 A5:1 G5:1 | E5:2 G5:2 | A5:1 G5:1 E5:1 D5:1 | E5:4
-M G5:1 A5:1 C6:1 A5:1 | G5:2 E5:2 | D5:1 E5:1 G5:1 E5:1 | D5:4
-M E5:1 D5:1 C5:1 D5:1 | E5:2 G5:2 | A5:1 C6:1 A5:1 G5:1 | E5:4
-M G5:1 E5:1 D5:1 E5:1 | G5:1 A5:1 G5:1 E5:1 | D5:1 E5:1 D5:1 C5:1 | C5:4
-C Am:4 C:4 G:4 Am:4 C:4 C:4 G:4 G:4 C:4 C:4 F:4 C:4 Am:4 C:4 G:4 C:4
+=FENGYANG | FENGYANG FLOWER DRUM | 120 | 8 | 7 | 0
+# Anhui; shang mode, ends on re; 8 bars of 8 eighths, 36 notes
+M E5:2 E5:1 D5:1 B4:4 E5:2 E5:1 D5:1 B4:4 B4:3 D5:1 E5:2 G5:2
+M E5:1 D5:1 B4:1 G4:1 A4:4 G4:3 A4:1 B4:2 D5:2 B4:2 A4:1 G4:1
+M A4:4 E5:2 E5:1 D5:1 B4:1 D5:1 E5:1 G5:1 E5:1 D5:1 B4:2 R:4
 
-=FENGYANG | FENGYANG FLOWER DRUM | 132 | 4 | 0 | 0
-# Feng Yang Hua Gu, Anhui folk: gong in one hand, drum in the other
-M G5:1 E5:1 G5:1 E5:1 | G5:1 E5:1 D5:1 C5:1 | D5:1 E5:1 D5:1 C5:1 | A4:2 G4:2
-M C5:1 D5:1 E5:1 G5:1 | A5:2 G5:2 | E5:1 G5:1 E5:1 D5:1 | C5:4
-M G5:1 G5:1 A5:1 C6:1 | A5:1 G5:1 E5:1 D5:1 | E5:1 G5:1 A5:1 G5:1 | E5:4
-M D5:1 E5:1 G5:1 A5:1 | G5:1 E5:1 D5:1 C5:1 | D5:1 C5:1 A4:1 C5:1 | C5:4
-C C:4 C:4 Am:4 F:4 C:4 Am:4 G:4 C:4 C:4 Am:4 C:4 G:4 C:4 Am:4 G:4 C:4
+=DUIHUA | THE FLOWER-NAMING SONG | 126 | 8 | 2 | 0
+# Hebei; yu mode on B; 8 bars of 8 eighths, 38 notes
+M B4:3 A4:1 B4:2 D5:2 F#4:1h A4:0h F#4:1 A4:1 B4:4 A4:1 A4:2 F#4:1
+M E4:2 D4:1 E4:1 F#4:0h A4:2h C#4:1 B3:4 B4:3 A4:1 B4:2 D5:2 F#4:1h
+M A4:0h F#4:1 A4:1 B4:4 A4:1 A4:2 F#4:1 E4:2 D4:1 E4:1 F#4:0h A4:2h
+M C#4:1 B3:4
 
-=XIAOFANG | THE COWHERD AND THE MAIDEN | 140 | 4 | 0 | 0
-# Xiao Fang Niu, Hebei folk: a question-and-answer duet at the Zhaozhou bridge
-M G5:1 A5:1 G5:1 E5:1 | D5:1 E5:1 G5:2 | A5:1 C6:1 A5:1 G5:1 | E5:4
-M G5:1 E5:1 D5:1 C5:1 | D5:1 E5:1 D5:1 C5:1 | A4:1 C5:1 D5:1 E5:1 | G5:4
-M C6:1 A5:1 G5:1 A5:1 | C6:2 A5:2 | G5:1 E5:1 G5:1 A5:1 | G5:4
-M E5:1 D5:1 E5:1 G5:1 | A5:1 G5:1 E5:1 D5:1 | C5:1 D5:1 E5:1 D5:1 | C5:4
-C C:4 G:4 F:4 C:4 Am:4 C:4 G:4 C:4 F:4 C:4 Am:4 C:4 C:4 Am:4 G:4 C:4
+=SHILIU | GREEN POMEGRANATE | 100 | 8 | 8 | 0
+# Guangxi; zhi mode in A flat; 15 bars of 8 eighths, 47 notes
+M C6:2 A#5:2 G#5:2 A#5:2 C6:4 A#5:4 G#5:0h F5:0h D#5:6h C6:4 A#5:2 G#5:2
+M F5:2 D#5:2 F5:2 G#5:2 A#5:2 G#5:2 F5:2 D#5:2 D#5:8 C6:2 C6:2 C6:2
+M C6:2 C6:2 A#5:2 G#5:2 A#5:2 C6:4 A#5:4 G#5:0h F5:0h D#5:6h C6:4 A#5:2
+M G#5:2 F5:2 D#5:2 F5:2 G#5:2 A#5:2 G#5:2 F5:2 D#5:2 D#5:4 R:5
 
-=GENERAL | THE GENERAL'S COMMAND | 138 | 4 | 9 | 1
-# Jiang Jun Ling, traditional: drums and gongs for the lion dance
-M A4:2 A4:1 C5:1 | D5:2 E5:2 | G5:1 E5:1 D5:1 C5:1 | A4:4
-M E5:2 G5:1 A5:1 | G5:1 E5:1 D5:1 E5:1 | D5:1 C5:1 A4:1 C5:1 | D5:4
-M A5:2 G5:1 E5:1 | D5:2 E5:2 | G5:1 A5:1 C6:1 A5:1 | G5:4
-M E5:1 G5:1 A5:1 C6:1 | A5:1 G5:1 E5:1 D5:1 | C5:1 D5:1 E5:1 D5:1 | A4:4
-C Am:4 Dm:4 G:4 Am:4 Am:4 G:4 Dm:4 Am:4 C:4 Dm:4 Am:4 G:4 C:4 Am:4 Dm:4 Am:4
+=JASMINE | JASMINE FLOWER | 88 | 8 | 3 | 0
+# Jiangsu; the Qing-era tune; 12 bars of 8 eighths, 57 notes
+M G5:2 G5:1 A#5:1 C6:1 D#6:1 D#6:1 C6:1 A#5:2 A#5:1 C6:1 A#5:4 A#5:2
+M A#5:2 A#5:2 G5:1 A#5:1 C6:2 C6:2 A#5:4 G5:2 F5:1 G5:1 A#5:2 G5:1
+M F5:1 D#5:2 D#5:1 F5:1 D#5:4 G5:1 F5:1 D#5:1 G5:1 F5:3 G5:1 A#5:2
+M C6:1 D#6:1 A#5:4 F5:2 G5:1 A#5:1 F5:1 G5:1 D#5:1 C5:1 A#4:4 C5:2
+M D#5:2 F5:3 G5:1 D#5:1 F5:1 D#5:1 C5:1 A#4:6 R:2
 
-=CAIYUN | COLOURFUL CLOUDS CHASING THE MOON | 112 | 8 | 0 | 0
-# Cai Yun Zhui Yue, Ren Guang, 1935
-M G5:3 A5:1 C6:2 A5:2 | G5:4 E5:4 | D5:2 E5:2 G5:2 A5:2 | G5:8
-M C6:3 A5:1 G5:2 E5:2 | D5:4 E5:4 | G5:2 A5:2 C6:2 D6:2 | C6:8
-M A5:3 C6:1 D6:2 C6:2 | A5:4 G5:4 | E5:2 G5:2 A5:2 G5:2 | E5:8
-M D5:3 E5:1 G5:2 E5:2 | D5:4 C5:4 | D5:2 E5:2 G5:2 A5:2 | C5:8
-C C:8 C:8 G:8 C:8 Am:8 G:8 F:8 C:8 Am:8 C:8 Am:8 Em:8 G:8 C:8 G:8 C:8
+=KANGDING | KANGDING LOVE SONG | 120 | 8 | 5 | 0
+# Sichuan; yu mode, ends on la; 13 bars of 8 eighths, 46 notes
+M A5:2 C6:2 D6:2 D6:1 C6:1 D6:3 A5:1 G5:4 A5:2 C6:2 D6:2 D6:1
+M C6:1 D6:2 A5:6 A5:2 C6:2 D6:2 D6:1 C6:1 D6:2 A5:2 G5:4 C6:2
+M A5:2 G5:1 A5:1 G5:1 F5:1 G5:2 D5:6 D5:2 G5:6 C6:2 A5:6 G5:1
+M F5:1 D5:6 C6:2 A5:2 G5:1 A5:1 G5:1 F5:1 G5:2 D5:6
 
-=KANGDING | KANGDING LOVE SONG | 116 | 4 | 0 | 0
-# Kang Ding Qing Ge, Sichuan folk
-M E5:1 G5:1 A5:2 | G5:1 E5:1 D5:2 | C5:1 D5:1 E5:1 G5:1 | A5:4
-M C6:1 A5:1 G5:2 | A5:1 G5:1 E5:2 | D5:1 E5:1 G5:1 E5:1 | D5:4
-M G5:1 A5:1 C6:2 | A5:1 G5:1 E5:2 | D5:1 E5:1 G5:1 A5:1 | G5:4
-M E5:1 D5:1 C5:1 D5:1 | E5:1 G5:1 A5:2 | G5:1 E5:1 D5:1 C5:1 | C5:4
-C C:4 Am:4 C:4 F:4 C:4 Am:4 G:4 G:4 C:4 Am:4 G:4 C:4 Am:4 C:4 G:4 C:4
+=TAIHU | THE TAIHU BOAT | 76 | 8 | 0 | 0
+# Jiangsu; gong mode, long notes; 14 bars of 8 eighths, 32 notes
+M E5:4 G5:4 E5:4 D5:2 E5:2 G5:4 E5:2 D5:2 E5:8 E5:4 G5:4 E5:3
+M D5:1 C5:4 D5:4 E5:2 G5:2 D5:6 E5:2 C5:4 C5:2 A4:2 G4:4 G4:2
+M A4:2 C5:4 D5:2 E5:2 C5:8 D5:6 E5:2 D5:8
 
-=TAIHU | THE TAIHU BOAT | 124 | 4 | 0 | 0
-# Tai Hu Chuan, Jiangnan traditional
-M A5:1 A5:1 G5:2 | E5:1 G5:1 A5:2 | C6:1 A5:1 G5:1 E5:1 | D5:4
-M E5:1 G5:1 A5:2 | G5:1 E5:1 D5:2 | C5:1 D5:1 E5:1 G5:1 | E5:4
-M G5:1 A5:1 C6:2 | D6:1 C6:1 A5:2 | G5:1 A5:1 G5:1 E5:1 | D5:4
-M E5:1 D5:1 C5:1 D5:1 | E5:1 G5:1 E5:1 D5:1 | C5:1 D5:1 E5:1 D5:1 | C5:4
-C Am:4 C:4 F:4 G:4 C:4 Am:4 C:4 C:4 C:4 F:4 C:4 G:4 Am:4 C:4 G:4 C:4
+=YIMENG | THE MOUNT YIMENG TUNE | 84 | 8 | 9 | 0
+# Shandong; zhi mode, long phrases; 8 bars of 8 eighths, 37 notes
+M B4:2 E5:2 C#5:1 B4:1 C#5:2 E5:1 C#5:1 B4:1 A4:1 B4:4 B4:2 E5:2
+M B4:2 C#5:1 E5:1 C#5:1 B4:1 A4:1 F#4:1 A4:4 A4:2 C#5:2 B4:1 C#5:1
+M E4:2 G#4:2 F#4:1 E4:1 F#4:4 A4:3 B4:1 A4:1 F#4:1 E4:1 C#4:1 E4:6
+M R:2
+
+=LUOSHUI | RAINY DAY | 104 | 6 | 0 | 0
+# Guangdong; three to the bar, yu mode; 8 bars of 6 eighths, 31 notes
+M E5:1 C5:1 D5:0h E5:3h E5:1 C5:1 D5:0h E5:3h E5:1 C5:1 D5:1 A4:3
+M A4:1 A4:1 D5:4 A4:1 C5:1 D5:1 E5:3 E5:1 D5:1 A4:1 C5:3 C5:1
+M C5:1 E5:1 D5:3 C5:1 A4:1 C5:0h A4:3h
 
 # ---------------------------------------------- Restaurant: more of the corny stuff
 # Easy listening for a dinner service: written on purpose to be the one soft tape in the set.
+# The four below were written on 14 Dec 2026 for a narrower brief: the CD changer of a Chinese
+# American or Filipino family restaurant around 1988-93.  Black velvet paintings, a fibre-optic
+# statue in the window, a laserdisc player behind the bar, Hong Kong ballads, a lounge singer
+# and synthesised strings.  No folk tunes.  They play on the FM 'cdchanger' voicing -- soprano
+# sax over an FM electric piano, synth strings and a soft gated kit -- except the croon, which
+# keeps the vibraphone and walking bass of the lounge voicing.
+
+=VELVET | BLACK VELVET BALLROOM | 104 | 8 | 5 | 0
+M R:2 F4:2 A4:2 C5:2 | D5:4 C5:4 | R:2 A4:2 D5:2 F5:2 | E5:6 R:2 | R:2 G4:2 C5:2 E5:2 | F5:4 E5:2 C5:2 | D5:2 C5:2 A4:2 G4:2 | F4:6 R:2
+M C5:2 F5:2 A5:4 | G5:2 F5:2 E5:4 | A4:2 D5:2 F5:2 A5:2 | G5:6 R:2 | Bb4:2 D5:2 F5:2 Bb5:2 | A5:4 F5:4 | G5:2 F5:2 E5:2 D5:2 | C5:2 A4:2 F4:4
+C F:8 Dm:8 Gm:8 C7:8 Am:8 Dm:8 G7:8 C7:8 F:8 Am:8 Dm:8 G7:8 Bb:8 F:8 C7:8 F:8
+
+=GOLDFISH | THE GOLDEN FISH TANK | 88 | 8 | 7 | 0 | 2
+M R:4 D5:2 E5:2 | G5:4 E5:2 D5:2 | B4:2 D5:2 E5:4 | D5:6 R:2 | R:4 B4:2 D5:2 | E5:4 G5:2 A5:2 | B5:2 A5:2 G5:2 E5:2 | D5:6 R:2
+M G5:2 A5:2 B5:4 | A5:2 G5:2 E5:4 | D5:2 E5:2 G5:2 A5:2 | B5:6 R:2 | D6:4 B5:2 A5:2 | G5:4 E5:4 | D5:2 E5:2 G5:2 B5:2 | G5:8
+C G:8 Em:8 C:8 D:8 G:8 Em:8 Am:8 D:8 C:8 G:8 Am:8 D:8 G:8 Em:8 C:4 D:4 G:8
+
+=FIBREOPTIC | FIBRE-OPTIC NIGHTFALL | 112 | 8 | 3 | 0
+M Eb5:2 G5:2 Bb5:4 | Ab5:2 G5:2 F5:4 | Bb4:2 Eb5:2 G5:2 Bb5:2 | C6:6 R:2 | Bb5:2 Ab5:2 G5:2 F5:2 | Eb5:4 Bb5:4 | Ab5:2 F5:2 D5:2 F5:2 | Eb5:6 R:2
+M G5:2 Bb5:2 Eb6:4 | D6:2 C6:2 Bb5:4 | C6:2 Bb5:2 Ab5:2 G5:2 | F5:6 R:2 | Ab5:2 C6:2 Eb6:4 | D6:4 Bb5:4 | C6:2 Bb5:2 G5:2 Ab5:2 | Eb5:8
+C Eb:8 Ab:8 Eb:8 Cm:8 Fm:8 Eb:8 Bb7:8 Eb:8 Cm:8 Gm:8 Ab:8 Bb7:8 Ab:8 Gm:8 Fm:4 Bb7:4 Eb:8
+
+# the second half is the same eight bars a tone higher: the key change every one of these had
+=LASERDISC | LASERDISC SUNSET | 100 | 8 | 5 | 0
+M R:2 C5:2 F5:2 A5:2 | G5:4 F5:4 | R:2 A4:2 C5:2 F5:2 | E5:6 R:2 | R:2 D5:2 F5:2 Bb5:2 | A5:4 G5:4 | F5:2 E5:2 D5:2 C5:2 | F5:6 R:2
+M R:2 D5:2 G5:2 B5:2 | A5:4 G5:4 | R:2 B4:2 D5:2 G5:2 | F#5:6 R:2 | R:2 E5:2 G5:2 C6:2 | B5:4 A5:4 | G5:2 F#5:2 E5:2 D5:2 | G5:8
+C F:8 C7:8 Dm:8 Bb:8 Gm:8 C7:8 Dm:4 Gm:4 F:8 G:8 D7:8 Em:8 C:8 Am:8 D7:8 Em:4 Am:4 G:8
+
+# and a fifth, when the owner took Canon in D off the tape as well
+=LANTERN | PAPER LANTERNS, PLASTIC PLANTS | 96 | 8 | 10 | 0
+M R:2 F4:2 Bb4:2 D5:2 | C5:4 Bb4:4 | R:2 D5:2 F5:2 Bb5:2 | A5:6 R:2 | R:2 C5:2 Eb5:2 G5:2 | F5:4 Eb5:2 C5:2 | D5:2 C5:2 Bb4:2 A4:2 | Bb4:6 R:2
+M D5:2 F5:2 Bb5:4 | A5:2 G5:2 F5:4 | Eb5:2 G5:2 Bb5:2 D6:2 | C6:6 R:2 | Eb5:2 G5:2 C6:4 | Bb5:4 G5:4 | F5:2 Eb5:2 D5:2 C5:2 | Bb4:8
+C Bb:8 Gm:8 Eb:8 F7:8 Cm:8 Eb:8 F7:8 Bb:8 Gm:8 Dm:8 Eb:8 Bb:8 Cm:8 Gm:8 Eb:4 F7:4 Bb:8
+
+# --------------------------------------- silk and bamboo, for the two Restaurant tapes
+# The owner sent a guzheng-and-dizi tea-house recording as a reference to emulate, said it
+# should go on the Restaurant tape, and said that when there are too many pieces for a tape
+# you make a second tape.  Both: five of these are on the Restaurant tape, in among the
+# lounge records the way a restaurant's changer shuffles its discs, and five are on SECOND
+# SITTING, the Restaurant tape's other half, with the five easy-listening originals that the
+# first five displaced.  Nothing came off either tape.  All are our own
+# melodies in the Jiangnan Sizhu manner -- "silk and bamboo" -- not transcriptions: nobody here
+# has heard the reference recording and none of its tunes were copied.  Different finals (gong,
+# shang, zhi and yu), tempos from 58 to 84, one in three-four, and no chord chart on any of
+# them, so the program harmonises each from its own notes.
+=TEAHOUSE | THE TEA HOUSE AT DUSK | 66 | 8 | 2 | 0 | 32
+M R:2 A4:2 B4:2 D5:2 | E5:4 D5:4 | B4:2 A4:2 F#4:2 A4:2 | B4:6 R:2 | R:2 D5:2 E5:2 F#5:2 | A5:4 F#5:4 | E5:2 D5:2 B4:2 A4:2 | D5:6 R:2
+M F#5:2 A5:2 B5:4 | A5:2 F#5:2 E5:4 | D5:2 E5:2 F#5:2 A5:2 | B5:6 R:2 | D6:4 B5:2 A5:2 | F#5:4 E5:4 | D5:2 F#5:2 E5:2 D5:2 | D5:8
+
+=JASMINETEA | THE SECOND POT OF JASMINE | 72 | 8 | 7 | 0 | 32
+M R:2 D5:2 E5:2 G5:2 | A5:4 G5:4 | E5:2 D5:2 B4:2 D5:2 | E5:6 R:2 | G5:2 A5:2 B5:2 A5:2 | G5:4 E5:4 | D5:2 E5:2 G5:2 E5:2 | D5:6 R:2
+M B4:2 D5:2 E5:4 | G5:2 A5:2 B5:4 | D6:2 B5:2 A5:2 G5:2 | A5:6 R:2 | G5:2 E5:2 D5:2 E5:2 | G5:4 A5:4 | B5:2 A5:2 G5:2 E5:2 | A5:8
+
+=CARPSTONE | CARP UNDER THE STONE BRIDGE | 60 | 8 | 0 | 0 | 32
+M C4:4 E4:4 | G4:6 R:2 | A4:2 G4:2 E4:2 D4:2 | C4:8 | E4:2 G4:2 A4:4 | C5:6 R:2 | A4:2 G4:2 E4:2 G4:2 | A4:8
+M C5:4 D5:4 | E5:6 R:2 | D5:2 C5:2 A4:2 G4:2 | E4:8 | G4:2 A4:2 C5:2 D5:2 | E5:4 C5:4 | A4:2 G4:2 E4:2 D4:2 | C4:8
+
+=DIMSUM | THE DIM SUM TROLLEY | 84 | 8 | 9 | 0 | 32
+M E5:1 F#5:1 A5:2 F#5:2 E5:2 | C#5:4 E5:4 | F#5:1 E5:1 C#5:2 B4:2 C#5:2 | A4:6 R:2 | E5:1 F#5:1 A5:2 B5:2 A5:2 | F#5:4 E5:4 | C#5:2 E5:2 F#5:2 A5:2 | B5:6 R:2
+M A5:1 B5:1 C#6:2 B5:2 A5:2 | F#5:4 A5:4 | E5:2 F#5:2 A5:2 F#5:2 | E5:6 R:2 | C#5:2 E5:2 F#5:2 E5:2 | C#5:4 B4:4 | A4:2 B4:2 C#5:2 E5:2 | A5:8
+
+=SILKBAMBOO | SILK AND BAMBOO | 76 | 6 | 5 | 0 | 32
+M C5:2 D5:2 F5:2 | G5:4 F5:2 | D5:2 C5:2 A4:2 | C5:6 | F5:2 G5:2 A5:2 | C6:4 A5:2 | G5:2 F5:2 D5:2 | C5:6
+M A5:2 C6:2 D6:2 | C6:4 A5:2 | G5:2 A5:2 C6:2 | D6:6 | C6:2 A5:2 G5:2 | F5:4 D5:2 | C5:2 D5:2 F5:2 | F5:6
+
+=RAINEAVES | RAIN ON THE EAVES | 69 | 8 | 4 | 1 | 32
+M R:2 B4:2 D5:2 E5:2 | D5:4 B4:4 | A4:2 B4:2 D5:2 B4:2 | A4:6 R:2 | E5:2 G5:2 A5:2 G5:2 | E5:4 D5:4 | B4:2 D5:2 E5:2 G5:2 | E5:6 R:2
+M A5:2 G5:2 E5:2 D5:2 | E5:4 B4:4 | D5:2 E5:2 G5:2 A5:2 | B5:6 R:2 | A5:2 G5:2 E5:2 G5:2 | D5:4 B4:4 | A4:2 B4:2 D5:2 B4:2 | E5:8
+
+=MOONGATE | THROUGH THE MOON GATE | 72 | 8 | 10 | 0 | 32
+M F4:2 G4:2 Bb4:4 | C5:6 R:2 | D5:2 C5:2 Bb4:2 G4:2 | F4:8 | Bb4:2 D5:2 F5:4 | G5:6 R:2 | F5:2 D5:2 C5:2 D5:2 | Bb4:8
+M D5:2 F5:2 G5:4 | Bb5:6 R:2 | G5:2 F5:2 D5:2 C5:2 | D5:8 | F5:2 G5:2 Bb5:2 G5:2 | F5:4 D5:4 | C5:2 D5:2 F5:2 D5:2 | Bb4:8
+
+=LOTUSPOND | THE LOTUS POND AT NOON | 58 | 8 | 2 | 0 | 32
+M A5:4 R:4 | F#5:2 E5:2 D5:4 | E5:6 R:2 | D5:8 | D5:2 E5:2 F#5:4 | A5:6 R:2 | B5:2 A5:2 F#5:2 E5:2 | D5:8
+M F#5:2 A5:2 B5:4 | D6:6 R:2 | B5:2 A5:2 F#5:2 A5:2 | B5:8 | A5:2 F#5:2 E5:2 D5:2 | E5:4 F#5:4 | E5:2 D5:2 B4:2 A4:2 | D5:8
+
+=LANTERNRIVER | LANTERNS ON THE RIVER | 80 | 8 | 7 | 0 | 32
+M G4:2 B4:2 D5:2 E5:2 | D5:4 B4:4 | G5:2 E5:2 D5:2 B4:2 | D5:6 R:2 | E5:2 G5:2 A5:2 B5:2 | A5:4 G5:4 | E5:2 D5:2 B4:2 D5:2 | G5:6 R:2
+M B5:2 A5:2 G5:2 E5:2 | D5:4 G5:4 | A5:2 B5:2 D6:2 B5:2 | A5:6 R:2 | G5:2 E5:2 D5:2 E5:2 | G5:4 B5:4 | A5:2 G5:2 E5:2 D5:2 | G5:8
+
+=LASTCUP | THE LAST CUP | 63 | 8 | 0 | 0 | 32
+M R:2 G4:2 C5:2 D5:2 | E5:4 D5:4 | C5:2 A4:2 G4:2 A4:2 | C5:6 R:2 | D5:2 E5:2 G5:4 | A5:6 R:2 | G5:2 E5:2 D5:2 C5:2 | D5:8
+M E5:2 G5:2 A5:4 | C6:6 R:2 | A5:2 G5:2 E5:2 D5:2 | C5:8 | G4:2 A4:2 C5:2 D5:2 | E5:4 G5:4 | E5:2 D5:2 C5:2 A4:2 | G4:8
 
 =TROLLEY | THE DESSERT TROLLEY | 136 | 8 | 0 | 0
 M R:2 C5:2 E5:2 G5:2 | A5:4 G5:2 E5:2 | D5:2 F5:2 A5:2 C6:2 | B5:6 R:2 | R:2 A4:2 D5:2 F5:2 | G5:4 F5:2 D5:2 | C5:2 E5:2 G5:2 B5:2 | C6:6 R:2
@@ -426,20 +509,33 @@ C Am:8 G:8 Am:8 C:8 Am:8 G:8 Dm:8 Am:8 C:8 Am:8 Dm:8 Em:8 F:8 C:8 Em:8 Am:8
 R A3:1 A3:1 E4:1 A3:1 C4:1 A3:1 E4:1 A3:1 | G3:1 G3:1 D4:1 G3:1 B3:1 G3:1 D4:1 G3:1 | A3:1 A3:1 E4:1 A3:1 C4:1 A3:1 E4:1 A3:1 | C4:1 C4:1 G4:1 C4:1 E4:1 C4:1 G4:1 C4:1
 
 # ------------------------------------------------------------------ tapes
-# the best-known tunes and the mash-ups are on side A
+# the best-known tunes lead, and a mash-up sits wherever its FM version fits the five minutes.
+# A tape whose title says Christmas shows only Christmas titles: Korobeiniki, the Can-Can,
+# the Mountain King, Ode to Joy, Fur Elise, the Entertainer and the Canon are all heard there
+# through a mash-up that carries a carol, never on their own.  Bare ones live on BONUS STAGE
+# (Korobeiniki, the Mountain King) or on the Restaurant tape (the Canon).
 @0A: OCOME NOEL JINGLE SILENT THEME26
 @0B: HARK MANGER OTREE ANGELS AULD
-@1A: XJINGKOROB DECK PIXEL DINGDONG JOY
-@1B: KOROB WISH THREESHIPS JOLLY CANCAN
-@2A: CRYSTAL BELLS XODEJINGLE SPEEDWAY OVERDRIVE
-@2B: GODREST FORTRESS FROSTBYTE WHATCHILD KING
-@3A: NEON TINSEL SUNSET DELOREAN XJOYCANON
-@3B: XDECKCANCAN ODE BELLS HARK ELISE
-@4A: GOLDSNAKE JASMINE HONTIN FENGYANG CAIYUN
-@4B: ZIZHU GENERAL XIAOFANG KANGDING TAIHU
-@5A: TROLLEY XSILENTELISE CANON WHATCHILD PRAWN
-@5B: WINDOW ELISE AULD CANDLE LASTORDERS
+@1A: BELLS DECK PIXEL DINGDONG JOY
+@1B: XJINGKOROB WISH THREESHIPS JOLLY GODREST
+@2A: CRYSTAL GODREST XODEJINGLE SPEEDWAY OVERDRIVE
+@2B: BELLS FORTRESS FROSTBYTE WHATCHILD EMMANUEL
+@3A: NEON TINSEL SUNSET DELOREAN XDECKCANCAN
+@3B: XJOYCANON DINGDONG BELLS HARK XSILENTELISE
+@4A: LONGCHUAN XIAOFANG FENGYANG DUIHUA SHILIU
+@4B: JASMINE KANGDING TAIHU YIMENG LUOSHUI
+@5A: VELVET GOLDFISH TEAHOUSE LANTERN DIMSUM
+@5B: FIBREOPTIC JASMINETEA LASERDISC RAINEAVES SILKBAMBOO
 @6A: XSAINTSJINGLE GODREST COCOA OTREE JOLLY
-@6B: ENTERTAINER WISH NOEL THREESHIPS DINGDONG
-@7A: XGODRESTKING THUNDER JOY CANON JINGLE
-@7B: WENCES OCOME ANGELS EMMANUEL DECK
+@6B: XENTERWENCES WISH NOEL THREESHIPS DINGDONG
+@7A: WENCES THUNDER JOY WHATCHILD JINGLE
+@7B: XGODRESTKING OCOME ANGELS EMMANUEL DECK
+# 8 is XMAS TALK, which has no songs.  9 is BONUS STAGE, the first tape on the drawn
+# shelf beside the painted rack: the console-era tunes that would not fit on the 16-bit
+# tape, which is where their FM versions live.
+@9A: SPEEDWAY OVERDRIVE FORTRESS FROSTBYTE PIXEL
+@9B: CRYSTAL KOROB THUNDER XJINGKOROB KING
+# 10 is TEA AND TINSEL, the Restaurant tape's other half: the overflow gets a tape of its
+# own, not someone else's place.  The three tracker-module tapes moved up to 11, 12 and 13.
+@10A: TROLLEY CARPSTONE CANDLE LASTCUP LASTORDERS
+@10B: LOTUSPOND PRAWN MOONGATE WINDOW LANTERNRIVER
