@@ -43,7 +43,7 @@ void ta_stencil(unsigned char *dst, int dpitch, const unsigned char *msk, int mp
 
 #define NPE  700                /* the pixels of PRESS ENTER, carried into 3D */
 #define NBLD 44                 /* the towers of the city we are flying over */
-#define NVOX 820                /* the voxels Santa, his sleigh and his team are built from.
+#define NVOX 2400                /* the voxels Santa, his sleigh and his team are built from.
                                    put() drops silently once this fills, so it has to have room:
                                    the model needs 461 and at 420 the lead reindeer lost its
                                    antlers and nose without a word. */
@@ -401,11 +401,11 @@ static void build_city(void)
     static const struct { short x, w, h; unsigned char kind; } plan[] = {
         {   0, 44,  96, 3 },                                   /* the Space Needle, apart */
         {  54, 30,  26, 7 }, {  84, 34,  22, 7 },              /* the treeline under it */
-        { 122, 26,  54, 0 }, { 150, 30,  72, 0 }, { 182, 22,  48, 0 },
-        { 206, 28,  88, 1 }, { 236, 24,  62, 0 }, { 262, 32, 104, 0 },
+        { 122, 26,  54, 1 }, { 150, 30,  72, 0 }, { 182, 22,  48, 0 },
+        { 206, 28,  88, 1 }, { 236, 24,  62, 2 }, { 262, 32, 104, 1 },
         { 296, 34, 124, 5 },                                   /* Columbia Center, tallest */
         { 332, 22,  70, 2 }, { 356, 30,  96, 0 },              /* a capped tower, then a plain slab */
-        { 388, 26,  58, 0 }, { 416, 30,  78, 0 }, { 448, 24,  44, 0 },
+        { 388, 26,  58, 0 }, { 416, 30,  78, 6 }, { 448, 24,  44, 1 },
         { 474, 96,  34, 4 },                                   /* the stadium */
         { 578, 26,  40, 0 }, { 606, 30,  30, 7 }               /* and out to the trees again */
     };
@@ -420,7 +420,7 @@ static void build_city(void)
            towers stay out on the far layer. */
         if (!far_ && plan[i].kind != 3 && plan[i].h >= 112) far_ = 1;
         bld[i].layer = (unsigned char)far_;
-        if (!far_) {
+        if (i < n) {                  /* keep planned landmarks when changing their layer */
             bld[i].x = plan[i].x; bld[i].w = plan[i].w;
             bld[i].h = plan[i].h; bld[i].kind = plan[i].kind;
         } else {                      /* the far row: low filler, to give the near one depth */
@@ -428,10 +428,10 @@ static void build_city(void)
             bld[i].x = (short)(k * 46 + (frnd() * 16));
             bld[i].w = (short)(20 + frnd() * 26);
             bld[i].h = (short)(16 + frnd() * 30);
-            bld[i].kind = 0;
+            bld[i].kind = (short)(i % 3);
         }
-        bld[i].cols = (unsigned char)(2 + bld[i].w / 9);
-        bld[i].rows = (unsigned char)(2 + bld[i].h / 10);
+        bld[i].cols = (unsigned char)((bld[i].w - 4) / (far_ ? 4 : 5));
+        bld[i].rows = (unsigned char)((bld[i].h - 6) / (far_ ? 4 : 5));
         bld[i].seed = (unsigned char)(frnd() * 255);
     }
     strip_len[0] = 652;
@@ -495,6 +495,7 @@ static void draw_moon(int cx, int cy)
 static void draw_trees(int x0, int w, int base, int c)
 {
     int i, x;
+    vfill(x0, x0 + w, base - 4, base, c);       /* continuous undergrowth at the feet */
     for (i = 0, x = x0; x < x0 + w; i++, x += 7 + (i % 3) * 3) {
         int th = 13 + (i % 4) * 5, k;
         for (k = 0; k < th; k++) {
@@ -638,18 +639,24 @@ static void draw_dome(int x, int base, int c, int lit)
 
 static void draw_columbia(int x, int base, int w, int c, int lit, unsigned seed)
 {
-    int t, h = 128, r, cc;
+    int t, r, cc, left = x - w / 2;
     for (t = 0; t < 3; t++) {
-        int tw = w - t * 7, th = base - (h - t * 26);
-        vfill(x - tw / 2, x + tw / 2 + 1, th, base, c);
-        vfill(x - tw / 2, x + tw / 2 + 1, th, th + 1, c + 2);
-        for (r = 0; r < (base - th) / 9; r++)
-            for (cc = 0; cc < tw / 7; cc++) {
-                unsigned hs = (seed + t * 31 + r * 37 + cc * 101) * 2654435761u;
-                int wx = x - tw / 2 + 3 + cc * 7, wy = th + 5 + r * 9;
-                if ((hs >> 28) <= 6) continue;
-                vfill(wx, wx + 2, wy, wy + 2, lit);
+        int a = left + t * w / 3, b = left + (t + 1) * w / 3;
+        int top = base - 128 + t * 16;
+        /* Three adjoining shafts, each with its own crown and a shadowed return. */
+        vfill(a, b, top + 3, base, c);
+        vfill(a + 1, b - 1, top, top + 3, c);
+        vfill(b - 2, b, top + 3, base, c - 1);
+        for (r = 0; top + 6 + r * 4 < base - 3; r++) {
+            unsigned floor_ = (seed + (r / 3) * 37) * 2654435761u;
+            if ((r + seed) % 7 == 0 || (floor_ >> 28) < 5) continue;
+            for (cc = 0; a + 2 + cc * 3 < b - 2; cc++) {
+                unsigned hs = (seed + t * 31 + (r / 3) * 37 + cc * 101) * 2654435761u;
+                int wx = a + 2 + cc * 3, wy = top + 6 + r * 4;
+                if ((hs >> 28) < 4) continue;
+                vfill(wx, wx + 1, wy, wy + 2, lit - (int)((hs >> 26) & 1));
             }
+        }
     }
 }
 
@@ -662,14 +669,17 @@ static void draw_rainier_t(int x, int base, int w, int c, int lit, unsigned seed
         vfill(x - hw, x + hw + 1, base - k, base - k + 1, c);
     }
     vfill(x - w / 2, x + w / 2 + 1, top, base - 29, c);
-    vfill(x - w / 2, x + w / 2 + 1, top, top + 1, c + 2);
-    for (r = 0; r < (base - 29 - top) / 9; r++)
-        for (cc = 0; cc < w / 7; cc++) {
-            unsigned hs = (seed + r * 41 + cc * 97) * 2654435761u;
-            int wx = x - w / 2 + 3 + cc * 7, wy = top + 5 + r * 9;
-            if ((hs >> 28) <= 6) continue;
-            vfill(wx, wx + 2, wy, wy + 2, lit);
+    vfill(x + w / 2 - 4, x + w / 2 + 1, top, base - 29, c - 1);
+    for (r = 0; r < (base - 33 - top) / 5; r++) {
+        unsigned floor_ = (seed + (r / 3) * 41) * 2654435761u;
+        if ((r + seed) % 6 == 0 || (floor_ >> 28) < 4) continue;
+        for (cc = 0; cc < (w - 4) / 4; cc++) {
+            unsigned hs = (seed + (r / 3) * 41 + cc * 97) * 2654435761u;
+            int wx = x - w / 2 + 2 + cc * 4, wy = top + 4 + r * 5;
+            if ((hs >> 28) < 5 && cc != 0) continue;
+            vfill(wx, wx + 2, wy, wy + 2, lit - (cc == (w - 4) / 4 - 1));
         }
+    }
 }
 
 /* Elliott Bay in the foreground: deep blue water with the city shimmering in it, and a
@@ -800,72 +810,70 @@ static void put(int x, int y, int z, int c)
 }
 static void build_sleigh(void)
 {
-    /* The old model had Santa built in the same red as the sleigh he sits in, so he vanished
-       into it and the whole thing read as one red brick.  The seven colours are used for what
-       they are now: dark red for the body, bright red for his suit, white for beard and trim,
-       skin for his face, two browns for the team and gold for runners and harness.
-       He travels towards +x, so the back of the sleigh curls up behind him. */
+    /* Built at twice the old size, because the voxels are single pixels now: at the old scale
+       a reindeer was seven pixels long and read as a brown smudge.  Bodies are drawn as shells
+       -- top and two sides -- rather than solid, since nothing inside is ever seen and the
+       budget is better spent on there being six of them.  He flies right to left, so the
+       model is mirrored at the end and the team ends up in front, pulling. */
     int x, y, z, i;
     nvox = 0;
-    for (x = -7; x <= 4; x++)
-        for (z = -3; z <= 3; z++) {
-            put(x, 0, z, P_SNTA + 1);                       /* the floor */
-            if (z == -3 || z == 3) {                        /* and the sides, rising aft */
-                int h = x < -4 ? 4 : x < 0 ? 3 : 2;
-                for (y = 1; y <= h; y++) put(x, y, z, P_SNTA + 1);
-                put(x, h, z, P_SNTA + 6);                   /* a gold rail along the top */
-            }
+    for (x = -14; x <= 8; x++) {                        /* the sleigh: floor and two sides */
+        for (z = -6; z <= 6; z += 12) {
+            int h = x < -8 ? 8 : x < 0 ? 6 : 4;
+            for (y = 0; y <= h; y++) put(x, y, z, P_SNTA + 1);
+            put(x, h, z, P_SNTA + 6);                   /* a gold rail along the top */
         }
-    for (y = 1; y <= 5; y++) for (z = -3; z <= 3; z++) put(-7, y, z, P_SNTA + 1);
-    for (y = 5; y <= 7; y++) for (z = -3; z <= 3; z++)      /* the back curling over */
-        put(-7 - (y - 4), y, z, y == 7 ? P_SNTA + 6 : P_SNTA + 1);
-    for (x = -9; x <= 6; x++) {                             /* runners, curling up at the front */
-        int yy = x >= 4 ? -1 + (x - 3) : -1;
-        put(x, yy, -3, P_SNTA + 6); put(x, yy, 3, P_SNTA + 6);
+        for (z = -6; z <= 6; z++) put(x, 0, z, P_SNTA + 1);
     }
-    for (x = -6; x <= -4; x++)                              /* the sack of toys, aft */
-        for (y = 1; y <= 3; y++) for (z = -2; z <= 2; z++) put(x, y, z, P_SNTA + 4);
-    for (y = 1; y <= 3; y++) for (z = -2; z <= 2; z++) put(-1, y, z, P_SNTA);   /* his coat */
-    for (z = -2; z <= 2; z++) put(-1, 2, z, P_SNTA + 2);                        /* and his belt */
-    for (z = -1; z <= 1; z++) {
-        put(-1, 4, z, P_SNTA + 3);                          /* his face */
-        put(0, 4, z, P_SNTA + 2);                           /* his beard, out in front */
-        put(-1, 5, z, P_SNTA);                              /* his hat */
+    for (y = 1; y <= 10; y++) for (z = -6; z <= 6; z++) put(-14, y, z, P_SNTA + 1);
+    for (y = 10; y <= 14; y++) for (z = -6; z <= 6; z++)   /* the back curling over */
+        put(-14 - (y - 9), y, z, y == 14 ? P_SNTA + 6 : P_SNTA + 1);
+    for (x = -18; x <= 12; x++) {                       /* runners, curling up at the front */
+        int yy = x >= 8 ? -2 + (x - 7) : -2;
+        put(x, yy, -6, P_SNTA + 6); put(x, yy, 6, P_SNTA + 6);
     }
-    put(-2, 5, 0, P_SNTA); put(-3, 5, 0, P_SNTA + 2);       /* its tail, and the bobble */
-    put(-1, 3, 2, P_SNTA); put(0, 3, 2, P_SNTA);            /* an arm, holding the reins */
-    /* Six of them, in two files of three, and Rudolph out at the head of the near file with
-       his nose lit.  Two reindeer never looked like a team pulling anything. */
+    for (x = -12; x <= -7; x++)                         /* the sack of toys, aft */
+        for (z = -4; z <= 4; z++) { put(x, 6, z, P_SNTA + 4); if (z == -4 || z == 4) { put(x, 4, z, P_SNTA + 4); put(x, 5, z, P_SNTA + 4); } }
+    for (y = 1; y <= 6; y++) for (z = -4; z <= 4; z++)  /* his coat */
+        if (y > 4 || z == -4 || z == 4) put(-2, y, z, P_SNTA);
+    for (z = -4; z <= 4; z++) put(-2, 4, z, P_SNTA + 2);   /* his belt */
+    for (z = -3; z <= 3; z++) {
+        put(-2, 8, z, P_SNTA + 3); put(-2, 9, z, P_SNTA + 3);   /* his face */
+        put(0, 8, z, P_SNTA + 2); put(-1, 7, z, P_SNTA + 2);    /* his beard */
+        put(-2, 10, z, P_SNTA); put(-3, 11, z, P_SNTA);         /* his hat */
+    }
+    put(-5, 11, 0, P_SNTA); put(-6, 11, 0, P_SNTA + 2);
+    for (x = -1; x <= 2; x++) put(x, 6, 4, P_SNTA);     /* an arm on the reins */
     for (i = 0; i < 6; i++) {
         int lead = (i == 5);
-        int bz = (i & 1) ? 3 : -3;
-        int bx = 13 + (i / 2) * 13 + (lead ? 5 : 0);
-        for (x = bx; x <= bx + 6; x++)                      /* the body */
-            for (z = bz - 1; z <= bz + 1; z++) {
-                put(x, 1, z, P_SNTA + 4);
-                if (x > bx + 1 && x < bx + 5) put(x, 2, z, P_SNTA + 4);
-            }
-        for (x = bx; x <= bx + 6; x += 6) {                 /* fore and hind legs */
-            put(x, 0, bz - 1, P_SNTA + 5); put(x, 0, bz + 1, P_SNTA + 5);
-            put(x, -1, bz - 1, P_SNTA + 5); put(x, -1, bz + 1, P_SNTA + 5);
+        /* The far file is staggered half a length down the traces.  Dead abreast, each pair
+           hid behind the other and a team of six read as a team of three. */
+        int bz = (i & 1) ? 6 : -6;
+        int bx = 24 + (i / 2) * 22 + ((i & 1) ? 11 : 0) + (lead ? 8 : 0);
+        for (x = bx; x <= bx + 13; x++) {               /* a reindeer, as a shell */
+            for (z = bz - 2; z <= bz + 2; z++) put(x, 4, z, P_SNTA + 4);
+            put(x, 2, bz - 2, P_SNTA + 4); put(x, 3, bz - 2, P_SNTA + 4);
+            put(x, 2, bz + 2, P_SNTA + 4); put(x, 3, bz + 2, P_SNTA + 4);
         }
-        put(bx + 7, 2, bz, P_SNTA + 4);                     /* neck */
-        put(bx + 8, 3, bz, P_SNTA + 4);
-        put(bx + 8, 4, bz, P_SNTA + 4);                     /* head */
-        put(bx + 9, 4, bz, P_SNTA + 3);                     /* muzzle */
-        put(bx + 8, 5, bz - 1, P_SNTA + 5);                 /* antlers */
-        put(bx + 8, 5, bz + 1, P_SNTA + 5);
-        put(bx + 9, 6, bz - 1, P_SNTA + 5);
-        put(bx + 9, 6, bz + 1, P_SNTA + 5);
-        if (lead) put(bx + 10, 4, bz, P_SNTA);              /* and the nose that leads them */
+        for (x = bx; x <= bx + 13; x += 13)             /* fore and hind legs */
+            for (y = -2; y <= 1; y++) { put(x, y, bz - 2, P_SNTA + 5); put(x, y, bz + 2, P_SNTA + 5); }
+        for (y = 4; y <= 8; y++) put(bx + 15, y, bz, P_SNTA + 4);       /* neck */
+        for (x = bx + 14; x <= bx + 18; x++) put(x, 9, bz, P_SNTA + 4); /* head */
+        for (x = bx + 15; x <= bx + 19; x++) put(x, 8, bz, P_SNTA + 4);
+        put(bx + 20, 8, bz, P_SNTA + 3);                                /* muzzle */
+        for (y = 10; y <= 13; y++) {                                    /* antlers */
+            put(bx + 15, y, bz - 2, P_SNTA + 5); put(bx + 15, y, bz + 2, P_SNTA + 5);
+        }
+        for (x = bx + 16; x <= bx + 18; x++) { put(x, 13, bz - 3, P_SNTA + 5); put(x, 13, bz + 3, P_SNTA + 5); }
+        if (lead) { put(bx + 21, 8, bz, P_SNTA); put(bx + 22, 8, bz, P_SNTA); }   /* the nose */
     }
-    /* One trace down each file, not one per reindeer.  Six of them each drawing a line back
-       to the sleigh piled up into a solid gold plank the length of the whole rig. */
-    for (i = 0; i < 2; i++) {
-        int bz = i ? 3 : -3;
-        for (x = 6; x < 44; x += 5) put(x, 2, bz, P_SNTA + 5);
+    for (i = 0; i < 2; i++) {                           /* one trace down each file */
+        int bz = i ? 6 : -6;
+        for (x = 12; x < 92; x += 6) put(x, 5, bz, P_SNTA + 5);
     }
+    for (i = 0; i < nvox; i++) vox[i].x = (signed char)(-vox[i].x);
 }
+
 
 /* PRESS ENTER as a cloud of points on a plane, so it can be turned and rippled in 3D the way
    a vector title was: one point per lit pixel of the letters, taken off the font once. */
@@ -1166,68 +1174,70 @@ void title_run(int shots)
         draw_moon(TW - 86 - (int)(fly_z * 0.012f) % (TW + 160), 54);
         draw_mountains(fly_z * 0.055f);
         {
-            int np2 = 0, L;
+            int L;
             fly_z += (float)dt * 26.0f;
             for (L = 1; L >= 0; L--) {              /* far layer first, so the near one sits over it */
                 float speed = L ? 0.34f : 1.0f;
                 int base = L ? 240 : 252, shade = L ? 2 : 5, win = L ? 2 : 6;
+                /* Opaque ground belongs to each layer, before its buildings and windows. */
+                vfill(0, TW, base, SEA_Y, P_CITY + shade);
                 for (i = 0; i < NBLD; i++) {
                     float sx;
-                    int x0, x1, top, r, cc;
+                    int copy;
                     if (bld[i].layer != L) continue;
                     sx = bld[i].x - fly_z * speed;
-                    while (sx < -90) sx += strip_len[L];
-                    while (sx > strip_len[L] - 90) sx -= strip_len[L];
-                    x0 = (int)sx; x1 = x0 + bld[i].w;
-                    if (x1 < -2 || x0 > TW + 2) continue;
-                    top = base - bld[i].h;
-                    if (bld[i].kind == 7) { draw_trees(x0, bld[i].w, base, P_CITY + (shade > 2 ? shade - 2 : 0)); continue; }
-                    if (bld[i].kind == 3) { draw_needle(x0 + bld[i].w / 2, base, P_CITY + shade, P_WIN + win); continue; }
-                    if (bld[i].kind == 4) { draw_dome(x0 + bld[i].w / 2, base, P_CITY + shade, P_WIN + win); continue; }
-                    if (bld[i].kind == 5) { draw_columbia(x0 + bld[i].w / 2, base, bld[i].w, P_CITY + shade, P_WIN + win, bld[i].seed); continue; }
-                    if (bld[i].kind == 6) { draw_rainier_t(x0 + bld[i].w / 2, base, bld[i].w, P_CITY + shade, P_WIN + win, bld[i].seed); continue; }
-                    if (bld[i].kind == 1) {         /* shoulders stepped in on the way up */
-                        vfill(x0, x1, top + bld[i].h / 3, base, P_CITY + shade);
-                        vfill(x0 + 4, x1 - 4, top, top + bld[i].h / 3, P_CITY + shade);
-                    } else if (bld[i].kind == 2) {  /* an angled cap, cleanly cut */
-                        int k, cap = bld[i].w / 2;
-                        vfill(x0, x1, top + cap, base, P_CITY + shade);
-                        for (k = 0; k < cap; k++) {
-                            int in = k * bld[i].w / (2 * cap);
-                            vfill(x0 + in, x1 - in, top + cap - k, top + cap - k + 1, P_CITY + shade);
+                    while (sx > 0) sx -= strip_len[L];
+                    while (sx <= -strip_len[L]) sx += strip_len[L];
+                    /* Both seam copies: even the stadium apron must leave the screen before
+                       recycling.  A fixed -90 cutoff clipped its still-visible right edge. */
+                    for (copy = 0; copy < 2; copy++, sx += strip_len[L]) {
+                        int x0, x1, top, r, cc;
+                        x0 = (int)sx; x1 = x0 + bld[i].w;
+                        if (x1 < -8 || x0 > TW + 8) continue;
+                        top = base - bld[i].h;
+                        if (bld[i].kind == 7) { draw_trees(x0, bld[i].w, base, P_CITY + shade); continue; }
+                        if (bld[i].kind == 3) { draw_needle(x0 + bld[i].w / 2, base, P_CITY + shade, P_WIN + win); continue; }
+                        if (bld[i].kind == 4) { draw_dome(x0 + bld[i].w / 2, base, P_CITY + shade, P_WIN + win); continue; }
+                        if (bld[i].kind == 5) { draw_columbia(x0 + bld[i].w / 2, base, bld[i].w, P_CITY + shade, P_WIN + win, bld[i].seed); continue; }
+                        if (bld[i].kind == 6) { draw_rainier_t(x0 + bld[i].w / 2, base, bld[i].w, P_CITY + shade, P_WIN + win, bld[i].seed); continue; }
+                        /* Use the same wall limits for masonry and windows.  No lights can float
+                           outside a setback or pitched crown.  The narrow right face stays dark. */
+                        for (r = top; r < base; r++) {
+                            int in = 0, side;
+                            if (bld[i].kind == 1) {
+                                if (r < top + 4) in = 7;
+                                else if (r < top + bld[i].h / 4) in = 4;
+                                else if (r < top + bld[i].h / 2) in = 2;
+                            } else if (bld[i].kind == 2 && r < top + bld[i].w / 2)
+                                in = bld[i].w / 2 - (r - top);
+                            side = x1 - in - (L ? 3 : 4);
+                            if (side < x0 + in) side = x0 + in;
+                            vfill(x0 + in, x1 - in, r, r + 1, P_CITY + shade);
+                            vfill(side, x1 - in, r, r + 1, P_CITY + shade - 1);
                         }
-                    } else {
-                        vfill(x0, x1, top, base, P_CITY + shade);
+                        /* Complete each building before the next occluder.  Queuing all windows
+                           until after both layers made far offices shine through near walls. */
+                        for (r = 0; r < bld[i].rows; r++) {
+                            unsigned floor_ = (unsigned)(bld[i].seed + (r / 3) * 37) * 2654435761u;
+                            if ((r + bld[i].seed) % 7 == 0 || (floor_ >> 28) < 4) continue;
+                            for (cc = 0; cc < bld[i].cols; cc++) {
+                                int wx = x0 + 2 + cc * (bld[i].w - 4) / bld[i].cols;
+                                int wy = top + 4 + r * (bld[i].h - 6) / bld[i].rows;
+                                int in = 0, ww = L ? 1 : 2;
+                                unsigned hsh = (unsigned)(bld[i].seed + (r / 3) * 37 + cc * 101) * 2654435761u;
+                                if ((hsh >> 28) < (unsigned)(L ? 7 : 5) && cc != 0) continue;
+                                if (bld[i].kind == 1) {
+                                    if (wy < top + 4) in = 7;
+                                    else if (wy < top + bld[i].h / 4) in = 4;
+                                    else if (wy < top + bld[i].h / 2) in = 2;
+                                } else if (bld[i].kind == 2 && wy < top + bld[i].w / 2)
+                                    in = bld[i].w / 2 - (wy - top);
+                                if (wx < x0 + in + 1 || wx + ww > x1 - in - 1) continue;
+                                vfill(wx, wx + ww, wy, wy + (L ? 1 : 2),
+                                      P_WIN + win - (int)((hsh >> 26) & 1) - (cc == bld[i].cols - 1));
+                            }
+                        }
                     }
-                    /* There was a roof highlight here, one pixel of P_CITY+shade+2 along the
-                       top of every building.  At this resolution the screen doubles it, so it
-                       read as a stray two-pixel band ruled across every roof.  A building is
-                       one flat silhouette at night; it has gone. */
-                    for (r = 0; r < bld[i].rows; r++)                       /* and the windows */
-                        for (cc = 0; cc < bld[i].cols; cc++) {
-                            int wx = x0 + 3 + cc * (bld[i].w - 5) / bld[i].cols;
-                            int wy = top + 5 + r * (bld[i].h - 7) / bld[i].rows;
-                            unsigned hsh = (unsigned)(bld[i].seed + r * 37 + cc * 101) * 2654435761u;
-                            if ((hsh >> 28) <= (unsigned)(L ? 7 : 5)) continue;
-                            if (wx < 0 || wx >= TW || wy < 0 || wy >= TH) continue;
-                            if (np2 >= NPT + NSNOW - 4) continue;
-                            proj[np2 * 3] = wx; proj[np2 * 3 + 1] = wy;
-                            proj[np2 * 3 + 2] = P_WIN + win; np2++;
-                        }
-                }
-            }
-            ta_points1(fb, TW, TW, TH, proj, np2);
-            /* The far layer's feet are at y=240 and the water starts at SEA_Y, so under the
-               back of the skyline there was a band of bare black -- the city appeared to float
-               and you could see the night straight through beneath it.  That strip is ground. */
-            {
-                int gy;
-                for (gy = 240; gy < SEA_Y; gy++) {
-                    int gx;
-                    unsigned char *row = fb + gy * TW;
-                    for (gx = 0; gx < TW; gx++)
-                        if (!row[gx] || (row[gx] >= P_PLASMA && row[gx] < P_PLASMA + 64))
-                            row[gx] = (unsigned char)(P_CITY + (gy < 246 ? 1 : 0));
                 }
             }
             draw_waterfront(fly_z, (float)t);
@@ -1241,7 +1251,11 @@ void title_run(int shots)
                 float sx0 = TW + 60 - f * (TW + 150);        /* right to left, with the city */
                 float sy0 = 46 + sinf(f * 9.4f) * 7 - f * 10;
                 float tilt = sinf(f * 6.2832f) * 0.13f;
-                float ca2 = cosf(tilt), sa2 = sinf(tilt), k = 0.62f;
+                /* One pixel a voxel, not a 2x2 block: the rig carries real detail now -- six
+                   reindeer, antlers, a face -- and blocks turned all of it to porridge.  The
+                   scale is 1.0 so neighbouring voxels land on neighbouring pixels and the
+                   model stays solid rather than going to stipple. */
+                float ca2 = cosf(tilt), sa2 = sinf(tilt), k = 1.0f;
                 int v, nb2 = 0;
                 for (v = 0; v < nvox; v++) {
                     float mx = vox[v].x * k, my = -vox[v].y * k;
@@ -1251,7 +1265,7 @@ void title_run(int shots)
                     projb[nb2 * 3] = px; projb[nb2 * 3 + 1] = py;
                     projb[nb2 * 3 + 2] = vox[v].c; nb2++;
                 }
-                ta_points(fb, TW, TW - 1, TH - 1, projb, nb2);
+                ta_points1(fb, TW, TW - 1, TH - 1, projb, nb2);
             }
         }
 

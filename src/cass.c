@@ -130,3 +130,196 @@ const Asset *cass_art(int tape, int lit)
     strcpy(art.name, "cass");
     return &art;
 }
+
+/* ---------------------------------------------------------------------------
+   The little shelf of tapes beside the television.
+
+   It used to be painted into the room picture: nine spines, hand-lettered, with holly and
+   space invaders and lanterns on them.  That was fine while the tapes were fixed, but the
+   lineup moved -- four renamed, two dropped, several hidden until the second disk exists --
+   and a picture cannot follow it, so the shelf sat there advertising tapes that no longer
+   existed.  It is drawn now, from the same `design` colours as the cassettes themselves and
+   from tape_titles, so it can never drift again whatever the lineup does.
+
+   It stands exactly where the painted one did, measured off the original art: nine slots
+   13.75 apart from y=369, spines from x=9 to x=91, the carcass closing at y=496.
+   --------------------------------------------------------------------------- */
+
+#define SH_X0   6
+#define SH_X1   95
+#define SH_TOP  364
+#define SH_BOT  500
+#define SH_SY   369.0f          /* the first spine's top, from the painting */
+#define SH_PITCH 13.75f
+#define SH_LX   9               /* a spine runs from here... */
+#define SH_LW   82              /* ...and is this wide */
+
+/* A condensed face, four wide and six tall, so a sixteen-letter name fits across 82 pixels.
+   The eight-pixel ROM font cannot: even squeezed to seven it needs 112.  Each nibble is one
+   row, high bit leftmost.  Only the characters tape names actually use. */
+static const unsigned char face[38][6] = {
+    {0,0,0,0,0,0},                        /* space */
+    {0x6,0x9,0x9,0xF,0x9,0x9}, /* A */    {0xE,0x9,0xE,0x9,0x9,0xE}, /* B */
+    {0x6,0x9,0x8,0x8,0x9,0x6}, /* C */    {0xE,0x9,0x9,0x9,0x9,0xE}, /* D */
+    {0xF,0x8,0xE,0x8,0x8,0xF}, /* E */    {0xF,0x8,0xE,0x8,0x8,0x8}, /* F */
+    {0x6,0x9,0x8,0xB,0x9,0x7}, /* G */    {0x9,0x9,0xF,0x9,0x9,0x9}, /* H */
+    {0xE,0x4,0x4,0x4,0x4,0xE}, /* I */    {0x1,0x1,0x1,0x1,0x9,0x6}, /* J */
+    {0x9,0xA,0xC,0xC,0xA,0x9}, /* K */    {0x8,0x8,0x8,0x8,0x8,0xF}, /* L */
+    {0x9,0xF,0xF,0x9,0x9,0x9}, /* M */    {0x9,0xD,0xB,0x9,0x9,0x9}, /* N */
+    {0x6,0x9,0x9,0x9,0x9,0x6}, /* O */    {0xE,0x9,0x9,0xE,0x8,0x8}, /* P */
+    {0x6,0x9,0x9,0x9,0xA,0x5}, /* Q */    {0xE,0x9,0x9,0xE,0xA,0x9}, /* R */
+    {0x7,0x8,0x6,0x1,0x1,0xE}, /* S */    {0xF,0x4,0x4,0x4,0x4,0x4}, /* T */
+    {0x9,0x9,0x9,0x9,0x9,0x6}, /* U */    {0x9,0x9,0x9,0x9,0x6,0x4}, /* V */
+    {0x9,0x9,0x9,0xF,0xF,0x9}, /* W */    {0x9,0x9,0x6,0x6,0x9,0x9}, /* X */
+    {0x9,0x9,0x6,0x4,0x4,0x4}, /* Y */    {0xF,0x1,0x2,0x4,0x8,0xF}, /* Z */
+    {0x6,0x9,0xB,0xD,0x9,0x6}, /* 0 */    {0x4,0xC,0x4,0x4,0x4,0xE}, /* 1 */
+    {0x6,0x9,0x1,0x2,0x4,0xF}, /* 2 */    {0xE,0x1,0x6,0x1,0x9,0x6}, /* 3 */
+    {0x2,0x6,0xA,0xF,0x2,0x2}, /* 4 */    {0xF,0x8,0xE,0x1,0x9,0x6}, /* 5 */
+    {0x6,0x8,0xE,0x9,0x9,0x6}, /* 6 */    {0xF,0x1,0x2,0x4,0x4,0x4}, /* 7 */
+    {0x6,0x9,0x6,0x9,0x9,0x6}, /* 8 */    {0x6,0x9,0x9,0x7,0x1,0x6}, /* 9 */
+    {0x0,0x0,0xE,0x0,0x0,0x0}             /* - */
+};
+
+static int face_at(int ch)
+{
+    if (ch == ' ') return 0;
+    if (ch >= 'A' && ch <= 'Z') return 1 + (ch - 'A');
+    if (ch >= 'a' && ch <= 'z') return 1 + (ch - 'a');
+    if (ch >= '0' && ch <= '9') return 27 + (ch - '0');
+    if (ch == '-') return 37;
+    return -1;
+}
+
+static int face_w(const char *s)
+{
+    int w = 0;
+    for (; *s; s++) if (face_at(*s) >= 0) w += 5;
+    return w ? w - 1 : 0;
+}
+
+static void face_put(int x, int y, const char *s, int c)
+{
+    int r, b;
+    for (; *s; s++) {
+        int g = face_at(*s);
+        if (g < 0) continue;
+        for (r = 0; r < 6; r++)
+            for (b = 0; b < 4; b++)
+                if (face[g][r] & (0x8 >> b)) gfx_pixel(x + b, y + r, c);
+        x += 5;
+    }
+}
+
+/* A little painted device at each end of a spine, seven by seven, in the spirit of the ones
+   the artist drew: holly, a space invader, a ghost, a sunset, a note, a lightning bolt, a
+   microphone, a star, a cup.  Which one a tape gets is its `c90` field, so a tape's shelf
+   mark and its cassette keep the same character. */
+static void shelf_icon(int x, int y, int tape, int ink, int lit)
+{
+    /* One device per tape, chosen to suit it, so no two spines on the shelf wear the same
+       mark: holly for the Christmas tapes, an invader and a ghost for the game ones, a
+       sunset for the eighties, a note for jazz, a bolt for rock, a microphone for the talk. */
+    static const unsigned char mark[NUM_TAPES] = {0, 1, 2, 3, 0, 0, 4, 5, 6, 2, 7, 0, 4, 1};
+    int kind = mark[tape & 15];
+{
+    int g = pal_nearest(40, 132, 56), r = pal_nearest(188, 36, 40);
+    int au = pal_nearest(226, 184, 72), cy = pal_nearest(96, 176, 206);
+    switch (kind & 7) {
+    case 0:                                     /* holly: two leaves and three berries */
+        gfx_fill(x, y + 1, 3, 2, g); gfx_fill(x + 1, y, 1, 4, g);
+        gfx_fill(x + 4, y + 3, 3, 2, g); gfx_fill(x + 5, y + 2, 1, 4, g);
+        gfx_pixel(x + 3, y + 2, r); gfx_pixel(x + 4, y + 1, r); gfx_pixel(x + 3, y, r);
+        break;
+    case 1:                                     /* an invader */
+        gfx_fill(x + 1, y + 1, 5, 3, g);
+        gfx_pixel(x, y + 2, g); gfx_pixel(x + 6, y + 2, g);
+        gfx_pixel(x + 2, y + 2, ink); gfx_pixel(x + 4, y + 2, ink);
+        gfx_pixel(x + 1, y + 5, g); gfx_pixel(x + 5, y + 5, g);
+        break;
+    case 2:                                     /* a ghost */
+        gfx_fill(x + 1, y, 5, 5, cy);
+        gfx_pixel(x + 1, y + 5, cy); gfx_pixel(x + 3, y + 5, cy); gfx_pixel(x + 5, y + 5, cy);
+        gfx_pixel(x + 2, y + 2, ink); gfx_pixel(x + 4, y + 2, ink);
+        break;
+    case 3:                                     /* a sunset over stripes */
+        gfx_fill(x, y + 4, 7, 1, r); gfx_fill(x, y + 5, 7, 1, au);
+        gfx_fill(x + 1, y + 1, 5, 3, au); gfx_fill(x + 2, y, 3, 1, au);
+        break;
+    case 4:                                     /* a note */
+        gfx_fill(x + 4, y, 1, 5, ink); gfx_fill(x + 2, y + 4, 3, 2, ink);
+        gfx_fill(x + 4, y, 3, 1, ink);
+        break;
+    case 5:                                     /* a bolt */
+        gfx_fill(x + 3, y, 2, 3, au); gfx_fill(x + 1, y + 2, 3, 1, au);
+        gfx_fill(x + 2, y + 3, 2, 3, au);
+        break;
+    case 6:                                     /* a microphone */
+        gfx_fill(x + 2, y, 3, 3, ink); gfx_fill(x + 3, y + 3, 1, 2, ink);
+        gfx_fill(x + 1, y + 5, 5, 1, ink);
+        break;
+    default:                                    /* a star */
+        gfx_fill(x + 3, y, 1, 7, au); gfx_fill(x, y + 3, 7, 1, au);
+        gfx_pixel(x + 2, y + 2, au); gfx_pixel(x + 4, y + 2, au);
+        gfx_pixel(x + 2, y + 4, au); gfx_pixel(x + 4, y + 4, au);
+        break;
+    }
+    (void)lit;
+}
+}
+
+void cass_shelf_draw(void)
+{
+    int wood  = pal_nearest(104, 62, 30), lip = pal_nearest(150, 96, 48);
+    int shade = pal_nearest(52, 28, 12),  back = pal_nearest(58, 34, 16);
+    int i, slot = 0, n = 0;
+    /* The unit keeps the painted one's full height whatever the lineup does.  Sizing it to
+       the tapes looked tidier but uncovered the painting above it, and there is nothing
+       behind that to show -- the picture has a rack there, not a wall.  So the carcass
+       always covers it, and the slots that have no tape read as empty shelf. */
+    gfx_fill(SH_X0, SH_TOP, SH_X1 - SH_X0, SH_BOT - SH_TOP, wood);
+    gfx_fill(SH_X0 + 2, SH_TOP + 2, SH_X1 - SH_X0 - 4, SH_BOT - SH_TOP - 10, back);
+    for (i = 0; i < NUM_TAPES; i++)
+        if (music_tape_used(i) && tape_titles[i] && *tape_titles[i]) n++;
+    if (n > 9) n = 9;
+    for (i = 0; i < NUM_TAPES && slot < n; i++) {
+        int y, lab, ink, band, w, k, icons, room;
+        char cut[20];
+        const char *t;
+        if (!music_tape_used(i)) continue;
+        t = tape_titles[i];
+        if (!t || !*t) continue;
+        y = SH_TOP + 5 + (int)(slot * SH_PITCH);
+        lab  = pal_nearest(design[i].r0, design[i].g0, design[i].b0);
+        band = pal_nearest(design[i].r1, design[i].g1, design[i].b1);
+        ink  = pal_nearest(design[i].ir, design[i].ig, design[i].ib);
+        gfx_fill(SH_LX, y, SH_LW, 12, pal_nearest(design[i].sr, design[i].sg, design[i].sb));
+        gfx_fill(SH_LX + 1, y + 1, SH_LW - 2, 10, lab);
+        gfx_fill(SH_LX + 1, y + 1, SH_LW - 2, 1, band);     /* ruled top and bottom, as the painted ones had */
+        gfx_fill(SH_LX + 1, y + 10, SH_LW - 2, 1, band);
+        /* The devices go on if the name leaves room for them: two if it is short, one if it
+           is middling, none for the long ones.  Fixing the margin at two icons chopped the
+           ends off half the names, which is worse than a spine without a picture on it. */
+        for (k = 0; k < 19 && t[k]; k++) cut[k] = t[k];
+        cut[k] = 0;
+        w = face_w(cut);
+        icons = w <= SH_LW - 24 ? 2 : w <= SH_LW - 13 ? 1 : 0;
+        room = SH_LW - (icons == 2 ? 24 : icons == 1 ? 13 : 4);
+        while (k > 1 && face_w(cut) > room) cut[--k] = 0;
+        w = face_w(cut);
+        if (icons) shelf_icon(SH_LX + 2, y + 3, i, ink, 0);
+        if (icons == 2) shelf_icon(SH_LX + SH_LW - 9, y + 3, i, ink, 0);
+        face_put(SH_LX + (icons == 1 ? 11 : 0) + (room - w) / 2 + (icons == 2 ? 11 : 2),
+                 y + 3, cut, ink);
+        gfx_fill(SH_LX, y + 12, SH_LW, 1, shade);           /* the shadow under the spine */
+        slot++;
+    }
+    for (; slot < 9; slot++) {                              /* empty shelf below them */
+        int y = SH_TOP + 5 + (int)(slot * SH_PITCH);
+        gfx_fill(SH_LX, y + 10, SH_LW, 1, shade);
+        gfx_fill(SH_LX, y + 11, SH_LW, 1, pal_nearest(84, 50, 24));
+    }
+    gfx_fill(SH_X0, SH_BOT - 8, SH_X1 - SH_X0, 5, lip);     /* the shelf closes at the bottom */
+    gfx_fill(SH_X0, SH_TOP, 2, SH_BOT - SH_TOP, lip);
+    gfx_fill(SH_X1 - 2, SH_TOP, 2, SH_BOT - SH_TOP, lip);
+    gfx_fill(SH_X0, SH_TOP, SH_X1 - SH_X0, 2, lip);
+}

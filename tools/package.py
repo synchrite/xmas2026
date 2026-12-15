@@ -256,6 +256,25 @@ XMAS.EXE
                 z.writestr(nm, data)
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))
+    # Building the bundle is not publishing it.  docs/ is what GitHub Pages serves, and a
+    # commit that says "git add src" leaves the page on whatever bundle it had -- which is
+    # how the published site sat for a day with no tape music and an old title screen while
+    # every local build was correct.  Say so, loudly, whenever the two differ.
+    try:
+        import subprocess
+        head = subprocess.run(['git', 'show', 'HEAD:docs/xmas.jsdos'], cwd=ROOT,
+                              capture_output=True).stdout
+        if len(head) != os.path.getsize(bundle):
+            print('')
+            print('  ' + '-' * 68)
+            print('  !!  THE PUBLISHED PAGE IS STALE.  docs/xmas.jsdos has changed and is')
+            print('  !!  not committed: %d bytes built, %d bytes in HEAD.' %
+                  (os.path.getsize(bundle), len(head)))
+            print('  !!  Commit docs/ as well, or the web version will not change.')
+            print('  ' + '-' * 68)
+            print('')
+    except Exception:
+        pass
     # stamp the bundle address in the page so browsers never keep playing an old build
     import re, zlib
     page = os.path.join(DOCS, 'index.html')

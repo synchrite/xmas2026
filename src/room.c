@@ -1026,6 +1026,7 @@ void room_draw(const Rect *clip)
 {
     gfx_clip(clip);
     gfx_blit_opaque(room, 0, 0);
+    cass_shelf_draw();              /* over the painted shelf: it follows the live tapes */
     stock_draw(0); stock_draw(1);
     PERF(0);
     props_draw(clip, 0);
