@@ -214,15 +214,21 @@ memsize=16
 [cpu]
 core=auto
 cputype=pentium
-cycles=max
+# Not cycles=max.  In the browser that lets the emulated CPU speed wander with whatever the
+# tab is given, and since this program's audio is clocked off emulated time, the pitch wanders
+# with it -- which is exactly the warble you hear in a browser and never in DOSBox-X, where
+# the host is fast enough that max is steady.  A fixed count keeps the timebase even.
+cycles=fixed 60000
 
 [render]
 aspect=false
 
 [mixer]
+# A browser's audio callback is far jerkier than a desktop's, so give the mixer more to hold:
+# 50 ms of prebuffer is comfortable natively and marginal here.
 rate=48000
-blocksize=2048
-prebuffer=50
+blocksize=4096
+prebuffer=100
 
 [sblaster]
 sbtype=sb16
