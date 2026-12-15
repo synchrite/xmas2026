@@ -1145,8 +1145,17 @@ Each channel gets the sixteen palette entries at `PAL_TV0`; `pal_ovr` in `tvmov.
 entries for the channels that want a different set (fire, ice, stop-motion, the grump, the ghost
 story, the shopping chrome, the variety stage, the tower). The first channel is greyscaled.
 
-Hold **Space** and the set says what it is showing, in a line under the TV: our own plain
-descriptions (`ch_names` in `src/room.c`), never the real titles. Clicking the TV steps through
+Hold **Space** and the set says what it is showing, in a line under the TV (`ch_names` in
+`src/room.c`). Since 14 Dec 2026 that line names the film or programme outright - It's a
+Wonderful Life, Home Alone, Scooby-Doo, Titanic, Toy Story, Gumby, Short Circuit, Star Wars,
+The Goonies, The Snowman, How the Grinch Stole Christmas, Rudolph the Red-Nosed Reindeer, A
+Christmas Carol, The Muppet Show, The Yule Log, Die Hard, Road Runner and Wile E. Coyote, The
+Price Is Right, Tom and Jerry - and keeps a plain description for the nine channels that spoof
+no single title (the night flight, the nature documentary, the shopping channel, the forecast,
+the advert break, the children's programme, the variety special, the parade, the games channel).
+The owner asked for the names on 14 Dec, having judged the fan-art use of short lines and titles
+to be no copyright risk; before that the line carried descriptions only. `docs/TV_CHANNELS.md`
+lists every channel, what it spoofs, each shot in order and the exact words on screen. Clicking the TV steps through
 every channel; when the room is idle the TV goes game console, then a random film, then the snowy
 scene.
 

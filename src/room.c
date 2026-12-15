@@ -408,18 +408,14 @@ static int channel = CH_ART, next_channel = -1, nes_on = 0;
    affectionate doodles in the manner of those films, and nothing on screen names them. */
 static const char *const ch_names[CH_COUNT] = {
     "A painted snowy scene", "Colour bars", "Test pattern: plasma", "The game console",
-    "An old black-and-white Christmas film", "A boy left behind at Christmas",
-    "A spooky mystery, with a dog", "The great ship and the iceberg",
-    "The toys that come alive", "The little green clay fellow",
-    "The robot who came alive", "An adventure far out in space",
-    "Children hunting pirate treasure", "The night flight with the reindeer",
-    "The snowman who came to life", "The green grump up the mountain",
-    "The little deer with the bright nose", "The miser and the three visitors",
-    "The felt puppet show", "A nature documentary", "The shopping channel",
-    "The weather forecast", "A log on the fire", "The advert break",
-    "The children's programme", "A Christmas variety special",
-    "The man in the office tower", "A bird and a hungry one in the desert",
-    "The prices game show", "The parade down the avenue", "The cat and the mouse",
+    "It's a Wonderful Life", "Home Alone", "Scooby-Doo", "Titanic", "Toy Story", "Gumby",
+    "Short Circuit", "Star Wars", "The Goonies", "The night flight with the reindeer",
+    "The Snowman", "How the Grinch Stole Christmas",
+    "Rudolph the Red-Nosed Reindeer", "A Christmas Carol", "The Muppet Show",
+    "A nature documentary", "The shopping channel", "The weather forecast",
+    "The Yule Log", "The advert break", "The children's programme",
+    "A Christmas variety special", "Die Hard", "Road Runner and Wile E. Coyote",
+    "The Price Is Right", "The parade down the avenue", "Tom and Jerry",
     "The games channel", "Nothing on"};
 static Rect r_cap;
 static int cap_on = 0, cap_ch = -1;
