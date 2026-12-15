@@ -384,48 +384,58 @@ static void draw_moon(int cx, int cy)
    pinch to a waist about three fifths of the way down, then splay out again to the feet --
    an hourglass.  The saucer is a layered disc with an upturned brim and tabs at its widest,
    not an ellipse, and the spire above it is long and very thin. */
-static int needle_half(float u)         /* u: 0 at the saucer, 1 at the ground */
+/* The Space Needle, measured off the owner's silhouette rather than guessed at.  Half-widths
+   in thousandths of the tower's full height, every 2% down from the tip -- so the proportions
+   are the real ones and cannot drift.  What this fixed: the saucer was half again too wide
+   (it is 0.157 of the height at its brim, not 0.24) and the legs were nearly double what they
+   should be at top and foot (0.082, not 0.14), which made an hourglass far too flared. */
+static const unsigned char needle_prof[51] = {
+      5,  5,  5,  5,  5,  6,  44, 57, 48, 99,      /*  0-18%  spire, dome, saucer rising */
+    157,153,139,130,130, 82,  79, 76, 72, 68,      /* 20-38%  the brim, then the legs begin */
+     64, 59, 56, 52, 48,  46, 42, 40, 39, 37,      /* 40-58%  narrowing to the waist */
+     38, 38, 40, 41, 43,  45, 47, 48, 51, 52,      /* 60-78%  and splaying out again */
+     55, 57, 59, 62, 64,  67, 70, 73, 77, 82, 82   /* 80-100% to the feet */
+};
+static int needle_half(int h, float u)          /* u: 0 at the tip, 1 at the ground */
 {
-    float w;
-    if (u < 0.62f) { float k = (0.62f - u) / 0.62f; w = 3.4f + 10.4f * k * k * (0.55f + 0.45f * k); }
-    else           { float k = (u - 0.62f) / 0.38f; w = 3.4f + 9.8f * k * k * (0.5f + 0.5f * k); }
-    return (int)(w + 0.5f);
+    float f = u * 50.0f;
+    int i = (int)f;
+    if (i < 0) i = 0;
+    if (i > 49) i = 49;
+    return (int)((needle_prof[i] + (needle_prof[i + 1] - needle_prof[i]) * (f - i)) * h / 1000.0f + 0.5f);
 }
 static void draw_needle(int x, int base, int c, int lit)
 {
-    /* From the owner's photograph.  The tower is pale concrete and reads light against the
-       sky, not as a silhouette, so it is drawn in the snow ramp rather than the city's.  The
-       saucer is a wide flat disc with a ribbed, lit underside and a small dome sitting on top
-       of it; the spire tapers to a red light; and there is a pavilion ring down by the feet. */
-    static const unsigned char sauc[7] = {21, 22, 21, 18, 14, 10, 6};   /* the disc, top down */
-    int k, h = 92, sy = base - (int)(h * 0.70f), top = base - h;
+    /* The tower is pale concrete and reads light against the sky, not as a silhouette, so it
+       is drawn out of the snow ramp.  Its parts, as fractions of the height: spire to 11%,
+       the dome to 17%, the saucer to 29%, the legs the rest. */
+    int h = 104, top = base - h, k;
     int pale = P_SNOW + 7, edge = P_SNOW + 10, dark = P_CITY + 1;
-    int redtip = P_BAUBLE + 0 * 6 + 4;
     (void)c;
-    for (k = 0; k < 5; k++) {                       /* the dome on top, turquoise-lit */
-        int hw = 9 - k * 2 + (k == 0);
-        vfill(x - hw, x + hw + 1, sy - 13 + k, sy - 12 + k, k < 2 ? lit : pale);
-    }
-    for (k = 0; k < 7; k++) {                       /* the saucer, widest at its brim */
-        int hw = sauc[k], yy = sy - 8 + k;
-        vfill(x - hw, x + hw + 1, yy, yy + 1, k == 1 ? lit : k < 3 ? edge : pale);
-    }
-    for (k = -20; k <= 20; k += 4)                  /* the ribs under it */
-        vfill(x + k, x + k + 1, sy - 2, sy, dark);
-    vfill(x - 1, x + 2, top + 5, sy - 13, pale);    /* the spire */
-    vfill(x, x + 1, top + 1, top + 6, pale);
-    vfill(x, x + 1, top, top + 2, redtip);          /* and its light */
-    for (k = 0; k <= base - (sy + 1); k++) {        /* the legs, pinched to a waist */
-        int yy = sy + 1 + k, u = base - sy - 1, hw = needle_half(k / (float)u);
-        vfill(x - hw - 1, x - hw + 2, yy, yy + 1, pale);
-        vfill(x + hw - 1, x + hw + 2, yy, yy + 1, pale);
-        if (k < u * 3 / 4) {                        /* the dark core, with its lift slots */
-            vfill(x - 2, x + 3, yy, yy + 1, dark);
-            if ((k % 9) < 4) vfill(x - 1, x + 2, yy, yy + 1, lit);
+    for (k = 0; k < h; k++) {
+        float u = k / (float)(h - 1);
+        int y = top + k, hw = needle_half(h, u);
+        if (u < 0.115f) {                               /* the spire */
+            vfill(x - (hw > 0 ? hw : 0), x + hw + 1, y, y + 1, k < 3 ? P_BAUBLE + 4 : pale);
+        } else if (u < 0.18f) {                         /* the dome on top of the saucer */
+            vfill(x - hw, x + hw + 1, y, y + 1, u < 0.145f ? lit : pale);
+        } else if (u < 0.295f) {                        /* the saucer, brim and underside */
+            vfill(x - hw, x + hw + 1, y, y + 1, u < 0.21f ? edge : u < 0.245f ? lit : pale);
+            if (u > 0.25f) for (; hw > 2; hw -= 4) {    /* the ribs beneath it */
+                vfill(x - hw, x - hw + 1, y, y + 1, dark);
+                vfill(x + hw, x + hw + 1, y, y + 1, dark);
+            }
+        } else {                                        /* the legs, and the core between them */
+            vfill(x - hw - 1, x - hw + 2, y, y + 1, pale);
+            vfill(x + hw - 1, x + hw + 2, y, y + 1, pale);
+            if (u < 0.82f) {
+                vfill(x - 2, x + 3, y, y + 1, dark);
+                if ((k % 9) < 4) vfill(x - 1, x + 2, y, y + 1, lit);
+            }
         }
     }
-    {   /* the pavilion ring down at the feet */
-        int py = base - 13, hw = needle_half((base - 13 - sy - 1) / (float)(base - sy - 1)) + 9;
+    {   /* the pavilion ring at the feet */
+        int py = base - (int)(h * 0.13f), hw = needle_half(h, 0.87f) + 8;
         vfill(x - hw, x + hw + 1, py, py + 2, pale);
         vfill(x - hw + 2, x + hw - 1, py + 2, py + 4, dark);
     }
