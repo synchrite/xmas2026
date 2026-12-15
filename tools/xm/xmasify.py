@@ -11,7 +11,7 @@ One settings file per tune (see docs/XM_TUNES.md for every key).  What it does:
                   lengths, drop pitch bend, controllers and system messages, keep tempo
   2. roles        find the melody, the bass and the harmony (a chord for every half bar)
   3. band         "restyle": "full" replaces the accompaniment with one in the tape's style
-                  (classic, chip, 16bit, 80s, cny, jazz, rock), several verses that build up;
+                  (classic, chip, 16bit, 80s, cny, lounge, cdchanger, jazz, rock), several verses that build up;
                   "light" keeps the supplied arrangement as it is
   4. Christmas    sleigh bells on the beat, glockenspiel or celesta doubling the melody,
                   tubular bells on phrase starts and the last chord, a warm pad, a ritard
@@ -80,6 +80,18 @@ STYLES = {
     "jazz":    dict(lead=11, bass=32, bass_pat="walk", comp=4, comp_pat="charleston", pad=None, double=8, drums="swing",
                     swing=0.64, mix=dict(bass=-2, comp=-9, pad=-12, double=-10, bell=-6, drums=-7),
                     xmas=dict(sleigh=0.4, glock=0.5, bells=0.5, pad=0.0)),
+    "lounge":  dict(lead=11, bass=32, bass_pat="walk", comp=4, comp_pat="harp", pad=48, double=73, drums="swing",
+                    swing=0.58, mix=dict(bass=-4, comp=-9, pad=-10, double=-8, bell=-6, drums=-8),
+                    xmas=dict(sleigh=0.5, glock=0.4, bells=0.5, pad=0.9)),
+    # the CD changer of a Chinese American restaurant, about 1990: soprano sax over an FM
+    # electric piano, synthesised strings holding the chords, a pan flute doubling, soft kit
+    "cdchanger": dict(lead=64, bass=38, bass_pat="eighths", comp=5, comp_pat="hold", pad=50, double=75, drums="80s",
+                    mix=dict(bass=-4, comp=-8, pad=-7, double=-9, bell=-6, drums=-6),
+                    xmas=dict(sleigh=0.4, glock=0.5, bells=0.6, pad=1.0)),
+    # Jiangnan Sizhu, "silk and bamboo": a guzheng rippling under a dizi, and no kit at all
+    "teahouse": dict(lead=73, bass=32, bass_pat="down", comp=107, comp_pat="harp", pad=48, double=46, drums="none",
+                    mix=dict(bass=-7, comp=-6, pad=-11, double=-10, bell=-8, drums=-12),
+                    xmas=dict(sleigh=0.2, glock=0.2, bells=0.4, pad=0.6)),
     "rock":    dict(lead=30, bass=34, bass_pat="eighths", comp=30, comp_pat="power", pad=None, double=9, drums="rock",
                     mix=dict(bass=-3, comp=-6, pad=-12, double=-8, bell=-4, drums=-2),
                     xmas=dict(sleigh=0.7, glock=0.6, bells=0.8, pad=0.0)),

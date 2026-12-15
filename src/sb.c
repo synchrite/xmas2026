@@ -8,6 +8,7 @@
 #include <go32.h>
 #include <pc.h>
 #include <sys/nearptr.h>
+#include <sys/farptr.h>
 #include <math.h>
 #include "xmas.h"
 
@@ -18,7 +19,9 @@
  * second, so the sound carries on instead of stuttering. */
 #define FRAMES 512                  /* frames per block (~23 ms) */
 #define MAXBLOCKS 24
-#define LEAD 4                      /* blocks kept mixed ahead in normal running */
+#define LEAD 4                      /* blocks kept mixed ahead on a machine that keeps up */
+#define LEAD_MAX 12                 /* ... and at most this many where it does not (~280 ms) */
+#define STEADY 900                  /* passes without a gap before we go back to low latency */
 static int nblocks = MAXBLOCKS;
 
 static int sb_base = 0x220, sb_irq = 7, sb_dma8 = 1, sb_dma16 = 5;
@@ -33,6 +36,9 @@ static int half_bytes;
 static _go32_dpmi_seginfo old_isr, new_isr;
 static int isr_vec = 0, isr_installed = 0;
 static short mixbuf[FRAMES * 2];
+static double irq_t0 = 0;
+static unsigned long irq_n0 = 0, irq_b0 = 0;
+static int irq_rate10 = -1, irq_brate10 = -1, rate_seen = 0, rate_fixed = 0;
 
 static void dsp_write(int v)
 {
@@ -59,9 +65,39 @@ static int dsp_reset(void)
     return 0;
 }
 
+static volatile int mix_port = 0x224, mix_data = 0x225, is_sb16 = 0;
+static volatile unsigned long irq_spurious = 0, irq_other = 0;
 static void sb_isr(void)
 {
+    /* IRQ 7 is also where the interrupt controller reports a spurious interrupt, and the card
+       usually sits on 7.  Counting one of those as a finished block makes the handler blank a
+       block the card has not played yet, which is heard as a chop and a buzz; a browser running
+       DOSBox throws enough of them to ruin the music.  So: ask the controller whether the line
+       is really in service, then ask an SB16 which of its transfers finished. */
+    if (irq_num == 7) {
+        outportb(0x20, 0x0B);
+        if (!(inportb(0x20) & 0x80)) { irq_spurious++; return; }      /* spurious: no EOI either */
+    }
+    if (is_sb16) {
+        int st;
+        outportb(mix_port, 0x82);
+        st = inportb(mix_data);
+        if (!(st & (bits16 ? 0x02 : 0x01))) {                         /* not our transfer */
+            irq_other++;
+            if (irq_num >= 8) outportb(0xA0, 0x20);
+            outportb(0x20, 0x20);
+            return;
+        }
+    }
     inportb(ack_port);
+    {   /* The block that has just been played goes back to silence.  If the program stalls (loading,
+           speech synthesis) and the ring comes round before the mixer has refilled it, the card
+           then plays nothing instead of a loop of old sound. */
+        unsigned long *b = (unsigned long *)((unsigned char *)(dma_phys + __djgpp_conventional_base) + (irq_count % nblocks) * half_bytes);
+        unsigned long v = bits16 ? 0 : 0x80808080UL;
+        int n = half_bytes >> 2;
+        while (n--) *b++ = v;
+    }
     irq_count++;
     if (irq_num >= 8) outportb(0xA0, 0x20);
     outportb(0x20, 0x20);
@@ -175,6 +211,8 @@ int sb_init(void)
     if (!cfg.sound) return 0;
     sb_base = cfg.port; sb_irq = cfg.irq; sb_dma8 = cfg.dma; sb_dma16 = cfg.hdma ? cfg.hdma : -1;
     ok = 0; mixed = 0; irq_count = 0;
+    irq_t0 = 0; irq_rate10 = irq_brate10 = -1; rate_seen = 0; rate_fixed = 0;
+    if (!plat_nearptr()) return 0;          /* the DMA ring is reached through a near pointer */
     if (!dsp_reset()) return 0;
     dsp_write(0xE1);
     dspver = dsp_read() << 8; dspver |= dsp_read();
@@ -198,17 +236,28 @@ int sb_init(void)
         if (dma_phys & 1) dma_phys++;
     }
     dma_buf = (unsigned char *)(dma_phys + __djgpp_conventional_base);
+    /* The whole ring starts as silence.  The card begins playing at once, but the main loop (which
+       keeps the ring fed) only starts after the rest of the program has loaded; without this the
+       card would play whatever was lying in this memory: a burst of static at every launch. */
+    memset(dma_buf, bits16 ? 0 : 0x80, need);
 
     for (i = 0; i < LEAD; i++) fill_half(i);
 
     /* interrupt */
     irq_num = sb_irq;
     ack_port = sb_base + (bits16 ? 0xF : 0xE);
+    mix_port = sb_base + 4; mix_data = sb_base + 5; is_sb16 = dspver >= 0x400;
+    irq_spurious = irq_other = 0;
     isr_vec = sb_irq < 8 ? 8 + sb_irq : 0x70 + sb_irq - 8;
     _go32_dpmi_lock_code(sb_isr, (char *)sb_isr_end - (char *)sb_isr);
     _go32_dpmi_lock_data((void *)&irq_count, sizeof irq_count);
     _go32_dpmi_lock_data((void *)&ack_port, sizeof ack_port);
     _go32_dpmi_lock_data((void *)&irq_num, sizeof irq_num);
+    _go32_dpmi_lock_data((void *)&mix_port, sizeof mix_port);
+    _go32_dpmi_lock_data((void *)&mix_data, sizeof mix_data);
+    _go32_dpmi_lock_data((void *)&is_sb16, sizeof is_sb16);
+    _go32_dpmi_lock_data((void *)&irq_spurious, sizeof irq_spurious);
+    _go32_dpmi_lock_data((void *)&irq_other, sizeof irq_other);
     _go32_dpmi_get_protected_mode_interrupt_vector(isr_vec, &old_isr);
     new_isr.pm_offset = (unsigned long)sb_isr;
     new_isr.pm_selector = _go32_my_cs();
@@ -254,18 +303,85 @@ int sb_init(void)
     return 1;
 }
 
+/* What the card turned out to be, for the menu: a browser or an odd machine may give us
+   something other than the SB16 we asked for, and 8-bit output sounds coarse. */
+/* How fast the card is really finishing blocks.  It should be one every FRAMES samples -
+   about 43 a second at 22050 - and if a host's emulation reads the DSP block length some
+   other way it will come out at half or twice that, which is exactly what chopped-up,
+   wrong-speed music sounds like. */
+/* The BIOS tick at 0040:006C counts at 18.2065 Hz off the same timer chip, but through the
+   ordinary interrupt the clock has always used.  Measuring the card against both it and
+   uclock() says which of the two is lying when they disagree. */
+static unsigned long bios_ticks(void) { return _farpeekl(_dos_ds, 0x46CUL); }
+static void irq_rate_tick(void)
+{
+    double now = now_seconds(), d;
+    unsigned long b = bios_ticks();
+    if (irq_t0 <= 0) { irq_t0 = now; irq_n0 = irq_count; irq_b0 = b; return; }
+    d = now - irq_t0;
+    if (d < 2.0) return;
+    irq_rate10 = (int)((irq_count - irq_n0) * 10.0 / d + 0.5);
+    if (b > irq_b0) irq_brate10 = (int)((irq_count - irq_n0) * 10.0 * 18.2065 / (double)(b - irq_b0) + 0.5);
+    irq_t0 = now; irq_n0 = irq_count; irq_b0 = b;
+
+    /* Match the mixer to the rate the card is really draining at.  We ask for 22050 and on
+       real hardware, and under DOSBox-X, that is what we get.  A browser running DOSBox
+       drains about a sixth faster, and a mixer that keeps making 22050 samples a second for
+       it is always behind: the music comes out rough and a couple of semitones sharp.  Two
+       agreeing measurements apart, so a single hiccup cannot move it. */
+    if (!rate_fixed && irq_rate10 > 0) {
+        int meas = irq_rate10 * FRAMES / 10;
+        if (rate_seen > 0 && meas > rate_seen - 400 && meas < rate_seen + 400 &&
+            (meas > audio_rate() + audio_rate() / 32 || meas < audio_rate() - audio_rate() / 32)) {
+            if (meas > 8000 && meas < 48000) { audio_init(meas); rate_fixed = 1; }
+        }
+        rate_seen = meas;
+    }
+}
+int sb_irq_rate_x10(void) { return irq_rate10; }
+const char *sb_describe(void)
+{
+    static char b[64];
+    int r;
+    if (!ok) return "not found";
+    r = sb_irq_rate_x10();
+    sprintf(b, "%d.%02d %s%s %d  want%d", dspver >> 8, dspver & 0xFF,
+            bits16 ? "16b" : "8b", stereo ? "/st" : "/mo", audio_rate(), audio_rate() / FRAMES);
+    if (r >= 0) sprintf(b + strlen(b), " clk%d.%d", r / 10, r % 10);
+    if (irq_brate10 >= 0) sprintf(b + strlen(b), " tick%d.%d", irq_brate10 / 10, irq_brate10 % 10);
+    if (irq_spurious || irq_other) sprintf(b + strlen(b), " sp%lu/o%lu", irq_spurious, irq_other);
+    return b;
+}
+
 static unsigned long sb_lead = LEAD;
+/* How far ahead the mixer keeps the ring filled.  Four blocks is under a tenth of a second, which
+   is what a Pentium wants: sound effects follow the mouse closely.  A host that cannot keep up -
+   a browser running DOSBox in a tab, most of all - stalls the main loop for longer than that, the
+   card runs out of filled blocks and plays the silence the interrupt leaves behind, and the music
+   comes out chopped and clicking.  So the cushion grows a block at a time whenever that happens,
+   and shrinks again once the machine has gone a long while without a gap. */
+static unsigned long want_lead = LEAD;
+static unsigned long steady = 0;
 void sb_update(void)
 {
     unsigned long done;
     if (!ok) return;
+    irq_rate_tick();
     done = irq_count;                            /* blocks the card has finished */
-    if (mixed <= done) mixed = done + 1;         /* fell behind: skip ahead of the block now playing */
+    if (mixed <= done) {                         /* a gap: the card caught up with the mixer */
+        mixed = done + 1;
+        if (want_lead < LEAD_MAX && want_lead < (unsigned long)nblocks - 2) want_lead++;
+        steady = 0;
+    } else if (++steady > STEADY) {
+        if (want_lead > LEAD) want_lead--;
+        steady = 0;
+    }
+    if (sb_lead < want_lead) sb_lead = want_lead;
     while (mixed < done + sb_lead && mixed - done < (unsigned long)nblocks - 1) {
         fill_half((int)(mixed % nblocks));
         mixed++;
     }
-    sb_lead = LEAD;
+    sb_lead = want_lead;
 }
 
 /* call before blocking the main loop for a while: fills the whole ring ahead */

@@ -13,27 +13,31 @@
   #dos { width: 800px; height: 600px; max-width: 100vw; max-height: 75vw; margin: 12px auto; background: #000; }
   a { color: #ffcf6a; }
   .keys { color: #b9a07a; font-size: 13px; }
+.build { margin: -10px 0 10px; font-size: 12px; opacity: .55; letter-spacing: 1px; }
   button { font: inherit; padding: 4px 12px; background: #3a2a1c; color: #ffcf6a; border: 1px solid #8a6a3a; cursor: pointer; }
   button:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
 <h1>XMAS 2026</h1>
+<p class="build">build <span id="build">2026-12-14.1655.cfd8d5c+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Click the screen to start.</p>
 <div id="dos"></div>
-<p class="keys">Click everything: the pointer follows your mouse. Esc or F10 opens the menu (graphics modes, sound, screenshot).
+<p class="keys">The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.<br>Click everything: the pointer follows your mouse. Esc or F10 opens the menu (graphics modes, sound, screenshot).
 C = the Dandy PC, D = stereo, T = tapes. On the NES: arrows, Z, X, Enter.</p>
 <p><a href="player.html">Song player</a>: preview every tape in your browser.</p>
-<p>Want the real thing? <a href="XMAS2026.IMG">Download the 1.44 MB floppy image</a> and run XMAS.BAT
-from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
+<p><a href="tunes.html">Tune test page</a>: hear each tape tune as AdLib, Sound Blaster 16, a Roland SC-55 stand-in, or an MT-32 (with your own ROM files).</p>
+<p>The real thing is a 1.44 MB floppy, written from this project with <code>build.sh</code>: put it in a
+Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.BAT.</p>
 <p><button id="printbtn" disabled>Print the letter to Santa (PDF)</button>
 <span class="keys" id="printmsg">Write a letter on the Dandy PC and choose Print: your browser's print window opens, where you can save it as a PDF.</span></p>
 <iframe id="printframe" style="position:absolute;width:0;height:0;border:0;visibility:hidden" title="letter"></iframe>
 <script>
 (function () {
-  // The DOS program saves the printed letter as LETTER.TXT.  The page watches that file inside
-  // the emulator and hands a new letter to the browser's own print window (Save as PDF).
+  // The DOS program saves the printed letter as LETTER.BMP - the page as the demo draws it,
+  // holly border, cat, wax seal and all.  The page watches that file inside the emulator,
+  // turns it into a picture and hands it to the browser's own print window (Save as PDF).
   let ci = null, lastLetter = null, watching = false;
   const btn = document.getElementById("printbtn"), msg = document.getElementById("printmsg");
   async function readLetter() {
@@ -41,43 +45,152 @@ from DOS on a Pentium with a VESA card, mouse and Sound Blaster.</p>
     try {
       // asking for a file that is not there never answers, so look in the file list first
       const tree = await ci.fsTree();
-      const node = (tree.nodes || []).find((n) => n.name.toUpperCase() === "LETTER.TXT");
+      const node = (tree.nodes || []).find((n) => n.name.toUpperCase() === "LETTER.BMP");
       if (!node) return null;
       const bytes = await ci.fsReadFile(node.name);
-      return bytes && bytes.length ? new TextDecoder("latin1").decode(bytes) : null;
+      return bytes && bytes.length > 1078 ? bytes : null;
     } catch (e) { return null; }
   }
-  function printLetter(text) {
-    const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  /* An 8-bit bitmap, bottom row first, with its own 256-colour table: small enough to turn
+     into a canvas by hand rather than asking the browser to decode it. */
+  function bmpToCanvas(b) {
+    const u32 = (o) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24);
+    const off = u32(10), w = u32(18), h = u32(22), pal = 14 + u32(14);
+    if (b[0] !== 0x42 || b[1] !== 0x4D || !w || !h) return null;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const img = c.getContext("2d").createImageData(w, h), d = img.data, row = (w + 3) & ~3;
+    for (let y = 0; y < h; y++) {
+      const src = off + (h - 1 - y) * row, dst = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        const p = pal + b[src + x] * 4, q = dst + x * 4;
+        d[q] = b[p + 2]; d[q + 1] = b[p + 1]; d[q + 2] = b[p]; d[q + 3] = 255;
+      }
+    }
+    c.getContext("2d").putImageData(img, 0, 0);
+    return c;
+  }
+  function printLetter(bytes) {
+    const c = bmpToCanvas(bytes);
+    if (!c) { msg.textContent = "The letter did not come out as a picture."; return; }
     const doc = document.getElementById("printframe").contentWindow.document;
     doc.open();
     doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Letter to Santa</title><style>' +
-      '@page { size: letter portrait; margin: 18mm; } body { margin: 0; font-family: "Courier New", monospace; color: #1e2a3a; }' +
-      'h1 { text-align: center; font-size: 20pt; letter-spacing: 4px; color: #a01818; margin: 0 0 4mm; }' +
-      'p { text-align: center; color: #1c6b34; margin: 0 0 8mm; font-size: 11pt; }' +
-      'pre { font-size: 11.5pt; line-height: 1.25; margin: 0 auto; width: max-content; }' +
-      '</style></head><body><h1>MERRY CHRISTMAS 2026</h1><p>* a letter from the Dandy PC *</p><pre>' + esc + '</pre></body></html>');
+      '@page { size: letter portrait; margin: 14mm; } body { margin: 0; text-align: center; }' +
+      'img { width: 100%; image-rendering: pixelated; }' +
+      '</style></head><body><img src="' + c.toDataURL("image/png") + '"></body></html>');
     doc.close();
-    setTimeout(() => { const w = document.getElementById("printframe").contentWindow; w.focus(); w.print(); }, 150);
+    setTimeout(() => { const w = document.getElementById("printframe").contentWindow; w.focus(); w.print(); }, 200);
   }
+  const stamp = (b) => b ? b.length + ":" + b[1070] + "," + b[1500] + "," + b[b.length - 9] : null;
   async function watch() {
     if (watching) return;
     watching = true;
     try {
-      const text = await readLetter();
-      if (text !== null) {
+      const b = await readLetter();
+      if (b) {
         btn.disabled = false;
-        if (text !== lastLetter) printLetter(text);       // the baseline was read before the watch began
-        lastLetter = text;
+        const s = stamp(b);
+        if (s !== lastLetter) { if (lastLetter !== null) printLetter(b); lastLetter = s; }
       }
     } finally { watching = false; }
   }
-  btn.onclick = async () => { const t = await readLetter(); if (t) printLetter(t); else msg.textContent = "No letter yet: write one on the Dandy PC and choose Print."; };
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=2f658568", autoStart: true, kiosk: true, mouseCapture: false,
+  btn.onclick = async () => { const b = await readLetter(); if (b) printLetter(b); else msg.textContent = "No letter yet: write one on the Dandy PC and choose Print."; };
+  /* The emulator can fall over (js-dos reports "Backend crashed"): say so plainly and offer a restart,
+     so a stuck screen is not the end of the evening. */
+  let crashed = false;
+  function crashPanel() {
+    if (crashed) return;
+    crashed = true;
+    const o = document.createElement("div");
+    o.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;" +
+      "background:rgba(0,0,0,.82);z-index:9999;font-family:monospace;color:#ffd87a;text-align:center";
+    o.innerHTML = '<div style="border:2px solid #ffd87a;padding:24px 32px;background:#1a0f08">' +
+      '<p style="margin:0 0 6px;font-size:20px">The demo stopped.</p>' +
+      '<p style="margin:0 0 18px;color:#cfae7a">DOSBox gave up; nothing is broken on your machine.</p>' +
+      '<button id="restart" style="font:inherit;font-size:18px;padding:10px 26px;cursor:pointer;' +
+      'background:#ffd87a;color:#1a0f08;border:0">Start again</button></div>';
+    document.body.appendChild(o);
+    document.getElementById("restart").onclick = () => location.reload();
+  }
+  const crashy = (t) => /unreachable|Backend crashed|abort\(|RuntimeError/i.test(t || "");
+  addEventListener("error", (e) => { if (crashy(e.message) || crashy(e.error && e.error.message)) crashPanel(); });
+  addEventListener("unhandledrejection", (e) => {
+    const r = e.reason; if (crashy(typeof r === "string" ? r : (r && r.message))) crashPanel();
+  });
+
+  /* ?audiotap=1 puts a recorder between the emulator and the speakers, so the sound coming
+     out of the browser can be measured instead of guessed at.  Off otherwise. */
+  if (/[?&]audiotap=1/.test(location.search)) {
+    const tap = window.__tap = { rate: 0, pcm: [], n: 0 };
+    const proto = Object.getPrototypeOf(AudioContext.prototype);
+    const d = Object.getOwnPropertyDescriptor(proto, "destination") ||
+              Object.getOwnPropertyDescriptor(AudioContext.prototype, "destination");
+    const realGet = d.get;
+    Object.defineProperty(AudioContext.prototype, "destination", {
+      configurable: true,
+      get() {
+        if (!this.__tapIn) {
+          const real = realGet.call(this);
+          const g = this.createGain();
+          const sp = this.createScriptProcessor(4096, 2, 2);
+          sp.onaudioprocess = (e) => {
+            const c = e.inputBuffer.getChannelData(0);
+            if (tap.n < 160) { tap.pcm.push(Float32Array.from(c)); tap.n++; }
+          };
+          g.connect(sp); sp.connect(real); g.connect(real);
+          this.__tapIn = g; tap.rate = this.sampleRate;
+        }
+        return this.__tapIn;
+      }
+    });
+  }
+
+
+  /* The pointer, on the DOSBox-X backend.
+     DOSBox-X only takes relative mouse motion; js-dos's absolute sendMouseMotion is a
+     no-op there, and worse, the absolute call it makes on every move cancels a relative
+     delta sent in the same event -- which is why the pointer sat in the middle of the
+     screen and never moved.  So: swallow js-dos's own mouse-motion handling, and turn
+     the pointer's position into deltas ourselves.  Keeps the pointer following the mouse
+     with no capture and no pointer lock, which is what the page promises and what the
+     DOSBox backend used to give us for free.  Buttons are untouched: they ride on
+     pointerdown/pointerup and already work. */
+  function followMouse(ci) {
+    var tx = 0, ty = 0, lw = 0, lh = 0;
+
+    function pin() {                   /* shove it into the top-left corner, where DOS clamps it */
+      ci.sendMouseRelativeMotion(-20000, -20000);
+      tx = 0; ty = 0;
+    }
+
+    function move(e) {
+      var c = document.querySelector("#dos canvas");
+      if (!c) return;
+      var r = c.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      e.stopPropagation();                               /* no absolute call this event */
+      var w = c.width || 800, h = c.height || 600;       /* the emulated screen */
+      if (w !== lw || h !== lh) { lw = w; lh = h; pin(); }   /* mode change: start over */
+      var sc = Math.min(r.width / w, r.height / h);      /* js-dos letterboxes the canvas */
+      var x = (e.clientX - r.left - (r.width - w * sc) / 2) / sc;
+      var y = (e.clientY - r.top - (r.height - h * sc) / 2) / sc;
+      x = Math.max(0, Math.min(w - 1, x)) | 0;
+      y = Math.max(0, Math.min(h - 1, y)) | 0;
+      if (x !== tx || y !== ty) { ci.sendMouseRelativeMotion(x - tx, y - ty); tx = x; ty = y; }
+    }
+
+    addEventListener("mousemove", move, true);
+    pin();
+  }
+
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=6014cde8", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
+      if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
         ci = arg;
-        readLetter().then((t) => { lastLetter = t; if (t) btn.disabled = false; setInterval(watch, 2000); });
+        followMouse(arg);
+        readLetter().then((b) => { lastLetter = stamp(b); if (b) btn.disabled = false; setInterval(watch, 2000); });
       }
     } });
 })();

@@ -1,0 +1,11 @@
+{
+  "title": "SLEIGHBELL SPEEDWAY",
+  "source": "assets/source/music/midi/src/speedway.mid",
+  "style": "16bit",
+  "notes": "The 16-bit tape had no room for it, so it opens BONUS STAGE instead. Sixty seconds: the tune twice over with the band building, which is as much as five FM tunes on one side allow.",
+  "tape": 9,
+  "side": "A",
+  "slot": 1,
+  "approved": true,
+  "max_seconds": 60
+}

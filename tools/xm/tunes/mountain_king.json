@@ -2,6 +2,10 @@
   "title": "IN THE HALL OF THE MOUNTAIN KING",
   "source": "assets/source/music/midi/src/king.mid",
   "style": "16bit",
-  "approved": false,
-  "notes": "No place yet: both sides of the 16-bit tape already hold a long FM tune. Give it a tape, side and slot when it is approved."
+  "approved": true,
+  "notes": "On the 16-bit tape at B5, where the synth song is In the Hall of the Mountain King. Trimmed to 72 s so that side still fits five minutes beside Carol of the Bells.",
+  "tape": 9,
+  "side": "B",
+  "slot": 5,
+  "max_seconds": 33
 }

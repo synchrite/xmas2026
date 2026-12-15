@@ -2,7 +2,6 @@
 
   dist/XMAS2026.IMG   1.44 MB FAT12 floppy image (native DOS / real hardware / emulators)
   docs/xmas.jsdos     js-dos bundle used by the GitHub Pages web version (docs/index.html)
-  docs/XMAS2026.IMG   copy of the floppy image for download from the page
 """
 import os, sys, struct, zipfile, shutil, time
 
@@ -13,16 +12,21 @@ DOCS = os.path.join(ROOT, 'docs')
 README = b"""XMAS 2026 - an interactive Merry Christmas for DOS
 =================================================
 
-Requirements: 386+ (Pentium recommended), VESA SVGA with mode 103h for the
-full 800x600 picture (VGA/EGA/CGA/text modes also available), a mouse driver
-(or use arrow keys), Sound Blaster 16 / Pro / 2.0 for sound.
+Requirements: a 486DX or better (Pentium recommended) with a maths
+coprocessor, about 4 MB of free memory, and a VESA card with mode 103h for the
+full 800x600 picture - without one it drops to VGA 320x200 by itself, and EGA
+is there in the menu too. A mouse driver if you have one; arrow keys work
+otherwise. Sound Blaster 16, Pro or 2.0 for sound, found from the BLASTER
+variable your sound driver sets - it plays silently without one.
 
 Run XMAS.BAT (or XMAS.EXE). The first run shows the setup screen; your
 choices are saved to XMAS.CFG. Run XMAS /SETUP to change them later, or press
 Esc in the demo for the menu.
 
-If you start from the floppy, the program writes XMAS.CFG and screenshots to
-the disk, so leave it write-enabled (or copy the files to your hard disk).
+This is a data disk, not a boot disk: start DOS first, then run it from A:.
+The disk is nearly full - just room for XMAS.CFG, so leave it write-enabled.
+For screenshots (480 KB each) copy the files to a hard disk and run from
+there.
 
 (C) 2026 - made with love, DJGPP and CWSDPMI.
 """
@@ -93,6 +97,76 @@ def fat12_image(files, label=b'XMAS 2026  '):
     return bytes(img), free
 
 
+GIFT = os.path.join(ROOT, 'gift')     # tracker sources are tracked; generated gift outputs stay local
+
+
+def gift_files():
+    """The owner's own extras from gift/, for the one floppy this project makes.
+
+    gift/tunes.txt  one tracker module per line:  FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place|loudness %
+                    (tape 0-7 in rack order, side 0 or 1, place 0-4; the title is what the liner notes show)
+    Writes dist/GIFT.DAT (the modules, compressed, with their table) and returns it, so the
+    floppy carries it.  The modules are the owner's under their licence: GIFT.DAT goes on the
+    floppy and nowhere else - never into docs/, the web bundle or the repository."""
+    import lzma, glob
+    out_dat = os.path.join(DIST, 'GIFT.DAT')
+    for f in (out_dat, os.path.join(DIST, 'GIFT.IMG')):
+        if os.path.exists(f): os.remove(f)
+    lst = os.path.join(GIFT, 'tunes.txt')
+    extra = []
+    if os.path.exists(lst):
+        entries, table = [], []
+        def add(name, raw):
+            raw = raw + bytes(-len(raw) % 256)
+            comp = lzma.compress(raw, format=lzma.FORMAT_RAW, filters=[{'id': lzma.FILTER_LZMA1, 'preset': 9 | lzma.PRESET_EXTREME,
+                                                                         'lc': 3, 'lp': 0, 'pb': 0, 'dict_size': 1 << 20}])
+            entries.append(struct.pack('<16sHhhHHhhII', name.encode(), 0, 0, 0, 256, len(raw) // 256, 0, 0, len(raw), len(comp)) + comp)
+            return len(comp)
+        for line in open(lst, encoding='utf8'):
+            line = line.strip()
+            if not line or line.startswith('#'): continue
+            f = [x.strip() for x in line.split('|')]
+            fp = os.path.join(GIFT, f[0])
+            if len(f) == 6: f.append('100')
+            if len(f) != 7 or not os.path.exists(fp):
+                print('gift: skipping', line); continue
+            name = 'mod%d' % len(table)
+            n = add(name, open(fp, 'rb').read())
+            table.append('%s|%s|%s|%s|%s|%s|%s' % (name, f[1][:34], f[2], f[3], f[4], f[5], f[6]))
+            print('gift tune: %-14s %6d bytes packed  %s' % (f[0], n, f[1]))
+        if table:
+            add('modtunes', ('\n'.join(table) + '\n').encode('ascii', 'replace'))
+            data = b'XM26' + struct.pack('<HH', 2, len(entries)) + bytes(768 + 1024) + b''.join(entries)
+            open(out_dat, 'wb').write(data)
+            extra.append(('GIFT.DAT', data))
+    for nm, data in extra:              # beside the program in dist/ too, so it runs from there
+        if nm != 'GIFT.DAT': open(os.path.join(DIST, nm), 'wb').write(data)
+    return extra
+
+
+def talker_bytes(fp):
+    """SBTALKER.EXE packed with UPX, for the floppy and the web bundle.
+
+    The driver is a 1990 real-mode program that goes resident, and UPX takes 42,442 bytes off
+    it - a sixth of what the one disk has to give.  The packed copy is cached in build/ and the
+    original in dist/ is left alone, so a native test can still run the untouched driver.  UPX's
+    stub decompresses the whole image before the program runs, so what goes resident afterwards
+    is the same code at the same addresses; the only cost is the stub's own memory, freed when
+    the program terminates.  Without UPX on the machine the original goes on the disk."""
+    upx = os.path.join(ROOT, 'tools', 'upx', 'upx.exe')
+    if not os.path.exists(upx):
+        return open(fp, 'rb').read()
+    out = os.path.join(ROOT, 'build', 'SBTALKER.UPX')
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(fp):
+        import shutil, subprocess
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        shutil.copyfile(fp, out)
+        if subprocess.call([upx, '-q', '--best', out],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+            shutil.copyfile(fp, out)            # UPX refused it: ship it as it is
+    return open(out, 'rb').read()
+
+
 def main():
     exe = open(os.path.join(DIST, 'XMAS.EXE'), 'rb').read()
     dat = open(os.path.join(DIST, 'XMAS.DAT'), 'rb').read()
@@ -101,17 +175,18 @@ def main():
     for nm in ('PC.DAT', 'XMASCAP.DRV', 'SBTALKER.EXE', 'REMOVE.EXE', 'CTMOUSE.EXE'):
         fp = os.path.join(DIST, nm)
         if os.path.exists(fp):
-            extras.append((nm, open(fp, 'rb').read()))
+            extras.append((nm, talker_bytes(fp) if nm == 'SBTALKER.EXE' else open(fp, 'rb').read()))
     files += extras
+    files += gift_files()               # one floppy, and it carries the owner's tunes too
     while True:
         try:
             img, free = fat12_image(files)
             break
         except SystemExit as e:
-            dropped = files.pop()       # last optional file does not fit: web-only
+            dropped = files.pop()       # last optional file does not fit
             print('floppy: leaving out', dropped[0], '-', e)
     open(os.path.join(DIST, 'XMAS2026.IMG'), 'wb').write(img)
-    print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk)' % free)
+    print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk, %d files)' % (free, len(files)))
 
     # js-dos bundle for the browser: preset config so it goes straight in (SVGA + SB16)
     cfg = b"graphics=svga\r\nsound=1\r\nport=220\r\nirq=7\r\ndma=1\r\nhdma=5\r\nmouse=0\r\n"
@@ -120,7 +195,7 @@ autolock=true
 
 [dosbox]
 machine=svga_s3
-memsize=32
+memsize=16
 
 [cpu]
 core=auto
@@ -129,6 +204,11 @@ cycles=max
 
 [render]
 aspect=false
+
+[mixer]
+rate=48000
+blocksize=2048
+prebuffer=50
 
 [sblaster]
 sbtype=sb16
@@ -153,7 +233,6 @@ XMAS.EXE
         z.writestr('XMAS.CFG', cfg)
         for nm, data in extras:
             z.writestr(nm, data)
-    shutil.copy(os.path.join(DIST, 'XMAS2026.IMG'), os.path.join(DOCS, 'XMAS2026.IMG'))
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))
     # stamp the bundle address in the page so browsers never keep playing an old build
@@ -163,6 +242,11 @@ XMAS.EXE
         stamp = '%08x' % zlib.crc32(open(bundle, 'rb').read())
         html = open(page, encoding='utf8').read()
         html2 = re.sub(r'url: "xmas\.jsdos[^"]*"', 'url: "xmas.jsdos?v=%s"' % stamp, html)
+        # and the build stamp under the heading, so it is plain which build the page runs
+        ver = os.path.join(ROOT, 'build', 'version.txt')
+        if os.path.exists(ver):
+            html2 = re.sub(r'<span id="build">[^<]*</span>',
+                           '<span id="build">%s</span>' % open(ver, encoding='utf8').read().strip(), html2)
         if html2 != html:
             open(page, 'w', encoding='utf8', newline='\n').write(html2)
 

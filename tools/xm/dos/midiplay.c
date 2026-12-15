@@ -72,13 +72,21 @@ unsigned long mid_stats[5];                         /* notes, first voices taken
 #endif
 static signed char ch_bend[16];                     /* 1/32 semitones, +-2 semitones full scale */
 
+/* An OPL2 needs 3.3 us after the address and 23 us after the data, which on a Pentium means
+   reading the status port 6 and 35 times.  An OPL3 has no such wait, and nor does an
+   emulated chip - and there those 41 port reads are the expensive part: every one is a
+   trap out of the emulated CPU, and a busy bar of music writes registers hundreds of times.
+   In a browser that was enough to hold up the main loop and starve the sound card, which is
+   what made the music there chop and buzz.  So the full wait is kept for an OPL2, which is
+   the only thing that needs it, and an OPL3 gets a token read to keep the bus ordered. */
+static int opl_wait_a = 6, opl_wait_d = 35;
 static void opl_write(int reg, int val)
 {
     int port = OPL_PORT + ((reg & 0x100) ? 2 : 0), i;
     outportb(port, reg & 0xFF);
-    for (i = 0; i < 6; i++) inportb(OPL_PORT);      /* 3.3 us address delay on a real OPL2 */
+    for (i = 0; i < opl_wait_a; i++) inportb(OPL_PORT);
     outportb(port + 1, val);
-    for (i = 0; i < 35; i++) inportb(OPL_PORT);     /* 23 us data delay */
+    for (i = 0; i < opl_wait_d; i++) inportb(OPL_PORT);
 }
 
 int mid_detect_opl(void)
@@ -96,7 +104,9 @@ int mid_detect_opl(void)
     }
     opl_write(0x04, 0x60); opl_write(0x04, 0x80);
     if ((s1 & 0xE0) != 0x00 || (s2 & 0xE0) != 0xC0) return MID_NONE;
-    return (s2 & 0x06) == 0 ? MID_OPL3 : MID_OPL2;
+    if ((s2 & 0x06) == 0) { opl_wait_a = 1; opl_wait_d = 2; return MID_OPL3; }
+    opl_wait_a = 6; opl_wait_d = 35;
+    return MID_OPL2;
 }
 
 static void opl_reset(void)
@@ -116,9 +126,23 @@ static void opl_reset(void)
     stamp = 1;
 }
 
+/* Live notes (the game console's sound, see src/nesfm.c): messages sent straight to the device,
+   past any per-device set-up of the tune that was loaded.  On FM they use these voices of our own:
+   80 square, 81 a thinner pulse, 79 a plain sine (the console's triangle); the three drums are
+   the Freedoom ones from the full table. */
+static int live;
+static const OplIns live_bank[] = {
+    { 80,   0, 0, 0, -12,   0,   0, {0x22,0x61,0x1F,0x00,0xF0,0xF1,0x05,0x17,0x00,0x00,0x00}, {0}},
+    { 81,   0, 0, 0, -12,   0,   0, {0x22,0x61,0x16,0x00,0xF0,0xF1,0x05,0x17,0x00,0x00,0x06}, {0}},
+    { 79,   0, 0, 0, -12,   0,   0, {0x21,0x21,0x3F,0x00,0xF0,0xF0,0x0F,0x08,0x00,0x00,0x00}, {0}},
+    {164,  21, 0, 0,   0,   0,   0, {0x00,0x00,0x01,0x00,0xC9,0xF7,0x19,0x97,0x00,0x00,0x04}, {0}},
+    {166,  38, 0, 0, -12,   0,   0, {0x01,0x02,0x0D,0x00,0x88,0xB5,0xEF,0x08,0x06,0x06,0x00}, {0}},
+    {170,  48, 0, 0, -17,   0,   0, {0x07,0x05,0x04,0x0B,0xF3,0xF9,0x54,0x07,0x02,0x03,0x06}, {0}},
+};
 static const OplIns *opl_find(int id)
 {
     unsigned i;
+    if (live) for (i = 0; i < sizeof live_bank / sizeof live_bank[0]; i++) if (live_bank[i].id == id) return &live_bank[i];
     for (i = 0; i < OPL_BANK_SIZE; i++)
         if (opl_bank[i].id == id) return &opl_bank[i];
     return 0;
@@ -484,6 +508,15 @@ static void step(void)                              /* handle the event at seq_p
 }
 
 /* ---------------------------------------------------------------- public */
+
+void mid_live(int st, int a, int b)
+{
+    int m = mapped;
+    if (dev == MID_NONE) return;
+    mapped = 0; live = 1;
+    channel_msg(st, a, b);
+    live = 0; mapped = m;
+}
 
 int mid_open(int device, int mpu_port)
 {

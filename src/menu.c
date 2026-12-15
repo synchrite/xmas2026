@@ -4,10 +4,10 @@
 #include <keys.h>
 #include "xmas.h"
 
-enum { M_RESUME, M_GFX, M_SOUND, M_PORT, M_IRQ, M_DMA, M_HDMA, M_MUSIC, M_MPU, M_APPLY, M_MOUSE, M_SHOT, M_RESET, M_QUIT, M_COUNT };
-static const int item_cfg[M_COUNT] = {-1, CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, CFG_MPU, -1, CFG_MOUSE, -1, -1, -1};
+enum { M_RESUME, M_GFX, M_SOUND, M_PORT, M_IRQ, M_DMA, M_HDMA, M_MUSIC, M_APPLY, M_MOUSE, M_SHOT, M_RESET, M_QUIT, M_COUNT };
+static const int item_cfg[M_COUNT] = {-1, CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, -1, CFG_MOUSE, -1, -1, -1};
 static int is_open = 0, sel = 0, action = MENU_NONE;
-static char status[64];
+static char status[96];
 static Rect r_panel;
 
 #define ROW_H 16        /* the whole panel (14 rows) fits the 480x300 window VGA 320x200 zooms to */
@@ -19,7 +19,7 @@ void menu_init(void)
     r_panel.x = (SCR_W - r_panel.w) / 2; r_panel.y = (SCR_H - r_panel.h) / 2;
 }
 
-void menu_open(void) { if (!is_open) { is_open = 1; sel = 0; status[0] = 0; audio_sfx(SFX_CLICK); vid_zoom(1); dirty_all(); } }
+void menu_open(void) { if (!is_open) { is_open = 1; sel = 0; strcpy(status, "SB: "); strncat(status, sb_describe(), sizeof status - 6); audio_sfx(SFX_CLICK); vid_zoom(1); dirty_all(); } }
 void menu_close(void) { if (is_open) { is_open = 0; vid_zoom(0); dirty_all(); } }
 int menu_is_open(void) { return is_open; }
 int menu_take_action(void) { int a = action; action = MENU_NONE; return a; }
@@ -94,9 +94,10 @@ void menu_draw(const Rect *clip)
     gfx_fill(r_panel.x, r_panel.y, 2, r_panel.h, PAL_AMBER);
     gfx_fill(r_panel.x + r_panel.w - 2, r_panel.y, 2, r_panel.h, PAL_AMBER);
     gfx_text(r_panel.x + 14, r_panel.y + 8, "XMAS 2026  -  MENU", PAL_AMBER);
+    gfx_text8(r_panel.x + r_panel.w - 14 - 8 * (int)strlen(XMAS_BUILD), r_panel.y + 12, XMAS_BUILD, PAL_GRAY);
     for (i = 0; i < M_COUNT; i++) {
         Rect r = row_rect(i);
-        static const char *names[M_COUNT] = {"Resume", "", "", "", "", "", "", "", "", "Apply sound settings", "",
+        static const char *names[M_COUNT] = {"Resume", "", "", "", "", "", "", "", "Apply sound settings", "",
                                              "Save screenshot (XMASnnnn.BMP)", "Reset", "Quit to DOS"};
         if (i == sel) gfx_fill(r.x, r.y, r.w, r.h, PAL_DGRAY);
         if (item_cfg[i] >= 0) sprintf(line, "%-15s < %s >", cfg_label(item_cfg[i]), cfg_value(item_cfg[i]));

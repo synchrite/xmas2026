@@ -2,6 +2,10 @@
 #ifndef XMAS_H
 #define XMAS_H
 
+#ifndef XMAS_BUILD
+#define XMAS_BUILD "dev"          /* build.sh passes the real stamp on the command line */
+#endif
+
 #define SCR_W 800
 #define SCR_H 600
 
@@ -79,6 +83,9 @@ void gfx_blit_remap(const Asset *a, int x, int y, const unsigned char *map);
 int  pal_nearest(int r, int g, int b);
 int  gfx_text_w(const char *s);
 void gfx_load_font(void);
+/* turned brass drawn in code (knob.c): sprites of d x d, index 0 outside */
+void knob_make(unsigned char *dst, int d, float frac);
+void reel_make(unsigned char *dst, int d, float ang);
 int  rect_hit(const Rect *r, int x, int y);
 int  rect_overlap(const Rect *a, const Rect *b);
 Rect rect_union(const Rect *a, const Rect *b);
@@ -120,6 +127,17 @@ int  sb_init(void);
 void sb_shutdown(void);
 void sb_update(void);
 void sb_prefill(void);                   /* call often: mixes finished halves */
+void end_screen(void);               /* text-mode goodbye page shown at exit */
+void title_run(int shots);           /* the demo intro, before the room appears */
+
+/* ---- the Dandy PC's owner's manual (src/manual.c) ---- */
+void manual_init(void);
+void manual_open(void);
+void manual_close(void);
+int  manual_is_open(void);
+void manual_key(int k);
+void manual_click(int x, int y);
+void manual_draw(void);
 int  sb_present(void);
 /* /perf: time spent per drawing stage this frame (seconds) */
 extern int perf_on;
@@ -139,6 +157,10 @@ typedef struct {
 } AudioCtl;
 extern AudioCtl actl;
 void audio_init(int rate);
+int  plat_nearptr(void);            /* near pointers to conventional memory, once */
+int  audio_rate(void);              /* the rate the card is really playing at */
+const char *sb_describe(void);
+int  sb_irq_rate_x10(void);         /* blocks finished per second x10, -1 until measured */      /* what the card turned out to be, for the menu */
 void audio_stop_pcm(void);
 void audio_mix(short *out, int frames); /* stereo interleaved */
 void audio_sfx(int which);
@@ -148,13 +170,21 @@ enum { SFX_CLICK, SFX_KEY, SFX_CHIME, SFX_STATIC, SFX_PURR, SFX_GONG, SFX_WHOOSH
        SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_COUNT };
 
 /* music / tape transport */
-#define NUM_TAPES 9
+#define NUM_SHELF1 9                 /* tapes on the painted rack */
+#define NUM_TAPES 14                 /* ... and five more on the shelf drawn beside it */
 extern const char *tape_titles[NUM_TAPES];
+int  music_tape_used(int tape);     /* has this tape anything on it at all */
 void music_load(int tape);              /* -1 = none */
 void music_load_side(int tape, int side);
 int  music_ended(void);
 const char *music_song_title(void);
 int  music_track(void);
+const char *music_side_title(int tape, int side, int i);    /* liner notes */
+double music_entry_start(int i);       /* where track i of the loaded side starts, in seconds (-1 if none) */
+Rect liner_rect(void);
+int  liner_hit(int x, int y);
+int  liner_hover(int x, int y);
+void liner_draw(const Rect *clip, int tape, const char *title, int side, int track, const char *status);
 void music_set_tempo(int bpm);
 void music_talk_script(const char *path);
 void music_talk_service(void);
@@ -176,15 +206,16 @@ int  talker_available(void);
 short *talker_say(const char *text, int out_rate, int *len);
 void talker_shutdown(void);
 void talker_params(int *v, int set);
+void say_line(const char *text);          /* say one short line now (room hints) */
 
 /* speech */
 int  speech_say(const char *phonemes, short **out_samples, int rate);
 
 /* ---- settings ---- */
 typedef struct { int gfx, sound, port, irq, dma, hdma, mouse, music, mpu; } Config;
-enum { MUSIC_FM, MUSIC_GM, MUSIC_MT32, MUSIC_SYNTH, MUSIC_COUNT };   /* what plays the tape tunes; mpu = MPU-401 port */
+enum { MUSIC_FM, MUSIC_SYNTH, MUSIC_COUNT };   /* what plays the tape tunes */
 extern Config cfg;
-enum { CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, CFG_MPU, CFG_MOUSE, CFG_ITEMS };
+enum { CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, CFG_MOUSE, CFG_ITEMS };
 void cfg_set_path(const char *exe_path);
 int  cfg_load(void);
 int  cfg_save(void);                 /* 0 if the file could not be written */
@@ -197,8 +228,19 @@ int  room_over_window(int x, int y);
 void window_click(void);
 int  room_window_open(void);
 void room_activity(void);
+void room_unwrap_pc(void);
+int  room_boxes_out(void);            /* the packing boxes are on the floor */
+void props_cat_box(int go);           /* 1: the cat moves into the box on its side; 0: back to her rug */
+int  props_cat_in_box(void);            /* the PC comes out of its present (if it has not already) */
 
 /* ---- the Dandy PC ---- */
+/* Zak McSanta and the Aliens: the Dandy PC's point-and-click adventure (zak.c) */
+void zak_start(void);
+void zak_stop(void);                /* leaves the title music behind */
+void zak_update(double dt);
+void zak_draw(int x, int y);             /* the top left corner of the PC's screen */
+void zak_click(int x, int y);            /* already relative to that corner */
+
 void pc_open(void);
 void pc_close(void);
 int  pc_is_open(void);
@@ -250,6 +292,8 @@ void deck_draw(const Rect *clip);
 int  deck_mouse(void);                  /* returns 1 if it consumed input */
 int  deck_hover(int x, int y);
 void deck_insert(int tape);
+void deck_stop(void);                    /* the computer takes the sound: park the transport */
+int  deck_tape_needs_pc(int tape);       /* XMAS TALK, before the Dandy PC is unwrapped */
 
 int  room_nes_on(void);
 void room_sparkle(Rect r);
@@ -268,9 +312,14 @@ void room_toast(Rect near, const char *msg);
 /* ---- NES (Dandy Entertainment System) ---- */
 void games_init(void);
 void games_open(void);
+void games_pick(int g);              /* start one game outright: the cartridge from under the tree */
 void games_close(void);
 void games_reset(void);
 int  games_is_open(void);
+int  games_music_on(void);            /* the platformer plays its own music; the tape waits */
+void games_music_render(float *l, float *r, int frames, int rate);
+void gmus_play(const char *lead, const char *harm, const char *bass, const char *drum, int bpm, int loop);
+void gmus_stop(void);   /* the Dandy PC's adventure borrows the games' little synthesiser */
 int  games_has_frame(void);
 void games_update(double dt);
 void games_draw(const Rect *clip);

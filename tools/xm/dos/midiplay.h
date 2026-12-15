@@ -20,6 +20,7 @@ void mid_stop(void);
 void mid_update(unsigned long usec);       /* call often with the time since the last call;
                                               one call advances at most 100 ms of music     */
 int  mid_playing(void);
+void mid_live(int st, int a, int b);      /* one channel message straight to the device (live notes) */
 void mid_seek(unsigned long ms);           /* after mid_play: jump, silently             */
 unsigned mid_pulse(void);                  /* note-on velocities since the last call     */
 void mid_master(int vol, int pan);         /* MIDI port: overall level 0..127, balance 0..127 (64 centre) */

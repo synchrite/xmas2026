@@ -1,0 +1,11 @@
+{
+  "title": "THE SNOW FORTRESS",
+  "source": "assets/source/music/midi/src/fortress.mid",
+  "style": "16bit",
+  "notes": "On BONUS STAGE at A3. Eighty seconds rather than sixty: at sixty it was cut back to a single verse, and the side has the room.",
+  "tape": 9,
+  "side": "A",
+  "slot": 3,
+  "approved": true,
+  "max_seconds": 80
+}

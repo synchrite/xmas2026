@@ -18,14 +18,32 @@ static int unpack(const unsigned char *in, unsigned comp, unsigned char *out, un
 }
 static int nassets;
 
+/* Entries come in four shapes (see tools/build_assets.py):
+ *   type 1                      a hotspot: no pixels at all
+ *   type 2                      a group: one LZMA blob holding the pixels of the entries
+ *                               that follow it, so that frames of one animation compress
+ *                               against each other instead of each starting from nothing
+ *   type 0, comp > 0            an image compressed on its own
+ *   type 0, comp = 0, raw > 0   an image whose pixels are the next raw bytes of the
+ *                               open group
+ *   type 3                      an alias: the same pixels as the image entry `raw` places
+ *                               earlier, for frames that are byte-for-byte identical
+ * A group's buffer is never freed: the members point into it. */
+typedef struct { unsigned char *buf, *at, *end; } Group;
+
+static unsigned char *claim(Group *g, Asset *a, unsigned raw, const char *path)
+{
+    if (!g->buf || g->at + raw > g->end) fatal("%s: %s outside its group", path, a->name);
+    { unsigned char *p = g->at; g->at += raw; return p; }
+}
+
 static unsigned rd16(const unsigned char *p) { return p[0] | (p[1] << 8); }
 static unsigned rd32(const unsigned char *p) { return rd16(p) | ((unsigned)rd16(p + 2) << 16); }
 static int rds16(const unsigned char *p) { return (short)rd16(p); }
 
 /* sprite groups that must exist with uniform frame sizes */
 static const struct { const char *prefix; int frames; } groups[] = {
-    {"n_bass_", 16}, {"n_treble_", 16}, {"n_balance_", 16}, {"n_volume_", 16},
-    {"r_", 8}, {"t_", 9}, {NULL, 0}
+    {"t_", 9}, {NULL, 0}       /* the knobs and reel hubs are drawn in code (src/knob.c) */
 };
 static const char *required[] = {
     "room", "logs", "deck", "rack", "c_arrow", "c_hand",
@@ -45,10 +63,7 @@ static void validate(void)
         const Asset *first = NULL;
         for (f = 0; f < groups[g].frames; f++) {
             const Asset *a;
-            if (!strcmp(groups[g].prefix, "r_") || !strcmp(groups[g].prefix, "t_"))
-                sprintf(nm, "%s%d", groups[g].prefix, f);
-            else
-                sprintf(nm, "%s%02d", groups[g].prefix, f);
+            sprintf(nm, "%s%d", groups[g].prefix, f);
             a = dat_get(nm);
             if (!a->pix) fatal("asset %s is not an image", nm);
             if (a->px < 0 || a->py < 0 || a->px > a->w || a->py > a->h)
@@ -88,9 +103,15 @@ int dat_load_extra(const char *path)
     if (!buf || fread(buf, 1, size, fp) != (size_t)size) { fclose(fp); free(buf); return 0; }
     fclose(fp);
     if (memcmp(buf, "XM26", 4)) { free(buf); return 0; }
-    { int ver = rd16(buf + 4); n = rd16(buf + 6);
+    { int ver = rd16(buf + 4), nimg = 0; Group g; unsigned char **img;
+    n = rd16(buf + 6);
+    img = calloc(n, sizeof *img);
+    if (!img) { free(buf); return 0; }          /* an optional file: go without it rather than die */
+    g.buf = g.at = g.end = NULL;
     p = buf + 8 + 768 + 1024;
-    assets = realloc(assets, (nassets + n) * sizeof(Asset));
+    { Asset *grown = realloc(assets, (nassets + n) * sizeof(Asset));
+      if (!grown) { free(img); free(buf); return 0; }
+      assets = grown; }
     for (i = 0; i < n; i++) {
         Asset *a = &assets[nassets + i];
         unsigned type, raw, comp;
@@ -101,12 +122,24 @@ int dat_load_extra(const char *path)
         a->px = rds16(p + 26); a->py = rds16(p + 28);
         raw = rd32(p + 30); comp = rd32(p + 34);
         p += 38;
-        if (type == 0) {
-            a->pix = malloc(raw);
-            if (!a->pix || unpack(p, comp, a->pix, raw, ver) != (int)raw) fatal("%s: corrupt %s", path, a->name);
+        if (type == 2) {
+            g.buf = malloc(raw);
+            if (!g.buf || unpack(p, comp, g.buf, raw, ver) != (int)raw) fatal("%s: corrupt group", path);
+            g.at = g.buf; g.end = g.buf + raw;
             p += comp;
+        } else if (type == 0) {
+            if (comp) {
+                a->pix = malloc(raw);
+                if (!a->pix || unpack(p, comp, a->pix, raw, ver) != (int)raw) fatal("%s: corrupt %s", path, a->name);
+                p += comp;
+            } else a->pix = claim(&g, a, raw, path);
+            if (nimg < n) img[nimg++] = a->pix;
+        } else if (type == 3) {
+            a->pix = raw <= (unsigned)nimg ? img[nimg - raw] : NULL;
+            if (nimg < n) img[nimg++] = a->pix;
         }
     }
+    free(img);
     }
     nassets += n;
     free(buf);
@@ -124,13 +157,18 @@ int dat_load(const char *path)
     buf = malloc(size);
     if (!buf || fread(buf, 1, size, fp) != (size_t)size) fatal("cannot read %s", path);
     fclose(fp);
-    if (memcmp(buf, "XM26", 4) || (rd16(buf + 4) != 1 && rd16(buf + 4) != 2)) fatal("%s: bad header", path);
+    if (memcmp(buf, "XM26", 4) || rd16(buf + 4) < 1 || rd16(buf + 4) > 3) fatal("%s: bad header", path);
     dat_ver = rd16(buf + 4);
     nassets = rd16(buf + 6);
     memcpy(dat_palette, buf + 8, 768);
     memcpy(dat_lite, buf + 8 + 768, 1024);
     p = buf + 8 + 768 + 1024;
     assets = calloc(nassets, sizeof(Asset));
+    if (!assets) fatal("out of memory: %s needs %ld KB for its %d entries",
+                       path, (long)(nassets * sizeof(Asset)) / 1024, nassets);
+    { Group g; int nimg = 0; unsigned char **img = calloc(nassets, sizeof *img);
+    g.buf = g.at = g.end = NULL;
+    if (!img) fatal("out of memory");
     for (i = 0; i < nassets; i++) {
         Asset *a = &assets[i];
         unsigned type, raw, comp;
@@ -141,13 +179,31 @@ int dat_load(const char *path)
         a->px = rds16(p + 26); a->py = rds16(p + 28);
         raw = rd32(p + 30); comp = rd32(p + 34);
         p += 38;
-        if (type == 0) {
-            if (raw != (unsigned)(a->w * a->h)) fatal("asset %s: size mismatch", a->name);
-            a->pix = malloc(raw);
-            if (!a->pix) fatal("out of memory for %s", a->name);
-            if (unpack(p, comp, a->pix, raw, dat_ver) != (int)raw) fatal("asset %s: corrupt data", a->name);
+        if (type == 2) {
+            g.buf = malloc(raw);
+            if (!g.buf) fatal("out of memory for a group");
+            if (unpack(p, comp, g.buf, raw, dat_ver) != (int)raw) fatal("%s: corrupt group", path);
+            g.at = g.buf; g.end = g.buf + raw;
             p += comp;
+        } else if (type == 0) {
+            if (comp) {
+                if (raw != (unsigned)(a->w * a->h)) fatal("asset %s: size mismatch", a->name);
+                a->pix = malloc(raw);
+                if (!a->pix) fatal("out of memory for %s", a->name);
+                if (unpack(p, comp, a->pix, raw, dat_ver) != (int)raw) fatal("asset %s: corrupt data", a->name);
+                p += comp;
+            } else {
+                if (raw != (unsigned)(a->w * a->h)) fatal("asset %s: size mismatch", a->name);
+                a->pix = claim(&g, a, raw, path);
+            }
+            if (nimg < nassets) img[nimg++] = a->pix;
+        } else if (type == 3) {
+            if (raw < 1 || raw > (unsigned)nimg) fatal("asset %s: bad alias", a->name);
+            a->pix = img[nimg - raw];
+            if (nimg < nassets) img[nimg++] = a->pix;
         }
+    }
+    free(img);
     }
     free(buf);
     validate();

@@ -20,7 +20,20 @@ sound has only been checked by meters and measurement, never by ear.
   `xmas-program`, https://synchrite.github.io/xmas2026/ . The page stamps the bundle
   address so browsers load the current build. F10 opens the menu there (Esc frees
   the browser's mouse). **done**
-- Song player: `docs/player.html` (the music engine as WebAssembly). **done**
+- The pointer, on the web: DOSBox-X takes relative mouse motion only. js-dos's
+  absolute `sendMouseMotion` does nothing there, and the absolute call it makes on
+  every move also cancels a relative delta sent in the same event -- so when the
+  browser moved to the DOSBox-X backend for the sound, the pointer parked itself in
+  the middle of the screen and stayed there, while clicks still landed. `followMouse`
+  in `docs/index.html` swallows js-dos's own motion handling and sends the deltas
+  itself, measured 1:1 in emulated pixels against a pointer pinned to the top-left
+  corner. That keeps the pointer following the mouse with no capture and no pointer
+  lock; the alternative, `mouseCapture: true`, works but puts a "Click to capture
+  mouse" panel over the demo and gives Esc to the browser instead of the menu.
+  **done, checked on the room, the deck close-up and the menu**
+- Song player: `docs/player.html` (the music engine as WebAssembly). Rebuilt on 14 Dec
+  2026 for the 63-song book and the Bonus Stage tape; it plays the synth versions only,
+  never the FM tunes, and it leaves out XMAS TALK, which is speech. **done**
 - Tune test page: `docs/tunes.html` plays every tape tune on all four sound devices
   in the browser, using the program's own MIDI driver compiled to WebAssembly: FM
   through a chip emulator, the SC-55 version through a General MIDI SoundFont, the
@@ -29,8 +42,24 @@ sound has only been checked by meters and measurement, never by ear.
   `docs/XM_TUNES.md`, "Tune test page". **done; FM and SoundFont checked in a
   browser and by measurement, MT-32 untested for lack of ROM files**
 - Built with DJGPP: `sh build.sh` (`--no-assets` skips the art converter).
-- Image quality is not traded for space: full resolution, Floyd-Steinberg dithering.
-  Space comes from LZMA (own decoder), knob ring stored once + 16 cap frames, a
+- Image quality is not traded for space: full resolution, Floyd-Steinberg dithering,
+  with its specks swept up (`despeckle` in the converter). Floyd-Steinberg carries its
+  error forward, and over a wide flat area of a colour the palette does not hold - the
+  carpet - that error piles up until some far-off saturated entry wins on one channel:
+  one magenta pixel in fifty of mauve, which reads as damage rather than as dither. The
+  test for a speck is a ratio, not a threshold on the image: ordinary dithering
+  alternates between entries that bracket the wanted colour, so what it picks is about as
+  far off as the nearest entry in the palette, while a speck is far worse than the
+  nearest. Anything more than 1.7 times worse, and more than 30 away, is replaced by the
+  nearest: 149,670 pixels across all the art, and the files come out 8 KB smaller for it.
+  The absolute floor of 30 matters as much as the ratio. At 52 the carpet came clean but
+  the Nintendo did not, because a grey case lit blue by the TV on one side and orange by
+  the fire on the other collects its flecks at distances in the thirties, which is plain
+  to see on a mid tone and was under the old floor. Dropping it did not flatten anything:
+  a row of carpet still uses 34 palette entries, a row of the NES's case 24. What is left
+  is honest: the blue on the TV's cabinet is its own glow reflected, and the palette holds
+  no blue-violet nearer than about 40 to put there instead.
+  Space comes from LZMA (own decoder), the knobs and reel hubs drawn in code, a
   trimmed C runtime, -Os, the talk script inside XMAS.DAT, undithered PC desk art.
 
 ## Setup, settings and the menu
@@ -47,6 +76,12 @@ sound has only been checked by meters and measurement, never by ear.
   **done; zoomed menu checked in DOSBox-X; the fallback has not been seen on a card
   without SVGA**
 - Screenshot: `XMASnnnn.BMP` next to the EXE. **done, checked**
+- On exit: an 80x25 colour text page in the style of a scene release note
+  (`src/endscr.c`): black page, shaded block-letter logo, a small text-mode computer,
+  and a short list – mock BBS (The Dandy Den, SysOp Dan J.), synchrite.net, a mock
+  "full version" with a joke about paying by typing a card number down the
+  unencrypted BBS line (no prices shown) – with greets; the DOS prompt appears under it. The phone
+  number is a 555 number and a dim last line says it is a joke. **done, checked in DOSBox-X**
 - Reset restarts the program. **done, checked**
 - Without a mouse (or when chosen) arrow keys move the pointer, Enter/Space click
   (press and release). Inside the PC the keys belong to the PC, except in Dandy Paint,
@@ -58,6 +93,63 @@ sound has only been checked by meters and measurement, never by ear.
 - Ctrl+C no longer drops to DOS with the screen and sound card still set up. **done**
 - Disk errors (write-protected or missing floppy) fail quietly instead of raising
   DOS's Abort/Retry/Fail prompt; the menu says when `XMAS.CFG` could not be saved. **done, untested on a real floppy**
+
+## Title screen (src/title.c, src/titleasm.S)
+
+A demo intro before the room: twenty-two and a half seconds, no artwork at all, every pixel
+arithmetic.  It works in a 400x300 buffer that assembly doubles onto the 800x600 screen, the
+way this was done when a full-screen fill was still dear, and it keeps all 256 palette entries
+to itself until the room takes over.  Any key or a click cuts it short.
+
+Five loops in `src/titleasm.S` do the per-pixel work, because at 800x600 a frame is 480,000
+pixels and there is no room for a compiler's idea of a loop:
+
+| routine | what it does |
+| --- | --- |
+| `ta_plasma` | separable plasma: one 8-bit add and one table lookup a pixel |
+| `ta_zoom2` | the 2x doubler; `lodsb`/`stosw` across, then `rep movsl` for the row below |
+| `ta_points` | the particles, 2x2 blocks, clipped with two unsigned compares |
+| `ta_map` | pushes the buffer through a 256-byte table: the fades, and the comet trails |
+| `ta_stencil` | pours the moving colour bars through the zoomed-up letters |
+
+The scene is a flight: the camera runs forward over a night city under the northern lights,
+and Santa crosses ahead of it every thirteen seconds.
+
+* **The sky.** `ta_plasma` gained a seventh argument, `rowoff[]`, which slides the column table
+  sideways for each row.  That shear is the whole trick: it turns standing bands into hanging,
+  waving curtains.  The field is bent dark twice over, so only thin ridges catch the light, and
+  it dies out above the rooftops -- below the horizon there is nothing but night and stars.
+* **The city.** Forty-four towers standing on a ground plane below the camera, each a filled
+  face with a grid of windows, about a third of them lit.  They are recycled from the back as
+  we pass them, so the flight never ends.  Faces and windows both dim with distance.
+* **Santa.** Around 300 voxels -- a red sleigh with a gold rail and curled runners, Santa at the
+  back, two of the team out in front on their reins -- built once and projected like any other
+  point cloud, banking as he crosses.
+
+The run, timed to the music (160 bpm, six eighths to the bar, twenty bars):
+
+| bars | time | what happens |
+| --- | --- | --- |
+| 1-4 | 0.0-4.5s | snow rushing at the camera out of the dark, each flake with a comet behind it |
+| 5-8 | 4.5-9.0s | the snow gathers into a turning fir: 2,800 points, needles on a golden angle so it never leans |
+| 9-12 | 9.0-13.5s | plasma floods in behind it, bent dark so only thin rims catch the light; the bulbs wink |
+| 13-16 | 13.5-18.0s | the star catches at the top and throws out eight turning rays |
+| 17-20 | 18.0-22.5s | the fir lifts and draws back; MERRY CHRISTMAS 2026 rises, filled with sliding gold bars, a greet crawling under it |
+
+The music is Carol of the Bells, melody and chords from the song book
+(`assets/source/music/songs.txt`), transcribed into the little synthesiser the games use
+(`gmus_play` in src/games.c), so it costs the floppy the length of four strings and nothing
+else.  The whole title screen, music included, is about 6.6 KB on the disk.
+
+When the carol ends the screen does not leave: it holds for as long as you like, the fir still
+turning, and the tapes take over -- a side at a time, chosen at random from everything the
+program has, skipping the talking tape.  PRESS ENTER sits under the year as a plane of points
+turned and rippled in 3D, and the greet crawls along the foot, from D. Jacobs.  Any key or a
+click fades it down into the room, which starts quiet whatever the hold was playing.
+
+`/notitle` skips it; `/title` forces it; `/titleshots` has it photograph itself every 1.5s.
+Scripted runs (`/script`) skip it by default so the test scripts still start their clocks on
+the room.
 
 ## The room
 - Fixed 1980s living room at night, fire-lit render as the base. **done**
@@ -74,23 +166,85 @@ sound has only been checked by meters and measurement, never by ear.
 - Treetop star: clicks step lights / off / lights + tape at 150 BPM / off. The tempo
   change is ignored on the XMAS TALK tape. **done, checked (tempo not heard)**
 - Wall: painted bare wall with twine; six cards and the painting are sprites that
-  flutter to the floor when clicked; clicking one on the floor hangs it back. **done, checked**
+  flutter to the floor when clicked; clicking one on the floor hangs it back. Santa Mario
+  and Peach Claus start on the wall and join the regular cat-swap rotation; the
+  displaced cards and kitten photo remain in the spare-picture queue. **done, checked**
 - Clickables with captions: stockings, bows, jar, ornament bowl, fire tools, three
   presents; Santa and snowman sparkle with a caption. **done, checked**
 - TV: painted scene, colour bars, plasma scroller, game console, off. The set stands
   at a slight angle, so its glass is a four-cornered shape with bowed edges and rounded
   corners, measured on the painting (`TV_QUAD` in the converter). Each channel is drawn
   as a flat picture and then warped into that shape, so bars, text and the game lean
-  the way the painted picture does. After about 40 idle seconds the TV surfs to the
-  game console. **done, every channel checked in DOSBox-X**
+  the way the painted picture does. Snow drifts down over the painted scene, inside
+  the glass. The burst of static (picture and sound) happens only when
+  the TV itself is clicked; when it surfs by itself or the console switches it over,
+  it just changes channel. After about 40 idle seconds the TV surfs to the game console. **done, every channel checked in DOSBox-X**
 - NES: click the console for power (LED); click the controller to play. It starts
   switched off. **done, checked**
-- A little Dandy PC on the wall shelf, the C key, or the talk tape's monitor opens
-  the PC. **done, checked**
+- The Dandy PC starts wrapped: clicking the wide white present by the snowman opens
+  it (Codex painted the opened box), the PC hops out and from then on sits on the
+  floor in front of the presents, drawn larger; clicking it there opens the big PC
+  view. The C key and the talk tape's monitor also open it (and unwrap it if need
+  be). **done, checked**
+- With the PC come its two packing boxes: one upright at the bottom left, one on its
+  side at the bottom right. A few seconds later the cat gets up, walks over and curls
+  up inside the one on its side ("If it fits, she sits"); clicking her rug calls her
+  back, clicking the box sends her in again. If every picture is knocked down while
+  she is in the box she comes out to deal with it. The boxes are Codex paintings
+  (`box_upright.png`, and `box_side_back.png` / `box_side_front.png` on one canvas so
+  the cat is drawn between them); without those files the converter draws plain ones.
+  **done, checked**
 - Cursors: pointing hand over usable things, a double tap on click. **done**
 
+## The presents under the tree
+- Four presents, three of which open. The green one by the snowman holds the cat's
+  Kitty Krunch (see below); the wide white one holds the Dandy PC; the red one in
+  front on the right holds SANTA BRO on a cartridge; the pale one behind it holds a
+  pair of underwear. The fourth is the one nobody opens. **done, checked in DOSBox-X**
+- SANTA BRO: opening that present puts the cartridge on the carpet beside the
+  console, where a click powers the console on, turns the television over to it and
+  starts the game outright, no menu (`games_pick`). The cartridge is drawn by the
+  converter (`cart_sb`, hotspot `h_cart`); a painting in
+  `assets/source/room/cart_santabro.png` replaces it when it is there. **done, checked**
+- The underwear: opening its present drops them on the carpet in front of the rug.
+  Clicking them there puts them on the cat; clicking them on her takes them off
+  again. They are drawn, not a sprite, so every frame she has can wear them: on her
+  haunch curled up, on her hindquarters walking, rising, lying down and running away
+  from us, and not at all in the frames where she walks toward us and they would be
+  behind her. **done, checked**
+- The last two presents' hotspots overlap, the game's box standing in front of the
+  other: only the part of the pale box showing above it answers to a click. **done**
+
 ## The cat
+
+Waking her never swaps her body.  `cat_eyesopen.png` and `cat_headturn.png` were separate
+drawings of a cat, a different shape and height from the sleeping frames, and blitting one in
+place of the breathing frame made her change size and stop breathing whenever the pointer
+crossed the snack box.  Neither is built any more (`tools/build_assets.py`); she opens her eyes
+where she lies, with `draw_eyes()` painting the two 7x4 eye rects over the breathing frame.
+Dropping the two sprites gave the floppy back 7,168 bytes.
+- Kitty Krunch: opening the green present drops the bag straight onto the floor by
+  the cat, who wakes and keeps a paw on it (it only waits in the box if she is up and
+  about). Clicking it there feeds her:
+  she gets up, tears twice round the rug, runs out of the room and comes back with a
+  photo, circles, lies down and guards it. Clicking the photo sends it up onto the
+  wall (left and right of the garland). The first two feeds bring a photo each; after
+  that she just eats. **done, checked twice through**
+- Which photos: the owner's own two polaroids, drawn by the owner
+  (`assets/source/room/photo_a.png` first, `photo_b.png` second), packed into
+  `XMAS.DAT`. Without those files the cat brings the kitten snapshot and the pine-tree
+  polaroid. **done, checked**
 - Sleeps and breathes (up to 3 px); two Zzz's every 35–65 s; petting gives seven. **done, checked**
+- One animal whatever she is doing. Her frames are the painted set in
+  `assets/source/room` (`cat_walk_*`, `cat_rise_*`, `cat_liedown_*`, `cat_walkfront_*`,
+  `cat_walkback_*`, `cat_stand.png`); a redrawn set was tried and put aside in
+  `assets/source/archive/cat_v2` because it made a far fatter cat, and the one in use
+  is kept in `assets/source/archive/cat_v1` as well. The converter scales them by the
+  room's own scale, which puts her at 82 pixels standing, with a correction for the
+  moving sets (`CAT_SET_K` in `tools/build_assets.py`): the artist drew the walking
+  cat about an eighth small and the head-on walk a quarter, and without that she lost
+  a head the moment she started walking. Standing 82, rising and lying down 83,
+  walking 75 with her head low, toward and away 81. **done, measured and checked**
 - Eyes open while the window is open and while the pointer is on the closed snack
   present; head turns to the snack bag when the pointer is on it; clicking the bag
   feeds her (caption only). The painted poses are lit like the sleeping cat. **done,
@@ -101,6 +255,14 @@ sound has only been checked by meters and measurement, never by ear.
 - Brushing (needs a brush prop). **todo – art**
 
 ## Dandy Radio Corp deck
+
+The maker's badge on the brushed panel is drawn in code (`deck_badge` in src/deck.c), not
+painted.  At the deck's finished size the printed italic was fourteen pixels tall and the
+dither chewed its strokes into speckle; `build_assets.py` now blends the painted badge off the
+panel (between the clean rows above and below it, so the brushed streaks and the vertical
+gradient both survive) and the engine puts it back as a leaning chevron and leaning letters,
+cut dark with a light edge below.
+
 - Counter, lamp, power lever, door, six keys, twin VU meters, bass/treble/balance and
   volume, all animated and all affecting the sound. **done, checked (sound not heard)**
 - Cassette sits behind the door: label, side letter and reels show through the window.
@@ -108,13 +270,160 @@ sound has only been checked by meters and measurement, never by ear.
   click the cassette in the open bay to flip it; click below it to change tapes.
 - PLAY with the door open shuts the door and plays. **done, checked**
 
+## Deck transport
+- While a tape plays, the counter follows the music's own position; the deck no
+  longer forces the tape to match its clock. That forcing, and the sound buffer
+  replaying old audio whenever speech synthesis held the program up, made the talk
+  tape repeat itself: a 45-second recording had 25 repeated stretches (4 s) before
+  and none after. **done, measured**
+- F.FWD and REW run at 60 times playing speed (a whole side in five seconds). **done, checked**
+- XMAS TALK text: once the PC is unwrapped the words appear on its monitor on the
+  floor (the pop-up monitor is only used before that). **done, checked**
+
+## Tape turn-over
+- When a side plays to its end the deck turns the tape over by itself: stop, the door
+  opens, the cassette lifts and flips, the door shuts, and the other side plays (and
+  the same again at the end of that side). A key pressed meanwhile finishes it at
+  once. With the deck view closed a caption says which side is now playing.
+  **done, checked frame by frame in DOSBox-X**
+
+## Liner notes
+- While a tape is in the deck, its paper insert lies open above the stereo
+  (`src/liner.c`). Nothing in it is a picture: the lined card is drawn with fills,
+  and the titles are written on its lines with a small stroke ("pen") font that
+  wobbles a little, so they look hand-written; the tape's name is in marker on the
+  spine panel. Side A and side B each list their five tracks.
+- The line under the pointer is highlighted; a click winds the tape to that track
+  (fast forward or rewind, flipping the tape if it is on the other side) and then
+  plays. The track at the tape head is in red with an arrow, so the card is the
+  now-playing display; the caption bar only names the tape and what the deck is doing.
+- Track titles come from `music_side_title()` in `src/music.c`.
+  **done, checked in DOSBox-X on the 8-bit, jazz, 16-bit and talk tapes**
+
 ## Tapes and music
-- Nine tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
-  New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk. All nine load and play. **done, checked**
+- Eleven tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
+  New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk on the painted rack, and Bonus
+  Stage and Tea and Tinsel on the drawn shelf beside it (both 14 Dec 2026). All eleven
+  load and play. **done, checked**
 - Music: built-in synth arranger playing the song book `assets/source/music/songs.txt`
-  (47 songs: public-domain carols and hits, eight mash-ups, nine originals) in each
-  tape's style. Copyrighted hits are not used. **done; the owner is choosing which
-  songs stay (Restaurant tape is kept as is). awaiting picks**
+  (79 songs: public-domain carols and hits, ten traditional Chinese melodies, eight
+  mash-ups, thirty-three originals of which ten are the Tea House tape) in each tape's
+  style. Copyrighted hits are not used.
+  Every place on every tape now holds a written tune; the generated pentatonic
+  originals (`P1`..`P14`) are no longer used by any tape. **done; the owner is
+  choosing which songs stay. awaiting picks**
+- XMAS 8-bit keeps to a chip's channels (`chip_on` in `src/music.c`): two pulses, one
+  triangle, one noise, with the lead and the hook outranking the arpeggio so the
+  arpeggio gives its channel up instead of piling on. Measured over a whole tune,
+  99.6 % of notes start with four or fewer voices sounding (it was a median of three
+  and a long tail to eight); only the closing flourish goes wider. The palette was
+  already square, triangle and noise alone. **done, checked by measurement and in
+  DOSBox-X**
+- Christmas 16-bit is the step up from it: strings pad, electric-piano comps, FM bass,
+  brass or flute-and-saw lead and a full kit with crash and claps. Four slow carols
+  were taken off it on 13 Dec 2026 (Canon in D, Good King Wenceslas, Away in a Manger,
+  O Come O Come Emmanuel: 11-14 notes a second, lullaby tempos) and replaced with four
+  originals written for the console era - Sleighbell Speedway, Starlight Overdrive, The
+  Snow Fortress, Frostbyte Zone - each with its own bass hook. Crystal Cavern Carol
+  went from 104 to 126 bpm. Nothing on the tape is now under 16 notes a second. **done,
+  checked in DOSBox-X**
+- Chinese New Year is Chinese throughout (13 Dec 2026). It used to be Xin Nian Hao,
+  the mash-up We Wish You Xin Nian Hao and eight generated pentatonic tunes; the Xin
+  Nian Hao melody is Oh My Darling, Clementine, an American folk song, so both songs
+  and the source MIDI are gone from the repo.
+- The ten Chinese melodies were written again on 14 Dec 2026, from sources this time.
+  The first set was written out by ear, and the owner's verdict was that all ten were
+  the same song. Measurement agreed: pairs of them shared ten times as many four-note
+  figures as pairs of carols do (mean 0.24, worst 0.49, against 0.01 and 0.16 for ten
+  carols), all ten used the same five notes, nine of ten ended on do, eight were
+  exactly sixteen bars of 2/4, and most had three-quarters of their notes at the
+  shortest value. Worse, apart from Jasmine Flower the notes were not the pieces the
+  liner card named. With the owner's leave to look the melodies up, all ten were
+  written out from recorded sources: **Dragon Boat Song** (Hubei), **The Cowherd and
+  the Maiden** (Hebei), **Fengyang Flower Drum** (Anhui), **The Flower-Naming Song**
+  (Hebei), **Green Pomegranate** (Guangxi), **Jasmine Flower** (Jiangsu), **Kangding
+  Love Song** (Sichuan), **The Taihu Boat** (Jiangsu), **The Mount Yimeng Tune**
+  (Shandong) and **Rainy Day** (Guangdong) - ten anonymous traditional folk songs from
+  nine provinces, long out of copyright. Nothing fetched was kept: each melody was
+  written out in the song book's own notation and the sources were left outside the
+  tree.
+- Five pieces went in that change because no trustworthy source for them could be
+  reached: Golden Snake Dance, Thunder in a Drought, Purple Bamboo Melody, The
+  General's Command and Colourful Clouds Chasing the Moon. They are all public domain;
+  the one source found for Golden Snake Dance (IMSLP) is behind a dialogue the browser
+  pane cannot answer. They are replaced by the five folk songs above that are not
+  Jasmine, Kangding, Taihu, Fengyang or the Cowherd.
+- The ten now differ by measurement as much as ten carols do: shared four-note figures
+  mean 0.02 and worst 0.14, against 0.02 and 0.17 for the carols. Seven key centres (C,
+  G, D, A flat, E flat, F, A); finals on do, re, mi, sol and la rather than nine on do;
+  lengths from 96 to 230 eighths; tempos from 76 to 144; one in three-four; registers
+  from B3 to D#6; and two of them are six-note, not strictly pentatonic, because the
+  tunes are. None has a chord chart: the program harmonises each from its own notes
+  (`harmonize()` in `src/music.c`), and the FM pipeline finds its own chords too.
+  **done, checked in DOSBox-X; the owner has not heard them**
+- Restaurant is the one corny tape and now has ten written tunes instead of six and
+  four generated ones (13 Dec 2026). Five new easy-listening originals: The Dessert
+  Trolley, Prawn Cocktail Hour, A Table by the Window, Candlelight and Carpet, Last
+  Orders Last Snow. Jasmine Flower moved to the Chinese New Year tape, and the lounge
+  style's lead changed with it - vibraphone, then flute over electric piano, then the
+  keyboard's "saxophone" - so the erhu belongs to tape 4 alone. The harp run into each
+  phrase, the wind chimes, the key change every verse and the cha-cha-cha ending stay.
+  **done, checked in DOSBox-X**
+- On 14 Dec 2026 the owner gave the Restaurant tape a much narrower brief: the CD changer
+  of a Chinese American restaurant near them, which reminds them of a Filipino friend's
+  mother's restaurant - black velvet paintings, fibre-optic statue displays, laserdiscs,
+  late-80s and early-90s CD players, Hong Kong culture of the eighties and nineties,
+  American lounge singer records and 80s synth orchestral pieces. Four originals were
+  written for it: **Black Velvet Ballroom** (the lounge singer's spot, vibraphone and
+  walking bass), **The Golden Fish Tank** (a Hong Kong ballad, half-time, sax over
+  strings), **Fibre-Optic Nightfall** (the synthesised orchestra) and **Laserdisc
+  Sunset** (easy listening whose second half is the first half a tone higher, the key
+  change every one of those records had). They take side A places 1 and 3 and side B
+  places 1 and 3. What Child Is This and Auld Lang Syne came off the tape - both are
+  folk tunes, which is what the owner asked the tape to stop being - and Silent Elise
+  moved to the 80s tape. Canon in D was kept at first - a synthesised Canon is exactly
+  that sound - but the owner then asked for all four of Fur Elise, Canon in D, Auld Lang
+  Syne and What Child Is This off the tape, so a fifth original, **Paper Lanterns,
+  Plastic Plants**, took its place at A4 and both sides are now five FM tunes with no
+  synth song between them. Fur Elise and Canon in D are on no tape at all now; both are
+  still heard inside Silent Elise and Joy to the Canon. Auld Lang Syne keeps its place
+  on the Christmas 2026 tape and What Child Is This keeps its two Christmas places: the
+  owner's objection was to those pieces on the Restaurant tape. The five easy-listening originals from 13 Dec stay but were
+  cut from 70-90 seconds to about 35 each so five FM tunes fit on each side; that alone
+  gave back 23,636 bytes, which paid for everything new here.
+  **done, checked in DOSBox-X; the owner has not heard the four new ones**
+- The owner also wrote that The Entertainer is not a Christmas song. It was on XMAS Jazz
+  side B. Reading that as a rule rather than one correction, every tape whose title says
+  Christmas now shows only Christmas titles, and the seven bare pieces that did not are
+  off those tapes: Korobeiniki and the Can-Can (8-bit), In the Hall of the Mountain King
+  (16-bit), Ode to Joy and Fur Elise (80s), The Entertainer (Jazz) and Canon in D (Rock).
+  None of them was dropped. Each is still heard on a Christmas tape inside a mash-up that
+  carries a carol - Jingle Bells / Korobeiniki, Deck the Halls Can-Can, God Rest Ye
+  Mountain King, Ode to Jingle Bells, Silent Elise, Joy to the Canon, and one written for
+  this: **Ragtime Wenceslas** (`XENTERWENCES`), The Entertainer with Good King Wenceslas
+  in the middle, which opens XMAS Jazz side B with an FM version at 51 seconds.
+  Korobeiniki and the Mountain King keep bare places on BONUS STAGE, which is not a
+  Christmas-titled tape, and Canon in D keeps one on Restaurant. The freed places went to
+  Carol of the Bells, God Rest Ye, O Come O Come Emmanuel, Ding Dong Merrily on High,
+  Jolly Old Saint Nicholas and What Child Is This. A mash-up no longer always opens
+  side A: on the 8-bit, 80s, 16-bit and Rock tapes the two sides' first places were
+  swapped so that each FM tune sits on the place its own song occupies, which is what
+  decides which side a long FM tune can go on at all. **done, checked in DOSBox-X**
+- Checking that turned up four FM tunes placed on a place that holds a different song,
+  so the card said one thing and the chip played another, twice listing the same title
+  on one tape. Carol of the Bells (16-bit B1, over God Rest Ye) and God Rest Ye Mountain
+  King (Rock B1, over Good King Wenceslas) were fixed by those swaps. The two Winter
+  Harvest tunes stay as they are: that piece is the owner's own arrangement and has no
+  entry in the song book, so it has to displace whatever is in its place - Crystal
+  Cavern Carol on 16-bit A1 and on Bonus Stage B1. Crystal Cavern Carol is therefore
+  the one song that is never heard when a music card is present.
+  `python tools/xm/fm_table.py` lists the places; the mismatch check is a few lines and
+  would be worth folding into it.
+- Three FM tunes had been placed on a tape place that holds a different song, so the
+  card said one thing and the chip played another. Jingle Bells / Korobeiniki and Deck
+  the Halls Can-Can were fixed by the side swap above; In the Hall of the Mountain King
+  moved from 16-bit B5 to BONUS STAGE B5, where the song itself is, and had to be cut
+  from 1:05 to 21 seconds to fit beside Winter Harvest With Bells.
 - FM tunes: Standard MIDI Files played on the card's OPL2/OPL3 chip by `src/fm.c` with the
   driver `tools/xm/dos/midiplay.c`. Each tune has a settings file in `tools/xm/tunes`
   and is built by one command (`python tools/xm/xmasify.py FILE.json`: clean-up, a band
@@ -128,30 +437,26 @@ sound has only been checked by meters and measurement, never by ear.
   the card's FM mixer channel, the VU meters follow the notes, BASS and TREBLE do not
   affect it. Without an FM chip (or with sound off, and in the browser song player)
   the tape keeps its synth songs. **done**
-- Four output devices, chosen under "Tape music" in the first-run setup and the Esc
-  menu and saved in `XMAS.CFG` (`music=fm|gm|mt32|synth`, `mpu=330`): the FM chip
-  (AdLib / OPL2 with 9 voices, or Sound Blaster 16 / OPL3 with 18 voices and stereo,
-  found automatically), a General MIDI synth such as the Roland SC-55 on the MPU-401
-  port, a Roland MT-32 on the MPU-401 port, or the built-in synth only. "MIDI port"
-  sets the MPU-401 address (330h, 300h, 320h, 332h; `BLASTER`'s `P` value is the
-  default). "Apply sound settings" restarts the device; a tape already in the deck
-  picks the change up when it is next loaded. If the chosen device does not answer,
-  the tapes play their synth songs. **done; menu seen in DOSBox-X, setup screen
-  layout not seen**
+- Two output devices, chosen under "Tape music" in the first-run setup and the Esc
+  menu and saved in `XMAS.CFG` (`music=fm|synth`): the FM chip (AdLib / OPL2 with 9
+  voices, or Sound Blaster 16 / OPL3 with 18 voices and stereo, found automatically),
+  or the built-in synth only. "Apply sound settings" restarts the device; a tape
+  already in the deck picks the change up when it is next loaded. If the chip does
+  not answer, the tapes play their synth songs. **done; menu seen in DOSBox-X, setup
+  screen layout not seen**
 - Each tune is one MIDI file that opens with a set-up block per device (instrument,
   level, place, reverb and chorus, which parts play, drum substitutions); the notes
   are shared. Per style the instrumentation uses each device's strengths (table per
   tune and per style in `docs/XM_TUNES.md`, "Four output devices"): e.g. the classic
   style is flute, harp, glockenspiel, tubular bells and strings on FM (two voices
-  spread left and right on OPL3), sampled celesta, harp, tubular bells, jingle bell
-  and Orchestra strings with hall reverb on an SC-55, and Flute 1, Harp 1, Celesta 1,
-  Tube Bell and Str Sect 1 with hall reverb on an MT-32; the 80s style on an MT-32 is
-  Syn Brass 1 over Fantasy and Soundtrack with plate reverb. VOLUME and BALANCE reach
-  an SC-55 (GS master volume and pan) and VOLUME an MT-32; the counter, PAUSE and
-  winding work the same on every device; stop, pause and jumps send all-notes-off,
-  and the synth is reset when the device is opened and closed. **done by byte-stream
-  checks; SC-55 and MT-32 never heard: there is no such synth or emulator on the
-  build machine**
+  spread left and right on OPL3). The set-up blocks for the two synth devices are
+  still in the files, unread by the program, which is why `docs/tunes.html` can play
+  them side by side. The counter, PAUSE and
+  winding work the same on both devices; stop, pause and jumps send all-notes-off,
+  and the chip is reset when the device is opened and closed. **done by byte-stream
+  checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
+  they wanted a hardware synth or a ROM nobody has, and they were never heard here.
+  `docs/tunes.html` still renders them for comparison; the program does not.**
 - Shipped FM tune: **Winter Harvest** (the owner's song), first on side A of the
   16-bit tape, 15,112 bytes, 2 min 34 s. Its balance was corrected on 12 Dec 2026:
   measured alone the melody was 17 dB under the arpeggio on FM; it now sits where the
@@ -162,12 +467,98 @@ sound has only been checked by meters and measurement, never by ear.
   Carol of the Bells (16-bit B1; moved from A2 because with Winter Harvest that side
   would not fit five minutes), Hark the Herald Angels Sing (80s B4), God Rest Ye Merry Gentlemen (Jazz A2), Joy to the World (Rock A3).
   Xin Nian Hao was approved with them and withdrawn the same day (too sleepy; the
-  owner wants exciting tunes, with only the Restaurant tape corny). Each replaces the synth version of the same song in its place when a
-  music device is present. Previews not on a tape yet: Jingle Bells / Korobeiniki, In the Hall of the Mountain
-  King, God Rest Ye Mountain King, Deck the Halls Can-Can (public-domain pieces the
-  8-bit and 16-bit era made famous) and Winter Harvest with the Christmas layer.
-  The owner's own MIDI files go in `assets/source/music/midi/incoming/`. **done;
-  the owner's MIDI files awaited**
+  owner wants exciting tunes, with only the Restaurant tape corny); on 13 Dec 2026 its
+  settings file and source MIDI were deleted as well, the melody being an American folk
+  song. Each FM tune replaces the synth version of the song in its place when a music
+  device is present. The owner's own MIDI files go in
+  `assets/source/music/midi/incoming/`. **done; the owner's MIDI files awaited**
+- On 13 Dec 2026 the owner asked for the planned tunes and the new songs to go on the
+  tapes, which took the FM tunes from seven to twenty-six (306,889 bytes of MIDI, 35 FM
+  instruments). Added: the four previews that had been waiting - Jingle Bells /
+  Korobeiniki (8-bit B1), Deck the Halls Can-Can (80s A5), God Rest Ye Mountain King
+  (Rock B1) and In the Hall of the Mountain King, which only fitted 16-bit B5 once it
+  was trimmed to 1:05; the ten Chinese pieces, which fill both sides of the Chinese New
+  Year tape; and the five lounge originals, which take every new place on the Restaurant
+  tape. **The owner has heard none of these nineteen.**
+- A new `lounge` style was added to the FM pipeline for the Restaurant tape, which until
+  now had none and stayed on the synth: vibraphone lead with a flute over it, electric
+  piano in running eighths, walking upright bass, strings and a lightly swung brush kit.
+  Its files also carry set-up blocks for an SC-55 and an MT-32, which the program no
+  longer reads; only `docs/tunes.html` plays those. It is the same hotel-lounge trio
+  the synth tape was re-voiced to earlier the same day.
+- A second Restaurant style, `cdchanger`, was added on 14 Dec 2026 for the three new
+  tunes that are not lounge-trio pieces: soprano sax lead with a pan flute doubling it,
+  an FM electric piano holding the chords, synthesised strings well forward, synth bass
+  in eighths and a soft gated kit, no swing. Black Velvet Ballroom stays on `lounge`.
+  Both are only the FM voicing; the synth tape is `ST_LOUNGE` either way, and that
+  already climbs a semitone every verse and ends on a cha-cha-cha.
+- The owner then sent a guzheng-and-dizi tea-house recording as a reference to emulate -
+  Jiangnan Sizhu, "silk and bamboo", flowing and without a kit - which is a different
+  thing again from the lounge and synth-orchestra brief of the same day. **It is not
+  settled which tape that is for**: it could be part of Restaurant, part of Chinese New
+  Year, or a flavour of its own, and all ten Restaurant places are full. A third FM
+  style, `teahouse` (flute lead over koto and harp, acoustic bass, strings, no drums,
+  long hall reverb), and one pilot tune of our own, **The Tea House at Dusk** (D zhi
+  mode, no chord chart), were built so there is something to hear while that is decided.
+  Asked where that material should go, the owner gave two answers on the same day: that
+  it should go on the Restaurant tape, and that when there are too many pieces for a tape
+  you make a second tape. Both are kept, and together they decide the shape. Ten melodies
+  of our own were written in the Jiangnan Sizhu manner - The Tea House at Dusk, The Second
+  Pot of Jasmine, Carp Under the Stone Bridge, The Dim Sum Trolley, Silk and Bamboo, Rain
+  on the Eaves, Through the Moon Gate, The Lotus Pond at Noon, Lanterns on the River, The
+  Last Cup. Different finals, tempos from 58 to 84, one in three-four, no chord chart on
+  any of them, so the program harmonises each from its own notes. Nobody here has heard
+  the reference recording and none of its melodies were copied: permission to play a
+  record in a shop is not permission to put its tunes in a repository.
+- **Five of the ten are on the Restaurant tape**, in among the lounge records, the way a
+  restaurant's changer shuffles its discs: side A is Black Velvet Ballroom, The Golden
+  Fish Tank, The Tea House at Dusk, Paper Lanterns Plastic Plants, The Dim Sum Trolley;
+  side B is Fibre-Optic Nightfall, The Second Pot of Jasmine, Laserdisc Sunset, Rain on
+  the Eaves, Silk and Bamboo. **The other five are on TEA AND TINSEL**, the eleventh tape
+  and the second on the drawn shelf, with the five easy-listening originals of 13 Dec that
+  they displaced - side A The Dessert Trolley, Carp Under the Stone Bridge, Candlelight
+  and Carpet, The Last Cup, Last Orders Last Snow; side B The Lotus Pond at Noon, Prawn
+  Cocktail Hour, Through the Moon Gate, A Table by the Window, Lanterns on the River.
+  **Nothing was dropped from either tape**: the five lounge pieces that gave up their
+  places on Restaurant are the five that open Tea and Tinsel, and both tapes read as
+  dinner music throughout. All twenty places on the two tapes have an FM tune.
+  **the owner chose the name TEA AND TINSEL on 14 Dec 2026, from four we put up, after
+  turning down our own SECOND SITTING; it is the only tape title on either Restaurant
+  tape that says Christmas. The owner has heard none of the ten tea-house pieces.**
+- `ST_TEAHOUSE` is the synth style behind them, the first new one since the tape set was
+  laid out: a dizi (the flute voice) over a guzheng (the plucked voice) an octave down, a
+  rippling plucked figure on the off beats, one soft sustained bass note a bar, a quiet
+  pad on the third pass, the yangqin tremolo on long notes that the Chinese New Year style
+  already had, and **no drums at all** - the ending is a single soft gong where every
+  other style has a crash or a tom. The FM voicing of the same name is flute over koto and
+  harp with the kit switched off.
+- A mixed tape needs the style to follow the song rather than the tape, which is new:
+  **flavor bit 32** on a song means "play this one in the tea-house style whatever tape it
+  is on" (`load_entry()` in `src/music.c`). Both Restaurant tapes are `ST_LOUNGE`, and the
+  ten silk-and-bamboo songs carry their own style onto them. Checked by rendering The Tea
+  House at Dusk on the Restaurant tape with the bit and without: same length, mean sample
+  difference 1,980 on a signal whose rms is 700-2,900, so the bit is doing the work.
+- The floppy is nearly full: **6,656 bytes free**, down from 17,920. The twenty-five FM
+  tunes the two Restaurant tapes now carry are what spent it, though silk-and-bamboo music
+  is cheap - about 3.7 KB a tune against 20 KB and more for a full-band one, because the
+  style has no drum part and one melody line. Anything much further wants the second
+  floppy.
+- On 14 Dec 2026 the owner answered that the overflow should go on new cassettes rather
+  than push anything off the 16-bit tape, and left the naming to us. **BONUS STAGE** is
+  the tenth tape, the first on the drawn shelf, in the 16-bit style: side A is the four
+  console-era originals that had no FM version - Sleighbell Speedway, Starlight
+  Overdrive, The Snow Fortress and Frostbyte Zone, each now built for FM at 55-62
+  seconds - with Pixel Snowball Fight after them on the synth; side B opens with Winter
+  Harvest with the Christmas layer, the preview that had been stuck behind the plain one
+  for 16-bit A1, and goes on with Korobeiniki, Sleigh of Thunder, Jingle Bells /
+  Korobeiniki and In the Hall of the Mountain King. The 16-bit tape is untouched: those
+  four songs still play there on the synth, and the plain Winter Harvest still opens it.
+  One tape was enough; the material did not want two. **The owner has heard none of these
+  five, and the title is ours to be overruled on.**
+- Winter Harvest with the Christmas layer is `fm_wh_bells`, titled WINTER HARVEST, WITH
+  BELLS so the liner card tells it from the plain one. On an OPL2 it loses 315 of its
+  2,601 notes to the nine voices (the plain one loses 3, Carol of the Bells 233); on an
+  OPL3 it loses none.
 - Verified by measurement: every tune plays to its end through the real driver on
   both chips with no stuck notes, no clipping, within 9 / 18 voices, and also after a
   jump to the middle (`python tools/xm/fm_check.py --all`); all tunes are within about
@@ -186,6 +577,20 @@ sound has only been checked by meters and measurement, never by ear.
   with seven tunes, their four-device blocks and the device settings (143,360 with
   Xin Nian Hao as an eighth). A tune
   costs about 1-6 KB packed; the device blocks add about 350 bytes of MIDI per tune.
+- Floppy space, 13 Dec 2026: 162,304 free before the new songs, 161,280 after, so the
+  sixteen new songs and the chip channels cost 1,024 bytes (one cluster) on the disk.
+  The song book grew from 25,148 to 31,093 bytes of text but packs into `XMAS.DAT` for
+  1,021 bytes more, and `XMAS.EXE` grew 140 bytes.
+- Floppy space, 13 Dec 2026, after the nineteen FM tunes: 137,216 bytes free, so they
+  cost 24,064 bytes - about 1.2 KB packed each, the Chinese pieces nearer 1.0 KB because
+  they are short. `XMAS.DAT` went from 767,194 to 791,073 bytes and `XMAS.EXE` grew 76
+  bytes for the five instrument patches the new styles need (violin, koto, two wood
+  blocks and one drum, all from the Freedoom bank already in the repository).
+- Floppy space, 14 Dec 2026, after BONUS STAGE: 24,064 bytes free, 9 files. The five FM
+  tunes for the new tape cost 12,800 bytes (52,231 bytes of MIDI before packing); the
+  tape itself costs 40 bytes of song book and nothing else, since all ten of its songs
+  were already in the book. The 36,864 bytes free it started from are the owner's own:
+  UPX `--ultra-brute` on `XMAS.EXE` and a packed `SBTALKER.EXE` for the disk copy.
 - The XM module of Winter Harvest and its pipeline stay in the repo (not played).
 - XMAS Talk: Creative's SBTALKER speaks the script live through our mixer via our
   capture driver `XMASCAP.DRV`; about 20 % slower than its default; dad-joke
@@ -196,12 +601,190 @@ sound has only been checked by meters and measurement, never by ear.
 - Without SBTALKER the tape uses our own formant voice, one segment after another. **done**
 - A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
 
-## NES (Dandy Entertainment System) 4-in-1
-- Santa's Snow Dash (platformer, Codex art), Catch the Presents, Build a Snowman,
-  Jingle Keys (three games for small children that cannot be lost and play
-  themselves). Enter pauses; Enter on a game-over screen returns to the menu. **done, checked**
+## Printing the letter (src/pc.c, docs/index.html)
+
+The letter to Santa is a picture on the screen - a holly border, a MERRY CHRISTMAS 2026
+banner, a postmark, a polaroid, the cat asleep and a wax seal - and it used to go to the
+printer as a drawing made of asterisks and slashes.  It goes out as the picture now.
+
+`letter_page()` draws the page wherever it is asked to, so the same code makes the screen
+preview, the paper and the file.  On Print the page is drawn into the back buffer, read
+back as 440 x 292 pixels, and:
+
+- sent to LPT1 as **bit images**: `ESC *` in mode 1, eight rows of dots to a pass, each
+  pixel doubled both ways, with the line feed set to 24/216in so the passes meet.  Ink is
+  decided by brightness against a threshold worked out from the page itself, so it does
+  not depend on where the palette happens to sit.  DOSBox-X's printer turns that into a
+  PDF; a real dot-matrix prints it.
+- saved as **LETTER.BMP**, an 8-bit bitmap with the scene palette.  The web page watches
+  for that file inside the emulator, turns it into a canvas by hand (bottom row first,
+  its own colour table) and hands it to the browser's print window, so Save as PDF gives
+  the same page.
+
+LETTER.TXT is still written, as a plain-text copy of what was typed.
+
+## The second shelf (src/rack.c)
+
+The painted rack holds nine tapes and the picture has no tenth slot, so the tapes beyond
+it stand in a unit of their own, drawn from rectangles beside it: a walnut carcass, a
+shelf board under each tape, and a cassette spine with a gold hairline and a paper label.
+Its colours are read out of the painted rack at run time - a side rail, the lit top edge,
+the plinth - so the two cannot drift apart as the artwork changes.  When the shelf is
+there both units shift left together, so the pair stays centred.
+
+It appears only when there is something on it.  Tape 9 (BONUS STAGE) is a song tape like
+the painted nine and is always there; tapes 10 to 12 (SILENT NIGHT, SLEIGH BELLS, PLAYER
+ONE) hold tracker modules and nothing else, and those live in the owner's private gift
+file.  On a build without the gift file those three tapes do not exist and the shelf holds
+BONUS STAGE alone; with no extra tape at all the shelf is not drawn and the painted rack
+stays exactly where it always was.  A place on a module tape with no module is not a silent
+song - it is simply not in the running order.
+
+The shelf takes however many tapes there are.  It lists the ones that really exist rather
+than counting up from the first, so a tape with nothing on it leaves no hole and a song
+tape and a module tape can sit side by side in any order; each spine takes its colour from
+a cycle of six; and when a column would run off the bottom of the screen the shelf starts
+another column beside it (about ten tapes fit in a column at 600 lines).  Adding a tape is
+a title in `tape_titles`, a style in `tapes[]` and a side list in the song book - nothing
+in `rack.c`.
+
+What tells a song tape from a module tape is the song book and nothing else: `tape_songs[]`
+is set for each tape the book writes an `@` line for, and the side builder, the liner card
+and `music_tape_used` all read it.  That is why the tape number in the `@` line may now be
+any tape but the talking one, and why `tools/build_songs.py` writes out every tape the book
+defines rather than the first eight.
+
+The shelf's tapes have no painted spine to cut a cassette label from, so the deck borrows the
+first tape's label for its shape and paints its own over the top: cream paper, a ruled
+line and the tape's name, in both the open bay and the door window.
+
+## One floppy, and what plays the music
+
+The project makes exactly one disk image, `dist/XMAS2026.IMG`: the program, its data, the
+speech driver and the owner's tracker modules, all on the same 1.44 MB floppy.  There is
+no second image and the floppy is not published - the modules are the owner's under their
+licence - so the web page offers the browser version and says the floppy is built from
+source.  The js-dos bundle carries everything except `GIFT.DAT`.
+
+The tape music plays on the AdLib / Sound Blaster FM chip, or on the built-in
+synthesizer.  General MIDI (SC-55) and the MT-32 were taken out: they wanted a hardware
+synth or a ROM nobody present has, and the goal is a disk that works on whatever is to
+hand and sounds good doing it.  An OPL2 keeps the register-write delays it needs; an OPL3
+does not and is given a token read instead.
+
+## Which build is this (build.sh, src/menu.c)
+
+Every build stamps itself: `build.sh` works out when it is building, which commit it is
+building from and whether the working tree had changes that are not in that commit, and
+passes the result to the compiler as `XMAS_BUILD` - for example `2026-12-13.0022.a7b5704+`,
+where the `+` means the build was made before those changes were committed.  The same
+string goes to `build/version.txt`, which `tools/package.py` writes into the web page.
+
+It shows in four places, so there is never any doubt which build is running:
+
+- the DOS loading line, before the graphics come up;
+- the top right of the Esc menu;
+- the goodbye screen, in place of the old "shareware release" date;
+- under the heading on the web page, which is the one to compare against.
+
+## Zak McSanta and the Aliens (src/zak.c)
+
+A point-and-click adventure on the Dandy PC's sixth floppy, for a three-year-old with a
+mouse, laid out after the opening of Zak McKracken: a bedroom, a living room, the street
+and a pawn shop, met in that order.
+
+It opens on a title card.  A huge pair of novelty glasses - lenses, a nose and a droopy
+moustache - sits in a stepped pool of light and raises its eyebrows at you every couple of
+seconds, with a Santa-suited alien either side of it, under a heavy walking bassline on the
+games' own three-voice synthesiser (`gmus_play`, src/games.c).  A click starts the game and
+stops the music.
+
+Three things to do, and every one is a single click on the obvious thing:
+
+1. the glasses sit on the bedside table in the bedroom, and go in the bag;
+2. the rug in the living room hides a key;
+3. the key opens the pawn shop off the street, where the elf behind the counter is gloomy
+   until he sees the glasses - he laughs and hands over a cog, and the cog goes in the toy
+   machine.  Toys pour out and the curtain comes down by itself.
+
+Nothing can be lost, nothing can be done out of order and nobody can die.  Clicking the
+floor walks Zak there; clicking anything else gives a friendly line.  The elves have two
+noses, after Zak McKracken's aliens, and the glasses are their disguise turned into the
+game's one running joke: they are on the bedroom poster, in the bag and on the title card,
+all from the same drawing at different sizes.
+
+Every scene is drawn from rectangles, so the whole game still costs no artwork at all.
+
+## The talking tape and the computer
+
+While XMAS TALK plays and the room is what you are looking at, the Dandy PC comes forward at
+four times its size, drawn from the same `pc_icon` sprite, and the words appear on its glass at
+four times the usual cell -- big enough to read across a room.  With the deck, the rack, the
+games or the PC's own screen open it stays as it was, since the enlarged machine would cover
+them.  `PC_K` in src/crt.c is the one number that sets the size.
+
+
+XMAS TALK is the computer's own cassette and needs the Dandy PC, which starts wrapped in a
+present.  Until that present is opened the rack declines the tape, closes, says "Open some
+presents first" in Dr Sbaitso's voice and puts the words over the tree.  The pop-up monitor
+that used to float over the cassette deck is gone: the words appear on the real computer on
+the floor.  Opening the computer stops the tape, so the two never talk over each other.
+
+
+## NES (Dandy Entertainment System)
+- Santa Bro (platformer, Codex art): ten levels – Frosty Village, Icicle
+  Caverns, Under the Ice (swim), Rooftop Run, Candy Cane Woods, Frozen Lake
+  (slippery), Polar Lagoon (swim), Toy Workshop (things fall from the ceiling),
+  Blizzard Pass (wind), North Pole Express (ends at the sleigh). Each has its own
+  backdrop; the two tile sets are shared. Keys 1-9 and 0 on a level's title card
+  pick a level. Half-way restart at tile 90.
+- Swim levels: every press of jump is a stroke upward, then a slow sink; rock
+  columns rise from the sea floor and hang from the ice; fish cross and jellyfish
+  bob, and neither can be stomped.
+- All level layouts are our own. The owner asked for the exact map layouts of
+  Super Mario Bros.; that was declined (another game's levels are not copied), and
+  the levels are written in the same classic style instead.
+- The platformer has its own music: an original chiptune per setting (six tunes)
+  plus level-clear, lost-a-life, game-over and win jingles, played by a small
+  two-pulse/triangle/noise engine in `src/games.c`; it speeds up in the last minute.
+  While the game screen is open (any of the four games) the cassette stops: reels,
+  counter and music wait, and carry on from the same place afterwards.
+- `tools/test_levels.c` (host build, see its header) plays every level with a simple
+  bot. With enemies removed it finishes all ten, so no level has an impossible
+  jump. With enemies it finishes five of ten (it does not dodge sea creatures); it also fails one of the two
+  original levels, so that says more about the bot than the levels.
+  **done; all ten levels seen in DOSBox-X; music measured and rendered to an MP3
+  for the owner, not heard by me; nobody has played the new levels by hand**
+- Catch the Presents, Build a Snowman, Jingle Keys: three games for small children
+  that cannot be lost and play themselves. Enter pauses; Enter on a game-over screen
+  returns to the menu. **done, checked**
 
 ## Dandy PC
+
+### The owner's manual (src/manual.c)
+
+The booklet that came in the box, drawn in the engine: cream paper, a double rule round the
+edge, ten pages, and a pen-and-ink diagram on every one.  None of it is artwork.  Every line
+goes down through `pen()`, which wanders it by a pixel on the way and presses at the ends, so
+the drawings read as drawn by hand rather than ruled; the wobble is seeded from the endpoints,
+so a line looks the same every frame and nothing crawls.  `box3()` draws a carton in
+three-quarter view, `hatch()` shades it, `callout()` rings a figure and runs a leader out to
+the part.  The machine itself (`draw_pc`) and the cat (`draw_cat`) are drawn at whatever size
+the page asks for.
+
+The pages: the cover; what is in the box; taking it out, in three panels; the box, which is now
+the property of the cat; setting it up; the front of the system unit, with TURBO and the speed
+display; the monitor and its two wheels; the six diskettes and what each does; printing the
+letter to Santa; and care, which is four complaints and what to do about them.
+
+Opened by clicking the empty DANDY PC carton on the floor -- it used to say "packing foam and a
+manual nobody will read" -- or with M from the PC's own menu.  Left and right, the arrow keys,
+or a click on either half of the page turn the leaves; Esc puts it down.  It draws over
+everything, so `compose()` short-circuits to it.  About 5.5 KB on the floppy.
+
+Also fixed: the PC menu took only keys 1 to 5, so ZAK McSANTA could not be started from the
+keyboard.  It takes 1 to 6 now.
+
 - Oak desk, horizontal desktop, large CRT, keyboard, mouse, printer, five floppies
   in front of the room (painted art in `PC.DAT`; drawn with plain shapes without it).
   BIOS screen, DANDY-DOS, splash, disk menu. Power button or Esc at the menu closes. **done, checked**
@@ -225,20 +808,29 @@ sound has only been checked by meters and measurement, never by ear.
   the letter goes into an envelope, is addressed to Santa Claus at the North Pole
   and stamped, flies over the snowy hills, and arrives at Santa's workshop). **done,
   checked; printing to a real printer untested; singing not heard**
+- Poems and stories are read aloud by Dr. Sbaitso (the SBTALKER voice): opening one
+  starts him on the title and then a line or short sentence at a time; the words being
+  spoken are shown in white and the page scrolls to keep up. S stops or restarts him;
+  the tape waits while he reads. Without the voice driver the footer says so and the
+  text is just shown. **done; a recording has speech throughout and the highlight was
+  seen following; not heard by me**
 - Sing-along lyrics join syllables into words (mer-ry) and show the one being sung
   in yellow. **done, checked**
 
 ## Art pipeline
 - Source art in `assets/source/` is never modified; superseded art goes to
   `assets/source/archive/`. New art is made with Codex CLI and listed in
-  `docs/ART_REQUESTS.md`. No third-party characters: the two supplied polaroids of
-  Nintendo characters stay out, as do the cola polar bear and the burglar duo from
-  the Christmas Eve atlas.
+  `docs/ART_REQUESTS.md`. The supplied Santa Mario and Peach Claus polaroids are
+  included at the owner's request. The cola polar bear and the burglar duo from
+  the Christmas Eve atlas stay out.
 
 ## Testing
 - `XMAS.EXE /script FILE` plays a timed input script (one step per line: `seconds
   command [arg]`; commands `click HOTSPOT`, `xy X,Y`, `move X,Y`, `key NAME`,
   `hold NAME`, `rel NAME`, `shot FILE.BMP`, `quit`) and saves real frames.
+- Sound can be recorded for measurement: in DOSBox-X, `DX-CAPTURE /A XMAS.EXE /script FILE`
+  writes the program's audio to a WAV in the `captures` folder. Used to confirm the
+  launch static (peak 0.83 for a quarter of a second in the old build) is gone.
 - `/perf` logs frame timings to `PERF.CSV`. (The older `/demo`, `/pcdemo` and
   `/musbench` switches are gone; scripts replace them.)
 - DOSBox-X started with `-silent` has no Sound Blaster at all (the program then runs
@@ -246,6 +838,11 @@ sound has only been checked by meters and measurement, never by ear.
   `DX-CAPTURE /A XMAS.EXE /script FILE` records the sound to the `captures` folder.
 - `tools/dosbox-xmas.conf` (the desktop shortcut) sends LPT1 to the Windows printer
   "Microsoft Print to PDF".
+- `tools/player/wavdump.c` renders any song or tape side to a WAV on the build machine
+  with the same engine the program uses, for listening without DOSBox-X:
+  `zig cc -O2 -w -I src tools/player/wavdump.c src/music.c src/modplay.c -o build/wavdump`
+  then `build/wavdump assets/build/SONGS.BIN out.wav --tape 4 --side 0` (`--tune N`
+  for one song, `--list` for the song numbers). Nothing of it ships.
 - Web version: the pointer follows the browser's mouse (no pointer lock, no
   sensitivity slider); Esc reaches the program. Clicks shorter than one frame are
   counted by the mouse driver, so they are not lost. **done, checked on a local copy**
@@ -280,7 +877,16 @@ screen skips the desk painting; the synth does no work while the FM tune plays; 
 room's TV is not redrawn for a still game frame. The synth still takes about a
 quarter of a Pentium 100 while a tape plays.
 
+## Sound start-up
+- The DMA ring starts as silence, and the interrupt handler silences each block once
+  it has played. Before, the card played uninitialised memory while the program was
+  still loading (static at every launch) and looped old sound during any stall.
+  **done; measured with a recording before and after**
+
 ## Known issues
+- DOSBox-X logs "EXEC: stack underflow" when the program exits after loading the
+  SBTALKER voice driver (seen since the first audit; without SBTALKER it does not
+  appear). DOSBox-X still closes normally; cause not found.
 - VGA 320×200: captions in the room are still too small to read (the menu is zoomed).
 - Reset starts a fresh copy of the program from inside the old one (memory use grows
   a little with each reset).
@@ -290,3 +896,446 @@ quarter of a Pentium 100 while a tape plays.
 - Nothing has been run on real hardware: sound cards other than DOSBox-X's SB16, a
   real floppy drive, a real printer and CuteMouse are untested.
 - `midiplay.c` trusts the lengths in a MIDI file (ours is known good).
+
+## Drawing more in code to free disk space (measured and partly done, 12 December 2026)
+
+`tools/dat_sizes.py` walks `assets/build/XMAS.DAT` and `PC.DAT` and prints every asset
+with its size on disk; `tools/dat_extract.py` writes any asset back out as a PNG. Both
+understand the file format described under "The .DAT format" below, and both are the way
+to re-measure after a change.
+
+### Done
+
+| | Before | After | Freed |
+|---|---:|---:|---:|
+| XMAS.DAT | 911,580 | 758,139 | 153,441 |
+| PC.DAT | 65,809 | 64,963 | 846 |
+| XMAS.EXE (UPX-packed) | 220,164 | 222,364 | -2,200 |
+| **Free on the floppy** | **88,576** | **241,152** | **152,576** |
+
+Three changes, all measured on the build, none of which touches a painted pixel of the
+room, the rack, the cat or the deck's panel:
+
+**1. The knobs and the reel hubs are drawn in code (`src/knob.c`, 109,995 bytes freed).**
+Both are turned on a lathe, so both are perfectly symmetric about their own centre: the
+sixteen painted rotations of each knob cap and the eight of each reel hub were the same
+picture rendered over and over. They are re-rendered symmetrically in code instead, at
+whatever angle is wanted, which also let the four painted knob rings go with them.
+
+A knob is a broad lathe-turned cap in a narrow knurled skirt. Turned metal catches the
+light in two opposite lobes, so the cap carries a soft diagonal band of sheen across its
+middle, with the concentric lathe marks running over it and the turning converging bright
+at the centre; the skirt is a darker band crossed by fine radial ticks, and the pointer
+is a dark groove with a lit upper lip. Two things matter in the shading. The band of
+sheen has to stay broad and smooth: a narrow one (a cos^32 ray, say) quantises into four
+hard wedges meeting at the middle, which is what the first attempt looked like. And a
+plain multiply of one base colour is what not to do for the colour: the palette's dusty
+pinks are nearer than its brass, and the metal goes rose. Hence a brass ramp picked out
+of the scene palette by hand, and a 4x4 ordered dither worth a few ramp steps rather than
+a fraction of one, or the gradients band into visible steps.
+
+A reel hub is white moulded plastic, not metal, so it takes no directional highlight at
+all: every tone in it is a function of the radius alone, and the only thing that turns is
+the ring of six holes and the teeth of the spindle. It is drawn well inside its sprite,
+at 0.60 of the sprite's radius, which keeps it clear of the cassette's label and leaves
+more of the tape showing. It is not quite white either: it is seen through the door's
+window and the shell's, like everything else in there. The scene palette holds no neutral
+greys worth the name, so the hub is built from its warm near-whites, which is what white
+looks like inside the deck's amber-lit window anyway.
+
+A knob is redrawn only when it is turned, the reels once each at start-up, so the
+per-frame cost stays an ordinary blit.
+
+The drawn parts do not match the paintings pixel for pixel and are not meant to; they are
+a clean symmetric re-render of the same object. Compared with the painted knob side by
+side at 3x, the drawn one has the same knurled rim, turned cap and bright centre; its
+skirt is narrower and its ticks finer.
+
+**2. Frames of one animation are compressed together (about 44,000 bytes freed).** Each
+frame used to be LZMA'd on its own, starting from an empty dictionary and so throwing
+away everything the previous frame had in common with it. Thirteen groups in XMAS.DAT and
+two in PC.DAT now share one blob each, which the engine decompresses once and slices.
+Measured per group before the change: the cat's walk 29%, her sleeping frames 32%, the
+counter digits 64%, the ornaments 18%. It costs no RAM and no speed — every asset was
+already decompressed at start-up.
+
+**3. Four frames that were byte-for-byte duplicates are now aliases (13,527 bytes).**
+`cl_0..cl_3` (the cat carrying, facing left) are identical to `cr_3..cr_0`; the build tool
+emitted the same pixels twice under two names.
+
+Checked: every asset that survives decodes byte-for-byte identical to the old file
+(`tools/dat_extract.py` on both), the shared palette is unchanged, and the room, the deck,
+the cat, the tape rack and the Dandy PC were screenshotted under DOSBox-X after the change.
+
+### The .DAT format
+
+Version 3. Header `XM26`, u16 version, u16 entry count, 768-byte palette, 1024-byte
+lighting table, then entries of `<16sHhhHHhhII` (name, type, x, y, w, h, pivot x, pivot y,
+raw length, compressed length). An entry is one of:
+
+- **type 1** — a hotspot: a rectangle and nothing else.
+- **type 2** — a group: `comp` bytes of LZMA holding the pixels of the image entries that
+  follow it, `raw` bytes in all.
+- **type 0, comp > 0** — an image compressed on its own; its `comp` bytes follow.
+- **type 0, comp = 0** — an image whose pixels are the next `raw` bytes of the open group.
+- **type 3** — an alias: the same pixels as the image entry `raw` places earlier.
+
+`src/dat.c` is the authority. A group's buffer is never freed: its members point into it.
+
+### What the art costs now
+
+| Group | Bytes on disk |
+|---|---:|
+| Room background (`room`, 800x600) | 265,230 |
+| Cassette-rack close-up panel (`rack`, 495x500) | 127,128 |
+| Tape-deck close-up panel (`deck`, 774x334) | 90,085 |
+| PC desk background (`pc_desk`, 800x592) | 54,976 |
+| Cat walking and carrying (group) | 53,334 |
+| Cassette in the bay, lit and unlit (group) | 20,225 |
+| Cat sleeping (group) | 19,630 |
+| Deck door open (`d_dooropen`) | 19,134 |
+| Gifts, presents, packing boxes (group) | 16,535 |
+| Rack tape spines in the room (group) | 16,486 |
+| Tree ornaments, lit and unlit (group) | 13,512 |
+| Expanded-view tape spines (group) | 12,350 |
+| Wall cards and polaroids (group) | 11,333 |
+| Deck meters, bay view, door window | 24,113 |
+| Deck piano keys (group) | 7,834 |
+| Window frame, outdoor scene, snow mask | 11,276 |
+
+Within the four big painted backgrounds, each region's cost was measured by blanking it
+and recompressing the whole image:
+
+| Region | Of which asset | Bytes |
+|---|---|---:|
+| Tree, presents, Santa, snowman | room | 74,340 |
+| Wood panelling behind the tree | room | 58,301 |
+| Carpet and rug, whole floor strip | room | 55,303 |
+| Wood panelling, curtains, left wall | room | 46,578 |
+| Fireplace brick and hearth | room | 43,045 |
+| TV, stereo, room rack, NES | room | 39,815 |
+| Carpet alone, rug excluded | room | ~33,000 |
+| Plaster wall incl. bows and garland | room | 23,537 |
+| Plaster wall alone, clean strip | room | 7,764 |
+| Window and outdoor scene | room | 11,480 |
+| Brushed front panel, all metal | deck | 77,445 |
+| Walnut end cheeks | deck | 7,625 |
+| The nine painted spine strips | rack | 106,725 |
+| Oak desk surface | pc_desk | 37,468 |
+| Monitor screen area | pc_desk | 3,786 |
+
+### Still on the table, with a real cost to the look
+
+Each of these replaces a painted surface with a drawn one, so each needs the same test:
+build the drawn version beside the painted one, compare side by side in DOSBox-X, and
+switch only if the owner approves. Painted originals stay in `assets/source`.
+
+| What | Saving | Work | Risk to the look |
+|---|---:|---|---|
+| Oak desk surface of `pc_desk` drawn in code | up to 37,468 | medium | low-medium |
+| Room carpet (not the rug) drawn in code | ~33,000 | medium | medium |
+| Deck brushed front panel drawn in code | up to 77,445 | large | medium-high |
+| Plaster wall drawn in code | 7,764 | small | low |
+| Outdoor scene behind the window drawn in code | up to 16,000 | medium | low |
+
+- **The desk** is straight horizontal oak grain: bands of slightly varying brown with a
+  highlight and the front edge, and the keyboard, PC and mouse cover much of it. The best
+  of these — a plain repeating texture with nothing hand-drawn in it.
+- **The carpet** is a mottled pile: two scales of value noise plus a warm gradient would
+  come close, but there are painted shadows under the furniture and a worn path that a
+  noise field will not reproduce, and it is a large part of the bottom of the picture.
+- **The deck panel** is the biggest painted surface after the room, but the 77 KB figure
+  is the whole metal area including the screws, the lettering, the cassette bay surround
+  and the VU faces. Only the flat brushed metal behind all of that is genuinely
+  procedural, and the deck is the showpiece.
+- **The plaster** is fine stucco with a vertical light gradient — easy and safe, but only
+  worth 7.8 KB once the bows, garland and stockings are excluded, which they must be.
+
+### Judged not worth doing
+
+- **The room background as a whole.** It is painted throughout: the carpet, the brick, the
+  wood grain, the curtain fabric, the rug. The plainest region in it, the plaster wall, is
+  worth 7.8 KB. There is no 200 KB here, and the earlier estimate in this spec that said
+  so was wrong.
+- **The rack close-up.** 106,725 bytes of it is the nine painted spines — each one a
+  different illustration (a lion dance, a guitar and amp, a sunset grid, a computer and a
+  waveform). Recolouring one spine nine times would throw all nine away.
+- **The cat, 72,964 bytes across 36 frames.** Hand-painted with character, and the centre
+  of the room's charm. `props.c` already has a drawn fallback (`draw_walk_cat_proc`) for
+  when the frames are missing, and it is visibly a different animal.
+- **Faces, the painting on the wall, the polaroids, the cards.** Painted; small anyway.
+- **Compressor tuning.** Measured: `lc` 0/1/2 and an 8 MB dictionary change nothing or
+  make it worse on all four big backgrounds, and delta prefilters (left, up) make them
+  14-51% worse. There is nothing left in the settings.
+
+## TV movie channels
+
+The text on the channels is quoted, not paraphrased: 73 lines were replaced with the real ones.
+Dickens and 'Twas the Night Before Christmas are public domain and quoted exactly; the rest are
+catchphrases and famous short lines, two to five words each, one or two per work.  The shopping
+channel, the advert break and the game show use the trade's own stock phrases.  Sound effects
+(SPLASH!, CLANG, SNAP!) are left as sound effects, and four channels whose originals have no
+dialogue at all -- the snowman, the clay fellow, the cat and mouse, the desert bird -- keep
+theirs.  The tiny font gained an apostrophe and a comma so the lines could be punctuated.
+`build/review/tv_text.md` lists every line by channel and shot.
+
+
+Twenty-eight extra channels sit between the game console and "off": very rough pixel cartoons,
+218 eight-second shots in all (five to nine per channel) on a loop, drawn entirely in code
+(`src/tvmov.c`, no artwork on the disk). They are our own doodles meant to remind you of
+well-loved films and programmes, with no names, logos, characters or dialogue, and nothing copied
+from a real frame: pantomimes of remembered moments, nothing more.
+
+In order: an old black-and-white Christmas film (bridge and angel, main street, the bell, the
+dance floor over the pool, the collection, the stone at the window, the wings, the run on the bank,
+the boy through the ice); a boy left at home (burglars, hands on cheeks, paint can, sledge out of
+the door, the sundae, toy cars underfoot, the toy spider, the church, the pair on a rope); a spooky
+mystery cartoon (van, corridor chase, unmasking, the tall sandwich, the crate trap, the signpost,
+the laboratory, the dark lake, the walking armour); a great ship (night, bow at sunset, iceberg,
+the band playing on, the staircase, the lifeboat, the dock, the flooded corridor, the morning
+after); toys that come alive (the bedroom, falling with style, the rocket, the grabbing machine,
+the soldiers, the spring dog, the furnace, the toy box, the road); a green clay fellow (the pony,
+the ball, the storybook, the wall, the trumpet, the flying machine, the cake, flattened); a robot
+who comes alive (storm, reading, butterfly, dancing, the coat disguise, painting, switched off, the
+truck chase); a space adventure (crawl, ship chase, duel, the round station, the trench, the
+walkers, the swamp, the jump to the stars); kids after pirate treasure (bikes, boulder, the ship in
+the cavern, the map, the chute, the organ, the coins).
+
+Then: the night flight with the reindeer; the snowman who came to life; the green grump up the
+mountain; the little deer with the bright nose; the miser and the three visitors; the felt puppet
+show; a nature documentary; the shopping channel; the weather forecast; a log on the fire; the
+advert break; the children's programme; a Christmas variety special; the man in the office tower;
+a bird and a hungry one in the desert; the prices game show; the parade down the avenue; the cat
+and the mouse; the games channel (platform, maze, falling blocks, invaders, bats and ball, the dog
+and the ducks, a racing bend, hopping across the road).
+
+Each channel gets the sixteen palette entries at `PAL_TV0`; `pal_ovr` in `tvmov.c` swaps single
+entries for the channels that want a different set (fire, ice, stop-motion, the grump, the ghost
+story, the shopping chrome, the variety stage, the tower). The first channel is greyscaled.
+
+Hold **Space** and the set says what it is showing, in a line under the TV: our own plain
+descriptions (`ch_names` in `src/room.c`), never the real titles. Clicking the TV steps through
+every channel; when the room is idle the TV goes game console, then a random film, then the snowy
+scene.
+
+Cost: the channels take **50 KB** of the floppy (88,576 bytes free before, 37,376 after), of which
+about 1 KB is the Space caption. `tools/tvcap/` builds a DOS grabber that renders every shot of
+every channel to PPM contact sheets under DOSBox-X, so they can be looked at without playing
+through: `sh tools/tvcap/run.sh`.
+
+## Tracker tunes from public archives (research and project policy)
+
+- MOD playback is implemented below; the archive XM collection is retained as source material.
+- The Mod Archive, searched for christmas, xmas, jingle, carol, noel, santa, silent night, snow:
+  465 modules. 455 are under the site's default "Mod Archive Distribution" licence, which allows
+  passing on the unmodified file but not bundling it in a program or game without the composer's
+  permission. Ten carry a free licence (CC0, public domain, or CC BY-NC-SA); none of those is both
+  a Christmas tune and small.
+- 65 of the 465 are 25 KB or smaller (chip-style MOD/XM), which is what the floppy could hold.
+- The owner explicitly allows the supplied tracker collection in this repository; see
+  `AGENTS.md` and `gift/README.md`. Keep original files, composer credits and available
+  source/licence notes. This project policy does not change individual module licences.
+  Repository inclusion alone does not add a tune to the web version or floppy.
+- Full scripted tour of the build the same day (room props, window, photos, PC present, TV
+  channels, rack, deck, game, menu, exit): ran to the end, screens as expected.
+
+## Gift tunes: tracker modules (built)
+
+- `src/modplay.c` plays ProTracker modules (4-channel M.K. and 6/8-channel xCHN, 31 samples, the
+  usual effects) through the mixer, one sample per call, so the tape engine keeps the clock: PLAY,
+  PAUSE, F.FWD, REW, the counter, the liner notes and the five-minute side all work as for any song.
+- A gift tune takes one place on a tape side whatever the music device. It runs to its own end or
+  to the limit given for it, and fades out over the last 2.5 seconds if cut.
+- Folder `gift/` contains tracked source modules and `tunes.txt` with one line per selected module
+  (`FILE.MOD|TITLE - COMPOSER|longest seconds|tape|side|place`). `tools/package.py` packs the
+  modules into `dist/GIFT.DAT`, which rides on the one floppy beside everything else. GIFT.DAT
+  stays out of Git, `docs/` and the web bundle: the modules are the owner's under their licence.
+- Tested with a home-made module: length, pitch and seek natively; on the 8-bit tape in DOSBox-X
+  it played, showed its title on the liner card, faded at its limit and handed over to the next song.
+  Then with twelve real 4-channel modules from The Mod Archive (the owner's supplied gift folder):
+  all loaded, ran 15 to 77 seconds each, and played on the 8-bit tape in DOSBox-X with titles and
+  credits on the liner card, at the same recorded level as the other tape songs.
+- Each line in `tunes.txt` may end with a loudness percentage; the build machine's preview
+  renders (`gift/preview/*.wav`) are how the levels were set.
+- The gift set may run over 1.44 MB while art is being moved into code: the build then says by
+  how much and leaves the files in `dist/` without writing the image.
+
+## The drawn shelf's tapes
+
+Beside the painted rack stands a second unit drawn entirely in code (`src/rack.c`): no
+artwork, the woodwork sampled from the painted rack so the two match. It holds whatever
+tapes will not fit the painted rack's nine slots. First on it is a song tape:
+
+- **BONUS STAGE** - the console-era tape, in the 16-bit style, added on 14 Dec 2026 for
+  the tunes the 16-bit tape had no room to play on the FM chip. Side A: Sleighbell
+  Speedway, Starlight Overdrive, The Snow Fortress, Frostbyte Zone, Pixel Snowball
+  Fight. Side B: Winter Harvest with the Christmas layer, Korobeiniki, Sleigh of
+  Thunder, Jingle Bells / Korobeiniki, In the Hall of the Mountain King. Five of its ten
+  places have an FM tune; it is on every build, gift file or not.
+
+Then three tapes of tracker modules, each a mood, filled from `gift/`, which are the
+owner's own and on no build but theirs:
+
+- **SILENT NIGHT** - the slow and the hushed. Two Silent Nights, Snowman, Noel,
+  Christmas Tune, Santas Dream, Goto80's Xmas.
+- **SLEIGH BELLS** - the bright and the busy. Jingle Bells, Xmaschip, Jingle Bells 2,
+  Nuke's Xmas 1, Snowfall, Jingleballs.
+- **PLAYER ONE** - the arcade tape. Bubble Bobble, Metroid, Pokemon Center, Pac-Man,
+  Street Fighter 2, Final Fantasy, Mega Man 2 (Air Man), Castlevania.
+
+Each track is capped at 90 seconds (Castlevania at 120), so a side runs four to seven
+minutes. The liner card writes out whatever a side actually holds: a slot with no module
+is a ruled line with nothing on it, and it cannot be clicked. Twenty-one modules cost
+177 KB packed on the floppy.
+
+## SANTA BRO's items
+
+The set from the game it nods to, in the spots that game would put them:
+
+- **The cocoa** (a question block, early in world 1-1) makes Santa big. Bumped again
+  once he is big, the same kind of block gives **the fire flower** instead - after which
+  X throws a snowball that skips along the ground and knocks a snowman over.
+- **The starman** sits inside an ordinary-looking brick in the upper row near the end of
+  the first level. It bounces along the ground until he catches it; for ten seconds he
+  twinkles, nothing can hurt him, and anything he touches falls over. He flickers for
+  the last two seconds as a warning.
+- **The extra life** comes two ways: a green mushroom out of a brick in world 1-1, and
+  one hidden block in the whole game, at tile 36 of the first level, with nothing drawn
+  there until you jump into it.
+
+Powers are lost on a death, as they should be.
+
+## The deck's small knobs
+
+The painted render drew the dial ticks around BASS, TREBLE and BALANCE long enough that
+the nine o'clock tick ran into the label beside it, and the six o'clock tick of one knob
+met the twelve o'clock tick of the next, so the three looked threaded on a rod. The
+converter now medians the ring just outside each knob to take the old ticks out without
+disturbing the panel's brushing, and lays down a proper scale: eleven ticks over the 270
+degrees a real potentiometer turns through, which leaves the bottom clear. The volume
+knob is left alone - it stands clear of everything.
+
+### Magenta specks in the painted art
+
+The source paintings carry their own speckle: lone violet and hot-pink pixels scattered
+over the carpet, the wallpaper and the deck's panelling, left there by whatever drew them.
+They are in the artwork before the converter touches it, so `despeckle()` -- which only
+catches pixels the dither sent somewhere absurd -- never saw them, and quantizing
+reproduced them faithfully.  On screen they read as damage, because nothing else in the
+room is that colour.
+
+`demagenta()` takes them out before quantizing.  The test is hue, not brightness: a pixel
+that reads magenta where its 5x5 median does not.  It is replaced by the 3x3 median, which
+leaves anything genuinely pink that is more than one pixel wide -- a tree bulb, a glint --
+untouched, because there the median is pink as well.  Three passes clear two-pixel clumps.
+The tree's own rectangle is skipped outright, since its bulbs are meant to be pink.
+
+Applied to the room, the deck close-up and the rack: 12,539 pixels replaced.  Measured on
+screen, the deck view fell from 736 stray pink pixels to 29 (one of them on the deck panel
+itself) and the room view from 1,394 to 110.  The images compress slightly better without
+the noise, so the floppy gained 2 KB.
+
+## Running on real hardware
+
+Audited and, where it could be, measured.  DOSBox-X was configured to stand in for a
+period machine: `core=normal`, `cputype=pentium_slow`, `cycles=fixed 35000`, which is in
+the region of a Pentium 90.
+
+**What it needs.**  A 486DX or better with a maths coprocessor -- the program is built
+`-march=i586` and uses floating point throughout, and DJGPP ships no FPU emulator with it,
+so a 486SX will not do.  About 4 MB of free memory: the three data files decompress to
+2.87 MB, the back buffer is another 480 KB, and CWSDPMI is stubbed in with paging off, so
+all of it has to be real memory and there is no swap file to fall back on.  That also
+means it needs no hard disk, which is the point.
+
+**Video.**  It asks VBE for mode 103h, takes the linear framebuffer when the card offers
+VBE 2.0 with one, and otherwise drives the banked window, stepping by the card's reported
+granularity rather than the window size.  Both paths were run: 35.3 fps median with the
+framebuffer, 35.6 banked, so an older VESA 1.2 card costs nothing here.  If the card has
+no 800x600x256 at all it falls back by itself to VGA mode 13h, which every VGA card has.
+
+**Speed.**  At Pentium-90 speed the median is 35 fps, the fifth percentile 17.  The slow
+frames are the full-screen redraws when a view opens or the channel changes, up to 150 ms
+for all 480,000 pixels; everything else repaints only dirty rectangles, 32,000 pixels in
+an average frame.  So: smooth, with a blink when a view changes.
+
+**Sound.**  The card is found from the BLASTER variable the user's own sound driver sets;
+nothing is assumed about the port, IRQ or DMA channels.  The DMA buffer is taken from
+conventional memory with `__dpmi_allocate_dos_memory`, which is physically contiguous and
+below 1 MB as the DMA controller requires, and it is aligned past the page boundary rather
+than allowed to straddle it.  The interrupt handler and the data it touches are locked.
+Run with no card at all the program is silent and everything else still works -- checked.
+
+**Mouse.**  Int 33h, with the arrow keys as a fallback when no driver is loaded.  No
+driver ships on the disk; there is no room for one.
+
+**The disk.**  A data disk, not a boot disk: its boot sector prints a message rather than
+hanging.  It carries one FAT copy and a 32-entry root directory instead of the usual two
+and 224, which is valid FAT12 and buys about 10 KB -- but it means a bad sector in that
+one FAT has no backup to be rebuilt from.  512 bytes free, which is one cluster: exactly
+enough for the program to write XMAS.CFG on its first run, and not enough for anything
+else.  Screenshots are 480 KB and cannot go there.  The whole thing was run end to end
+from the floppy image mounted as A:.
+
+**Not tested, and cannot be here:** real silicon.  Everything above is DOSBox-X standing
+in for it.
+
+## Planned: a second floppy that adds songs (spec, not started)
+
+Disk 2 is optional. Everything on disk 1 works without it, and nothing on disk 1
+changes when it is there. Measured figures below are from the build of 13 Dec 2026.
+
+### What already works in its favour
+
+- `dat_load_extra()` (`src/dat.c:94`) appends another `XM26` file's assets to the
+  table and shares disk 1's palette. `src/main.c:250-251` already calls it twice,
+  for `PC.DAT` and `GIFT.DAT`, and a missing file is simply skipped.
+- It reads the whole file, decompresses every blob into `malloc`ed memory, then
+  frees the file buffer. Once a `.DAT` is loaded the disk it came from can be
+  taken out: nothing is read from it again.
+- The tune tables are already data, not code. `read_table()` (`src/music.c:83`)
+  parses `asset|TITLE|seconds|tape|side|slot|gain` lines out of the `fmtunes` and
+  `modtunes` entries, and appends to one array, so a third call on an expansion
+  file's own table needs no new parser.
+
+### What has to change
+
+- `MAXFM` is 48 (`src/music.c:54`) and is the real ceiling, not the disk. Disk 1
+  carries 21 modules: 541,517 bytes raw, 177,381 packed, mean 25.8 KB raw and
+  8.4 KB packed. Twenty-seven more would fill the table and take about 230 KB of
+  disk 2 and 1.24 MB of RAM resident, leaving most of the disk empty. Raising
+  `MAXFM` is a one-line change; the RAM it costs is not, so the cap is a decision
+  about the target machine's memory, measured at about 26 KB resident per module.
+- `tape_titles[]` is compiled in (`src/music.c:11`) and `rack.c:143` indexes it
+  directly. A new tape needs its name from data: make the array writable and let
+  an expansion table fill the drawn-shelf slots.
+- `NUM_TAPES` is 12 with nine on the painted rack (`src/xmas.h:163-164`). The
+  drawn shelf already hides a slot with nothing on it (`rack.c:42,52`), so spare
+  slots cost nothing when disk 2 is absent. Four more would be `NUM_TAPES 16`.
+- `tape_list[NUM_TAPES][2][5]` fixes five songs a side. A tape of six needs that
+  dimension raised, which is cheap, or the sixth goes on side B.
+- `XMAS.CFG` is written next to the EXE (`src/config.c:47`), which is disk 1. If
+  disk 2 is in the drive when the settings are saved, the write lands on the wrong
+  disk or fails on a write-protected one. Resolve the path once at startup, and
+  treat a failed write as nothing worse than settings not sticking.
+- CWSDPMI writes `CWSDPMI.SWP` to the current directory if it runs short of
+  memory. On a floppy that is slow at best and an "Abort, Retry, Fail" at worst.
+  Either keep RAM below what the machine has, or set a swap path off the floppy.
+
+### How the swap works
+
+One drive is the normal case, so the program loads disk 1 fully, then before it
+leaves text mode asks: insert disk 2 and press a key, or press Esc to go without.
+Everything is in memory by then, so disk 1 can come out. The parent does the
+swapping; nothing in the room asks a child to change disks. A second press of the
+same prompt is not offered: this happens once, at launch.
+
+### ROMs: not possible as the program stands
+
+The emulator was deleted on 13 Dec 2026 (`8d375ce`) because it played the one
+cartridge badly. There is nothing left that can read a `.nes` file: no loader, no
+mapper, no PPU. A disk of ROMs would have nothing to run it. Putting that back is
+not an expansion-disk change; it is restoring about 37 KB of dropped source and
+then fixing the corruption that got it dropped. Songs on disk 2 are a small,
+contained change. ROMs on disk 2 are a different project, and the games the
+console plays now are ours and already on disk 1.

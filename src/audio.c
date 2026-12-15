@@ -24,6 +24,7 @@ static Sample render(int ms, float (*gen)(float t, float dur))
     float dur = ms / 1000.0f;
     s.len = rate * ms / 1000;
     s.data = malloc(s.len * sizeof(short));
+    if (!s.data) { s.len = 0; return s; }       /* no memory for this effect: it just stays silent */
     for (i = 0; i < s.len; i++) {
         float v = gen((float)i / rate, dur) * 20000;
         if (v > 32767) v = 32767;
@@ -73,6 +74,7 @@ static float g_jingle(float t, float d)
     return s * 0.35f;
 }
 
+int audio_rate(void) { return rate; }
 void audio_init(int r)
 {
     static int done = 0;
@@ -136,7 +138,10 @@ void audio_mix(short *out, int frames)
     if (frames > 4096) frames = 4096;
     memset(L, 0, frames * sizeof(float));
     memset(R, 0, frames * sizeof(float));
-    if (!actl.mute) music_render(L, R, frames, rate);
+    if (!actl.mute) {
+        if (games_music_on()) games_music_render(L, R, frames, rate);       /* the cartridge's own music: the tape waits */
+        else music_render(L, R, frames, rate);
+    }
     for (p = 0; p < 3; p++) {                 /* one-shot speech */
         if (!onesh[p].pcm) continue;
         for (i = 0; i < frames && onesh[p].pos < onesh[p].len; i++) {

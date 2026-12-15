@@ -10,13 +10,20 @@
 
 const char *tape_titles[NUM_TAPES] = {
     "CHRISTMAS 2026", "XMAS 8-BIT", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "CHINESE NEW YEAR",
-    "RESTAURANT", "XMAS JAZZ", "XMAS ROCK", "XMAS TALK"
+    "RESTAURANT", "XMAS JAZZ", "XMAS ROCK", "XMAS TALK",
+    /* the shelf drawn beside the painted rack.  The first of them is a song tape like the
+       painted nine - the painted rack simply has no tenth slot in the picture - and the
+       three after it are tracker modules, which only the owner's own build has, so those
+       appear only when there is something on them */
+    "BONUS STAGE", "TEA AND TINSEL",
+    "SILENT NIGHT", "SLEIGH BELLS", "PLAYER ONE"
 };
 
 enum { I_SQ25, I_SQ50, I_TRI, I_SAW, I_PAD, I_BELL, I_EPIANO, I_ORGAN, I_PLUCK, I_DIST, I_SINEB,
        I_FLUTE, I_VIBES, I_KICK, I_SNARE, I_HAT, I_RIDE, I_WOOD, I_GONG, I_CHIPN, I_CRASH, I_TOM, I_ERHU,
        I_BRASS, I_CLAR, I_FMBASS, I_UPR, I_MUTE, I_OHAT, I_CLAP, I_SLEIGH, I_GSNARE, I_SEQ, NINS };
-enum { ST_WALTZBELL, ST_CHIP, ST_16BIT, ST_80S, ST_CNY, ST_LOUNGE, ST_SWING, ST_ROCK, ST_TALK };
+enum { ST_WALTZBELL, ST_CHIP, ST_16BIT, ST_80S, ST_CNY, ST_LOUNGE, ST_SWING, ST_ROCK, ST_TALK,
+       ST_TEAHOUSE };
 
 typedef struct {
     int bpm, bar8;            /* tempo (quarter notes), bar length in eighths */
@@ -41,6 +48,10 @@ static int ntunes = 0;
 static const struct { int style; float tempo, swing; int lead; } tapes[NUM_TAPES] = {
     {ST_WALTZBELL, 1.0f, 0, 79}, {ST_CHIP, 1.08f, 0, 76}, {ST_16BIT, 1.0f, 0, 74}, {ST_80S, 1.0f, 0, 74},
     {ST_CNY, 1.0f, 0, 76}, {ST_LOUNGE, 0.8f, 0, 64}, {ST_SWING, 1.05f, 1.0f, 72}, {ST_ROCK, 1.08f, 0, 67}, {ST_TALK, 1.0f, 0, 60},
+    {ST_16BIT, 1.0f, 0, 74},        /* BONUS STAGE, on the drawn shelf: the console-era tape's own style */
+    {ST_LOUNGE, 0.8f, 0, 64},       /* TEA AND TINSEL: the Restaurant tape's other half, mixed the
+                                       same way - the silk-and-bamboo songs carry their own style */
+    /* the module tapes need no style: nothing on them goes through the arranger */
 };
 /* FM tunes: MIDI files played by fm.c on the card's OPL chip.  The table (the 'fmtunes' entry
    of XMAS.DAT, written by tools/build_assets.py from tools/xm/tunes) says which tape, side and
@@ -49,9 +60,22 @@ static const struct { int style; float tempo, swing; int lead; } tapes[NUM_TAPES
 #define FMT 300
 #define FM_TAIL 1.5         /* seconds of silence kept after a tune so its last notes can ring out */
 #define MAXFM 48
-typedef struct { const char *asset, *title; double secs; int tape, side, slot; } FmTune;
+typedef struct { const char *asset, *title; double secs; int tape, side, slot, gain; } FmTune;
 static FmTune fmt_[MAXFM];
 static int nfmt = 0;
+/* Gift tunes: tracker modules from the private gift file (GIFT.DAT), played by modplay.c through
+   the mixer.  Their table ('modtunes') has the same lines; the seconds are the longest a tune may
+   run (it fades out there).  A gift tune takes its place on the tape whatever the music device.
+   Entry numbers MODT + index. */
+#define MODT 400
+int mod_open(const unsigned char *d, long len, double rate);
+void mod_frame(float *l, float *r);
+void mod_seek(double secs);
+void mod_limit(double secs);
+void mod_gain(float g);
+double mod_length(const unsigned char *d, long len);
+static FmTune mdt_[MAXFM];
+static int nmdt = 0;
 #ifdef __DJGPP__
 #include "fm.h"
 #else
@@ -60,8 +84,44 @@ static int nfmt = 0;
 static short tape_list[NUM_TAPES][2][5] = {
     {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}},
     {{TALK(0), TALK(1), TALK(2), TALK(3), TALK(4)}, {TALK(5), TALK(6), TALK(7), TALK(8), TALK(9)}},
+    {{0}}, {{0}}, {{0}}, {{0}},
 };
+/* which tapes the song book put a side list on.  The painted rack's tapes always have one;
+   a tape on the drawn shelf may be a song tape (BONUS STAGE) or modules only, and the two
+   are told apart by this and nothing else, so a tape can be added at either end. */
+static unsigned char tape_songs[NUM_TAPES];
 
+/* a tune table: asset|TITLE|seconds|tape|side|slot, one per line */
+static void read_table(const char *name, FmTune *tab, int *n, int is_mod)
+{
+    const Asset *f = dat_find(name);
+    char *fb, *q, *p, *e;
+    if (!f || !f->pix || (fb = malloc(f->w * f->h + 1)) == NULL) return;
+    memcpy(fb, f->pix, f->w * f->h);
+    fb[f->w * f->h] = 0;
+    for (p = fb; *p && *n < MAXFM; p = e) {
+        FmTune *x = &tab[*n];
+        const Asset *m;
+        e = strchr(p, '\n');
+        if (e) *e++ = 0; else e = p + strlen(p);
+        x->asset = p;
+        if (!(q = strchr(p, '|'))) continue;
+        *q++ = 0; x->title = q;
+        if (!(q = strchr(q, '|'))) continue;
+        *q++ = 0;
+        x->secs = strtod(q, &q);
+        x->tape = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
+        x->side = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
+        x->slot = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
+        x->gain = *q == '|' ? (int)strtol(q + 1, &q, 10) : 100;      /* loudness, percent (gift tunes) */
+        m = dat_find(x->asset);
+        if (is_mod && m && m->pix) {            /* a module runs to its end or to the given limit, whichever is sooner */
+            double len = mod_length(m->pix, (long)m->w * m->h);
+            if (len < x->secs || x->secs <= 1) x->secs = len;
+        }
+        if (x->secs > 1 && m) (*n)++;
+    }
+}
 static void songs_init(void)
 {
     static int done = 0;
@@ -72,29 +132,8 @@ static void songs_init(void)
     done = 1;
     a = dat_find("songs");
     if (!a || !a->pix) return;
-    {   /* the FM tune table: asset|TITLE|seconds|tape|side|slot, one per line */
-        const Asset *f = dat_find("fmtunes");
-        char *fb, *q;
-        if (f && f->pix && (fb = malloc(f->w * f->h + 1)) != NULL) {
-            memcpy(fb, f->pix, f->w * f->h);
-            fb[f->w * f->h] = 0;
-            for (p = fb; *p && nfmt < MAXFM; p = e) {
-                FmTune *x = &fmt_[nfmt];
-                e = strchr(p, '\n');
-                if (e) *e++ = 0; else e = p + strlen(p);
-                x->asset = p;
-                if (!(q = strchr(p, '|'))) continue;
-                *q++ = 0; x->title = q;
-                if (!(q = strchr(q, '|'))) continue;
-                *q++ = 0;
-                x->secs = strtod(q, &q);
-                x->tape = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
-                x->side = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
-                x->slot = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
-                if (x->secs > 1 && dat_find(x->asset)) nfmt++;
-            }
-        }
-    }
+    read_table("fmtunes", fmt_, &nfmt, 0);
+    read_table("modtunes", mdt_, &nmdt, 1);
     buf = malloc(a->w * a->h + 1);
     memcpy(buf, a->pix, a->w * a->h);
     buf[a->w * a->h] = 0;
@@ -122,9 +161,10 @@ static void songs_init(void)
             for (k2 = 0; k2 < 7; k2++) { char *e2; v7[k2] = (int)strtol(q, &e2, 10); if (e2 == q) break; q = e2; got++; }
             tp = v7[0]; sd = v7[1];
             for (k2 = 0; k2 < 5; k2++) n[k2] = v7[k2 + 2];
-            if (got == 7 && tp >= 0 && tp < NUM_TAPES - 1 && sd >= 0 && sd < 2) {
-                int k;
+            if (got == 7 && tp >= 0 && tp < NUM_TAPES && tp != NUM_SHELF1 - 1 && sd >= 0 && sd < 2) {
+                int k;                  /* the talking tape keeps its own built-in side lists */
                 for (k = 0; k < 5; k++) tape_list[tp][sd][k] = (short)((n[k] < 100 && n[k] >= ntunes) ? PENTA(k + 1) : n[k]);
+                tape_songs[tp] = 1;
             }
         }
     }
@@ -302,6 +342,7 @@ static void harmonize(int key, int minor, int bar8)
 /* ----------------------------------------------------------- voices ---- */
 typedef struct {
     int active, ins, note, off_tick, released;
+    int chan, prio;           /* chip channel (0 = none) and who owns it; see chip_on */
     float freq, f2, f3, phase, phase2, phase3, lfo, amp, env, vel, pan, slide, age;
     float lp, lp2, noise_lp;
     float *ks; int ks_len, ks_pos;
@@ -367,7 +408,7 @@ static Voice *alloc_voice(void)
     return &v[best];
 }
 
-static void note_on(int ins, int note, int len_ticks, float vel, float pan)
+static Voice *note_on(int ins, int note, int len_ticks, float vel, float pan)
 {
     Voice *x = alloc_voice();
     int idx = (int)(x - v);
@@ -398,6 +439,22 @@ static void note_on(int ins, int note, int len_ticks, float vel, float pan)
         if (x->slide > 0.3f || x->slide < -0.3f) x->slide = 0;
         last = x->freq;
     }
+    return x;
+}
+
+/* The 8-bit tape keeps to a chip's channels: two pulses, one triangle, one noise.  A note takes
+   its channel from whatever is still sounding there, unless that note matters more (a lead or a
+   hook outranks the arpeggio), which is what stops the arpeggio stepping on the harmony. */
+enum { CH_PULSE1 = 1, CH_PULSE2, CH_TRI, CH_NOISE };
+static void chip_on(int chan, int prio, int ins, int note, int len_ticks, float vel, float pan)
+{
+    int i;
+    for (i = 0; i < NV; i++)
+        if (v[i].active && !v[i].released && v[i].chan == chan) {
+            if (v[i].prio > prio) return;
+            v[i].released = 1;
+        }
+    { Voice *x = note_on(ins, note, len_ticks, vel, pan); x->chan = chan; x->prio = prio; }
 }
 
 /* three notes in one voice (string pad or electric piano): much cheaper than three voices */
@@ -684,9 +741,9 @@ static void play_lead(const Chord *c, int note, int len, int sch)
         if (sch == 2) { note_on(I_BRASS, note - 12, len, 0.5f, 0.35f); note_on(I_FLUTE, h, len, 0.4f, 0.65f); }
         break;
     case ST_CHIP:
-        if (sch < 0) { note_on(I_SQ50, note, len - 1, 0.6f, 0.5f); break; }
-        note_on(sch == 1 ? I_SQ50 : I_SQ25, note + (sch == 2 ? 12 : 0), len - 1, hum(0.9f), 0.5f);
-        if (sch == 1) note_on(I_SQ25, h, len - 1, 0.4f, 0.65f);
+        if (sch < 0) { chip_on(CH_PULSE1, 3, I_SQ50, note, len - 1, 0.6f, 0.5f); break; }
+        chip_on(CH_PULSE1, 3, sch == 1 ? I_SQ50 : I_SQ25, note + (sch == 2 ? 12 : 0), len - 1, hum(0.9f), 0.5f);
+        if (sch == 1) chip_on(CH_PULSE2, 2, I_SQ25, h, len - 1, 0.4f, 0.65f);
         break;
     case ST_16BIT:
         if (sch < 0) { note_on(I_EPIANO, note, len, 0.7f, 0.5f); break; }
@@ -704,13 +761,21 @@ static void play_lead(const Chord *c, int note, int len, int sch)
         if (sch != 1) { note_on(I_FLUTE, note, len, hum(0.85f), 0.45f); note_on(I_PLUCK, note - 12, len, 0.35f, 0.65f); }
         if (sch >= 1) note_on(I_ERHU, note - (sch == 2 ? 12 : 0), len, hum(0.8f), 0.55f);
         break;
+    case ST_TEAHOUSE:           /* a dizi over a guzheng: breathy on top, plucked underneath */
+        if (sch < 0) { note_on(I_PLUCK, note, len, 0.7f, 0.5f); break; }
+        note_on(I_FLUTE, note, len, hum(0.85f), 0.5f);
+        if (sch >= 1) note_on(I_PLUCK, note - 12, len, 0.3f, 0.65f);
+        if (sch == 2) note_on(I_PAD, note - 12, len, 0.2f, 0.5f);
+        break;
     case ST_LOUNGE:
-        if (sch < 0) { note_on(I_PLUCK, note + 12, len, 0.6f, 0.5f); break; }
-        if (sch == 1) {                      /* dizi flute + guzheng */
+        /* a hotel lounge trio, not the Chinese New Year band: vibraphone, flute and the
+           keyboard's "saxophone" take the tune; the erhu stays on tape 4 */
+        if (sch < 0) { note_on(I_VIBES, note + 12, len, 0.6f, 0.5f); break; }
+        if (sch == 1) {                      /* flute over electric piano */
             note_on(I_FLUTE, note + 12, len, hum(0.75f), 0.55f);
-            note_on(I_PLUCK, note, len, 0.45f, 0.35f);
+            note_on(I_EPIANO, note, len, 0.45f, 0.35f);
         } else {
-            note_on(sch == 2 ? I_CLAR : I_ERHU, note + 12, len, hum(0.85f), 0.5f);     /* last verse: the "sax" preset */
+            note_on(sch == 2 ? I_CLAR : I_VIBES, note + 12, len, hum(0.85f), 0.5f);    /* last verse: the "sax" preset */
             if (sch == 2) note_on(I_FLUTE, h + 12, len, 0.4f, 0.65f);
         }
         break;
@@ -734,7 +799,7 @@ static void play_riff(int note, int len, int sch)
 {
     float q = sch < 0 ? 1.25f : 1.0f;        /* the hook carries the introduction */
     switch (S->style) {
-    case ST_CHIP: note_on(I_SQ50, note, len - 1, 0.35f * q, 0.3f); break;
+    case ST_CHIP: chip_on(CH_PULSE2, 2, I_SQ50, note, len - 1, 0.35f * q, 0.3f); break;
     case ST_16BIT: note_on(I_EPIANO, note, len, 0.45f * q, 0.3f); break;
     case ST_80S:
         if ((S->flavor & 3) == 1) { note_on(I_BRASS, note, len, 0.5f * q, 0.3f); note_on(I_BRASS, note - 12, len, 0.35f * q, 0.7f); }
@@ -773,15 +838,15 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
         break; }
     case ST_CHIP: {
         static const int arp[4] = {0, 1, 2, 3};
-        note_on(I_SEQ, ctone(c, arp[sub], 60), 1, dense ? 0.5f : 0.4f, 0.65f);
+        chip_on(CH_PULSE2, 1, I_SEQ, ctone(c, arp[sub], 60), 1, dense ? 0.5f : 0.4f, 0.65f);
         if ((inbar & 1) == 0)
-            note_on(I_TRI, dense ? ctone(c, 0, 36) + ((inbar >> 1) & 1) * 12 : ctone(c, (inbar & 4) ? 2 : 0, 36), 2, 0.7f, 0.4f);
+            chip_on(CH_TRI, 2, I_TRI, dense ? ctone(c, 0, 36) + ((inbar >> 1) & 1) * 12 : ctone(c, (inbar & 4) ? 2 : 0, 36), 2, 0.7f, 0.4f);
         if (light) break;
-        if (fill) { note_on(I_CHIPN, -1, 1, 0.4f + 0.15f * fk, 0.5f); break; }
-        if (P("x...x...x...x...", "x...........")) note_on(I_TOM, 40, 1, 0.9f, 0.5f);
-        if (P("....x.......x...", "....x...x...")) note_on(I_CHIPN, -1, 1, 0.8f, 0.5f);
-        if (dense) note_on(I_HAT, -1, 1, (inbar & 1) ? 0.45f : 0.25f, 0.5f);
-        else if (inbar & 1) note_on(I_HAT, -1, 1, 0.4f, 0.5f);
+        if (fill) { chip_on(CH_NOISE, 3, I_CHIPN, -1, 1, 0.4f + 0.15f * fk, 0.5f); break; }
+        if (P("x...x...x...x...", "x...........")) chip_on(CH_TRI, 3, I_TOM, 40, 1, 0.9f, 0.5f);
+        if (P("....x.......x...", "....x...x...")) chip_on(CH_NOISE, 3, I_CHIPN, -1, 1, 0.8f, 0.5f);
+        if (dense) chip_on(CH_NOISE, 1, I_HAT, -1, 1, (inbar & 1) ? 0.45f : 0.25f, 0.5f);
+        else if (inbar & 1) chip_on(CH_NOISE, 1, I_HAT, -1, 1, 0.4f, 0.5f);
         break; }
     case ST_16BIT: {
         int ch = pat(three ? "0.....5...0." : "0..0..8.0.5...8.", inbar);
@@ -818,6 +883,16 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
         if (dense && sub == 2) note_on(I_OHAT, -1, 1, 0.4f, 0.6f);
         else note_on(I_HAT, -1, 1, (inbar & 1) ? 0.3f : 0.55f, 0.6f);
         break; }
+    case ST_TEAHOUSE: {         /* the guzheng ripples under it, and nothing at all is struck */
+        static const int rip[4] = {0, 4, 7, 11};
+        if ((inbar & 1) == 0)
+            note_on(I_PLUCK, ctone(c, (inbar >> 1) % 3, 60), 3, hum(0.42f), 0.25f + 0.5f * (((inbar >> 1) & 1)));
+        if (inbar == 0) {
+            note_on(I_SINEB, ctone(c, 0, 36), 8, 0.5f, 0.5f);
+            if (!light) note_on(I_PAD, ctone(c, 0, 48), bar16, 0.18f, 0.5f);
+        }
+        if (!light && (inbar & 3) == 1) note_on(I_PLUCK, 72 + tr + rip[(t / 2) & 3], 3, 0.22f, 0.7f);
+        break; }
     case ST_CNY: {
         static const int run[8] = {0, 2, 4, 7, 9, 12, 14, 16};
         int ph = t % (bar16 * 4);
@@ -842,7 +917,7 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
         }
         if (P("x..x..x.x..x..x.", "x.....x..x.."))
             note_on(I_SINEB, ctone(c, (inbar % 6 == 3) ? 2 : 0, 36), 2, 0.55f, 0.5f);
-        if (ph < 8) note_on(I_PLUCK, 72 + tr + run[ph], 4, 0.28f, 0.2f + 0.08f * ph);      /* guzheng run into each phrase */
+        if (ph < 8) note_on(I_PLUCK, 72 + tr + run[ph], 4, 0.28f, 0.2f + 0.08f * ph);      /* harp run into each phrase */
         if (sub == 2) note_on(I_PLUCK, ctone(c, (inbar >> 2) % 3, 60), 2, 0.3f, 0.75f);
         note_on(I_HAT, -1, 1, (inbar & 1) ? 0.22f : 0.35f, 0.7f);
         if (light) break;
@@ -915,7 +990,7 @@ static void ending(int to, int bar16, int sch)
     if (!c) return;
     if (to == 0) {
         if (st != ST_CHIP) chord3(I_PAD, ctone(c, 0, 48), ctone(c, 1, 48), ctone(c, 2, 48), bar16, 0.7f);
-        note_on(st == ST_CHIP ? I_TRI : st == ST_SWING || st == ST_WALTZBELL ? I_UPR : st == ST_CNY || st == ST_LOUNGE ? I_SINEB : I_FMBASS,
+        note_on(st == ST_CHIP ? I_TRI : st == ST_SWING || st == ST_WALTZBELL ? I_UPR : st == ST_CNY || st == ST_LOUNGE || st == ST_TEAHOUSE ? I_SINEB : I_FMBASS,
                 ctone(c, 0, 36), bar16, 0.9f, 0.5f);
         if (nmel) play_lead(c, mel[nmel - 1].note + kshift, bar16, sch);
         switch (st) {
@@ -928,6 +1003,7 @@ static void ending(int to, int bar16, int sch)
             note_on(I_DIST, root, bar16, 0.55f, 0.25f); note_on(I_DIST, root + 7, bar16, 0.5f, 0.75f); note_on(I_DIST, root + 12, bar16, 0.35f, 0.5f);
             break; }
         case ST_CNY: note_on(I_GONG, 43, 16, 0.9f, 0.5f); note_on(I_TOM, 41, 2, 0.9f, 0.4f); break;
+        case ST_TEAHOUSE: note_on(I_GONG, 43, 16, 0.45f, 0.5f); break;   /* one soft gong, no drum */
         case ST_SWING: note_on(I_CRASH, -1, 1, 0.35f, 0.4f); note_on(I_KICK, -1, 1, 0.3f, 0.5f); break;
         }
     }
@@ -986,7 +1062,7 @@ static void on_tick(int tk)
         if (S->style == ST_CHIP && sch != 1 && sch >= 0 && mel[i].start + 2 == t)
             note_on(I_SQ50, mel[i].note + (sch == 2 ? 12 : 0), mel[i].len - 1, 0.22f, 0.7f);
         /* yangqin tremolo on long notes */
-        if (S->style == ST_CNY && sch >= 1 && mel[i].len >= 6 && t > mel[i].start && t < mel[i].start + mel[i].len)
+        if ((S->style == ST_CNY || S->style == ST_TEAHOUSE) && sch >= 1 && mel[i].len >= 6 && t > mel[i].start && t < mel[i].start + mel[i].len)
             note_on(I_PLUCK, mel[i].note, 1, 0.26f, 0.6f);
     }
     if (!c) return;
@@ -1156,6 +1232,10 @@ static void load_entry(const Entry *e)
     talk_live = 0; talk_done = 0; talk_voice = NULL;
     if (e->tune >= FMT) {                   /* an FM tune: this entry only keeps time */
         talk_cur = -1; melody = "R:32"; chords = "C:32";
+        if (e->tune >= MODT) {              /* a gift tune: the module player takes over */
+            const Asset *ma = dat_find(mdt_[e->tune - MODT].asset);
+            if (ma && ma->pix) { mod_open(ma->pix, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(mdt_[e->tune - MODT].secs); mod_gain(mdt_[e->tune - MODT].gain / 100.0f); }
+        }
     } else if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
         talk_cur = e->tune - 200; talk_live = 1; talk_idx = 0; talk_next = 1.0;
         melody = "R:32"; chords = "C:32 Am:32 F:32 G:32";
@@ -1174,6 +1254,10 @@ static void load_entry(const Entry *e)
     }
     cur_song.bpm = e->bpm; cur_song.bar8 = bar8; cur_song.swing = tapes[cur].swing;
     cur_song.style = tapes[cur].style; cur_song.transpose = e->transpose;
+    /* flavor bit 32: this song brings its own style with it, whatever tape it is on.  The two
+       Restaurant tapes are mixed - lounge records and silk-and-bamboo pieces side by side, the
+       way a restaurant's CD changer is - so the style has to follow the song, not the tape. */
+    if (flavor & 32) cur_song.style = ST_TEAHOUSE;
     cur_song.melody = melody ? melody : "R:32"; cur_song.chords = chords ? chords : "";
     cur_song.riff = riff; cur_song.flavor = flavor;
     cur_bar8 = bar8;
@@ -1203,7 +1287,32 @@ static int fm_at(int tp, int side, int i)
         if (fmt_[k].tape == tp && fmt_[k].side == side && fmt_[k].slot == i) return k;
     return -1;
 }
-const char *music_fm_title(int tp, int side, int i) { int k = fm_at(tp, side, i); return k >= 0 ? fmt_[k].title : NULL; }
+static int mod_at(int tp, int side, int i)
+{
+    int k;
+    songs_init();
+    for (k = 0; k < nmdt; k++)
+        if (mdt_[k].tape == tp && mdt_[k].side == side && mdt_[k].slot == i) return k;
+    return -1;
+}
+int music_tape_used(int tp)
+{
+    int side, i;
+    songs_init();
+    if (tp < 0 || tp >= NUM_TAPES) return 0;
+    if (tp < NUM_SHELF1) return 1;                  /* the painted rack is always there */
+    if (tape_songs[tp]) return 1;                   /* a song tape on the drawn shelf */
+    for (side = 0; side < 2; side++)
+        for (i = 0; i < 5; i++) if (mod_at(tp, side, i) >= 0) return 1;
+    return 0;
+}
+const char *music_fm_title(int tp, int side, int i)
+{
+    int k = mod_at(tp, side, i);
+    if (k >= 0) return mdt_[k].title;
+    k = fm_at(tp, side, i);
+    return k >= 0 ? fmt_[k].title : NULL;
+}
 
 static int single_tune = -1;        /* >= 0: the 'side' is just this one song (song-library preview) */
 static void build_side(int tp, int side)
@@ -1216,12 +1325,17 @@ static void build_side(int tp, int side)
         Entry *e = &ent_[nent];
         int tune = single_tune >= 0 ? single_tune : tape_list[tp][side][i], total = 0, n = 0, k;
         if (single_tune < 0 && fm_at(tp, side, i) >= 0) tune = FMT + fm_at(tp, side, i);
+        if (single_tune < 0 && mod_at(tp, side, i) >= 0) tune = MODT + mod_at(tp, side, i);
+        /* a module tape on the drawn shelf holds nothing but tracker modules: a place with
+           none is not a silent song, it is simply not there.  A song tape there (BONUS
+           STAGE) is built like any of the painted nine. */
+        if (single_tune < 0 && tp >= NUM_SHELF1 && !tape_songs[tp] && tune < MODT) continue;
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
         e->tune = tune;
         if (tune >= FMT) {
-            e->bpm = 120; e->reps = 1; one = fmt_[tune - FMT].secs + FM_TAIL;
+            e->bpm = 120; e->reps = 1; one = (tune >= MODT ? mdt_[tune - MODT].secs : fmt_[tune - FMT].secs) + FM_TAIL;
         } else if (tune >= 200 && talker_available() && talk_nsent[tune - 200]) {
             e->bpm = 60; e->transpose = 0;
             one = talk_estimate(tune - 200);
@@ -1311,7 +1425,7 @@ static int in_gap_flag(void) { return in_gap; }
 /* keep the FM driver in step with the tape (called once a frame) */
 void music_fm_service(void)
 {
-    int want = playing && !ended && !in_gap && cur >= 0 && ent_[cur_ent].tune >= FMT;
+    int want = playing && !ended && !in_gap && cur >= 0 && ent_[cur_ent].tune >= FMT && ent_[cur_ent].tune < MODT;
     double pos = 0;
     if (want) fm_select(fmt_[ent_[cur_ent].tune - FMT].asset);
     if (want) pos = (tick - (tick_len[0] > 0 ? sample_in_tick / tick_len[0] : 0)) / 4.0 * 60.0 / ent_[cur_ent].bpm;
@@ -1357,12 +1471,30 @@ const char *music_song_title(void)
     const Entry *e;
     if (cur < 0 || ended) return "";
     e = &ent_[cur_ent];
+    if (e->tune >= MODT) return mdt_[e->tune - MODT].title;
     if (e->tune >= FMT) return fmt_[e->tune - FMT].title;
     if (e->tune >= 200) return "XMAS TALK";
     if (e->tune >= 100) { static char b[32]; sprintf(b, "ORIGINAL TUNE #%d", e->tune - 100); return b; }
     return tunes[e->tune].name;
 }
 int music_track(void) { return cur_ent + 1; }
+/* Liner notes: the title of track i (0-4) on a side of a tape, whether or not that side is loaded. */
+const char *music_side_title(int tp, int side, int i)
+{
+    static const char *talk[10] = {"Hello from the computer", "Christmas facts", "A Visit from St. Nicholas", "St. Nicholas, part two",
+                                   "Christmas jokes", "Winter evenings", "Around the world", "The Cat Who Guarded Christmas",
+                                   "Winter safety", "Goodbye"};
+    static char b[32];
+    int tune;
+    songs_init();
+    if (tp < 0 || tp >= NUM_TAPES || side < 0 || side > 1 || i < 0 || i > 4) return "";
+    tune = tape_list[tp][side][i];
+    { const char *ft = music_fm_title(tp, side, i); if (ft) return ft; }     /* an FM tune sits in this slot */
+    if (tp >= NUM_SHELF1 && !tape_songs[tp]) return "";   /* a module tape: no slot, no line */
+    if (tune >= 200) return talk[(tune - 200) % 10];
+    if (tune >= 100) { sprintf(b, "Original Tune %d", tune - 100); return b; }
+    return tune < ntunes ? tunes[tune].name : "";
+}
 /* where each song on the loaded side starts (used by the offline preview tool) */
 double music_entry_start(int i) { return i >= 0 && i < nent ? ent_[i].start : -1; }
 
@@ -1392,6 +1524,7 @@ void music_seek(double sec)
         double beats = (sec - ent_[i].start) * ent_[i].bpm / 60.0;
         tick = (int)(beats * 4);
         loop_count = tick > intro_ticks ? (tick - intro_ticks) / song_ticks : 0;
+        if (ent_[i].tune >= MODT) mod_seek(sec - ent_[i].start);
         if (talk_live) {   /* jump to the matching sentence */
             talk_idx = (int)((sec - ent_[i].start) / ent_[i].dur * talk_nsent[talk_cur]);
             if (talk_idx >= talk_nsent[talk_cur]) talk_idx = talk_nsent[talk_cur] - 1;
@@ -1439,6 +1572,11 @@ void music_render(float *L, float *R, int frames, int rate)
                 }
                 sample_in_tick--;
             }
+        }
+        if (playing && !in_gap && ent_[cur_ent].tune >= MODT) {            /* a gift tune: the module player's sample */
+            float ml, mr;
+            mod_frame(&ml, &mr); L[i] += ml; R[i] += mr;
+            continue;
         }
         if (playing && !in_gap && ent_[cur_ent].tune >= FMT) continue;     /* the FM chip is playing: nothing to mix */
         for (k = 0; k < NV; k++) {

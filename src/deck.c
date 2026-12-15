@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <stdlib.h>
 #include "xmas.h"
 
 enum { K_EJECT, K_STOP, K_REW, K_PLAY, K_FFWD, K_PAUSE, NKEYS };
@@ -23,9 +24,73 @@ static int side = 0;
 static float reel_angle = 0, needle[2] = {0, 0};
 static int drag = -1, drag_y0, drag_x0, drag_v0, drag_moved;
 
+/* the knobs and the reel hubs are drawn, not painted (src/knob.c) */
+static Asset knob_art[NKNOBS], reel_art[8];
+static int knob_drawn[NKNOBS];
+
+/* A plain cassette label, drawn, for the tapes on the shelf beside the painted rack:
+   cream paper, a ruled line, and the tape's name across it. */
+static void paper_label(int x, int y, int w, int h, int tape)
+{
+    int lw;
+    if (tape < NUM_SHELF1 || w < 24 || h < 10) return;
+    gfx_fill(x, y, w, h, pal_nearest(238, 234, 216));
+    gfx_fill(x, y, w, 1, pal_nearest(255, 255, 240));
+    gfx_fill(x, y + h - 2, w, 2, pal_nearest(176, 168, 148));
+    gfx_fill(x + 3, y + h / 2 + 2, w - 6, 1, pal_nearest(196, 190, 170));
+    lw = gfx_text_w(tape_titles[tape]);
+    if (lw < w - 6) gfx_text(x + (w - lw) / 2, y + h / 2 - 16, tape_titles[tape], PAL_BLACK);
+    else gfx_text8(x + 4, y + h / 2 - 10, tape_titles[tape], PAL_BLACK);
+}
+
+static const Asset *knob_face(int i)
+{
+    if (!knob_art[i].pix) return NULL;
+    if (knob_drawn[i] != knob[i]) {
+        knob_make(knob_art[i].pix, knob_art[i].w, knob[i] / 15.0f);
+        knob_drawn[i] = knob[i];
+    }
+    return &knob_art[i];
+}
+
 static const Asset *a_deck, *a_meters_off, *a_lamp_off, *a_open, *a_lev_up, *a_lev_dn;
+
+extern unsigned char rom_font8[256 * 8];
+/* The maker's badge on the brushed panel, drawn rather than painted.  The printed one was
+   fourteen pixels tall and the dither left its italic strokes speckled, so build_assets.py
+   wipes it and this puts it back: a chevron of three slanted bars, then the name leaned to
+   the right, cut dark into the metal with a light edge below. */
+static void deck_badge(int x, int y)
+{
+    static const char *const name = "DANDY RADIO CORP";
+    int i, r, b, pass;
+    /* The chevron: three bars leaning right, each a parallelogram, stepping in as they go
+       down.  The printed mark was a solid block with two slashes cut out of it. */
+    for (pass = 0; pass < 2; pass++) {
+        int c = pass ? PAL_BLACK : PAL_LGRAY, o = pass ? 0 : 1;
+        for (i = 0; i < 3; i++)
+            for (r = 0; r < 3; r++)
+                gfx_fill(x + 2 - i * 3 + (2 - r) + o, y + 1 + i * 4 + r + o, 18 - i * 3, 1, c);
+    }
+    /* The name: seven pixels to a letter rather than eight so it reads condensed, each stroke
+       struck twice across so it reads bold, and leaned half a pixel a row -- which is what the
+       printed badge was, and what the dither was destroying.  Light edge first, ink over it. */
+    for (pass = 0; pass < 2; pass++)
+        for (i = 0; name[i]; i++) {
+            const unsigned char *g = rom_font8 + (unsigned char)name[i] * 8;
+            for (r = 0; r < 8; r++) {
+                int sh = (7 - r) / 2;
+                for (b = 0; b < 8; b++)
+                    if (g[r] & (0x80 >> b)) {
+                        int px = x + 28 + i * 7 + b + sh + (pass ? 0 : 1), py = y + r + (pass ? 0 : 1);
+                        gfx_pixel(px, py, pass ? PAL_BLACK : PAL_LGRAY);
+                        gfx_pixel(px + 1, py, pass ? PAL_BLACK : PAL_LGRAY);
+                    }
+            }
+        }
+}
 static const Asset *a_doorwin, *a_cass_on, *a_cass_off, *a_bayview, *a_wlabel[NUM_TAPES];
-static const Asset *a_key[NKEYS][2], *a_knob[NKNOBS][16], *a_knobbase[NKNOBS], *a_reel[8], *a_dig[10][2], *a_label[NUM_TAPES];
+static const Asset *a_key[NKEYS][2], *a_reel[8], *a_dig[10][2], *a_label[NUM_TAPES];
 static Rect r_panel, r_key[NKEYS], r_knob[NKNOBS], r_reel[2], r_dig[3], r_door, r_open, r_lever, r_vu[2], r_caption;
 static Rect r_window, r_label;
 
@@ -51,20 +116,33 @@ void deck_init(void)
         sprintf(nm, "k_%s", key_names[i]); r_key[i] = dat_hot(nm);
     }
     for (i = 0; i < NKNOBS; i++) {
-        for (f = 0; f < 16; f++) { sprintf(nm, "n_%s_%02d", knob_names[i], f); a_knob[i][f] = dat_get(nm); }
-        sprintf(nm, "nb_%s", knob_names[i]); a_knobbase[i] = dat_get(nm);
         sprintf(nm, "nk_%s", knob_names[i]); r_knob[i] = dat_hot(nm);
+        knob_art[i].w = knob_art[i].h = r_knob[i].w;
+        knob_art[i].x = r_knob[i].x; knob_art[i].y = r_knob[i].y;
+        knob_art[i].pix = malloc((size_t)r_knob[i].w * r_knob[i].w);
+        knob_drawn[i] = -1;
     }
-    for (f = 0; f < 8; f++) { sprintf(nm, "r_%d", f); a_reel[f] = dat_get(nm); }
+
     for (f = 0; f < 10; f++) {
         sprintf(nm, "g_%d", f); a_dig[f][0] = dat_get(nm);
         sprintf(nm, "g_%dh", f); a_dig[f][1] = dat_get(nm);
     }
     for (f = 0; f < NUM_TAPES; f++) {
-        sprintf(nm, "t_%d", f); a_label[f] = dat_get(nm);
-        sprintf(nm, "w_%d", f); a_wlabel[f] = dat_get(nm);
+        /* the shelf's tapes have no painted spine in the rack picture, so they borrow the
+           first one's shape and get their own paper over the top (paper_label below) */
+        sprintf(nm, "t_%d", f); a_label[f] = dat_find(nm);
+        sprintf(nm, "w_%d", f); a_wlabel[f] = dat_find(nm);
+        if (!a_label[f]) a_label[f] = a_label[0];
+        if (!a_wlabel[f]) a_wlabel[f] = a_wlabel[0];
     }
     for (i = 0; i < 2; i++) { sprintf(nm, "hub%d", i); r_reel[i] = dat_hot(nm); }
+    for (f = 0; f < 8; f++) {                     /* six-spoke hubs: eight frames over a sixth of a turn */
+        int d = r_reel[0].w;
+        reel_art[f].w = reel_art[f].h = d;
+        reel_art[f].pix = malloc((size_t)d * d);
+        if (reel_art[f].pix) reel_make(reel_art[f].pix, d, f * 3.14159265f / 24);
+        a_reel[f] = &reel_art[f];
+    }
     for (i = 0; i < 3; i++) { sprintf(nm, "digit%d", i); r_dig[i] = dat_hot(nm); }
     r_panel = dat_hot("deckpanel");
     r_door = dat_hot("d_door");
@@ -75,7 +153,17 @@ void deck_init(void)
     r_caption.x = r_panel.x; r_caption.y = r_panel.y - 24; r_caption.w = r_panel.w; r_caption.h = 22;
 }
 
-static Rect overlay_rect(void) { return rect_union(&r_panel, &r_caption); }
+static double wind_to = -1;               /* a click on the liner card: wind the tape to this position, then play */
+static float flip_t = -1;                 /* seconds into the automatic turn-over at the end of a side, or -1 */
+static int flip_done = 0;
+static Rect overlay_rect(void) { Rect l = liner_rect(), u = rect_union(&r_panel, &r_caption); return rect_union(&u, &l); }
+/* the track at the tape head (0-4) */
+static int head_track(void)
+{
+    int i, t = 0;
+    for (i = 1; i < 5; i++) if (music_entry_start(i) >= 0 && tpos >= music_entry_start(i) - 0.05) t = i;
+    return t;
+}
 
 void deck_open(void) { if (!is_open) { is_open = 1; audio_sfx(SFX_CLICK); dirty_all(); } }
 void deck_close(void) { if (is_open) { is_open = 0; drag = -1; key_held = -1; dirty_all(); } }
@@ -113,9 +201,18 @@ static void set_transport(int t)
     dirty_all_parts();
 }
 
+/* XMAS TALK is the computer's own tape: it needs the Dandy PC, which is in a present
+   until someone opens it.  Until then the deck declines the tape and says so out loud. */
+int deck_tape_needs_pc(int t) { return t == 8 && !room_boxes_out(); }
+
+void deck_stop(void)
+{
+    if (transport == T_PLAY || paused) { transport = T_STOP; paused = 0; music_play(0); dirty_all_parts(); }
+}
+
 void deck_insert(int t)
 {
-    tape = t; side = 0;
+    tape = t; side = 0; wind_to = -1; flip_t = -1;
     music_load_side(t, 0);
     tpos = 0;
     transport = T_STOP; paused = 0;
@@ -141,6 +238,8 @@ static int key_down(int k)
 static void press_key(int k)
 {
     int ready = power && tape >= 0 && !door_open;
+    wind_to = -1;
+    if (flip_t >= 0) { flip_t = -1; if (!flip_done) { side = !side; tpos = 0; music_load_side(tape, side); } ready = 0; }   /* a key during the turn-over: it finishes at once */
     audio_sfx(SFX_KEY);
     switch (k) {
     case K_EJECT:
@@ -166,6 +265,11 @@ static void press_key(int k)
 int deck_hover(int x, int y)
 {
     int i;
+    if (tape >= 0) {                              /* the liner card: lines light up under the pointer */
+        Rect l = liner_rect();
+        if (liner_hover(x, y)) dirty_addr(&l);
+        if (rect_hit(&l, x, y)) return liner_hit(x, y) >= 0;
+    }
     if (!rect_hit(&r_panel, x, y)) return 1;   /* click outside closes */
     for (i = 0; i < NKEYS; i++) if (rect_hit(&r_key[i], x, y)) return 1;
     for (i = 0; i < NKNOBS; i++) if (rect_hit(&r_knob[i], x, y)) return 1;
@@ -203,6 +307,25 @@ int deck_mouse(void)
         dirty_addr(&r_key[k]);
     }
     if (!(mouse.pressed & 1)) return 1;
+    if (tape >= 0) {                              /* a click on a liner line winds the tape to that track */
+        Rect l = liner_rect();
+        if (rect_hit(&l, mouse.x, mouse.y)) {
+            int h = liner_hit(mouse.x, mouse.y);
+            if (h >= 0 && power) {
+                double target;
+                if (door_open) { door_open = 0; auto_close = 0; }
+                if (h / 5 != side) { side = h / 5; tpos = 0; music_load_side(tape, side); audio_sfx(SFX_CLUNK); }
+                target = music_entry_start(h % 5);
+                if (target >= 0) {
+                    audio_sfx(SFX_KEY);
+                    if (fabs(target - tpos) < 1.0) { tpos = target; wind_to = -1; set_transport(T_PLAY); }
+                    else { wind_to = target; set_transport(target > tpos ? T_FFWD : T_REW); }
+                }
+            }
+            dirty_all_parts();
+            return 1;
+        }
+    }
     if (!rect_hit(&r_panel, mouse.x, mouse.y)) { deck_close(); return 1; }
     for (i = 0; i < NKEYS; i++)
         if (rect_hit(&r_key[i], mouse.x, mouse.y)) {
@@ -224,7 +347,7 @@ int deck_mouse(void)
     }
     if (door_open && tape >= 0 && rect_hit(&r_open, mouse.x, mouse.y) && mouse.y < r_open.y + r_open.h / 2) {
         /* flip the cassette over */
-        side = !side; tpos = 0;
+        side = !side; tpos = 0; wind_to = -1;
         music_load_side(tape, side);
         audio_sfx(SFX_CLUNK);
         dirty_all_parts();
@@ -254,26 +377,54 @@ void deck_update(double t, double dt)
     }
     if (power && tape >= 0 && !door_open) {
         if (transport == T_PLAY && !paused) speed = (float)music_tempo_ratio();
-        else if (transport == T_FFWD) speed = 14;
-        else if (transport == T_REW) speed = -14;
+        else if (transport == T_FFWD) speed = 60;         /* a whole side in five seconds */
+        else if (transport == T_REW) speed = -60;
     }
+    if (games_music_on()) speed = 0;              /* the cassette stops while a video game is on, and carries on afterwards */
     if (speed != 0) {
         double prev = tpos;
-        tpos += speed * dt;
-        if (tpos <= 0) { tpos = 0; set_transport(T_STOP); }
-        if (tpos >= TAPE_LEN) { tpos = TAPE_LEN; set_transport(T_STOP); }
-        reel_angle += (float)(speed * dt * 1.6);
+        /* While playing, the counter follows the music itself (it may be held up, by speech being made or a
+           game on screen); the tape is never yanked to match the clock, which made the talk tape repeat itself. */
+        if (transport == T_PLAY) { double mp = music_pos(); tpos = mp > tpos || mp < tpos - 1.5 ? mp : tpos; }
+        else tpos += speed * dt;
+        if (tpos <= 0 && transport == T_REW) { tpos = 0; wind_to = -1; set_transport(T_STOP); }      /* rewound to the start */
+        if (tpos < 0) tpos = 0;
+        if (tpos >= TAPE_LEN) {
+            int played_out = transport == T_PLAY;
+            tpos = TAPE_LEN; wind_to = -1; set_transport(T_STOP);
+            if (played_out && flip_t < 0) { flip_t = 0; flip_done = 0; audio_sfx(SFX_CLUNK); }      /* played to the end: turn it over */
+        }
+        if (wind_to >= 0 && ((transport == T_FFWD && tpos >= wind_to) || (transport == T_REW && tpos <= wind_to))) {
+            tpos = wind_to; wind_to = -1; set_transport(T_PLAY);        /* arrived at the chosen track */
+        }
+        reel_angle += (float)((speed > 14 ? 14 : speed < -14 ? -14 : speed) * dt * 1.6);      /* the reels blur rather than strobe when winding */
         if (is_open && ((int)(prev * COUNT_RATE * 4) != (int)(tpos * COUNT_RATE * 4))) {
             for (i = 0; i < 3; i++) dirty_addr(&r_dig[i]);
         }
         if (is_open) { dirty_addr(&r_reel[0]); dirty_addr(&r_reel[1]); }
     }
-    if (transport == T_PLAY && !paused && speed > 0 && fabs(music_pos() - tpos) > 0.6)
-        music_seek(tpos);
-    if (transport == T_PLAY && music_ended()) { tpos = TAPE_LEN; set_transport(T_STOP); audio_sfx(SFX_CLUNK); }
+    /* The end of a side: the deck turns the tape over by itself and plays the other side.
+       0.0 stop, 0.4 door opens, 0.5-1.5 the cassette lifts, turns over and drops back, 1.7 door shuts, 2.1 play. */
+    if (transport == T_PLAY && music_ended() && flip_t < 0) { tpos = TAPE_LEN; set_transport(T_STOP); audio_sfx(SFX_CLUNK); flip_t = 0; flip_done = 0; }
+    if (flip_t >= 0) {
+        float was = flip_t;
+        flip_t += (float)dt;
+        if (!power || tape < 0) flip_t = -1;
+        else {
+            if (was < 0.4f && flip_t >= 0.4f) { door_open = 1; auto_close = 0; audio_sfx(SFX_CLUNK); }
+            if (!flip_done && flip_t >= 1.0f) { flip_done = 1; side = !side; tpos = 0; music_load_side(tape, side); audio_sfx(SFX_WHOOSH); }
+            if (was < 1.7f && flip_t >= 1.7f) { door_open = 0; audio_sfx(SFX_CLUNK); }
+            if (flip_t >= 2.1f) {
+                flip_t = -1; set_transport(T_PLAY);
+                if (!is_open) { Rect q = dat_hot("h_deck"); room_toast(q, side ? "The tape turns over: side B." : "The tape turns over: side A."); }
+            }
+        }
+        if (is_open) dirty_all_parts();
+    }
     {   /* refresh caption when the song changes */
         static int last_track = -1;
-        if (is_open && music_track() != last_track) { last_track = music_track(); dirty_all_parts(); }
+        int ht = tape >= 0 ? head_track() + side * 5 : -1;
+        if (is_open && ht != last_track) { last_track = ht; dirty_all_parts(); }
     }
 
     /* audio controls follow the knobs */
@@ -323,6 +474,7 @@ void deck_draw(const Rect *clip)
     if (!is_open || !rect_overlap(clip, &ov)) return;
     gfx_clip(clip);
     gfx_blit(a_deck, a_deck->x, a_deck->y);
+    deck_badge(a_deck->x + 546, a_deck->y + 24);
     if (!power) {
         gfx_blit_opaque(a_meters_off, a_meters_off->x, a_meters_off->y);
         gfx_blit_opaque(a_lamp_off, a_lamp_off->x, a_lamp_off->y);
@@ -331,7 +483,21 @@ void deck_draw(const Rect *clip)
         gfx_blit_opaque(a_open, a_open->x, a_open->y);
         if (tape >= 0) {
             const Asset *l = a_label[tape];
-            gfx_blit_opaque(l, r_open.x + (r_open.w - l->w) / 2, r_open.y + r_open.h / 6);
+            int lx = r_open.x + (r_open.w - l->w) / 2, ly = r_open.y + r_open.h / 6;
+            if (flip_t >= 0.5f && flip_t < 1.5f) {
+                /* turning over: the cassette lifts and is squeezed flat, then opens out again showing the other side */
+                float p = flip_t - 0.5f, k = fabsf(cosf(p * 3.14159f));
+                int hh = (int)(l->h * k + 0.5f), lift = (int)(14 * sinf(p * 3.14159f)), y, x0 = lx, x1 = lx + l->w, top = ly + (l->h - hh) / 2 - lift;
+                if (x0 < clip->x) x0 = clip->x;
+                if (x1 > clip->x + clip->w) x1 = clip->x + clip->w;
+                for (y = 0; y < hh; y++) {
+                    int sy = p < 0.5f ? y * l->h / hh : l->h - 1 - y * l->h / hh, dy = top + y;
+                    if (dy < clip->y || dy >= clip->y + clip->h || x1 <= x0) continue;
+                    memcpy(back + dy * SCR_W + x0, l->pix + sy * l->w + (x0 - lx), x1 - x0);
+                }
+                if (hh > 0) { gfx_fill(lx, top - 1, l->w, 1, PAL_BLACK); gfx_fill(lx, top + hh, l->w, 1, PAL_BLACK); }
+            } else { gfx_blit_opaque(l, lx, ly); paper_label(lx, ly, l->w, l->h, tape); }
+            if (flip_t >= 0) gfx_text8(lx + l->w - 14, ly + 2, side ? "B" : "A", PAL_BLACK);
         }
     } else if (rect_overlap(clip, &r_window)) {
         /* closed door: the cassette is seen only through the door window */
@@ -343,6 +509,7 @@ void deck_draw(const Rect *clip)
             gfx_blit_opaque(c, c->x, c->y);
             gfx_text8(r_label.x + 4, r_label.y + r_label.h - 30, side ? "B" : "A", PAL_BLACK);
             gfx_blit_opaque(l, r_label.x + (r_label.w - l->w) / 2, r_label.y + r_label.h - l->h - 1);
+            paper_label(r_label.x + (r_label.w - l->w) / 2, r_label.y + r_label.h - l->h - 1, l->w, l->h, tape);
             for (i = 0; i < 2; i++) gfx_blit(a_reel[f], r_reel[i].x, r_reel[i].y);
         } else {
             gfx_blit_opaque(a_bayview, a_bayview->x, a_bayview->y);
@@ -358,9 +525,8 @@ void deck_draw(const Rect *clip)
         gfx_blit_opaque(k, k->x, k->y);
     }
     for (i = 0; i < NKNOBS; i++) {
-        const Asset *k = a_knob[i][knob[i]], *b = a_knobbase[i];
-        gfx_blit(b, b->x, b->y);
-        gfx_blit(k, k->x, k->y);
+        const Asset *k = knob_face(i);
+        if (k) gfx_blit(k, k->x, k->y);
     }
     {
         double c = tpos * COUNT_RATE;
@@ -378,12 +544,14 @@ void deck_draw(const Rect *clip)
     for (i = 0; i < 2; i++) draw_needle(i, clip);
     {
         char cap[80];
-        if (tape >= 0 && transport == T_PLAY && !paused && !door_open && power)
-            sprintf(cap, "%s  SIDE %c  #%d %s", tape_titles[tape], side ? 'B' : 'A', music_track(), music_song_title());
-        else if (tape >= 0) sprintf(cap, "%s  SIDE %c  -  %s", tape_titles[tape], side ? 'B' : 'A',
-                               !power ? "POWER OFF" : door_open ? "DOOR OPEN" : paused ? "PAUSED" :
-                               transport == T_PLAY ? "PLAYING" : transport == T_REW ? "REWIND" :
-                               transport == T_FFWD ? "FAST FORWARD" : "STOPPED");
+        const char *state = !power ? "POWER OFF" : door_open ? "DOOR OPEN" : paused ? "PAUSED" : wind_to >= 0 ? "WINDING" :
+                            transport == T_PLAY ? "PLAYING" : transport == T_REW ? "REWIND" : transport == T_FFWD ? "FAST FWD" : "STOPPED";
+        if (tape >= 0) {
+            /* the liner card names the track; the caption only says which tape and what the deck is doing */
+            liner_draw(clip, tape, tape_titles[tape], side, head_track(), state);
+            gfx_clip(clip);
+            sprintf(cap, "%s  SIDE %c  -  %s  (click a title on the card)", tape_titles[tape], side ? 'B' : 'A', state);
+        }
         else strcpy(cap, power ? "NO TAPE - press EJECT and click the bay" : "Flip the POWER lever");
         gfx_fill(r_caption.x + 4, r_caption.y + 1, gfx_text_w(cap) + 10, 19, PAL_BLACK);
         gfx_fill(r_caption.x + r_caption.w - gfx_text_w("ESC closes") - 12, r_caption.y + 1, gfx_text_w("ESC closes") + 10, 19, PAL_BLACK);

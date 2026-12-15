@@ -1,0 +1,11 @@
+{
+  "title": "BLACK VELVET BALLROOM",
+  "source": "assets/source/music/midi/src/velvet.mid",
+  "style": "lounge",
+  "notes": "Restaurant side A place 1.  The lounge singer's spot: vibraphone and walking bass.",
+  "tape": 5,
+  "side": "A",
+  "slot": 1,
+  "max_seconds": 52,
+  "approved": true
+}

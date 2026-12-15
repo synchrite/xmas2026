@@ -50,7 +50,7 @@ static void fire_init(void)
 static void fire_step(void)
 {
     int x, y;
-    float inten = 0.58f + stoke * 0.6f;        /* a calm fire unless it has just been stoked */
+    float inten = 0.74f + stoke * 0.6f;        /* a good blaze, and more again once it is stoked */
     long sum = 0;
     unsigned char *seed = heat + seed_row * fw;
     for (x = 0; x < fw; x++) {
@@ -78,7 +78,8 @@ static void fire_step(void)
     }
     {
         float lvl = (float)sum / (fw * 31.0f);
-        fire_level = fire_level * 0.7f + lvl * 0.3f * 1.6f;
+        /* the room's firelight follows the flames closely, so the walls flicker with them */
+        fire_level = fire_level * 0.55f + lvl * 0.45f * 1.75f;
         if (fire_level > 1) fire_level = 1;
     }
 }
@@ -313,7 +314,12 @@ static void draw_sash(const Rect *s, int hinge_left)
             int sy = dy * h / hv, y = top + dy;
             if (y < r_open.y || y >= r_open.y + r_open.h || x < r_open.x || x >= r_open.x + r_open.w) continue;
             if (!w_msk->pix[(y - r_open.y) * w_msk->w + (x - r_open.x)]) continue;
-            win_cache[(y - r_open.y) * r_open.w + (x - r_open.x)] = room->pix[(s->y + sy) * SCR_W + s->x + sx];
+            {   /* Only the sash's woodwork swings.  Its glass is clear: the outside view and the snow behind it
+                   stay where they are and are not squeezed along with the frame. */
+                int c = room->pix[(s->y + sy) * SCR_W + s->x + sx];
+                const unsigned char *pp = dat_palette + c * 3;
+                if (pp[0] > pp[2] + 18) win_cache[(y - r_open.y) * r_open.w + (x - r_open.x)] = (unsigned char)c;
+            }
         }
     }
 }
@@ -392,8 +398,36 @@ static void lights_update(double t, double dt)
 }
 
 /* ------------------------------------------------------------- TV ---- */
-enum { CH_ART, CH_BARS, CH_PLASMA, CH_GAME, CH_OFF, CH_COUNT };
+#define NMOV 28         /* the movie channels: rough pixel cartoons drawn in code (tvmov.c) */
+enum { CH_ART, CH_BARS, CH_PLASMA, CH_GAME, CH_MOV0, CH_OFF = CH_MOV0 + NMOV, CH_COUNT };
+#define IS_MOV(c) ((c) >= CH_MOV0 && (c) < CH_OFF)
+void tvmov_palette(int m, unsigned char *pal, float *level, float *col);
+void tvmov_render(int m, double t, unsigned char *buf, int w, int h);
 static int channel = CH_ART, next_channel = -1, nes_on = 0;
+/* What is on: our own plain descriptions, never the real titles -- the pictures are only
+   affectionate doodles in the manner of those films, and nothing on screen names them. */
+static const char *const ch_names[CH_COUNT] = {
+    "A painted snowy scene", "Colour bars", "Test pattern: plasma", "The game console",
+    "An old black-and-white Christmas film", "A boy left behind at Christmas",
+    "A spooky mystery, with a dog", "The great ship and the iceberg",
+    "The toys that come alive", "The little green clay fellow",
+    "The robot who came alive", "An adventure far out in space",
+    "Children hunting pirate treasure", "The night flight with the reindeer",
+    "The snowman who came to life", "The green grump up the mountain",
+    "The little deer with the bright nose", "The miser and the three visitors",
+    "The felt puppet show", "A nature documentary", "The shopping channel",
+    "The weather forecast", "A log on the fire", "The advert break",
+    "The children's programme", "A Christmas variety special",
+    "The man in the office tower", "A bird and a hungry one in the desert",
+    "The prices game show", "The parade down the avenue", "The cat and the mouse",
+    "The games channel", "Nothing on"};
+static Rect r_cap;
+static int cap_on = 0, cap_ch = -1;
+static int pc_out = 0;              /* the PC has been unwrapped */
+static int cart_out = 0;            /* SANTA BRO is out of its present and lying by the console */
+static float pc_pop = 0;            /* seconds left of its hop out of the box */
+static float pc_box_t = 0;          /* seconds until the cat goes to investigate the empty box */
+int room_boxes_out(void) { return pc_out; }
 static float static_t = 0;
 static unsigned char *tv_mask;
 static unsigned char tvpal[48];
@@ -407,6 +441,12 @@ static const char *scroll_msg = "     MERRY CHRISTMAS 2026  *  HAPPY HOLIDAYS FR
    pixel gets the point of the flat picture it shows, so whatever is on the TV sits in the glass
    the way the painted picture does. */
 static unsigned char *tv_buf, *tv_mu, *tv_mv;      /* the flat picture; per screen pixel, its picture x and y */
+/* What the data file said the glass was, kept so we can tell if it ever stops saying it.
+   A page fault on 13 Dec came down to this rectangle's height reading about 17.9 million
+   while its width was still right, which let a draw run off the end of a 120x109 picture.
+   Nothing here ever writes it after room_init, so if it changes, something else has, and
+   the demo should say which rather than fault on a child's Christmas morning. */
+static Rect r_screen0;
 static int tv_stale = 1;
 static void tv_fwd(const float *q, float u, float v, float *x, float *y)
 {
@@ -451,6 +491,7 @@ static void tv_palette(double t)
 {
     int i;
     int ch = static_t > 0 ? -1 : (channel == CH_GAME && !nes_on ? CH_ART : channel);
+    if (IS_MOV(ch)) { tvmov_palette(ch - CH_MOV0, tvpal, &tv_level, tv_col); return; }
     switch (ch) {
     case -1:
         for (i = 0; i < 16; i++) setp(i, i * 16, i * 16, i * 17);
@@ -521,6 +562,24 @@ static void game_update(double dt)
     if (santa_y < 0) { santa_y = 0; santa_vy = 0; }
 }
 
+/* snow over the TV's painted scene */
+#define NTVSNOW 34
+static struct { float x, y, vy, ph; int big; } tvsnow[NTVSNOW];
+static void tv_snow_update(double t, double dt)
+{
+    static int seeded = 0;
+    int i;
+    for (i = 0; i < NTVSNOW; i++) {
+        if (!seeded || tvsnow[i].y >= r_screen.h) {
+            tvsnow[i].x = (float)(rand() % r_screen.w);
+            tvsnow[i].y = seeded ? -1.0f : (float)(rand() % r_screen.h);
+            tvsnow[i].vy = 9 + rand() % 14; tvsnow[i].ph = (rand() % 628) / 100.0f; tvsnow[i].big = (rand() & 3) == 0;
+        }
+        tvsnow[i].y += tvsnow[i].vy * (float)dt;
+        tvsnow[i].x += sinf((float)t * 1.1f + tvsnow[i].ph) * 5 * (float)dt;
+    }
+    seeded = 1;
+}
 extern unsigned char rom_font[256 * 16];
 static void tv_text(int x, int y, const char *s, int c)      /* ROM font into the flat picture */
 {
@@ -541,6 +600,7 @@ static void tv_render(double t, int ch)      /* the whole flat picture for this 
     static int hills[SCR_W];
     float step_s = sinf(0.049f), step_c = cosf(0.049f);
     int textx = W - (int)(t * 40) % (gfx_text_w(scroll_msg) + W);
+    if (IS_MOV(ch)) { tvmov_render(ch - CH_MOV0, t, tv_buf, W, H); return; }
     if (ch == CH_PLASMA) {
         for (x = 0; x < W; x++) plasma_x[x] = sinf(x * 0.07f + (float)t);
         for (y = 0; y < H; y++) plasma_y[y] = sinf(y * 0.09f * 1.3f - (float)t * 1.1f);
@@ -599,7 +659,15 @@ static void tv_draw(double t, const Rect *clip)
 {
     int x, y, x0, x1, y0, y1, W = r_screen.w, H = r_screen.h, lines;
     int ch = static_t > 0 ? -1 : (channel == CH_GAME && !nes_on ? CH_ART : channel);
-    if (ch == CH_ART) return;
+    if (ch == CH_ART) {             /* the painted snow scene: snow drifts down over it, inside the glass */
+        for (x = 0; x < NTVSNOW; x++) {
+            int fx = (int)tvsnow[x].x, fy = (int)tvsnow[x].y;
+            if (fx < 0 || fy < 0 || fx >= r_screen.w || fy >= r_screen.h || !tv_mask[fy * r_screen.w + fx]) continue;
+            gfx_pixel(r_screen.x + fx, r_screen.y + fy, tvsnow[x].big ? PAL_WHITE : PAL_SNOW2);
+            if (tvsnow[x].big && fx + 1 < r_screen.w && tv_mask[fy * r_screen.w + fx + 1]) gfx_pixel(r_screen.x + fx + 1, r_screen.y + fy, PAL_SNOW2);
+        }
+        return;
+    }
     if (tv_stale) { tv_stale = 0; tv_render(t, ch); }
     x0 = clip->x - r_screen.x; if (x0 < 0) x0 = 0;
     y0 = clip->y - r_screen.y; if (y0 < 0) y0 = 0;
@@ -707,6 +775,7 @@ void room_init(void)
     r_win = dat_hot("h_window");
     r_tv = dat_hot("h_tv");
     r_screen = dat_hot("h_tvscreen");
+    r_screen0 = r_screen;
     r_cat = dat_hot("h_cat");
     r_hint.w = gfx_text_w(hint) + 4; r_hint.h = 18; r_hint.x = (SCR_W - r_hint.w) / 2; r_hint.y = SCR_H - 22;
     fire_init();
@@ -762,13 +831,77 @@ static void light_range(unsigned char *pal, const int *z, float m, float warm)
 static double idle_next = 40;
 static int surf_to = -1;
 static float surf_wait = 0;
+/* The stockings: a click shakes one and its treat flies out onto the hearth (a candy cane from the left,
+   a chocolate from the right), where it lies until it is clicked: picked up and eaten.  Then there is another. */
+enum { TR_IN, TR_FLY, TR_FLOOR };
+static struct { int st; float t; } treat[2];
+static float stock_shake[2];
+static const short treat_at[2][2] = {{322, 446}, {470, 450}};        /* where each lands, on the hearth floor */
+static Rect stock_rect(int k) { return dat_hot(k ? "h_stock_r" : "h_stock_l"); }
+static void treat_pos(int k, float *x, float *y, float *spin)
+{
+    Rect sr = stock_rect(k);
+    float x0 = sr.x + sr.w / 2.0f, y0 = sr.y + 8.0f, p = treat[k].t / 0.8f;
+    if (treat[k].st == TR_FLOOR || p >= 1) { *x = treat_at[k][0]; *y = treat_at[k][1]; *spin = 0; return; }
+    *x = x0 + (treat_at[k][0] - x0) * p;
+    *y = y0 + (treat_at[k][1] - y0) * p * p - 70 * sinf(p * 3.14159f) * (1 - p * 0.5f);
+    *spin = p * 14;
+}
+static Rect treat_rect(int k) { Rect q; float x, y, sp; treat_pos(k, &x, &y, &sp); q.x = (int)x - 16; q.y = (int)y - 16; q.w = 32; q.h = 32; return q; }
+static void treat_draw(int k)
+{
+    float x, y, sp;
+    int cx, cy, i, flat;
+    if (treat[k].st == TR_IN) return;
+    treat_pos(k, &x, &y, &sp);
+    cx = (int)x; cy = (int)y; flat = treat[k].st == TR_FLOOR || ((int)sp & 1);     /* tumbling: upright and lying by turns */
+    if (k == 0) {                                   /* candy cane */
+        for (i = 0; i < 20; i++) {
+            int c = (i / 3) & 1 ? PAL_WHITE : PAL_RED;
+            if (flat) gfx_fill(cx - 10 + i, cy, 1, 3, c); else gfx_fill(cx, cy - 10 + i, 3, 1, c);
+        }
+        if (flat) { gfx_fill(cx - 13, cy - 4, 3, 5, PAL_RED); gfx_fill(cx - 12, cy - 6, 6, 2, PAL_WHITE); gfx_fill(cx - 7, cy - 5, 2, 3, PAL_RED); }
+        else { gfx_fill(cx + 1, cy - 13, 5, 3, PAL_RED); gfx_fill(cx + 5, cy - 11, 3, 6, PAL_WHITE); gfx_fill(cx, cy - 12, 2, 3, PAL_WHITE); }
+        if (treat[k].st == TR_FLOOR) gfx_fill(cx - 9, cy + 3, 20, 1, pal_nearest(60, 30, 24));     /* its shadow */
+    } else {                                        /* a chocolate, half out of its gold foil */
+        int br = pal_nearest(96, 52, 28), dk = pal_nearest(58, 30, 16), go = pal_nearest(236, 190, 70);
+        int w = flat ? 18 : 11, h = flat ? 10 : 15;
+        gfx_fill(cx - w / 2, cy - h / 2, w, h, br);
+        gfx_fill(cx - w / 2, cy - h / 2, w, 1, pal_nearest(150, 92, 54)); gfx_fill(cx - w / 2, cy + h / 2 - 1, w, 1, dk);
+        gfx_fill(cx - w / 2 + w / 3, cy - h / 2 + 1, 1, h - 2, dk); gfx_fill(cx - w / 2 + 2 * w / 3, cy - h / 2 + 1, 1, h - 2, dk);
+        gfx_fill(cx - w / 2 - 2, cy - h / 2 - 1, w / 2 + 1, h + 2, go); gfx_fill(cx - w / 2 - 2, cy - h / 2 - 1, w / 2 + 1, 1, PAL_WHITE);
+        if (treat[k].st == TR_FLOOR) gfx_fill(cx - w / 2 - 1, cy + h / 2 + 1, w + 2, 1, pal_nearest(60, 30, 24));
+    }
+}
+/* a stocking swinging from its hook: its rows are slid sideways, more toward the toe */
+static void stock_draw(int k)
+{
+    Rect sr = stock_rect(k);
+    const Rect *c = gfx_clip_rect();
+    int y;
+    float a = stock_shake[k], sw = 5 * sinf(a * 26) * (a / 0.7f);
+    if (a <= 0) return;
+    for (y = 0; y < sr.h; y++) {
+        int off = (int)(sw * y / sr.h + (sw > 0 ? 0.5f : -0.5f)), x, yy = sr.y + y;
+        if (yy < c->y || yy >= c->y + c->h || !off) continue;
+        for (x = sr.x - 6; x < sr.x + sr.w + 6; x++) {
+            int sx = x - off;
+            if (x < c->x || x >= c->x + c->w) continue;
+            if (sx < sr.x - 6) sx = sr.x - 6;
+            if (sx >= sr.x + sr.w + 6) sx = sr.x + sr.w + 5;
+            back[yy * SCR_W + x] = room->pix[yy * SCR_W + sx];
+        }
+    }
+}
+
 static void tv_switch(int ch);
 void room_activity(void) { idle_next = now_seconds() + 40; surf_to = -1; }
 static void tv_idle(double t, double dt)
 {
     if (surf_to < 0) {
         if (t < idle_next || games_is_open() || pc_is_open()) return;
-        surf_to = channel == CH_GAME ? CH_ART : CH_GAME;
+        /* idle: the game console, then a film, then back to the snowy scene, round and round */
+        surf_to = channel == CH_GAME ? CH_MOV0 + rand() % NMOV : IS_MOV(channel) ? CH_ART : CH_GAME;
         idle_next = t + (surf_to == CH_GAME ? 50 : 45);
         surf_wait = 0;
     }
@@ -782,16 +915,30 @@ static void tv_idle(double t, double dt)
         surf_to = -1;
         return;
     }
-    if ((surf_wait -= (float)dt) <= 0) { tv_switch((channel + 1) % CH_COUNT); surf_wait = 0.9f; }
+    if ((surf_wait -= (float)dt) <= 0) {            /* flick through at most three channels on the way */
+        int d = (surf_to - channel + CH_COUNT) % CH_COUNT;
+        tv_switch(d > 3 ? (surf_to - 2 + CH_COUNT) % CH_COUNT : (channel + 1) % CH_COUNT); surf_wait = 0.9f;
+    }
 }
 
 void room_update(double t, double dt)
 {
     tv_stale = 1;
+    if (r_screen.x != r_screen0.x || r_screen.y != r_screen0.y ||
+        r_screen.w != r_screen0.w || r_screen.h != r_screen0.h) {
+        static int told = 0;
+        if (!told) {
+            told = 1;
+            fprintf(stderr, "tv: the glass moved from %d,%d %dx%d to %d,%d %dx%d - put back\n",
+                    r_screen0.x, r_screen0.y, r_screen0.w, r_screen0.h,
+                    r_screen.x, r_screen.y, r_screen.w, r_screen.h);
+        }
+        r_screen = r_screen0;
+    }
     static double fire_acc = 0, tv_acc = 0, snow_acc = 0;
     int i;
     fire_acc += dt;
-    if (fire_acc > 1.0 / 11) {
+    if (fire_acc > 1.0 / 16) {          /* the flames step faster than they used to */
         fire_acc = 0;
         fire_step();
         dirty_add(r_fire.x, r_fire.y, r_fire.w, r_fire.h);
@@ -811,15 +958,36 @@ void room_update(double t, double dt)
         if (static_t <= 0 && next_channel >= 0) { channel = next_channel; next_channel = -1; }
         dirty_addr(&r_screen);
     }
+    {   int k;
+        for (k = 0; k < 2; k++) {
+            if (stock_shake[k] > 0) { Rect q = stock_rect(k); q.x -= 8; q.w += 16; stock_shake[k] -= (float)dt; if (stock_shake[k] < 0) stock_shake[k] = 0; dirty_addr(&q); }
+            if (treat[k].st == TR_FLY) {
+                Rect q = treat_rect(k); dirty_addr(&q);
+                treat[k].t += (float)dt;
+                q = treat_rect(k); dirty_addr(&q);
+                if (treat[k].t >= 0.8f) { treat[k].st = TR_FLOOR; audio_sfx(SFX_BUMP); }
+            }
+        }
+    }
+    if (pc_box_t > 0 && (pc_box_t -= (float)dt) <= 0) props_cat_box(1);
+    if (pc_pop > 0) {
+        Rect g = dat_hot("h_gift1"), p = dat_hot("h_pc"), u = rect_union(&g, &p);
+        pc_pop -= (float)dt; if (pc_pop < 0) pc_pop = 0;
+        u.y -= 70; u.h += 70; u.x -= 6; u.w += 12;
+        dirty_addr(&u);
+    }
     tv_idle(t, dt);
     glow_update(t, dt);
     if (channel == CH_GAME) game_update(dt);
     /* a game left on the cartridge shows its last frame on the TV: a still picture, so nothing to redraw each frame
        (closing the big game screen redraws the whole room) */
     tv_acc += dt;
+    if (channel == CH_ART || (channel == CH_GAME && !nes_on)) tv_snow_update(t, dt);
     if (tv_acc > 1.0 / 25) {
         tv_acc = 0;
-        if (channel != CH_ART && channel != CH_BARS && (channel != CH_GAME || nes_on)) dirty_addr(&r_screen);
+        /* animated pictures, and the painted scene too now that snow falls over it */
+        if (channel != CH_BARS && channel != CH_GAME) dirty_addr(&r_screen);
+        else if (channel == CH_GAME) dirty_addr(&r_screen);
     }
 
     for (i = 0; i < NSPARKLE; i++)
@@ -830,6 +998,23 @@ void room_update(double t, double dt)
         }
     if (t - zzz_t < 3.0 + zzz_n * 0.45) dirty_add(r_cat.x + r_cat.w - 40, r_cat.y - 80, 100, 90);
     if (toast_t > 0) { toast_t -= (float)dt; if (toast_t <= 0) dirty_addr(&r_toast); }
+    {   /* hold Space and the set says what it is showing */
+        int want = key_state[SC_SPACE] && !menu_is_open() && !pc_is_open() && !games_is_open();
+        int ch = channel == CH_GAME && !nes_on ? CH_ART : channel;
+        if (want != cap_on || (want && ch != cap_ch)) {
+            if (cap_on) dirty_addr(&r_cap);
+            cap_on = want; cap_ch = ch;
+            if (want) {
+                r_cap.w = gfx_text_w(ch_names[ch]) + 12; r_cap.h = 20;
+                r_cap.x = r_tv.x + r_tv.w / 2 - r_cap.w / 2;
+                r_cap.y = r_tv.y + r_tv.h + 6;
+                if (r_cap.x < 4) r_cap.x = 4;
+                if (r_cap.x + r_cap.w > SCR_W - 4) r_cap.x = SCR_W - 4 - r_cap.w;
+                if (r_cap.y + r_cap.h > SCR_H - 4) r_cap.y = r_tv.y - 26;
+                dirty_addr(&r_cap);
+            }
+        }
+    }
     if (hint_t > 0) {
         hint_t -= (float)dt;
         if (hint_t <= 0) dirty_addr(&r_hint);
@@ -845,31 +1030,67 @@ void room_draw(const Rect *clip)
 {
     gfx_clip(clip);
     gfx_blit_opaque(room, 0, 0);
+    stock_draw(0); stock_draw(1);
     PERF(0);
     props_draw(clip, 0);
     PERF(1);
     gfx_clip(clip);
-    { const Asset *pi = dat_find("pc_icon"); if (pi) gfx_blit(pi, pi->x, pi->y); }      /* the little Dandy PC on its shelf */
     if (rect_overlap(clip, &r_fire)) fire_draw();
     PERF(2);
     if (rect_overlap(clip, &r_win)) window_draw(clip);
     PERF(3);
     if (rect_overlap(clip, &r_screen)) tv_draw(now_seconds(), clip);
     PERF(4);
+    if (pc_out) {                   /* the opened present and the PC's packing boxes; the cat may be in the one on its side */
+        const Asset *go = dat_find("gift1_open"), *bu = dat_find("box_up"), *bb = dat_find("box_sb");
+        gfx_clip(clip);
+        if (go) gfx_blit(go, go->x, go->y);
+        if (bu) gfx_blit(bu, bu->x, bu->y);
+        if (bb) gfx_blit(bb, bb->x, bb->y);
+    }
     props_draw(clip, 1);
     gfx_clip(clip);
+    treat_draw(0); treat_draw(1);
+    if (pc_out) {                   /* in front of the cat: the box's near flap, and the PC on the floor */
+        const Asset *pi = dat_find("pc_icon"), *bf = dat_find("box_sf");
+        Rect g = dat_hot("h_gift1");
+        if (bf) gfx_blit(bf, bf->x, bf->y);
+        if (pi) {
+            float k = pc_pop > 0 ? pc_pop / 0.7f : 0;                 /* 1 -> 0: hops out of the box and lands */
+            int ox = (int)((g.x + g.w / 2 - pi->w / 2 - pi->x) * k), oy = (int)((g.y - 20 - pi->y) * k - 40 * sinf(3.14159f * (1 - k)) * (k > 0));
+            gfx_blit(pi, pi->x + ox, pi->y + oy);
+        }
+    }
+    if (cart_out) { const Asset *cs = dat_find("cart_sb"); if (cs) gfx_blit(cs, cs->x, cs->y); }
     sparkles_draw();
     gust_draw();
     zzz_draw(now_seconds());
     if (hint_t > 0 && rect_overlap(clip, &r_hint)) gfx_text_shadow(r_hint.x + 2, r_hint.y + 1, hint, PAL_WHITE);
     if (!nes_on) { const Asset *led = dat_find("nes_led_off"); if (led) gfx_blit(led, led->x, led->y); }
     PERF(5);
+    if (cap_on && rect_overlap(clip, &r_cap)) {
+        gfx_fill(r_cap.x, r_cap.y, r_cap.w, r_cap.h, PAL_BLACK);
+        gfx_fill(r_cap.x, r_cap.y, r_cap.w, 1, PAL_AMBER);
+        gfx_fill(r_cap.x, r_cap.y + r_cap.h - 1, r_cap.w, 1, PAL_AMBER);
+        gfx_text(r_cap.x + 6, r_cap.y + 2, ch_names[cap_ch], PAL_WHITE);
+    }
     if (toast_t > 0 && rect_overlap(clip, &r_toast)) {
         gfx_fill(r_toast.x, r_toast.y, r_toast.w, r_toast.h, PAL_BLACK);
         gfx_fill(r_toast.x, r_toast.y, r_toast.w, 1, PAL_AMBER);
         gfx_fill(r_toast.x, r_toast.y + r_toast.h - 1, r_toast.w, 1, PAL_AMBER);
         gfx_text(r_toast.x + 6, r_toast.y + 2, toast_msg, PAL_WHITE);
     }
+}
+
+/* The Dandy PC starts wrapped in a present; once that is opened it sits on the floor. */
+void room_unwrap_pc(void)
+{
+    Rect g = dat_hot("h_gift1"), p = dat_hot("h_pc"), u;
+    if (pc_out) return;
+    pc_out = 1; pc_pop = 0.7f; pc_box_t = 3.0f;
+    u = rect_union(&g, &p); u.y -= 70; u.h += 70; u.x -= 6; u.w += 12;
+    dirty_addr(&u);
+    dirty_all();                    /* the boxes arrive too */
 }
 
 static void nes_power(int on)
@@ -883,21 +1104,83 @@ static void nes_power(int on)
     dirty_addr(&r_screen);
 }
 
-static void tv_switch(int ch)
+/* Change channel.  Only a click on the TV itself gets the burst of static, picture and sound; when the TV
+   surfs by itself while nobody is playing, or the console switches it over, it just changes. */
+static void tv_switch_ex(int ch, int clicked)
 {
     next_channel = ch;
-    static_t = 0.35f;
-    audio_sfx(SFX_STATIC);
+    static_t = clicked ? 0.35f : 0.02f;
+    if (clicked) audio_sfx(SFX_STATIC);
     dirty_addr(&r_screen);
 }
+static void tv_switch(int ch) { tv_switch_ex(ch, 0); }
 
 
 int room_click(int x, int y)
 {
-    { const Asset *pi = dat_find("h_pc"); if (pi && x >= pi->x && y >= pi->y && x < pi->x + pi->w && y < pi->y + pi->h) { pc_open(); return 1; } }
     Rect r;
     int i;
+    {   int k;
+        for (k = 0; k < 2; k++) {
+            Rect q = treat_rect(k), sr = stock_rect(k);
+            if (treat[k].st == TR_FLOOR && rect_hit(&q, x, y)) {        /* picked up and eaten */
+                treat[k].st = TR_IN; audio_sfx(SFX_CHOMP); add_sparkle(q); dirty_addr(&q);
+                room_toast(q, k ? "Mmm. Chocolate." : "Crunch. Peppermint!");
+                return 1;
+            }
+            if (rect_hit(&sr, x, y)) {                                  /* shake the stocking */
+                stock_shake[k] = 0.7f; audio_sfx(SFX_JINGLE);
+                if (treat[k].st == TR_IN) { treat[k].st = TR_FLY; treat[k].t = 0; room_toast(sr, k ? "A chocolate tumbles out!" : "A candy cane flies out!"); }
+                else room_toast(sr, k ? "Empty. The chocolate is on the floor." : "Empty. The candy cane is on the floor.");
+                return 1;
+            }
+        }
+    }
+    r = dat_hot("h_pc");
+    if (pc_out && rect_hit(&r, x, y)) { pc_open(); return 1; }
+    if (pc_out) {                               /* the packing boxes */
+        r = dat_hot("h_boxcat");
+        if (rect_hit(&r, x, y)) {
+            if (props_cat_in_box()) { audio_sfx(SFX_PURR); room_toast(r, "Purrrr. If it fits, she sits."); }
+            else { props_cat_box(1); room_toast(r, "An empty box. The cat has noticed."); }
+            return 1;
+        }
+        r = dat_hot("h_boxup");
+        if (rect_hit(&r, x, y)) {               /* packing foam, and the booklet that came with it */
+            audio_sfx(SFX_BUMP);
+            manual_open();
+            return 1;
+        }
+    }
+    r = dat_hot("h_gift1");
+    if (!pc_out && rect_hit(&r, x, y)) {        /* this present holds the Dandy PC */
+        room_unwrap_pc();
+        audio_sfx(SFX_RATTLE); audio_sfx(SFX_CHIME);
+        add_sparkle(r);
+        room_toast(r, "A Dandy PC! Click it.");
+        return 1;
+    }
     if (props_click(x, y)) return 1;
+    r = dat_hot("h_gift2");
+    if (rect_hit(&r, x, y)) {                   /* this one holds a game for the console */
+        Rect c = dat_hot("h_cart");
+        if (cart_out) { audio_sfx(SFX_RATTLE); room_toast(r, "Just the box and a bit of ribbon now."); return 1; }
+        cart_out = 1;
+        audio_sfx(SFX_RATTLE); audio_sfx(SFX_CHIME);
+        add_sparkle(r); add_sparkle(c);
+        room_toast(c, "SANTA BRO, for the Dandy! It is by the console.");
+        dirty_addr(&r); dirty_addr(&c);
+        return 1;
+    }
+    r = dat_hot("h_cart");
+    if (cart_out && rect_hit(&r, x, y)) {       /* slot it in and play it */
+        if (!nes_on) nes_power(1);
+        if (channel != CH_GAME) tv_switch(CH_GAME);
+        games_open(); games_pick(0);
+        audio_sfx(SFX_CLUNK);
+        room_toast(r, "Clunk. Santa is on the television.");
+        return 1;
+    }
     r = dat_hot("h_santa");
     if (rect_hit(&r, x, y)) { santa_glow = !santa_glow; audio_sfx(SFX_JINGLE); add_sparkle(r); room_toast(r, "Ho ho ho!"); return 1; }
     r = dat_hot("h_snowman");
@@ -929,9 +1212,8 @@ int room_click(int x, int y)
             {"h_jar", SFX_TING, "Grandma's ginger jar. Don't touch!"},
             {"h_bowl", SFX_CHIME, "Glass ornaments. Fragile!"},
             {"h_tools", SFX_CLUNK, "You poke the logs. Sparks fly!"},
-            {"h_gift1", SFX_RATTLE, "Heavy! Could be a game cartridge..."},
-            {"h_gift2", SFX_RATTLE, "Not until Christmas morning!"},
-            {"h_gift3", SFX_RATTLE, "The tag says: DO NOT SHAKE."},
+            {"h_gift1", SFX_RATTLE, "Just the box and some tissue paper now."},
+            {"h_gift3", SFX_RATTLE, "An empty box and a lot of tissue paper."},
             {NULL, 0, NULL}};
         for (i = 0; items[i].h; i++) {
             r = dat_hot(items[i].h);
@@ -946,8 +1228,8 @@ int room_click(int x, int y)
     }
     if (rect_hit(&r_tv, x, y)) {
         int ch = ((next_channel >= 0 ? next_channel : channel) + 1) % CH_COUNT;
-        if (ch == CH_GAME && !nes_on) ch = CH_OFF;
-        tv_switch(ch); return 1;
+        if (ch == CH_GAME && !nes_on) ch = CH_MOV0;
+        tv_switch_ex(ch, 1); return 1;
     }
     if (rect_hit(&r_fire, x, y)) { stoke = 1.5f; audio_sfx(SFX_WHOOSH); return 1; }
     if (rect_hit(&r_win, x, y)) {
@@ -960,7 +1242,10 @@ int room_click(int x, int y)
 
 int room_hover(int x, int y)
 {
-    { const Asset *pi = dat_find("h_pc"); if (pi && x >= pi->x && y >= pi->y && x < pi->x + pi->w && y < pi->y + pi->h) return 1; }
+    { Rect q = dat_hot("h_pc"); if (pc_out && rect_hit(&q, x, y)) return 1; }
+    { int k; for (k = 0; k < 2; k++) { Rect q = treat_rect(k); if (treat[k].st == TR_FLOOR && rect_hit(&q, x, y)) return 1; } }
+    { Rect q = dat_hot("h_boxcat"), q2 = dat_hot("h_boxup"); if (pc_out && (rect_hit(&q, x, y) || rect_hit(&q2, x, y))) return 1; }
+    { Rect q = dat_hot("h_cart"); if (cart_out && rect_hit(&q, x, y)) return 1; }
     static const char *hs[] = {"h_orn_red", "h_orn_appl", "h_orn_slvr", "h_orn_plad", "h_orn_lamp", "h_orn_fu",
         "h_star1", "h_santa", "h_snowman", "h_cat", "h_deck", "h_rack", "h_nes", "h_pad", "h_tv", "h_fire", "h_window",
         "h_stock_l", "h_stock_r", "h_frame", "h_bow_l", "h_bow_r", "h_card0", "h_card1", "h_card2", "h_card3",

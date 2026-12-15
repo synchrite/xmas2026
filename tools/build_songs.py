@@ -95,7 +95,7 @@ def load():
             tunes[cur['id']] = cur
             order.append(cur['id'])
         elif line.startswith('@'):
-            m = re.fullmatch(r'@(\d)([AB]):\s*(.*)', line)
+            m = re.fullmatch(r'@(\d+)([AB]):\s*(.*)', line)
             if not m:
                 fail('bad tape line: ' + line)
             tapes[(int(m.group(1)), 'AB'.index(m.group(2)))] = m.group(3).split()
@@ -184,7 +184,7 @@ def build():
             lines.append('C ' + ' '.join(f'{NAMES[r]}{q}:{d}' for _, d, r, q in t['chd']))
         if t['rif']:
             lines.append('R ' + notes_text(t['rif'], t['riflen']))
-    for tp in range(8):
+    for tp in sorted(set(t for t, _ in tapes)):        # every tape the book writes a side for
         for side in range(2):
             ids = tapes.get((tp, side))
             if not ids or len(ids) != 5:

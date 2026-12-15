@@ -11,6 +11,8 @@
 #include <process.h>
 #include <unistd.h>
 #include <sys/exceptn.h>
+#include <signal.h>
+#include <setjmp.h>
 #include <dpmi.h>
 #include <go32.h>
 #include "xmas.h"
@@ -44,6 +46,7 @@ static int key_named(const char *a, int scan)
         {"z", 'z', SC_Z}, {NULL, 0, 0}};
     int i;
     for (i = 0; km[i].n; i++) if (!strcmp(a, km[i].n)) return scan ? km[i].sc : km[i].k;
+    if (scan && a[0] >= '1' && a[0] <= '9' && !a[1]) return a[0] - '1' + 2;      /* number row */
     return scan ? 0 : (unsigned char)a[0];
 }
 
@@ -54,12 +57,9 @@ static void script_load(const char *path)
     if (!f) return;
     while (scr_n < 320 && fgets(line, sizeof line, f)) {
         char *q = line, *e;
-        int tenths;
         if (line[0] < '0' || line[0] > '9') continue;
-        tenths = (int)strtol(q, &q, 10) * 10;
-        if (*q == '.') { tenths += q[1] - '0'; q += 2; }
+        scr[scr_n].t = (float)strtod(q, &q);         /* seconds, any number of decimals */
         while (*q == ' ') q++;
-        scr[scr_n].t = tenths / 10.0f;
         scr[scr_n].cmd = *q;
         while (*q && *q != ' ' && *q != '\n') q++;
         while (*q == ' ') q++;
@@ -105,6 +105,12 @@ static void compose(const Rect *r)
     Rect cr = cursor_rect(cursor, cur_x, cur_y);
     Rect o;
     if (perf_on) perf_mark = now_seconds();
+    if (manual_is_open()) {                   /* the booklet is held over everything else */
+        gfx_clip(r);
+        manual_draw();
+        if (rect_overlap(r, &cr)) gfx_blit(cursor, cr.x, cr.y);
+        return;
+    }
     if (!games_covers(r) && !pc_covers(r)) {      /* skip everything hidden behind a full overlay */
         if ((games_opaque(&o) || pc_opaque(&o) || deck_opaque(&o)) && rect_overlap(r, &o)) {
             /* a close-up hides part of this rectangle: draw the room only in the strips around it */
@@ -206,14 +212,20 @@ static void next_shot_name(char *out)
 
 int main(int argc, char **argv)
 {
+    int no_voice = 0, want_title = 1, title_shots = 0;
     double t0, t, last, quit_at = -1;
     int running = 1, i, force_setup = 0, have_cfg;
     __djgpp_set_ctrl_c(0);                 /* Ctrl+C must not drop to DOS with the screen and sound card still set up */
     const char *dat = "XMAS.DAT";
     for (i = 1; i < argc; i++) {
         if (!stricmp(argv[i], "/setup") || !stricmp(argv[i], "-setup")) force_setup = 1;
+        if (!stricmp(argv[i], "/novoice")) no_voice = 1;
+        if (!stricmp(argv[i], "/notitle")) want_title = 0;
+        if (!stricmp(argv[i], "/title")) want_title = 2;
+        if (!stricmp(argv[i], "/titleshots")) { want_title = 2; title_shots = 1; }
         if (!stricmp(argv[i], "/script") && i + 1 < argc) { script_load(argv[i + 1]); demo_on = scr_n > 0 ? 2 : 0; }
     }
+    if (demo_on && want_title == 1) want_title = 0;      /* scripted runs skip it unless asked */
     {
         char *s;
         strncpy(exe_dir, argv[0], sizeof exe_dir - 16);
@@ -243,14 +255,15 @@ int main(int argc, char **argv)
         }
     }
     srand((unsigned)(now_seconds() * 1000) ^ (unsigned)_farpeekl(_dos_ds, 0x46C));      /* BIOS tick count, not the C library clock */
-    printf("XMAS 2026 - loading...\n");
+    printf("XMAS 2026  build %s - loading...\n", XMAS_BUILD);
     dat_load(dat);
     { char p2[300]; exe_file(p2, "PC.DAT"); dat_load_extra(p2); }      /* optional: the painted Dandy PC */
+    { char p2[300]; exe_file(p2, "GIFT.DAT"); dat_load_extra(p2); }    /* optional, private: the gift floppy's tracker tunes */
     {   /* live voice for the XMAS TALK tape (SBTALKER + our capture driver), loaded in text mode */
         char p[300];
         exe_file(p, "XMASTALK.TXT");
         music_talk_script(p);
-        if (talker_init(exe_dir)) printf("SBTALKER voice ready.\n");
+        if (!no_voice && talker_init(exe_dir)) printf("SBTALKER voice ready.\n");
     }
     quiet_critical_errors();
     if (!sb_init() && cfg.sound) printf("Sound Blaster not found at %Xh - running silent.\n", cfg.port);
@@ -265,6 +278,7 @@ int main(int argc, char **argv)
     setup_mouse();
     menu_init();
 
+    manual_init();
     cur_arrow = dat_get("c_arrow");
     cur_hand = dat_get("c_hand");
     cur_tap = dat_find("c_tap"); cur_grab = dat_find("c_grab"); cur_fist = dat_find("c_fist");
@@ -279,6 +293,11 @@ int main(int argc, char **argv)
         perf_log = fopen("PERF.CSV", "w"); perf_on = perf_log != NULL;
         if (perf_log) fprintf(perf_log, "time,dt,update_ms,audio_ms,compose_ms,palette_ms,sync_ms,present_ms,rects,pixels,lfb\n");
     }
+    /* The title screen: a procedural intro over Carol of the Bells, skipped by any key.  It
+       is left out of scripted runs unless /title asks for it, so the test scripts still start
+       their clocks on the room; /titleshots has it photograph itself as it goes. */
+    if (want_title) title_run(title_shots);
+
     dirty_all();
     now_reset(); t0 = 0; last = 0;
     while (running) {
@@ -302,6 +321,7 @@ int main(int argc, char **argv)
         while (scr_key || kbhit()) {
             int k = scr_key ? scr_key : getkey();
             scr_key = 0;
+            if (manual_is_open()) { manual_key(k); continue; }
             if (menu_is_open()) { menu_key(k == K_F10 || k == K_F1 ? K_Escape : k); continue; }
             if (games_is_open()) { games_key(k == K_Escape ? 27 : (k == K_Return || k == 13) ? 13 : k); continue; }
             if (k == K_F10 || k == K_F1) { menu_open(); continue; }
@@ -313,7 +333,7 @@ int main(int argc, char **argv)
             } else if (kb_cursor && (k == K_Return || k == ' ')) {
                 kb_click = 1;
             } else if ((k == 'c' || k == 'C') && !rack_is_open() && !deck_is_open()) {
-                pc_open();
+                room_unwrap_pc(); pc_open();
             } else if ((k == 'd' || k == 'D') && !rack_is_open()) {
                 if (deck_is_open()) deck_close(); else deck_open();
             } else if ((k == 't' || k == 'T') && !deck_is_open()) {
@@ -343,11 +363,12 @@ int main(int argc, char **argv)
         if (scr_n) { mouse.x = scr_mx; mouse.y = scr_my; }
         if (scr_quit && quit_at < 0) quit_at = t;
         if (quit_at < 0) {
-            if (menu_is_open()) { menu_hover(mouse.x, mouse.y); menu_mouse(); }
+            if (manual_is_open()) { if (mouse.pressed & 1) manual_click(mouse.x, mouse.y); }
+            else if (menu_is_open()) { menu_hover(mouse.x, mouse.y); menu_mouse(); }
             else if (pc_is_open()) pc_mouse();
             else if (games_is_open()) games_mouse();
             else if (rack_is_open()) rack_mouse();
-            else if ((mouse.pressed & 1) && crt_hit(mouse.x, mouse.y)) pc_open();      /* the talking monitor leads to the big PC */
+            else if ((mouse.pressed & 1) && crt_hit(mouse.x, mouse.y)) { room_unwrap_pc(); pc_open(); }      /* the talking monitor leads to the big PC */
             else if (deck_is_open()) deck_mouse();
             else if (mouse.pressed & 1) room_click(mouse.x, mouse.y);
             if (mouse.pressed) room_activity();
@@ -422,7 +443,7 @@ int main(int argc, char **argv)
         if (perf_log) audio_start = now_seconds();
         sb_update();
         music_talk_service();
-        music_fm_service();
+        if (games_music_on()) fm_service(0, 0, 1); else music_fm_service();      /* FM tune waits with the tape */
         if (perf_log) {
             audio_ms += now_seconds() - audio_start;
             fprintf(perf_log, "%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lu,%lu,%d", t, raw_dt, update_ms*1000, audio_ms*1000, perf_compose*1000, perf_palette*1000, perf_sync*1000, perf_present*1000, perf_rects, perf_pixels, vid_using_lfb());
@@ -437,8 +458,6 @@ int main(int argc, char **argv)
     vid_shutdown();
     talker_shutdown();
     if (ctmouse_loaded) { char p[300]; exe_file(p, "CTMOUSE.EXE"); spawnl(P_WAIT, p, p, "/U", NULL); }
-    printf("\n   * * *  MERRY CHRISTMAS 2026  * * *\n\n"
-           "   Greetings from the Dandy Radio Corp living room.\n"
-           "   Keep the fire lit and the tapes rolling.\n\n");
+    end_screen();           /* the shareware-style goodbye page; the DOS prompt appears under it */
     return 0;
 }

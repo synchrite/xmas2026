@@ -17,7 +17,7 @@ Palette layout (must match src/pal.h):
     96..111   TV screen (rewritten per channel)
     112..255  shared scene colours (144), with per-index lighting weights
 """
-import os, sys, struct, zlib, math, lzma
+import os, re, sys, struct, zlib, math, lzma
 import numpy as np
 import cv2
 from PIL import Image, ImageDraw, ImageFilter
@@ -34,6 +34,8 @@ NES_PAL = [(0, 0, 0), (18, 22, 70), (92, 148, 252), (252, 252, 252), (176, 180, 
            (20, 170, 40), (0, 84, 24), (140, 82, 30), (252, 190, 150), (248, 216, 20), (248, 124, 30), (30, 90, 240),
            (90, 210, 252), (150, 70, 210)]
 GEN0, NGEN = 112, 144
+TREE_KEEP = (548, 18, 256, 406)   # the tree: its bulbs are meant to be pink
+
 FIRE0, EMBER0, BULB0, TV0 = 16, 48, 64, 96
 
 def src(name):
@@ -42,10 +44,46 @@ def src(name):
 def rgb(name):
     return np.asarray(src(name).convert('RGB')).astype(np.float32)
 
+def clean_knob_ticks(arr):
+    """The painted deck's dial ticks are drawn long: the one at nine o'clock runs into
+    the label beside it, and the six o'clock tick of one knob meets the twelve o'clock
+    tick of the next, so the three small knobs look threaded on a rod.  Take the old
+    ticks out - they are thin dark lines, so a median of the panel around each one is
+    what should have been there - and lay down a proper scale instead: eleven ticks over
+    the 270 degrees a real potentiometer turns through, which leaves the bottom clear."""
+    import math
+    for nm, (cx, cy, r) in KNOBS.items():
+        if nm == 'volume': continue                 # the big one stands clear of everything
+        R = int(r * 1.34)
+        x0, y0, x1, y1 = cx - R, cy - R, cx + R + 1, cy + R + 1
+        patch = arr[y0:y1, x0:x1]
+        med = patch
+        for _ in range(3):                          # three passes: the ticks are wide near the rim
+            med = np.asarray(Image.fromarray(np.clip(med, 0, 255).astype(np.uint8))
+                             .filter(ImageFilter.MedianFilter(9))).astype(np.float32)
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        d2 = (xx - cx) ** 2 + (yy - cy) ** 2
+        ring = (d2 >= (r * 1.02) ** 2) & (d2 <= R * R)      # only outside the knob itself
+        patch[ring] = med[ring]
+        for i in range(11):                         # the scale, longer ticks at its ends and centre
+            a_ = math.radians(-135.0 + 270.0 * i / 10 - 90.0)
+            ca, sa = math.cos(a_), math.sin(a_)
+            long_ = i in (0, 5, 10)
+            for k in range(int(r * (1.04 if long_ else 1.10)), int(r * 1.21) + 1):
+                for ox in (0, 1):
+                    X, Y = int(cx + ca * k + 0.5) + ox, int(cy + sa * k + 0.5)
+                    arr[Y, X] = arr[Y, X] * 0.40 + 16.0
+
 # ---------------------------------------------------------------- room ----
 ROOM_LIT = 'Nine festive cassette cases.png'          # fire-lit, rack, deck, cat
 ROOM_EMPTY = 'Snowy window, clear navy night.png'     # empty firebox, clear window
 SCALE = SCREEN_W / 1448.0
+# The cat's frames are all drawn on one canvas with one ground line, so the room's own scale
+# is the right scale for them: she stands 82 pixels tall, worked out from the sleeping cat on
+# the rug.  But the artist drew the moving poses a size small -- the walking cat about an
+# eighth shorter than the one standing, and the head-on walk a quarter -- so those sets get a
+# correction on top of SCALE and she is one animal whatever she is doing.
+CAT_SET_K = {'cw': 1.15, 'cf': 1.25, 'cb': 1.25}
 
 def feather_mask(shape, box, feather):
     m = Image.new('L', (shape[1], shape[0]), 0)
@@ -312,40 +350,89 @@ def kmeans(samples, k, iters=14, seed=1):
             cent[j] = sel.mean(0) if len(sel) else samples[rng.integers(len(samples))]
     return cent
 
+# A speck is a pixel the dither sent somewhere absurd.  Floyd-Steinberg carries its
+# error forward, and over a wide flat area of a colour the palette does not hold -- the
+# carpet -- that error piles up until some far-off saturated entry wins on one channel.
+# One magenta pixel in fifty of mauve carpet is what that looks like, and it reads as
+# damage rather than as dither.  Ordinary dithering alternates between entries that
+# bracket the wanted colour, so the colour it picks is about as far off as the nearest
+# entry in the palette; a speck is many times worse than the nearest.  That ratio is the
+# test, and it needs no threshold on the image itself.
+# The painted source art carries its own speckle: lone violet and hot-pink pixels
+# scattered over the carpet, the wallpaper and the panelling, left there by whatever
+# drew it.  Those are not dither -- they are in the artwork before we touch it, so
+# despeckle() below cannot see them, and quantizing reproduces them faithfully.  On
+# screen they read as damage, and the eye finds them at once because nothing else in
+# the room is that colour.  The test is hue, not brightness: a pixel that reads magenta
+# where its surroundings do not.  Replacing it with the 3x3 median leaves anything
+# genuinely pink that is more than a pixel wide -- a tree bulb, a glint -- untouched,
+# because there the median is pink as well.  Three passes clear two-pixel clumps too.
+def magenta_mask(arr):
+    r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+    return (g < r * 0.74) & (g < b * 0.93) & (b > 80) & ((r + b) > 180)
+
+DEMAG = [0]
+
+def demagenta(arr, keep=None, passes=3):
+    """Take the source art's stray magenta specks out.  Takes an ndarray (cleaned in
+    place) or a PIL image (a cleaned copy comes back).  keep: a rect (x, y, w, h)
+    left alone, for the tree, where pink is meant to be there."""
+    if isinstance(arr, Image.Image):
+        a_ = np.asarray(arr.convert('RGB')).astype(np.float32)
+        demagenta(a_, keep, passes)
+        return Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8))
+    for _ in range(passes):
+        im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+        m5 = np.asarray(im.filter(ImageFilter.MedianFilter(5))).astype(np.float32)
+        m3 = np.asarray(im.filter(ImageFilter.MedianFilter(3))).astype(np.float32)
+        bad = magenta_mask(arr) & ~magenta_mask(m5)
+        if keep:
+            kx, ky, kw, kh = keep
+            bad[ky:ky + kh, kx:kx + kw] = False
+        n = int(bad.sum())
+        if not n:
+            break
+        arr[bad] = m3[bad]
+        DEMAG[0] += n
+    return arr
+
+SPECK_FAR, SPECK_RATIO = 30.0, 1.7      # how wrong, and how much worse than the best available
+SPECKS = [0]
+
+def despeckle(idx, near, src, cols):
+    c = np.asarray(cols, np.float32)
+    w = np.array([0.9, 1.1, 0.7], np.float32)       # the eye's weighting, as pal_nearest has it
+    d_got = np.sqrt((((c[idx] - src) * w) ** 2).sum(2))
+    d_best = np.sqrt((((c[near] - src) * w) ** 2).sum(2))
+    bad = (d_got > SPECK_FAR) & (d_got > d_best * SPECK_RATIO)
+    idx[bad] = near[bad]
+    return int(bad.sum())
+
 def quantize(img, pal_img, alpha=None, dither=True):
     """Map RGB image to general palette indices 112..255 (0 where transparent)."""
     dmode = Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE
+    rgb = img.convert('RGB')
     if isinstance(pal_img, tuple):          # (colours, first index): one group of the scene palette
         cols, off = pal_img
         pi = Image.new('P', (1, 1))
         pi.putpalette([v for c in cols for v in c] + list(cols[0]) * (256 - len(cols)))
-        idx = np.asarray(img.convert('RGB').quantize(palette=pi, dither=dmode)).astype(np.int32)
+        idx = np.asarray(rgb.quantize(palette=pi, dither=dmode)).astype(np.int32)
         idx[idx >= len(cols)] = 0
+        if dither:
+            near = np.asarray(rgb.quantize(palette=pi, dither=Image.Dither.NONE)).astype(np.int32)
+            near[near >= len(cols)] = 0
+            SPECKS[0] += despeckle(idx, near, np.asarray(rgb, np.float32), cols)
         idx += GEN0 + off
-    else:
-        idx = np.asarray(img.convert('RGB').quantize(palette=pal_img, dither=dmode)).astype(np.int32) + GEN0
+    else:                                   # the whole scene palette: close-ups and sprites
+        idx = np.asarray(rgb.quantize(palette=pal_img, dither=dmode)).astype(np.int32)
+        if dither:
+            cols = np.asarray(pal_img.getpalette()[:768], np.float32).reshape(256, 3)
+            near = np.asarray(rgb.quantize(palette=pal_img, dither=Image.Dither.NONE)).astype(np.int32)
+            SPECKS[0] += despeckle(idx, near, np.asarray(rgb, np.float32), cols)
+        idx += GEN0
     if alpha is not None:
         idx[alpha < 128] = 0
     return idx.astype(np.uint8)
-
-def rotate_knob(im, angle, r_inner):
-    """Rotate the inner (cap) disc of a knob crop and draw a pointer notch."""
-    w, h = im.size
-    cx, cy = w / 2, h / 2
-    rot = im.rotate(-angle, resample=Image.BICUBIC, center=(cx, cy))
-    m = Image.new('L', im.size, 0)
-    ImageDraw.Draw(m).ellipse((cx - r_inner, cy - r_inner, cx + r_inner, cy + r_inner), fill=255)
-    out = im.copy()
-    out.paste(rot, (0, 0), m)
-    d = ImageDraw.Draw(out)
-    a = math.radians(angle - 90)
-    r0, r1 = r_inner * 0.45, r_inner * 0.92
-    lw = max(2, int(r_inner / 7))
-    d.line((cx + r0 * math.cos(a), cy + r0 * math.sin(a), cx + r1 * math.cos(a), cy + r1 * math.sin(a)),
-           fill=(30, 18, 10), width=lw)
-    d.line((cx + r0 * math.cos(a) + 1, cy + r0 * math.sin(a) + 1,
-            cx + r1 * math.cos(a) + 1, cy + r1 * math.sin(a) + 1), fill=(255, 220, 160), width=1)
-    return out
 
 def components(mask):
     """4-connected components of a boolean mask -> list of (ys, xs)."""
@@ -509,6 +596,34 @@ def pc_samples(rng):
         if len(a): out.append(a[rng.integers(0, len(a), n)])
     return out
 
+def build_photos_dat(pal_img, palette):
+    """The owner's two polaroids for the wall rotation and the cat's gifts
+    (assets/source/room/photo_a.png, photo_b.png), packed as w_photoa and w_photob.
+    Without them the gift photos fall back to the kitten and pine-tree snapshots."""
+    d = os.path.join(SRC, 'room')
+    assets = []
+    for nm, fn in (('w_photoa', 'photo_a.png'), ('w_photob', 'photo_b.png')):
+        fp = os.path.join(d, fn)
+        if not os.path.exists(fp): continue
+        im = Image.open(fp).convert('RGBA')
+        if np.asarray(im.split()[-1]).min() == 255:        # no transparency: the photo sits on black, key that out from the edges
+            rgb_ = np.asarray(im.convert('RGB')).astype(int)
+            dark = rgb_.sum(2) < 60
+            lab_, _n = __import__('scipy.ndimage', fromlist=['label']).label(dark)
+            edge = set(lab_[0, :]) | set(lab_[-1, :]) | set(lab_[:, 0]) | set(lab_[:, -1])
+            edge.discard(0)
+            al_ = np.where(np.isin(lab_, list(edge)), 0, 255).astype(np.uint8)
+            im.putalpha(Image.fromarray(al_))
+        bb = im.split()[-1].point(lambda v: 255 if v > 127 else 0).getbbox() or (0, 0) + im.size
+        im = im.crop(bb)
+        im = im.resize((44, int(im.size[1] * 44 / im.size[0])), Image.LANCZOS)
+        al = np.asarray(im.split()[-1])
+        a_ = Asset(nm, quantize(im.convert('RGB'), pal_img, al, dither=False), 0, 0)
+        a_.px, a_.py = im.size[0] // 2, im.size[1] // 2
+        assets.append(a_)
+    if assets: print('room art: photo_a.png, photo_b.png (the cat\'s presents)')
+    return assets
+
 def build_pc_dat(pal_img, palette):
     """PC.DAT: the painted Dandy PC (Codex art in assets/source/pc).  Optional at run time:
     without it the program draws the PC with plain shapes."""
@@ -573,10 +688,25 @@ def main():
     room = Image.fromarray(np.clip(np.asarray(room).astype(np.float32) * (1 - wm) + np.asarray(bare_im).astype(np.float32) * wm, 0, 255).astype(np.uint8))
     hot += win_hot
     room_arr = np.asarray(room).astype(np.float32)
+    demagenta(room_arr, keep=TREE_KEEP)                 # the tree's own bulbs stay pink
+    room = Image.fromarray(np.clip(room_arr, 0, 255).astype(np.uint8))
 
     # ---- deck renders, cropped and scaled to overlay size
     d_off, d_on, d_open = rgb(DECK_OFF), rgb(DECK_ON), rgb(DECK_OPEN)
-    deck_base = crop_scale(d_on, DECK_CROP, DSCALE)
+    for a_ in (d_off, d_on, d_open): clean_knob_ticks(a_)
+    deck_base = demagenta(crop_scale(d_on, DECK_CROP, DSCALE))
+    # The painted "DANDY RADIO CORP" badge comes out only 14 px tall once the deck is scaled
+    # down, and dithering it into the shared palette chews the italic strokes into speckle.
+    # Lift it off the panel here; deck.c draws it in code, where it stays crisp whatever the
+    # firelight does.  Rows 22 and 39 are clean panel either side of it, so the gap is filled
+    # by blending between them: that keeps both the brushed streaks and the vertical gradient.
+    _db = np.asarray(deck_base).astype(np.float32).copy()
+    _lx0, _ly0, _lx1, _ly1 = 556, 23, 702, 37
+    _top, _bot = _db[_ly0 - 1, _lx0:_lx1], _db[_ly1 + 2, _lx0:_lx1]
+    for _y in range(_ly0, _ly1 + 1):
+        _f = (_y - (_ly0 - 1)) / float((_ly1 + 2) - (_ly0 - 1))
+        _db[_y, _lx0:_lx1] = _top * (1 - _f) + _bot * _f
+    deck_base = Image.fromarray(_db.astype(np.uint8))
     # transparency: unit body + feet only, the patterned backdrop is dropped
     dm = Image.new('L', (DECK_CROP[2] - DECK_CROP[0], DECK_CROP[3] - DECK_CROP[1]), 0)
     dd = ImageDraw.Draw(dm)
@@ -675,27 +805,16 @@ def main():
         base = Image.fromarray(d_on.astype(np.uint8)).crop(box)
         w = int(round(2 * r * DSCALE))
         x, y = dpt(box[0], box[1])
-        # the outer ring never moves: store the whole knob once ('nb_'), then only the
-        # rotating cap for each of the 16 positions ('n_'), notch painted in
-        knobs.append((f'nb_{name}', rotate_knob(base, -135, r * 0.80).resize((w, w), Image.LANCZOS), x, y))
-        ri = int(np.ceil(r * 0.80 * DSCALE)) + 1
-        c0 = w // 2 - ri
-        for f in range(16):
-            ang = -135 + 270 * f / 15
-            fr = rotate_knob(base, ang, r * 0.80).resize((w, w), Image.LANCZOS)
-            knobs.append((f'n_{name}_{f:02d}', fr.crop((c0, c0, c0 + 2 * ri, c0 + 2 * ri)), x + c0, y + c0))
+        # the knob itself is drawn in code now (src/knob.c): a turned knob is perfectly
+        # symmetric, so sixteen painted rotations of it were sixteen copies of one picture.
+        # Only the hotspot is kept, and it also tells the engine where and how big to draw.
         hot.append((f'nk_{name}', (x, y, w, w)))
 
-    # reels from the copper hub sheet
+    # the reel hubs are drawn in code now (src/knob.c); the painted sheet is still read,
+    # because the shared palette is sampled from it and every other asset depends on that
     reel_sheet = src('Twin copper cassette reel hubs.png').convert('RGBA')
-    rb = alpha_split(reel_sheet)[0]
-    hub = reel_sheet.crop(rb)
-    rsz = hub_d
+    hub = reel_sheet.crop(alpha_split(reel_sheet)[0])
     reels = []
-    for f in range(8):
-        fr = hub.rotate(-f * 360 / 8 / 6, resample=Image.BICUBIC)   # 6-spoke hub: 1/6 turn period
-        fr = fr.resize((rsz, rsz), Image.LANCZOS)
-        reels.append((f'r_{f}', fr))
 
 
     # counter digits: whole digits and half-rolled frames
@@ -722,7 +841,7 @@ def main():
 
     # rack overlay
     rack_arr = rgb(RACK_SRC)
-    rack = crop_scale(rack_arr, RACK_CROP, RSCALE)
+    rack = demagenta(crop_scale(rack_arr, RACK_CROP, RSCALE))
     for i, (y0, y1) in enumerate(SPINE_Y):
         hot.append((f'tape{i}', rbox((SPINE_X[0], y0, SPINE_X[1], y1))))
     # small label for the loaded tape shown in the open deck bay
@@ -882,17 +1001,29 @@ def main():
                 patch[band][..., c] = (reg_e[band][..., c] - ev.mean()) / max(ev.std(), 1) * lv.std() + lv.mean()
     # the base room has no cat, so the patch under her is simply the room itself
     patch = room_arr[cy0:cy1, cx0:cx1]
-    assets.append(Asset('cat_bg', room_idx[cy0:cy0 + patch.shape[0], cx0:cx0 + patch.shape[1]].copy(), cx0, cy0))     # exactly the floor under her
+    # The floor she is restored from has to cover every pixel any breathing frame can touch,
+    # which is three rows above her box: a patch that stopped at cy0 left her back behind on
+    # the rug as she breathed out, because nothing ever painted those rows again.
+    assets.append(Asset('cat_bg', room_idx[cy0 - 3:cy0 + patch.shape[0], cx0:cx0 + patch.shape[1]].copy(), cx0, cy0 - 3))
     # breathing frames: quantize the cat ONCE, then stretch the indexed image by
     # repeating rows, so every pixel keeps its colour and the dither never sparkles
     cat_idx = quantize(Image.fromarray(reg_l.astype(np.uint8)), pal_h1, (m_reg * 255).astype(np.uint8))     # she is lit by the fire too
     ch_, cw_ = m_reg.shape
     seam = int(ch_ * 0.55)            # her back rises above this line as she breathes in
+    # Only her ribs rise.  Lifting the whole upper band moved her head too, and since the seam
+    # runs straight through it the chin stayed put while the skull went up and down: her head
+    # looked like it was swelling and shrinking.  So the lift is weighted across x, full over
+    # the flank and nothing at all over the head, which sits at the right (her eyes are there).
+    head_x1 = s(745) - cx0            # from here rightwards she is perfectly still
+    head_x0 = s(700) - cx0            # the lift fades out between the two
+    col = np.clip((head_x1 - np.arange(cw_)) / float(max(1, head_x1 - head_x0)), 0.0, 1.0)
     for f, lift in enumerate((0, 1, 2, 3)):
         frame = np.zeros((ch_ + 3, cw_), np.uint8)
         frame[3:] = cat_idx
         if lift:
-            frame[3 - lift:3 + seam - lift] = cat_idx[:seam]     # upper body one row higher
+            for x in range(cw_):
+                lc = int(round(lift * col[x]))
+                if lc: frame[3 - lc:3 + seam - lc, x] = cat_idx[:seam, x]
         assets.append(Asset(f'cat_{f}', frame, cx0, cy0 - 3))
     hot.append(('cat_box', (cx0, cy0, cw_, ch_)))
     for i, (ex, ey) in enumerate(CAT_EYES):
@@ -971,7 +1102,7 @@ def main():
     assets.append(Asset('deck', deck_idx, DECK_X, DECK_Y))
     for name, im, x, y in deck_parts + keys + knobs:
         a = door_alpha if name == 'd_doorwin' else None
-        if name.startswith(('n_', 'nb_')):
+        if False:
             w = im.size[0]
             m = Image.new('L', im.size, 0)
             ImageDraw.Draw(m).ellipse((0, 0, w - 1, w - 1), fill=255)
@@ -1116,6 +1247,7 @@ def main():
                 out.append(Image.fromarray(a_.astype(np.uint8), 'RGBA'))
             return out
         # (no separate carrying frames: the program draws the picture she carries onto the walk frames)
+        # Scaled by the room's own scale, with the moving sets corrected: see CAT_SET_K.
         for tag, prefix in (('cw', 'cat_walk_'), ('cr', 'cat_rise_'), ('cl', 'cat_liedown_'),
                             ('cf', 'cat_walkfront_'), ('cb', 'cat_walkback_')):
             ims = frame_set(prefix)
@@ -1125,12 +1257,16 @@ def main():
             for im in ims:      # one crop for the whole set so frames never jump
                 b_ = im.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox()
                 if b_: bb = b_ if bb is None else (min(bb[0], b_[0]), min(bb[1], b_[1]), max(bb[2], b_[2]), max(bb[3], b_[3]))
+            k_ = SCALE * CAT_SET_K.get(tag, 1.0)
             for k, im in enumerate(ims):
                 im = im.crop(bb)
-                im = im.resize((max(1, int(im.size[0] * SCALE)), max(1, int(im.size[1] * SCALE))), Image.LANCZOS)
+                im = im.resize((max(1, int(round(im.size[0] * k_))), max(1, int(round(im.size[1] * k_)))), Image.LANCZOS)
                 add_rgba('%s_%d' % (tag, k), im, px=im.size[0] // 2, py=im.size[1] - 1)
-            print('room art:', prefix, len(ims), 'frames')
-        for fn, nm in (('cat_stand.png', 'cat_standp'), ('cat_eyesopen.png', 'cat_eyes'), ('cat_headturn.png', 'cat_head')):
+            print('room art: %s %d frames, %dx%d' % (prefix, len(ims), int((bb[2] - bb[0]) * k_), int((bb[3] - bb[1]) * k_)))
+        # cat_eyesopen.png and cat_headturn.png are deliberately not built: they were separate
+        # drawings of the cat, a different shape and height from the sleeping frames, and swapping
+        # one in to wake her made her change size.  She opens her eyes in place now (props.c).
+        for fn, nm in (('cat_stand.png', 'cat_standp'),):
             fp = os.path.join(room_dir, fn)
             if not os.path.exists(fp): continue
             im = match_colours([load_rgba(fp)])[0]
@@ -1155,10 +1291,16 @@ def main():
             u = (xs_ - cx_) * ca_ + (ys_ - cy_) * sa_; v = -(xs_ - cx_) * sa_ + (ys_ - cy_) * ca_
             w_, h_ = int(u.max() - u.min()) + 1, int(v.max() - v.min()) + 1
             ph = photo.resize((max(2, w_), max(2, h_)), Image.LANCZOS).rotate(-math.degrees(ang), expand=True, resample=Image.BICUBIC)
-            canvas = Image.new('RGBA', (a_.img.shape[1], a_.img.shape[0]), (0, 0, 0, 0))
-            canvas.paste(ph, (int(cx_ - ph.size[0] / 2), int(cy_ - ph.size[1] / 2)), ph)
+            # the turned photo can be larger than the old card's sprite: grow the sprite so no corner is cut off,
+            # and shift its position and pivot so it hangs in the same place
+            left, top = int(cx_ - ph.size[0] / 2), int(cy_ - ph.size[1] / 2)
+            ox_, oy_ = min(0, left), min(0, top)
+            cw2 = max(a_.img.shape[1], left + ph.size[0]) - ox_; ch2 = max(a_.img.shape[0], top + ph.size[1]) - oy_
+            canvas = Image.new('RGBA', (cw2, ch2), (0, 0, 0, 0))
+            canvas.paste(ph, (left - ox_, top - oy_), ph)
             al = np.asarray(canvas.split()[-1]).copy()
             a_.img = quantize(canvas.convert('RGB'), pal_img, al)
+            a_.x += ox_; a_.y += oy_; a_.px -= ox_; a_.py -= oy_
             hot.append(('repl_' + k, (0, 0, 1, 1)))
             print('photo on', k)
         for fn, k in (('photo_santa.png', 'card2'), ('photo_mrsclaus.png', 'card1'), ('photo_elf.png', 'card4')):
@@ -1170,13 +1312,14 @@ def main():
             add_rgba('w_kitten', im, px=20, py=25)
             print('room art: photo_kitten.png')
         gx, gy, gw, gh = sbox(ROOM_HOT['gift0'])
-        for fn, nm in (('present_open.png', 'present_open'), ('snackbag.png', 'snackbag')):
+        for fn, nm in (('present_open.png', 'present_open'), ('snackbag.png', 'snackbag'), ('undies.png', 'undies')):
             fp = os.path.join(room_dir, fn)
             if not os.path.exists(fp): continue
             im = load_rgba(fp)
-            tw = gw + 10 if nm == 'present_open' else 24
+            tw = gw + 10 if nm == 'present_open' else 26 if nm == 'undies' else 24
             im = im.resize((tw, int(im.size[1] * tw / im.size[0])), Image.LANCZOS)
             if nm == 'present_open': add_rgba(nm, im, gx - 5, gy + gh - im.size[1])
+            elif nm == 'undies': add_rgba(nm, im, 0, 0, px=im.size[0] // 2, py=im.size[1] // 2)
             else: add_rgba(nm, im, gx + gw // 2 - im.size[0] // 2, gy - im.size[1] + 8)
             print('room art:', fn)
     fp = os.path.join(deck_dir, 'door_window_closed.png')
@@ -1190,18 +1333,77 @@ def main():
             # still cut from the original render; only its window opening is taken from it
             print('deck art: door_window_closed.png (window size only)')
 
-    # a little Dandy PC on a wall shelf at the top right: the way into the big PC view
+    # a little Dandy PC that comes out of a present and then sits on the floor: the way into the big PC view
     pcd = os.path.join(SRC, 'pc', 'pc_desk.png')
     if os.path.exists(pcd):
-        mini = Image.open(pcd).convert('RGBA').crop((112, 4, 690, 448)).resize((68, 52), Image.LANCZOS)
-        can = Image.new('RGBA', (80, 62), (0, 0, 0, 0))
-        can.paste(mini, (6, 0), mini)
+        mini = Image.open(pcd).convert('RGBA').crop((112, 4, 690, 468)).resize((100, 80), Image.LANCZOS)
+        can = Image.new('RGBA', (108, 90), (0, 0, 0, 0))
         dsh = ImageDraw.Draw(can)
-        dsh.rectangle([0, 52, 79, 56], fill=(126, 78, 36, 255)); dsh.rectangle([0, 52, 79, 53], fill=(176, 118, 60, 255))     # the shelf
-        dsh.polygon([(8, 57), (16, 57), (8, 61)], fill=(96, 58, 28, 255)); dsh.polygon([(71, 57), (63, 57), (71, 61)], fill=(96, 58, 28, 255))
+        dsh.ellipse([0, 70, 107, 89], fill=(58, 30, 26, 255))          # its shadow on the carpet
+        can.paste(mini, (4, 0), mini)
         al_m = np.asarray(can.split()[-1])
-        assets.append(Asset('pc_icon', quantize(can.convert('RGB'), pal_img, al_m, dither=False), 716, 70))
-        hot.append(('h_pc', (716, 70, 80, 62)))
+        assets.append(Asset('pc_icon', quantize(can.convert('RGB'), pal_img, al_m, dither=False), 496, 506))
+        hot.append(('h_pc', (496, 506, 108, 90)))
+    # The PC's packing boxes, left on the floor once it is unwrapped: one upright, one on its side that the cat
+    # moves into.  Painted versions in assets/source/room (box_upright.png, box_side_back.png, box_side_front.png,
+    # the last two on the same canvas) replace these drawn ones when present.
+    def box_art(fn, size, draw):
+        fp_ = os.path.join(SRC, 'room', fn)
+        if os.path.exists(fp_):
+            print('room art:', fn)
+            return Image.open(fp_).convert('RGBA').resize(size, Image.LANCZOS)      # whole canvas: the layers must stay registered
+        im_ = Image.new('RGBA', size, (0, 0, 0, 0)); draw(ImageDraw.Draw(im_)); return im_
+    CB, CBD, CBL, CIN = (178, 132, 84, 255), (124, 88, 52, 255), (208, 166, 112, 255), (44, 30, 24, 255)
+    def d_up(d):
+        d.polygon([(8, 30), (98, 30), (98, 97), (8, 97)], fill=CB); d.rectangle([8, 30, 98, 33], fill=CBD)
+        d.polygon([(8, 30), (0, 8), (30, 14), (40, 30)], fill=CBL); d.polygon([(98, 30), (106, 6), (76, 12), (66, 30)], fill=CBL)
+        d.polygon([(22, 30), (30, 2), (76, 2), (84, 30)], fill=CBD); d.rectangle([26, 18, 80, 30], fill=CIN)
+        d.rectangle([50, 34, 56, 97], fill=CBL); d.rectangle([8, 94, 98, 97], fill=CBD); d.line([(98, 30), (98, 97)], fill=CBD)
+        d.text((18, 50), 'DANDY', fill=CBD); d.text((62, 50), 'PC', fill=CBD)
+        d.line([(24, 84), (24, 70)], fill=CBD, width=2); d.polygon([(19, 72), (24, 64), (29, 72)], fill=CBD)
+        d.line([(36, 84), (36, 70)], fill=CBD, width=2); d.polygon([(31, 72), (36, 64), (41, 72)], fill=CBD)
+    def d_sb(d):                       # on its side, open end toward us: we look into it
+        d.polygon([(6, 4), (182, 4), (176, 16), (12, 16)], fill=CBL)               # top face, seen from above
+        d.rectangle([4, 10, 184, 100], fill=CB)
+        d.rectangle([14, 18, 174, 96], fill=CIN)
+        for k_ in range(10): d.rectangle([14 + k_ * 2, 18 + k_, 174 - k_ * 2, 20 + k_], fill=(44 + k_ * 3, 30 + k_ * 2, 24 + k_ * 2, 255))
+        d.rectangle([4, 10, 184, 13], fill=CBD); d.line([(4, 10), (4, 100)], fill=CBD); d.line([(184, 10), (184, 100)], fill=CBD)
+        d.polygon([(4, 16), (0, 30), (0, 92), (4, 100)], fill=CBD); d.polygon([(184, 16), (187, 30), (187, 92), (184, 100)], fill=CBD)   # side flaps, edge on
+    def d_sf(d):                       # the bottom flap, lying toward us on the carpet
+        d.polygon([(8, 96), (180, 96), (187, 107), (0, 107)], fill=CBL); d.line([(8, 96), (180, 96)], fill=CBD, width=2)
+        d.text((70, 97), 'FRAGILE', fill=CBD)
+    for nm_, fn_, sz_, dr_, pos_ in (('box_up', 'box_upright.png', (108, 98), d_up, (6, 498)),
+                                     ('box_sb', 'box_side_back.png', (188, 108), d_sb, (610, 490)),
+                                     ('box_sf', 'box_side_front.png', (188, 108), d_sf, (610, 490))):
+        im_ = box_art(fn_, sz_, dr_)
+        bb_ = im_.split()[-1].point(lambda v: 255 if v > 127 else 0).getbbox()
+        add_rgba(nm_, im_.crop(bb_), pos_[0] + bb_[0], pos_[1] + bb_[1])
+    hot.append(('h_boxcat', (624, 508, 160, 80)))                     # the inside of the box on its side
+    hot.append(('h_boxup', (6, 498, 108, 98)))
+    # SANTA BRO on a cartridge: it comes out of the present by the tree and then lies on the
+    # carpet beside the console, where a click slots it in.  Painted art in
+    # assets/source/room/cart_santabro.png replaces this drawn one when it is there.
+    CG, CGD, CGL, CLB = (206, 198, 186, 255), (132, 126, 118, 255), (238, 234, 226, 255), (188, 40, 44, 255)
+    def d_cart(d):
+        d.polygon([(2, 10), (56, 10), (56, 42), (2, 42)], fill=CG)                  # the shell, seen from above
+        d.polygon([(2, 10), (8, 2), (50, 2), (56, 10)], fill=CGL)                   # its sloped top edge
+        d.rectangle([2, 39, 56, 42], fill=CGD); d.line([(56, 10), (56, 42)], fill=CGD)
+        d.rectangle([8, 14, 50, 34], fill=CLB)                                      # the label
+        d.rectangle([8, 14, 50, 17], fill=(240, 240, 240, 255))
+        d.text((11, 19), 'SANTA', fill=(250, 240, 180, 255))
+        d.text((11, 27), 'BRO', fill=(250, 240, 180, 255))
+        d.ellipse([0, 40, 58, 47], fill=(58, 30, 26, 120))                          # its shadow on the carpet
+    cart_im = box_art('cart_santabro.png', (58, 48), d_cart)
+    cbb_ = cart_im.split()[-1].point(lambda v: 255 if v > 127 else 0).getbbox()
+    add_rgba('cart_sb', cart_im.crop(cbb_), 248 + cbb_[0], 528 + cbb_[1])
+    hot.append(('h_cart', (248, 528, 58, 48)))
+    fp = os.path.join(SRC, 'room', 'gift1_open.png')                  # the present the PC comes out of, opened
+    if os.path.exists(fp):
+        gx, gy, gw, gh = sbox(ROOM_HOT['gift1'])
+        im = load_rgba(fp)
+        im = im.resize((gw + 10, int(im.size[1] * (gw + 10) / im.size[0])), Image.LANCZOS)
+        add_rgba('gift1_open', im, gx - 5, gy + gh - im.size[1])
+        print('room art: gift1_open.png')
     # TV glass: the quad in screen pixels relative to the TV rectangle, 1/16 pixel units (13 little-endian shorts)
     tx_, ty_, tw_, th_ = sbox(ROOM_HOT['tvscreen'])
     q_ = []
@@ -1209,6 +1411,7 @@ def main():
     q_ += [b_ * SCALE for b_ in TV_QUAD[4:8]] + [TV_QUAD[8]]
     blob_ = struct.pack('<13h', *[int(round(v_ * 16)) for v_ in q_])
     assets.append(Asset('tv_quad', np.frombuffer(blob_, np.uint8).reshape(1, -1).copy(), 0, 0))
+    assets += build_photos_dat(pal_full, palette)
     validate(assets, hot)
     build_pc_dat(pal_full, palette)
     # the song book rides along as a one-row "image" (LZMA shrinks the text well)
@@ -1309,7 +1512,7 @@ def validate(assets, hot):
         h, w = a.img.shape
         assert w > 0 and h > 0, a.name
         assert 0 <= a.px <= w and 0 <= a.py <= h, 'pivot outside ' + a.name
-        if a.name.startswith(('n_', 'r_', 'g_', 't_', 'k_')):
+        if a.name.startswith(('g_', 't_', 'k_')):
             g = a.name.rsplit('_', 1)[0] if not a.name.startswith('k_') else 'k_'
             groups.setdefault(g, set()).add((w, h) if not a.name.startswith(('k_', 't_')) else (0, 0))
     for g, dims in groups.items():
@@ -1318,26 +1521,92 @@ def validate(assets, hot):
         if n.startswith('cat_fur'): continue
         assert 0 <= x and 0 <= y and x + w <= SCREEN_W and y + h <= SCREEN_H, ('hotspot off screen', n, x, y, w, h)
     print(f'validated {len(assets)} images in {len(groups)} sprite groups, {len(hot)} hotspots')
+    print(f'dither specks replaced: {SPECKS[0]}')
+    print(f'source magenta specks replaced: {DEMAG[0]}')
+
+# Frames that are alike enough to be worth compressing as one blob.  Everything not
+# matched here is still compressed on its own.
+DAT_GROUPS = [
+    (r'^c[rlwbf]_\d+$', 'catwalk'), (r'^cat_', 'catsleep'),
+    (r'^g_\d+h?$', 'digits'), (r'^(o|ob)_', 'orn'),
+    (r'^k_\w+_(up|dn)$', 'keys'), (r'^w_\d$', 'spines'), (r'^t_\d$', 'tspines'),
+    (r'^nes_', 'nes'), (r'^(w_card\d|w_photo\w|w_kitten)$', 'wallart'),
+    (r'^lt_', 'pcprogs'), (r'^pc_disk\d$', 'disks'), (r'^s_sleigh\d$', 'sleigh'),
+    (r'^c_(arrow|hand|tap|grab|fist)$', 'cursors'),
+    (r'^(gift\w*|present\w*|box_\w+|snackbag|cart_sb|undies)$', 'gifts'),
+    (r'^d_cass_(on|off)$', 'cassette'),
+]
 
 def write_dat(assets, hot, palette, lite, path=None):
-    body = b''
-    entries = []
-    raw_total = comp_total = 0
+    """Write a .DAT.  Three things keep it small, none of which changes a pixel:
+
+    * frames that are byte-for-byte the same are written once and then aliased
+      (an 'alias' entry, type 3, whose raw field says how many image entries back
+      the pixels are);
+    * frames of one animation are compressed together as a single LZMA blob
+      instead of each starting from an empty dictionary, which is worth 20-60%
+      on a group (a 'group' entry, type 2, followed by members with comp = 0);
+    * everything else is compressed on its own as before.
+
+    src/dat.c reads all three.
+    """
+    LZ = dict(format=lzma.FORMAT_RAW, filters=[{'id': lzma.FILTER_LZMA1,
+              'preset': 9 | lzma.PRESET_EXTREME, 'lc': 3, 'lp': 0, 'pb': 0, 'dict_size': 1 << 20}])
+
+    def head(name, typ, x, y, w, h, px, py, raw, comp):
+        return struct.pack('<16sHhhHHhhII', name.encode(), typ, x, y, w, h, px, py, raw, comp)
+
+    raws = {a.name: np.ascontiguousarray(a.img, np.uint8).tobytes() for a in assets}
+    order = {}                                   # group name -> [asset, ...]
+    loose = []
     for a in assets:
-        raw = np.ascontiguousarray(a.img, np.uint8).tobytes()
-        comp = lzma.compress(raw, format=lzma.FORMAT_RAW, filters=[{'id': lzma.FILTER_LZMA1, 'preset': 9 | lzma.PRESET_EXTREME,
-                                                                     'lc': 3, 'lp': 0, 'pb': 0, 'dict_size': 1 << 20}])
-        h, w = a.img.shape
-        entries.append(struct.pack('<16sHhhHHhhII', a.name.encode(), 0, a.x, a.y, w, h, a.px, a.py,
-                                   len(raw), len(comp)) + comp)
-        raw_total += len(raw); comp_total += len(comp)
+        g = next((g for pat, g in DAT_GROUPS if re.match(pat, a.name)), None)
+        if g is None: loose.append(a)
+        else: order.setdefault(g, []).append(a)
+
+    entries, raw_total, comp_total = [], 0, 0
+    first, nimg = {}, [0]                        # pixel bytes -> its position among image entries
+
+    def emit(seq, grouped):
+        nonlocal raw_total, comp_total
+        out, blob = [], b''
+        for a in seq:
+            raw = raws[a.name]
+            h, w = a.img.shape
+            raw_total += len(raw)
+            if raw in first:                     # an alias: say how many image entries back
+                out.append(head(a.name, 3, a.x, a.y, w, h, a.px, a.py, nimg[0] - first[raw], 0))
+            elif grouped:
+                first[raw] = nimg[0]
+                out.append(head(a.name, 0, a.x, a.y, w, h, a.px, a.py, len(raw), 0))
+                blob += raw
+            else:
+                first[raw] = nimg[0]
+                comp = lzma.compress(raw, **LZ)
+                comp_total += len(comp)
+                out.append(head(a.name, 0, a.x, a.y, w, h, a.px, a.py, len(raw), len(comp)) + comp)
+            nimg[0] += 1
+        return out, blob
+
+    out, _ = emit(loose, False)
+    entries += out
+    for g, seq in order.items():
+        out, blob = emit(seq, True)
+        if not blob:                             # every member turned out to be an alias
+            entries += out
+            continue
+        comp = lzma.compress(blob, **LZ)
+        comp_total += len(comp)
+        entries.append(head('@' + g, 2, 0, 0, 0, 0, 0, 0, len(blob), len(comp)) + comp)
+        entries += out
     for n, (x, y, w, h) in hot:
-        entries.append(struct.pack('<16sHhhHHhhII', n.encode(), 1, x, y, w, h, 0, 0, 0, 0))
+        entries.append(head(n, 1, x, y, w, h, 0, 0, 0, 0))
     pal = bytes(v for c in palette for v in c)
-    data = b'XM26' + struct.pack('<HH', 2, len(entries)) + pal + lite.tobytes() + b''.join(entries)
+    data = b'XM26' + struct.pack('<HH', 3, len(entries)) + pal + lite.tobytes() + b''.join(entries)
     path = path or os.path.join(OUT, 'XMAS.DAT')
     open(path, 'wb').write(data)
-    print(f'{os.path.basename(path)} {len(data)} bytes (images {raw_total} raw -> {comp_total} lzma)')
+    print(f'{os.path.basename(path)} {len(data)} bytes (images {raw_total} raw -> {comp_total} lzma, '
+          f'{len(order)} groups)')
 
 def write_previews(assets, palette, prefix=''):
     flat = [v for c in palette for v in c]
@@ -1359,7 +1628,7 @@ def write_previews(assets, palette, prefix=''):
         im = Image.fromarray(canvas, 'P'); im.putpalette(flat)
         im.convert('RGB').save(os.path.join(PREV, out))
     comp(['logs'], '_room.png')
-    comp(['deck', 'd_cass_on', 'd_doorwin', 'k_play_dn', 'n_volume_10', 'n_bass_03'], '_deck.png')
+    comp(['deck', 'd_cass_on', 'd_doorwin', 'k_play_dn'], '_deck.png')
     comp(['rack'], '_rack.png')
     im = Image.open(os.path.join(PREV, '_room.png')).convert('RGB')
     d = ImageDraw.Draw(im)

@@ -1,0 +1,11 @@
+{
+  "title": "STARLIGHT OVERDRIVE",
+  "source": "assets/source/music/midi/src/overdrive.mid",
+  "style": "16bit",
+  "notes": "On BONUS STAGE at A2. Sixty seconds, for the same reason as the rest of this side.",
+  "tape": 9,
+  "side": "A",
+  "slot": 2,
+  "approved": true,
+  "max_seconds": 60
+}

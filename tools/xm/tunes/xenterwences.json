@@ -1,0 +1,12 @@
+{
+  "title": "RAGTIME WENCESLAS",
+  "asset": "fm_ragtime_wen",
+  "source": "assets/source/music/midi/src/xenterwences.mid",
+  "style": "jazz",
+  "notes": "XMAS JAZZ side B place 1.  The Entertainer with Good King Wenceslas in the middle.",
+  "tape": 6,
+  "side": "B",
+  "slot": 1,
+  "max_seconds": 60,
+  "approved": true
+}

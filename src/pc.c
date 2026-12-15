@@ -20,23 +20,27 @@ static Rect R_PWR = {640, 426, 30, 22}, R_PRN = {0, 372, 114, 86};
 static Rect R_TURBO = {560, 392, 30, 14}, R_TLED = {596, 396, 8, 6}, R_SPEED = {516, 388, 34, 20}, R_HDD = {610, 396, 8, 6};
 static Rect R_KBD = {128, 482, 468, 110}, R_MOU = {612, 494, 78, 96}, R_MPWR = {598, 346, 33, 19}, R_MLAMP = {641, 355, 10, 6};
 static int mon_on = 1;
-/* painted artwork (PC.DAT, optional): the desk scene, floppies and letterhead pieces */
-static const Asset *a_desk, *a_disk[5], *a_slot, *a_led, *a_paper;
-static Rect r_disk[5];
 enum { ST_BOOT, ST_SPLASH, ST_MENU, ST_LOAD, ST_APP };
-enum { APP_POEMS, APP_STORIES, APP_PAINT, APP_SING, APP_LETTER, NAPP };
-static const char *app_name[NAPP] = {"CHRISTMAS POEMS", "CHRISTMAS STORIES", "DANDY PAINT", "SING WITH DR. SBAITSO", "LETTER TO SANTA"};
+enum { APP_POEMS, APP_STORIES, APP_PAINT, APP_SING, APP_LETTER, APP_ZAK, NAPP };
+/* painted artwork (PC.DAT, optional): the desk scene, floppies and letterhead pieces */
+static const Asset *a_desk, *a_disk[NAPP], *a_slot, *a_led, *a_paper;
+static Rect r_disk[NAPP];
+static const char *app_name[NAPP] = {"CHRISTMAS POEMS", "CHRISTMAS STORIES", "DANDY PAINT", "SING WITH DR. SBAITSO",
+                                    "LETTER TO SANTA", "ZAK McSANTA"};
 static const char *app_note[NAPP] = {"five poems for the fireside", "three short stories", "draw with the mouse",
-                                     "the computer sings carols", "write it, then print it"};
-static const char *disk_tag[NAPP] = {"POEMS", "STORY", "PAINT", "SING", "SANTA"};
+                                     "the computer sings carols", "write it, then print it",
+                                     "and the aliens: an adventure"};
+static const char *disk_tag[NAPP] = {"POEMS", "STORY", "PAINT", "SING", "SANTA", "ZAK"};
 
 static int open_ = 0, st = ST_BOOT, app = 0, sel = 0, inited = 0, scr_dirty = 1;
 static double t0 = 0, now_t = 0, real_t = 0;     /* now_t is the PC's own clock: it runs at half speed with TURBO off */
 static int turbo = 1;
 static int c_key, c_key2, c_well, c_leg, c_navy, c_night, c_cream, c_cream_d, c_brick, c_pine, c_brown, c_hill, c_skin, c_gold;
-static int c_beige, c_beige_d, c_beige_l, c_oak, c_oak_d, c_oak_l, c_scr, c_dim, c_paper, c_ink, c_disk[5];
+static int c_beige, c_beige_d, c_beige_l, c_oak, c_oak_d, c_oak_l, c_scr, c_dim, c_paper, c_ink, c_disk[NAPP];
 
 /* ---- text screen ---- */
+static unsigned snow_hash(unsigned a) { a ^= a >> 16; a *= 0x7feb352dU; a ^= a >> 15; a *= 0x846ca68bU; a ^= a >> 16; return a; }
+
 /* The PC's text screen: a character, a foreground and a background for every cell, like the real
    thing.  Character DFh (upper half block) with two colours gives a 60x38 picture for the mail film. */
 static unsigned char tx[ROWS][COLS], tfg[ROWS][COLS], tbg[ROWS][COLS];      /* tbg 0 = the glass */
@@ -78,6 +82,67 @@ static void load_text(void)
 
 /* ---- reader (poems, stories) ---- */
 static int rd_list[12], rd_n = 0, rd_item = -1, rd_top = 0;
+/* Dr. Sbaitso reads the open poem or story aloud: the title, then a line or short sentence at a time,
+   shown in white as it is spoken, the page scrolling to keep up.  The tape waits meanwhile. */
+static int nar_on = 0, nar_line = -2, nar_n = 0, nar_resume = 0;      /* nar_line: -2 not begun, -1 the title, else the first line being read */
+static short *nar_pcm = NULL;
+static double nar_until = 0;
+static void reader_show(void);
+static void nar_stop(void)
+{
+    if (nar_pcm) { audio_stop_pcm(); free(nar_pcm); nar_pcm = NULL; }
+    nar_on = 0; nar_line = -2; nar_n = 0;
+    if (nar_resume) { music_play(1); nar_resume = 0; }              /* the tape carries on */
+}
+static void nar_start(void)
+{
+    if (!talker_available() || rd_item < 0) return;
+    nar_on = 1; nar_line = -2; nar_n = 0; nar_until = 0;
+    if (music_playing()) { nar_resume = 1; music_play(0); }
+}
+static void nar_step(double t)
+{
+    const Item *it;
+    char say[160];
+    int len = 0;
+    if (!nar_on || rd_item < 0 || t < nar_until) return;
+    it = &items[rd_item];
+    if (nar_line == -2) {                           /* the title first; brackets would be read as words */
+        char *q;
+        nar_line = -1; nar_n = 0;
+        sprintf(say, "%.150s", it->title);
+        for (q = say; *q; q++) if (*q == '(' || *q == ')') *q = ',';
+    } else {
+        int at = nar_line < 0 ? 0 : nar_line + nar_n, gap = 0;
+        const char *l;
+        while (at < it->n && !lines[it->first + at][0]) { at++; gap = 1; }      /* blank lines between verses */
+        if (at >= it->n) { nar_stop(); reader_show(); return; }
+        if (gap && nar_n) { nar_line = at; nar_n = 0; nar_until = t + 0.5; return; }   /* a breath at each break */
+        nar_line = at; nar_n = 1;
+        l = lines[it->first + at];
+        sprintf(say, "%.150s", l);
+        /* add the next line when this one stops mid-sentence and the two are short enough to say in one go */
+        while (nar_line + nar_n < it->n) {
+            const char *nx = lines[it->first + nar_line + nar_n];
+            int n = (int)strlen(say);
+            char e = n ? say[n - 1] : '.';
+            if (!nx[0] || e == '.' || e == '!' || e == '?' || e == ';' || e == ':' || e == ',' || n + 1 + (int)strlen(nx) > 100) break;
+            strcat(say, " "); strcat(say, nx); nar_n++;
+        }
+        if (nar_line < rd_top || nar_line + nar_n > rd_top + ROWS - 5) {            /* keep the line being read on the page */
+            int max = it->n - (ROWS - 3);
+            rd_top = nar_line - 2;
+            if (rd_top > max) rd_top = max;
+            if (rd_top < 0) rd_top = 0;
+        }
+    }
+    if (nar_pcm) { audio_stop_pcm(); free(nar_pcm); nar_pcm = NULL; }
+    sb_prefill();
+    nar_pcm = talker_say(say, 22050, &len);
+    if (nar_pcm && len > 0) { audio_play_pcm(nar_pcm, len, 1.0f); nar_until = t + len / 22050.0 + 0.3; }
+    else nar_until = t + 0.2;
+    reader_show();
+}
 static void reader_show(void)
 {
     int i;
@@ -90,9 +155,12 @@ static void reader_show(void)
     } else {
         const Item *it = &items[rd_item];
         char b[COLS + 1];
-        sprintf(b, "%.58s", it->title); put(0, 1, b, PAL_YELLOW);
-        for (i = 0; i < ROWS - 3 && rd_top + i < it->n; i++) put(2 + i, 1, lines[it->first + rd_top + i], PAL_GREEN);
-        sprintf(b, "Up/Down/PgUp/PgDn   Esc = list      line %d of %d", rd_top + 1, it->n);
+        sprintf(b, "%.58s", it->title); put(0, 1, b, nar_on && nar_line == -1 ? PAL_WHITE : PAL_YELLOW);
+        for (i = 0; i < ROWS - 3 && rd_top + i < it->n; i++) {
+            int ln = rd_top + i, reading = nar_on && nar_line >= 0 && ln >= nar_line && ln < nar_line + nar_n;
+            put(2 + i, 1, lines[it->first + ln], reading ? PAL_WHITE : PAL_GREEN);
+        }
+        sprintf(b, "%s  Up/Dn PgUp/PgDn  Esc=list  %d/%d", !talker_available() ? "(no voice driver)" : nar_on ? "S=stop reading" : "S=read aloud", rd_top + 1, it->n);
         center(ROWS - 1, b, PAL_AMBERDIM);
     }
 }
@@ -117,8 +185,8 @@ static void reader_scroll(int d)
 #define CW 480
 #define CH 256
 static unsigned char *canvas = NULL;
-static int pcol[14], p_ink = 0, p_size = 2, p_lx = -1, p_ly = -1, p_snow = 0;
-static void paint_clear(void) { memset(canvas, PAL_SNOW, CW * CH); scr_dirty = 1; }
+static int pcol[14], p_ink = 1, p_size = 2, p_lx = -1, p_ly = -1, p_snow = 0;
+static void paint_clear(void) { memset(canvas, pcol[0], CW * CH); scr_dirty = 1; }      /* a black screen; white is the first pen, black the eraser */
 static void paint_dab(int x, int y)
 {
     int r = p_size, dx, dy;
@@ -381,7 +449,11 @@ static void mail_frame(float e)
         menvelope(ex, ey, 8, 5);
         mrect(ex - 2, ey - wing * 2, 2, 1, PAL_WHITE); mrect(ex + 8, ey - wing * 2, 2, 1, PAL_WHITE);
         mpx(ex - 1, ey + 1 - wing, PAL_WHITE); mpx(ex + 8, ey + 1 - wing, PAL_WHITE);
-        for (i = 0; i < 22; i++) mpx((i * 31 + 600 - (int)(f * 5)) % COLS, (i * 13 + (int)(f * (8 + i % 4 * 3))) % 38, PAL_WHITE);
+        for (i = 0; i < 26; i++) {      /* snow, scattered: a new column each time a flake comes round */
+            float fall = f * (7 + snow_hash(i) % 9) + snow_hash(i * 7 + 3) % 38;
+            int lap = (int)(fall / 38);
+            mpx((int)(snow_hash(i * 131 + lap * 977) % COLS + 600 - (int)(f * 4)) % COLS, (int)fall % 38, PAL_WHITE);
+        }
         mtext(18, 10, "Over the snowy hills to the North Pole...", c_ink);
     } else {                                            /* Santa's workshop */
         float f = e - 14.6f;
@@ -432,6 +504,119 @@ static void letter_start(void)
     l_mode = 0; l_msg[0] = 0;
     letter_show();
 }
+/* The printed page, drawn wherever it is asked for: the same picture on the screen, on
+   paper and in the browser's print window, so what comes out of the printer is the demo's
+   own artwork rather than a drawing made of asterisks. */
+#define LPAGE_W 440
+#define LPAGE_H 292
+static void letter_page(int px, int py)
+{
+        const Asset *hd = dat_find("lt_header"), *c0 = dat_find("lt_c0"), *c2 = dat_find("lt_c2"), *c3 = dat_find("lt_c3");
+        const Asset *bh = dat_find("lt_bh"), *bv = dat_find("lt_bv"), *stp = dat_find("lt_stamp"), *seal = dat_find("lt_seal");
+        const Asset *cat = dat_find("lt_cat"), *pol = dat_find("lt_polaroid");
+        int pw = LPAGE_W, ph = LPAGE_H, i;
+        if (!cat) cat = dat_find("cat_0");
+        if (!pol) pol = dat_find("w_card1");
+        gfx_fill(px, py, pw, ph, c_paper);
+        if (bh && bv) {                                           /* holly border, corner ornaments */
+            for (i = 48; i + 48 <= pw - 48; i += 48) { gfx_blit(bh, px + i, py + 3); gfx_blit(bh, px + i, py + ph - 15); }
+            for (i = 48; i + 48 <= ph - 48; i += 48) { gfx_blit(bv, px + 3, py + i); gfx_blit(bv, px + pw - 15, py + i); }
+        } else {
+            for (i = 0; i < pw; i += 12) { gfx_fill(px + i + 2, py + 3, 6, 4, PAL_GREEN); gfx_fill(px + i + 8, py + ph - 6, 3, 3, PAL_RED); }
+        }
+        if (c0) gfx_blit(c0, px, py);
+        if (c2) gfx_blit(c2, px, py + ph - c2->h);
+        if (c3) gfx_blit(c3, px + pw - c3->w, py + ph - c3->h);
+        if (hd) gfx_blit(hd, px + (pw - hd->w) / 2, py + 10);
+        gfx_text8(px + (pw - 20 * 8) / 2, py + (hd ? 34 : 24), "MERRY CHRISTMAS 2026", PAL_RED);
+        if (stp) gfx_blit(stp, px + pw - stp->w - 10, py + 8);
+        for (i = 0; i < LROWS; i++) gfx_text8(px + 36, py + 68 + i * 11, let[i], c_ink);
+        if (pol) gfx_blit(pol, px + 58, py + ph - pol->h - 14);
+        if (cat) gfx_blit(cat, px + pw / 2 - cat->w / 2, py + ph - cat->h - 12);
+        if (seal) gfx_blit(seal, px + pw - seal->w - 60, py + ph - seal->h - 18);
+}
+
+/* ---- printing the page as a picture ----------------------------------------------
+ * The letter used to go to the printer as a drawing made of asterisks and slashes.  It
+ * is a picture on the screen, so now it goes out as one: the page is drawn into the back
+ * buffer, read back, and sent as bit images - eight rows of dots to a pass, the way a
+ * dot-matrix printer takes them.  The same pixels are saved as LETTER.BMP, which is what
+ * the web page prints. */
+static unsigned char page_px[LPAGE_H][LPAGE_W];
+static int ink_cut = 128;
+static void letter_grab(void)
+{
+    Rect full;
+    int y, x, lo = 255, hi = 0;
+    full.x = 0; full.y = 0; full.w = SCR_W; full.h = SCR_H;
+    gfx_clip(&full);
+    letter_page(0, 0);
+    for (y = 0; y < LPAGE_H; y++) memcpy(page_px[y], back + y * SCR_W, LPAGE_W);
+    for (y = 0; y < LPAGE_H; y += 3)             /* where the ink is, on this palette */
+        for (x = 0; x < LPAGE_W; x += 3) {
+            const unsigned char *p = dat_palette + page_px[y][x] * 3;
+            int l = (p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8;
+            if (l < lo) lo = l;
+            if (l > hi) hi = l;
+        }
+    ink_cut = lo + (hi - lo) * 55 / 100;
+    dirty_all();
+}
+static int is_ink(unsigned char c)
+{
+    const unsigned char *p = dat_palette + c * 3;
+    return ((p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8) < ink_cut;
+}
+static void bmp_put(FILE *f, unsigned long v, int n) { while (n--) { fputc((int)(v & 255), f); v >>= 8; } }
+static int letter_bmp(const char *path)
+{
+    FILE *f = fopen(path, "wb");
+    int x, y;
+    unsigned long off = 14 + 40 + 1024, sz = off + (unsigned long)LPAGE_W * LPAGE_H;
+    if (!f) return 0;
+    fputc('B', f); fputc('M', f);
+    bmp_put(f, sz, 4); bmp_put(f, 0, 4); bmp_put(f, off, 4);
+    bmp_put(f, 40, 4); bmp_put(f, LPAGE_W, 4); bmp_put(f, LPAGE_H, 4);
+    bmp_put(f, 1, 2); bmp_put(f, 8, 2); bmp_put(f, 0, 4);
+    bmp_put(f, (unsigned long)LPAGE_W * LPAGE_H, 4);
+    bmp_put(f, 2835, 4); bmp_put(f, 2835, 4); bmp_put(f, 256, 4); bmp_put(f, 256, 4);
+    for (x = 0; x < 256; x++) {                  /* the palette, as BMP wants it: B G R 0 */
+        const unsigned char *p = dat_palette + x * 3;
+        fputc(p[2], f); fputc(p[1], f); fputc(p[0], f); fputc(0, f);
+    }
+    for (y = LPAGE_H - 1; y >= 0; y--) fwrite(page_px[y], 1, LPAGE_W, f);   /* bottom up */
+    return fclose(f) == 0;
+}
+static int lpt_byte(int c)
+{
+    __dpmi_regs r;
+    memset(&r, 0, sizeof r);
+    r.h.ah = 0; r.h.al = (unsigned char)c; r.x.dx = 0;
+    __dpmi_int(0x17, &r);
+    return (r.h.ah & 0x29) == 0;
+}
+static int letter_graphics(void)                 /* the page, as dots, down the printer */
+{
+    static const char head[] = "\033@\0333\030";          /* reset, 24/216in line feed */
+    int band, col, k, i;
+    for (i = 0; head[i]; i++) if (!lpt_byte(head[i])) return 0;
+    for (band = 0; band * 8 < LPAGE_H * 2; band++) {
+        int n = LPAGE_W * 2;
+        if (!lpt_byte(27) || !lpt_byte('*') || !lpt_byte(1) ||
+            !lpt_byte(n & 255) || !lpt_byte(n >> 8)) return 0;
+        for (col = 0; col < n; col++) {
+            int sx = col / 2, b = 0;
+            for (k = 0; k < 8; k++) {
+                int sy = (band * 8 + k) / 2;
+                if (sy < LPAGE_H && is_ink(page_px[sy][sx])) b |= 0x80 >> k;
+            }
+            if (!lpt_byte(b)) return 0;
+        }
+        if (!lpt_byte(13) || !lpt_byte(10)) return 0;
+    }
+    return lpt_byte(27) && lpt_byte('@') && lpt_byte(12);     /* reset, eject the page */
+}
+
 static int printer_ready(void)
 {
     __dpmi_regs r;
@@ -445,7 +630,7 @@ static void letter_print(void)
     static const char *cat[3] = {" /\\_/\\ ", "( o.o )", " > ^ < "};
     static const char *pol[4] = {".------.", "| *  * |", "|  \\/  |", "'------'"};
     char page[26][64], path[16] = "LETTER.TXT";
-    int n = 0, i, k, lpt;
+    int n = 0, i, k, lpt, bmp;
     FILE *f;
     for (k = 0; k < 60; k++) page[0][k] = "*~+~"[k & 3];
     page[0][60] = 0; n = 1;
@@ -460,27 +645,12 @@ static void letter_print(void)
     page[n++][60] = 0;
     f = fopen(path, "w");
     if (f) { for (i = 0; i < n; i++) fprintf(f, "%s\r\n", page[i]); fclose(f); }
+    letter_grab();                       /* the page, as pixels, for the printer and the web page */
+    bmp = letter_bmp("LETTER.BMP");
     lpt = printer_ready();
-    if (lpt) {
-        /* one byte at a time through the BIOS; a time-out, I/O error or out-of-paper stops the job */
-        for (i = 0; i <= n && lpt == 1; i++) {
-            const char *p = i < n ? page[i] : "\f";
-            for (; lpt == 1; p++) {
-                int c = *p ? *p : (i < n ? '\r' : 0), pass;
-                for (pass = 0; pass < 2 && c; pass++) {
-                    __dpmi_regs r;
-                    memset(&r, 0, sizeof r);
-                    r.h.ah = 0; r.h.al = c; r.x.dx = 0; __dpmi_int(0x17, &r);
-                    if (r.h.ah & 0x29) { lpt = 2; break; }
-                    if (*p) break;
-                    c = '\n';
-                }
-                if (!*p) break;
-            }
-        }
-    }
-    sprintf(l_msg, "%s", lpt == 1 ? "Printed on LPT1 and saved as LETTER.TXT" : lpt == 2 ? "The printer stopped: saved as LETTER.TXT"
-                         : f ? "No printer found: saved as LETTER.TXT" : "Could not save the letter");
+    if (lpt && !letter_graphics()) lpt = 2;
+    sprintf(l_msg, "%s", lpt == 1 ? "Printed on LPT1, and saved as LETTER.BMP" : lpt == 2 ? "The printer stopped: saved as LETTER.BMP"
+                         : bmp ? "No printer found: saved as LETTER.BMP" : f ? "No printer: saved as LETTER.TXT" : "Could not save the letter");
     l_mode = 1; l_printed = 1;
     audio_sfx(SFX_RATTLE);
     scr_dirty = 1; dirty_addr(&R_PRN);
@@ -617,11 +787,12 @@ static void show_menu(void)
     cls();
     center(1, "DANDY PC  -  PUT A DISK IN DRIVE A:", PAL_YELLOW);
     for (i = 0; i < NAPP; i++) { sprintf(b, " %d  %-24s %s", i + 1, app_name[i], app_note[i]); put(4 + i * 2, 1, b, PAL_GREEN); }
+    put(4 + NAPP * 2, 1, " M  OWNER'S MANUAL          the booklet from the box", PAL_GREEN);
     hi_row = 4 + sel * 2;
     center(ROWS - 3, "or click a floppy on the desk", PAL_CYAN);
     center(ROWS - 1, "Up/Down, Enter = boot the disk      Esc = switch off", PAL_AMBERDIM);
 }
-static void to_menu(void) { st = ST_MENU; sel = app; show_menu(); dirty_addr(&R_CASE); }
+static void to_menu(void) { zak_stop(); st = ST_MENU; sel = app; show_menu(); dirty_addr(&R_CASE); }
 static void boot_disk(int which)
 {
     app = which; st = ST_LOAD; t0 = now_t;
@@ -643,6 +814,7 @@ static void start_app(void)
         for (i = 0; i < nitems && sg_n < 6; i++) if (items[i].kind == 'G') sg_list[sg_n++] = i;
         sing_show(); break;
     case APP_LETTER: letter_start(); break;
+    case APP_ZAK: zak_start(); cls(); break;
     }
     scr_dirty = 1;
 }
@@ -650,8 +822,9 @@ static void start_app(void)
 void pc_open(void)
 {
     int i;
+    deck_stop();                    /* the computer and the cassettes do not talk over each other */
     if (!inited) {
-        static const int dc[5][3] = {{190, 40, 40}, {40, 110, 60}, {50, 90, 190}, {200, 150, 40}, {150, 60, 150}};
+        static const int dc[NAPP][3] = {{190, 40, 40}, {40, 110, 60}, {50, 90, 190}, {200, 150, 40}, {150, 60, 150}, {40, 150, 150}};
         static const int pc[14][3] = {{0, 0, 0}, {255, 255, 255}, {200, 30, 30}, {240, 130, 30}, {250, 220, 60}, {40, 150, 60}, {20, 90, 40},
                                       {60, 110, 220}, {30, 40, 120}, {150, 70, 180}, {240, 140, 180}, {120, 75, 35}, {130, 130, 130}, {90, 200, 220}};
         inited = 1;
@@ -662,12 +835,12 @@ void pc_open(void)
         c_navy = pal_nearest(14, 20, 64); c_night = pal_nearest(6, 8, 30); c_cream = pal_nearest(240, 228, 196); c_cream_d = pal_nearest(190, 170, 128);
         c_brick = pal_nearest(150, 44, 36); c_pine = pal_nearest(20, 84, 44); c_brown = pal_nearest(104, 64, 30); c_hill = pal_nearest(60, 78, 130);
         c_skin = pal_nearest(240, 184, 150); c_gold = pal_nearest(232, 184, 56);
-        for (i = 0; i < 5; i++) c_disk[i] = pal_nearest(dc[i][0], dc[i][1], dc[i][2]);
+        for (i = 0; i < NAPP; i++) c_disk[i] = pal_nearest(dc[i][0], dc[i][1], dc[i][2]);
         for (i = 0; i < 14; i++) pcol[i] = pal_nearest(pc[i][0], pc[i][1], pc[i][2]);
-        for (i = 0; i < 5; i++) { r_disk[i].x = 704 + (i % 2) * 48 + (i == 4 ? 24 : 0); r_disk[i].y = 464 + (i / 2) * 45; r_disk[i].w = 46; r_disk[i].h = 42; }
+        for (i = 0; i < NAPP; i++) { r_disk[i].x = 704 + (i % 2) * 48; r_disk[i].y = 464 + (i / 2) * 45; r_disk[i].w = 46; r_disk[i].h = 42; }
         load_text();
         a_desk = dat_find("pc_desk"); a_slot = dat_find("pc_slot"); a_led = dat_find("pc_led"); a_paper = dat_find("pc_paper");
-        for (i = 0; i < 5; i++) { char nm[12]; sprintf(nm, "pc_disk%d", i); a_disk[i] = dat_find(nm); }
+        for (i = 0; i < NAPP; i++) { char nm[12]; sprintf(nm, "pc_disk%d", i); a_disk[i] = dat_find(nm); }
         if (a_desk) {
             const Asset *pw = dat_find("pc_pwr");
             if (pw) { R_PWR.x = pw->x - 3; R_PWR.y = pw->y - 3; R_PWR.w = pw->w + 6; R_PWR.h = pw->h + 6; }
@@ -685,9 +858,9 @@ void pc_open(void)
     audio_sfx(SFX_CLUNK);
     dirty_all();
 }
-void pc_close(void) { if (!open_) return; open_ = 0; sing_free(); audio_sfx(SFX_CLICK); dirty_all(); }
+void pc_close(void) { if (!open_) return; open_ = 0; nar_stop(); sing_free(); zak_stop(); audio_sfx(SFX_CLICK); dirty_all(); }
 int pc_is_open(void) { return open_; }
-int pc_wants_pointer(void) { return open_ && st == ST_APP && app == APP_PAINT; }    /* Dandy Paint: the arrow-key pointer draws */
+int pc_wants_pointer(void) { return open_ && st == ST_APP && (app == APP_PAINT || app == APP_ZAK); }   /* these two want a pointer */
 int pc_opaque(Rect *o) { if (open_) *o = R_SCR; return open_; }
 int pc_covers(const Rect *r) { return open_ && r->x >= R_SCR.x && r->y >= R_SCR.y && r->x + r->w <= R_SCR.x + R_SCR.w && r->y + r->h <= R_SCR.y + R_SCR.h; }
 
@@ -752,8 +925,13 @@ void pc_update(double t, double dt)
             for (i = 0; i < nsyl; i++) { if (t - sg_t0 >= at) cur = i; at += syl[i].len8 * 30.0 / sg_bpm; }
             while (sg_i <= cur) { if (syl[sg_i].pcm) audio_play_pcm(syl[sg_i].pcm, syl[sg_i].n, 0.9f); sg_i++; sing_show(); }
             if (t - sg_t0 > at + 0.6) { sg_state = 3; sing_show(); }
+        } else if (app == APP_POEMS || app == APP_STORIES) {
+            nar_step(t);
         } else if (app == APP_LETTER && l_mode == 2) {
             mail_frame((float)(now_t - l_t0));
+        } else if (app == APP_ZAK) {
+            zak_update(dt);
+            scr_dirty = 1;
         } else if (app == APP_PAINT) {
             int x = mouse.x - R_SCR.x, y = mouse.y - R_SCR.y;
             if ((mouse.buttons & 1) && x >= 0 && y >= 0 && x < CW && y < CH) {
@@ -778,7 +956,8 @@ void pc_key(int k)
         else if (k == K_Up) { sel = (sel + NAPP - 1) % NAPP; show_menu(); }
         else if (k == K_Down) { sel = (sel + 1) % NAPP; show_menu(); }
         else if (k == K_Return || k == ' ') boot_disk(sel);
-        else if (k >= '1' && k <= '5') boot_disk(k - '1');
+        else if (k >= '1' && k <= '0' + NAPP) boot_disk(k - '1');
+        else if (k == 'm' || k == 'M') manual_open();       /* the booklet that came in the box */
         return;
     }
     if (st != ST_APP) return;
@@ -788,9 +967,10 @@ void pc_key(int k)
             if (k == K_Escape) to_menu();
             else if (k == K_Up) { sel = (sel + rd_n - 1) % rd_n; reader_show(); }
             else if (k == K_Down) { sel = (sel + 1) % rd_n; reader_show(); }
-            else if (k == K_Return || k == ' ') { rd_item = rd_list[sel]; rd_top = 0; reader_show(); }
+            else if (k == K_Return || k == ' ') { rd_item = rd_list[sel]; rd_top = 0; nar_start(); reader_show(); }
         } else {
-            if (k == K_Escape || k == K_BackSpace) { rd_item = -1; reader_show(); }
+            if (k == K_Escape || k == K_BackSpace) { nar_stop(); rd_item = -1; reader_show(); }
+            else if (k == 's' || k == 'S') { if (nar_on) nar_stop(); else nar_start(); reader_show(); }
             else if (k == K_Up) reader_scroll(-1);
             else if (k == K_Down || k == K_Return) reader_scroll(1);
             else if (k == K_PageUp) reader_scroll(-(ROWS - 4));
@@ -845,7 +1025,7 @@ int pc_hover(int x, int y)
     if (rect_hit(&R_PWR, x, y) || rect_hit(&R_TURBO, x, y) || rect_hit(&R_MPWR, x, y) || key_at(x, y) >= 0) return 1;
     if (rect_hit(&R_MOU, x, y) && y < R_MOU.y + R_MOU.h * 3 / 10) return 1;
     if (st == ST_APP && app == APP_LETTER && l_mode == 0 && rect_hit(&R_SCR, x, y) && (y - R_SCR.y) / 16 == ROWS - 1 && (x - R_SCR.x) / 8 < 33) return 1;
-    for (i = 0; i < 5; i++) if (rect_hit(&r_disk[i], x, y)) return 1;
+    for (i = 0; i < NAPP; i++) if (rect_hit(&r_disk[i], x, y)) return 1;
     if (st == ST_MENU && rect_hit(&R_SCR, x, y)) { int r = (y - R_SCR.y) / 16; return r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1); }
     return st == ST_APP && app == APP_PAINT && rect_hit(&R_SCR, x, y) && y >= R_SCR.y + CH;
 }
@@ -864,11 +1044,14 @@ void pc_mouse(void)
         return;
     }
     if (st == ST_BOOT || st == ST_SPLASH) return;
-    for (i = 0; i < 5; i++) if (rect_hit(&r_disk[i], x, y)) { sing_free(); boot_disk(i); return; }
+    for (i = 0; i < NAPP; i++) if (rect_hit(&r_disk[i], x, y)) { nar_stop(); sing_free(); boot_disk(i); return; }
     if (!rect_hit(&R_SCR, x, y)) return;
     if (st == ST_MENU) {
         int r = (y - R_SCR.y) / 16;
         if (r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1)) boot_disk((r - 4) / 2);
+    } else if (st == ST_APP && app == APP_ZAK && rect_hit(&R_SCR, x, y)) {
+        zak_click(x - R_SCR.x, y - R_SCR.y);
+        scr_dirty = 1;
     } else if (st == ST_APP && app == APP_PAINT && y >= R_SCR.y + CH) {        /* the tool bar */
         int bx = x - R_SCR.x - 6;
         if (bx >= 0 && bx < 14 * 22) { p_ink = bx / 22; p_snow = 0; }
@@ -878,7 +1061,7 @@ void pc_mouse(void)
         scr_dirty = 1;
     } else if (st == ST_APP && (app == APP_POEMS || app == APP_STORIES)) {
         int r = (y - R_SCR.y) / 16;
-        if (rd_item < 0) { if (r >= 4 && (r - 4) / 2 < rd_n && !((r - 4) & 1)) { sel = (r - 4) / 2; rd_item = rd_list[sel]; rd_top = 0; reader_show(); } }
+        if (rd_item < 0) { if (r >= 4 && (r - 4) / 2 < rd_n && !((r - 4) & 1)) { sel = (r - 4) / 2; rd_item = rd_list[sel]; rd_top = 0; nar_start(); reader_show(); } }
         else reader_scroll(r < ROWS / 2 ? -(ROWS - 4) : ROWS - 4);
     } else if (st == ST_APP && app == APP_LETTER && l_mode) pc_key(' ');
     else if (st == ST_APP && app == APP_LETTER && (y - R_SCR.y) / 16 == ROWS - 1) {
@@ -922,9 +1105,12 @@ static void draw_screen(void)
     float e = (float)(now_t - t0);
     if (st == ST_SPLASH) {
         int i;
-        for (i = 0; i < 60; i++) {                               /* falling snow behind the logo */
-            int sx = (i * 97) % R_SCR.w, sy = (int)(i * 53 + e * (20 + i % 5 * 9)) % R_SCR.h;
-            gfx_fill(R_SCR.x + sx, R_SCR.y + sy, 2, 2, PAL_SNOW2);
+        for (i = 0; i < 70; i++) {                               /* falling snow behind the logo */
+            /* each flake has its own speed and sway, and comes back at a new place every time it wraps */
+            float fall = e * (16 + snow_hash(i) % 34) + snow_hash(i * 7 + 3) % R_SCR.h;
+            int lap = (int)(fall / R_SCR.h), sy = (int)fall % R_SCR.h, big = snow_hash(i * 13 + lap) & 1;
+            int sx = (int)(snow_hash(i * 131 + lap * 977) % (R_SCR.w - 4) + 3 * sinf(e * 1.3f + i));
+            gfx_fill(R_SCR.x + sx, R_SCR.y + sy, 1 + big, 1 + big, big ? PAL_SNOW2 : PAL_LGRAY);
         }
         big_text(R_SCR.x + 96, R_SCR.y + 62, "DANDY PC", 6, PAL_GREEN, PAL_GREEN);
         big_text(R_SCR.x + 120, R_SCR.y + 142, "XMAS '26", 5, PAL_RED, PAL_WHITE);
@@ -932,6 +1118,7 @@ static void draw_screen(void)
         gfx_text(R_SCR.x + 148, R_SCR.y + 240, "a very merry Christmas", PAL_AMBER);
         return;
     }
+    if (st == ST_APP && app == APP_ZAK) { zak_draw(R_SCR.x, R_SCR.y); return; }
     if (st == ST_APP && app == APP_PAINT && canvas) {
         int x, y, i;
         for (y = 0; y < CH; y++)
@@ -951,29 +1138,7 @@ static void draw_screen(void)
         return;
     }
     if (st == ST_APP && app == APP_LETTER && l_mode == 1) {      /* the printed page */
-        const Asset *hd = dat_find("lt_header"), *c0 = dat_find("lt_c0"), *c2 = dat_find("lt_c2"), *c3 = dat_find("lt_c3");
-        const Asset *bh = dat_find("lt_bh"), *bv = dat_find("lt_bv"), *stp = dat_find("lt_stamp"), *seal = dat_find("lt_seal");
-        const Asset *cat = dat_find("lt_cat"), *pol = dat_find("lt_polaroid");
-        int px = R_SCR.x + 20, py = R_SCR.y + 6, pw = 440, ph = 292, i;
-        if (!cat) cat = dat_find("cat_0");
-        if (!pol) pol = dat_find("w_card1");
-        gfx_fill(px, py, pw, ph, c_paper);
-        if (bh && bv) {                                           /* holly border, corner ornaments */
-            for (i = 48; i + 48 <= pw - 48; i += 48) { gfx_blit(bh, px + i, py + 3); gfx_blit(bh, px + i, py + ph - 15); }
-            for (i = 48; i + 48 <= ph - 48; i += 48) { gfx_blit(bv, px + 3, py + i); gfx_blit(bv, px + pw - 15, py + i); }
-        } else {
-            for (i = 0; i < pw; i += 12) { gfx_fill(px + i + 2, py + 3, 6, 4, PAL_GREEN); gfx_fill(px + i + 8, py + ph - 6, 3, 3, PAL_RED); }
-        }
-        if (c0) gfx_blit(c0, px, py);
-        if (c2) gfx_blit(c2, px, py + ph - c2->h);
-        if (c3) gfx_blit(c3, px + pw - c3->w, py + ph - c3->h);
-        if (hd) gfx_blit(hd, px + (pw - hd->w) / 2, py + 10);
-        gfx_text8(px + (pw - 20 * 8) / 2, py + (hd ? 34 : 24), "MERRY CHRISTMAS 2026", PAL_RED);
-        if (stp) gfx_blit(stp, px + pw - stp->w - 10, py + 8);
-        for (i = 0; i < LROWS; i++) gfx_text8(px + 36, py + 68 + i * 11, let[i], c_ink);
-        if (pol) gfx_blit(pol, px + 58, py + ph - pol->h - 14);
-        if (cat) gfx_blit(cat, px + pw / 2 - cat->w / 2, py + ph - cat->h - 12);
-        if (seal) gfx_blit(seal, px + pw - seal->w - 60, py + ph - seal->h - 18);
+        letter_page(R_SCR.x + 20, R_SCR.y + 6);
         gfx_text8(R_SCR.x + 4, R_SCR.y + R_SCR.h - 9, l_msg, PAL_CYAN);
         return;
     }
@@ -1027,7 +1192,7 @@ void pc_draw(const Rect *clip)
             gfx_fill(a_paper->x + 6, a_paper->y - 30, a_paper->w - 12, 36, c_paper);
             for (i = 0; i < 5; i++) gfx_fill(a_paper->x + 12, a_paper->y - 25 + i * 6, a_paper->w - 28 - (i * 13) % 20, 1, c_ink);
         }
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < NAPP; i++) {
             const Rect *d = &r_disk[i];
             if (st >= ST_LOAD && i == app) continue;              /* that one is in the drive */
             if (a_disk[i]) gfx_blit(a_disk[i], d->x, d->y); else gfx_fill(d->x, d->y, d->w, d->h, c_disk[i]);
@@ -1059,7 +1224,7 @@ void pc_draw(const Rect *clip)
         if (m_btn & 1) gfx_fill(R_MOU.x + 18, R_MOU.y + 6, R_MOU.w / 2 - 22, R_MOU.h / 4, c_beige_d);
         if (m_btn & 2) gfx_fill(R_MOU.x + R_MOU.w / 2 + 3, R_MOU.y + 6, R_MOU.w / 2 - 22, R_MOU.h / 4, c_beige_d);
         /* the box of floppies */
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < NAPP; i++) {
             const Rect *d = &r_disk[i];
             gfx_fill(d->x + 2, d->y + 3, d->w, d->h, c_oak_d);
             gfx_fill(d->x, d->y, d->w, d->h, st >= ST_LOAD && i == app ? c_dim : c_disk[i]);

@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "xmas-web", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8126", "--directory", "docs"], "port": 8126 }
+  ]
+}

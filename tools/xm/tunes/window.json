@@ -1,0 +1,10 @@
+{
+  "title": "A TABLE BY THE WINDOW",
+  "source": "assets/source/music/midi/src/window.mid",
+  "style": "lounge",
+  "tape": 10,
+  "side": "B",
+  "slot": 4,
+  "max_seconds": 52,
+  "approved": true
+}

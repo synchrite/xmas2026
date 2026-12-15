@@ -9,3 +9,22 @@ tools/page*.png
 tools/*.pdf
 tools/codex_art/python_packages/
 tools/upx/
+# cartridge dumps are the owner's own files; the ones in roms/ are deliberate, and are
+# built into the floppy and the web bundle, so they are tracked
+*.nes
+*.NES
+!roms/**
+# Keep cartridge dumps and generated previews local; track the supplied tunes.
+/gift/*
+!/gift/*.mod
+!/gift/*.MOD
+!/gift/*.xm
+!/gift/*.XM
+!/gift/*.txt
+!/gift/README.md
+!/gift/dl2/
+/gift/dl2/*
+!/gift/dl2/*.mod
+!/gift/dl2/*.MOD
+!/gift/dl2/*.xm
+!/gift/dl2/*.XM
