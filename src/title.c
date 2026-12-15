@@ -173,7 +173,10 @@ static void build_palette(void)
     ramp(P_BAR + 48, 16, 255, 205,  70,   90,  50,  10);
     /* The city: faces almost black, a touch bluer and lighter as they come near, and windows
        from a dull ember to a warm lit square. */
-    ramp(P_CITY, 8,  18, 20, 30,   60, 64, 78);
+    /* The bottom of this ramp used to be RGB(18,20,30), which against a black sky left the
+       far towers all but invisible -- you saw their windows and nothing else, and they read as
+       transparent.  It starts solid now, and still stays grey and in the background. */
+    ramp(P_CITY, 8,  36, 39, 50,   76, 80, 96);
     ramp(P_WIN,  8,  70, 48, 16,  255, 226, 150);
     {   /* Santa, his sleigh and the team, in seven colours */
         static const unsigned char sc[7][3] = {{206, 36, 36}, {120, 18, 20}, {240, 240, 240},
@@ -220,23 +223,39 @@ static void build_tree(void)
     for (i = 0; i < NPT; i++) {
         float t, a, r, sph, sr;
         pt[i].kind = 0; pt[i].hue = 0;
-        if (i < 150) {                                  /* the trunk, and presents round it */
-            if (i < 70) {                               /* a dark brown trunk */
-                pt[i].tx = (frnd() - 0.5f) * 0.13f;
-                pt[i].ty = 0.86f + frnd() * 0.30f;
-                pt[i].tz = (frnd() - 0.5f) * 0.13f;
-                pt[i].kind = 3;
-            } else {                                    /* parcels heaped at its foot */
-                int b = (i - 70) / 20;                  /* four of them, round the trunk */
-                float ba = b * 1.57f + 0.4f, br = 0.26f + (b & 1) * 0.1f;
-                float sz = 0.10f + (b % 3) * 0.035f;
-                pt[i].tx = cosf(ba) * br + (frnd() - 0.5f) * sz * 2;
-                pt[i].ty = 1.16f - frnd() * sz * 1.6f;
-                pt[i].tz = sinf(ba) * br + (frnd() - 0.5f) * sz * 2;
-                pt[i].kind = 4;
-                pt[i].hue = (unsigned char)(b % NHUE);
+        if (i < 70) {                                   /* a dark brown trunk */
+            pt[i].tx = (frnd() - 0.5f) * 0.13f;
+            pt[i].ty = 0.86f + frnd() * 0.30f;
+            pt[i].tz = (frnd() - 0.5f) * 0.13f;
+            pt[i].kind = 3;
+        } else if (i < 346) {
+            /* Six parcels, bigger than before, and drawn as line work rather than as solid
+               clouds: every point sits on one of a box's twelve edges, or on the ribbon that
+               crosses two of its faces, so each one reads as a wireframe parcel. */
+            int b = (i - 70) / 46;                      /* six of them, round the trunk */
+            int j = (i - 70) % 46;
+            /* Set wide and low: heaped tight against the trunk they sat squarely behind
+               2026 and PRESS ENTER, which are drawn over this part of the tree. */
+            float ba = b * 1.047f + 0.35f, br = 0.46f + (b & 1) * 0.16f;
+            float hx = 0.105f + (b % 3) * 0.038f;
+            float hy = 0.085f + (b % 2) * 0.032f;
+            float hz = 0.098f + ((b + 1) % 3) * 0.032f;
+            float cx = cosf(ba) * br, cz = sinf(ba) * br, cy = 1.26f - hy;
+            float u = frnd() * 2.0f - 1.0f;
+            if (j < 36) {                               /* the twelve edges, three per axis set */
+                int e = j / 3;
+                float ex = (e & 1) ? hx : -hx, ey = (e & 2) ? hy : -hy, ez = (e & 4) ? hz : -hz;
+                if (e < 4)      { pt[i].tx = cx + u * hx; pt[i].ty = cy + ey;     pt[i].tz = cz + ez; }
+                else if (e < 8) { pt[i].tx = cx + ex;     pt[i].ty = cy + u * hy; pt[i].tz = cz + ez; }
+                else            { pt[i].tx = cx + ex;     pt[i].ty = cy + ey;     pt[i].tz = cz + u * hz; }
+            } else if (j < 41) {                        /* a ribbon over the top, one way */
+                pt[i].tx = cx + u * hx; pt[i].ty = cy - hy; pt[i].tz = cz;
+            } else {                                    /* and the other */
+                pt[i].tx = cx; pt[i].ty = cy - hy; pt[i].tz = cz + u * hz;
             }
-        } else if (i < 52) {                            /* the star, a knot at the very top */
+            pt[i].kind = 4;
+            pt[i].hue = (unsigned char)(b % NHUE);
+        } else if (i < 358) {                           /* the star, a knot at the very top */
             a = frnd() * 6.2832f; r = frnd() * 0.05f;
             pt[i].tx = cosf(a) * r; pt[i].ty = -1.06f + sinf(a) * r * 0.8f; pt[i].tz = 0;
             pt[i].kind = 2;
@@ -393,6 +412,11 @@ static void build_city(void)
     int i, n = (int)(sizeof plan / sizeof plan[0]);
     for (i = 0; i < NBLD; i++) {
         int far_ = i >= n;
+        /* The Needle and the two tallest towers belong on the far layer: they stand well back
+           from the waterfront in life, and on the near layer they loomed over the foreground.
+           Out there they scroll at a third the speed, sit higher against the horizon and take
+           the darker shade, which is what reads as distance. */
+        if (!far_ && (plan[i].kind == 3 || plan[i].h >= 112)) far_ = 1;
         bld[i].layer = (unsigned char)far_;
         if (!far_) {
             bld[i].x = plan[i].x; bld[i].w = plan[i].w;
@@ -732,14 +756,18 @@ static void draw_waterfront(float off, float t)
             }
         }
     }
-    for (k = -1; k < 4; k++) {                              /* the piers, on their pilings */
-        int px = (int)(k * 230 - off * 0.55f);
-        while (px < -200) px += 920;
-        while (px > 920 - 200) px -= 920;
-        vfill(px, px + 120, SEA_Y - 6, SEA_Y + 1, P_CITY + 2);
-        vfill(px, px + 120, SEA_Y - 12, SEA_Y - 6, P_CITY + 3);
-        for (x = 0; x < 120; x += 14) vfill(px + x, px + x + 2, SEA_Y, SEA_Y + 12, P_CITY + 0);
-        for (x = 7; x < 112; x += 24) vfill(px + x, px + x + 5, SEA_Y - 10, SEA_Y - 8, P_WIN + 5);
+    /* The piers do not move.  They were scrolling at 0.55 while the city ran at 1.0, so the
+       waterfront slid about underneath its own skyline.  They are fixed to the shore now, and
+       they sit low enough and are spaced wide enough not to stand in front of the Kingdome. */
+    {
+        static const short pierx[3] = {18, 168, 300};
+        for (k = 0; k < 3; k++) {
+            int px = pierx[k];
+            vfill(px, px + 86, SEA_Y - 3, SEA_Y + 1, P_CITY + 3);
+            vfill(px, px + 86, SEA_Y - 8, SEA_Y - 3, P_CITY + 4);
+            for (x = 0; x < 86; x += 14) vfill(px + x, px + x + 2, SEA_Y, SEA_Y + 10, P_CITY + 1);
+            for (x = 7; x < 78; x += 22) vfill(px + x, px + x + 4, SEA_Y - 7, SEA_Y - 5, P_WIN + 5);
+        }
     }
     {   /* the ferry, crossing in the foreground */
         int fx = (int)(TW + 130 - fmodf(off * 0.30f, TW + 280.0f));
