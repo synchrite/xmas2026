@@ -79,6 +79,7 @@ static struct { float x; short w, h, kind; unsigned char cols, rows, seed, layer
 static struct { signed char x, y, z; unsigned char c; } vox[NVOX];
 static int nvox = 0;
 static float fly_z = 0;         /* how far we have flown */
+static float strip_len[2];      /* how long each layer's loop came out */
 /* Room for every point, plus the three extra plots a bulb or the star needs to come out as a
    4x4 block rather than a speck -- a bulb that cannot be seen is not a Christmas tree. */
 static int proj[(NPT + NSNOW) * 3];     /* needles and snow: one pixel each */
@@ -296,41 +297,54 @@ static void vfill(int x0, int x1, int y0, int y1, int c)
    near one that moves.  Flat silhouettes with lit windows, which is how a skyline at night
    actually reads, and far kinder to a 400-wide screen than the perspective city this replaces.
    kind: 0 plain, 1 stepped, 2 pyramid cap, 3 Needle, 4 Kingdome, 5 Columbia, 6 Rainier Tower. */
+/* Seattle, composed the way the owner's silhouette has it rather than scattered: the Needle
+   standing apart on the left, a treeline, then the downtown cluster packed shoulder to
+   shoulder with Columbia Center the tallest thing in it -- taller than the Needle, which is
+   the part I kept getting wrong -- then the stadium, then Rainier away on the right. */
 static void build_city(void)
 {
-    int i;
+    static const struct { short x, w, h; unsigned char kind; } plan[] = {
+        {   0, 44,  96, 3 },                                   /* the Space Needle, apart */
+        {  54, 30,  26, 7 }, {  84, 34,  22, 7 },              /* the treeline under it */
+        { 122, 26,  54, 0 }, { 150, 30,  72, 0 }, { 182, 22,  48, 0 },
+        { 206, 28,  88, 1 }, { 236, 24,  62, 0 }, { 262, 32, 104, 0 },
+        { 296, 34, 124, 5 },                                   /* Columbia Center, tallest */
+        { 332, 22,  70, 2 }, { 356, 30,  96, 6 },              /* a pyramid cap, Rainier Tower */
+        { 388, 26,  58, 0 }, { 416, 30,  78, 0 }, { 448, 24,  44, 0 },
+        { 474, 96,  34, 4 },                                   /* the stadium */
+        { 578, 26,  40, 0 }, { 606, 30,  30, 7 }               /* and out to the trees again */
+    };
+    int i, n = (int)(sizeof plan / sizeof plan[0]);
     for (i = 0; i < NBLD; i++) {
-        int far_ = i >= NBLD / 2;
+        int far_ = i >= n;
         bld[i].layer = (unsigned char)far_;
-        bld[i].x = (frnd() + (i % (NBLD / 2))) * (STRIP / (float)(NBLD / 2));
-        bld[i].w = 14 + frnd() * 22;
-        bld[i].h = far_ ? 18 + frnd() * 30 : 24 + frnd() * frnd() * 76;
-        bld[i].cols = (unsigned char)(2 + (int)(bld[i].w / 8));
-        bld[i].rows = (unsigned char)(2 + (int)(bld[i].h / 9));
+        if (!far_) {
+            bld[i].x = plan[i].x; bld[i].w = plan[i].w;
+            bld[i].h = plan[i].h; bld[i].kind = plan[i].kind;
+        } else {                      /* the far row: low filler, to give the near one depth */
+            int k = i - n;
+            bld[i].x = (short)(k * 46 + (frnd() * 16));
+            bld[i].w = (short)(20 + frnd() * 26);
+            bld[i].h = (short)(16 + frnd() * 30);
+            bld[i].kind = 0;
+        }
+        bld[i].cols = (unsigned char)(2 + bld[i].w / 9);
+        bld[i].rows = (unsigned char)(2 + bld[i].h / 10);
         bld[i].seed = (unsigned char)(frnd() * 255);
-        bld[i].kind = 0;
-        if (!far_ && (i % 7) == 3) bld[i].kind = 1;         /* stepped shoulders */
-        if (!far_ && (i % 11) == 5) bld[i].kind = 2;        /* a pyramid cap, the old tower */
     }
-    bld[1].kind = 3; bld[1].h = 112; bld[1].w = 44;         /* the Space Needle */
-    bld[4].kind = 4; bld[4].h = 34;  bld[4].w = 96;         /* the Kingdome, low and wide */
-    bld[7].kind = 5; bld[7].h = 128; bld[7].w = 42;         /* Columbia Center, the tallest */
-    bld[10].kind = 6; bld[10].h = 96; bld[10].w = 34;       /* Rainier Tower on its pedestal */
-    bld[13].kind = 2; bld[13].h = 74; bld[13].w = 24;       /* Smith Tower and its pyramid */
+    strip_len[0] = 652;
+    strip_len[1] = (float)((NBLD - n) * 46);
 }
 
-/* The mountains behind the city: Rainier away to the south, Baker to the north, and the hills
-   between.  They barely move -- a mountain forty miles off does not slide past the way a
-   building does, and that difference in speed is what sells the distance.  Rock is the dimmest
-   city colour, the snowfields the pale end of the snow ramp, so they cost no palette at all. */
+/* Rainier and Baker, away behind the city.  They barely move -- a mountain forty miles off
+   does not slide past the way a building does, and that difference is what sells the
+   distance.  Rock is the dimmest city colour, the snowfields the pale end of the snow ramp. */
 static int peak(float wx, float cx, float hw, float h)
 {
     float d = wx - cx;
     if (d < 0) d = -d;
     if (d > hw) return 0;
     d = 1.0f - d / hw;
-    /* A volcano seen from a long way off: flanks that fall away in a long concave sweep and a
-       summit that is almost flat.  A straight cone reads as a tent at this size. */
     return (int)(h * (d * d * 0.35f + d * 0.65f) * (1.0f + 0.35f * d * d * d));
 }
 static void draw_mountains(float off)
@@ -339,16 +353,14 @@ static void draw_mountains(float off)
     for (x = 0; x < TW; x++) {
         float wx = x + off;
         int hills = 9 + (int)(5 * sinf(wx * 0.011f) + 3 * sinf(wx * 0.027f + 1.7f));
-        int rain = peak(wx, 600.0f, 430.0f, 46.0f);          /* Rainier, broad and dominant */
-        int bak  = peak(wx, 120.0f, 230.0f, 30.0f);          /* Baker, smaller, away north */
+        int rain = peak(wx, 600.0f, 430.0f, 46.0f);
+        int bak  = peak(wx, 120.0f, 230.0f, 30.0f);
         int h = hills > rain ? hills : rain;
         int top, snow;
         if (bak > h) h = bak;
         top = MTN_BASE - h;
-        snow = MTN_BASE - (int)(h * 0.70f);                  /* the snow line */
+        snow = MTN_BASE - (int)(h * 0.70f);
         vfill(x, x + 1, top, MTN_BASE, P_CITY + 0);
-        /* The snowfields are kept dim: forty miles of night air takes the glare off them, and
-           a bright cap would jump in front of the city instead of standing behind it. */
         if (h > 24) {
             vfill(x, x + 1, top, snow, P_SNOW + 1);
             vfill(x, x + 1, top, top + 1, P_SNOW + 3);
@@ -356,8 +368,7 @@ static void draw_mountains(float off)
     }
 }
 
-/* The moon, showing through where the curtains thin out.  It is drawn after the lights, but
-   only onto sky that the aurora left dark, so a curtain passing in front of it hides it. */
+/* The moon, showing through only where the curtains thin out. */
 static void draw_moon(int cx, int cy)
 {
     int x, y;
@@ -365,9 +376,8 @@ static void draw_moon(int cx, int cy)
         for (x = -9; x <= 9; x++) {
             int px = cx + x, py = cy + y, d2 = x * x + y * y;
             if (d2 > 81 || px < 0 || py < 0 || px >= TW || py >= TH) continue;
-            if (fb[py * TW + px] > P_PLASMA + 16) continue;          /* a curtain is in the way */
-            {   /* grey, darkening towards the limb, with a few maria across the face */
-                static const signed char m[5][3] = {{-3,-3,3},{2,-4,2},{4,2,3},{-4,3,2},{0,1,2}};
+            if (fb[py * TW + px] > P_PLASMA + 16) continue;
+            {   static const signed char m[5][3] = {{-3,-3,3},{2,-4,2},{4,2,3},{-4,3,2},{0,1,2}};
                 int sh = d2 > 70 ? 5 : d2 > 46 ? 7 : d2 > 20 ? 9 : 10, k;
                 for (k = 0; k < 5; k++) {
                     int dx = x - m[k][0], dy = y - m[k][1];
@@ -379,11 +389,19 @@ static void draw_moon(int cx, int cy)
         }
 }
 
-/* The Space Needle, from the owner's silhouette.  What I had before was a tripod splaying
-   outward from the ground, which is not the shape at all: the legs leave the saucer wide,
-   pinch to a waist about three fifths of the way down, then splay out again to the feet --
-   an hourglass.  The saucer is a layered disc with an upturned brim and tabs at its widest,
-   not an ellipse, and the spire above it is long and very thin. */
+/* a stand of firs along the waterfront, as the silhouette has them */
+static void draw_trees(int x0, int w, int base, int c)
+{
+    int i, x;
+    for (i = 0, x = x0; x < x0 + w; i++, x += 7 + (i % 3) * 3) {
+        int th = 13 + (i % 4) * 5, k;
+        for (k = 0; k < th; k++) {
+            int hw = 1 + (k * 5) / th;
+            vfill(x - hw, x + hw + 1, base - th + k, base - th + k + 1, c);
+        }
+    }
+}
+
 /* The Space Needle, measured off the owner's silhouette rather than guessed at.  Half-widths
    in thousandths of the tower's full height, every 2% down from the tip -- so the proportions
    are the real ones and cannot drift.  What this fixed: the saucer was half again too wide
@@ -406,38 +424,53 @@ static int needle_half(int h, float u)          /* u: 0 at the tip, 1 at the gro
 }
 static void draw_needle(int x, int base, int c, int lit)
 {
-    /* The tower is pale concrete and reads light against the sky, not as a silhouette, so it
-       is drawn out of the snow ramp.  Its parts, as fractions of the height: spire to 11%,
-       the dome to 17%, the saucer to 29%, the legs the rest. */
-    int h = 104, top = base - h, k;
-    int pale = P_SNOW + 7, edge = P_SNOW + 10, dark = P_CITY + 1;
+    /* Pale concrete, drawn out of the snow ramp so it reads light against the sky.  Two
+       pixels to a leg and three to the core: at three and five it looked like a mast.
+       The head is a stack of discs rather than one mass -- a cap, a neck, a narrow disc, the
+       wide ribbed brim, a flange beneath it -- which is what the owner's line art shows, and
+       the feet flare out and are cross-braced. */
+    static const struct { unsigned char at, hw, kind; } head[] = {
+        { 13,  5, 0 }, { 15,  8, 0 }, { 17,  9, 1 },   /* the cap, lit */
+        { 18,  5, 2 }, { 19,  6, 2 },                  /* the neck under it */
+        { 20, 12, 0 }, { 21, 14, 0 },                  /* a narrow disc */
+        { 22, 15, 3 }, { 23, 16, 3 }, { 24, 16, 3 },   /* the wide brim, ribbed */
+        { 26, 13, 2 }, { 27,  9, 2 }, { 28,  5, 2 }    /* the flange beneath */
+    };
+    int h = 104, top = base - h, k, j;
+    int pale = P_SNOW + 7, edge = P_SNOW + 10, shade = P_SNOW + 4, dark = P_CITY + 1;
     (void)c;
     for (k = 0; k < h; k++) {
-        float u = k / (float)(h - 1);
-        int y = top + k, hw = needle_half(h, u);
-        if (u < 0.115f) {                               /* the spire */
-            vfill(x - (hw > 0 ? hw : 0), x + hw + 1, y, y + 1, k < 3 ? P_BAUBLE + 4 : pale);
-        } else if (u < 0.18f) {                         /* the dome on top of the saucer */
-            vfill(x - hw, x + hw + 1, y, y + 1, u < 0.145f ? lit : pale);
-        } else if (u < 0.295f) {                        /* the saucer, brim and underside */
-            vfill(x - hw, x + hw + 1, y, y + 1, u < 0.21f ? edge : u < 0.245f ? lit : pale);
-            if (u > 0.25f) for (; hw > 2; hw -= 4) {    /* the ribs beneath it */
-                vfill(x - hw, x - hw + 1, y, y + 1, dark);
-                vfill(x + hw, x + hw + 1, y, y + 1, dark);
-            }
-        } else {                                        /* the legs, and the core between them */
-            vfill(x - hw - 1, x - hw + 2, y, y + 1, pale);
-            vfill(x + hw - 1, x + hw + 2, y, y + 1, pale);
-            if (u < 0.82f) {
-                vfill(x - 2, x + 3, y, y + 1, dark);
-                if ((k % 9) < 4) vfill(x - 1, x + 2, y, y + 1, lit);
-            }
+        int y = top + k, pc = k * 100 / (h - 1), hw;
+        if (pc < 13) { vfill(x, x + 1, y, y + 1, k < 3 ? P_BAUBLE + 4 : pale); continue; }
+        if (pc <= 28) {                                 /* the head, layer by layer */
+            for (j = 0; j < (int)(sizeof head / sizeof head[0]); j++) if (pc <= head[j].at) break;
+            if (j >= (int)(sizeof head / sizeof head[0])) j--;
+            hw = head[j].hw * h / 104;
+            vfill(x - hw, x + hw + 1, y, y + 1,
+                  head[j].kind == 1 ? lit : head[j].kind == 2 ? shade : pale);
+            if (head[j].kind == 0 || head[j].kind == 3)
+                { vfill(x - hw, x - hw + 1, y, y + 1, edge); vfill(x + hw, x + hw + 1, y, y + 1, edge); }
+            if (head[j].kind == 3)                      /* the ribs under the brim */
+                for (; hw > 1; hw -= 4) {
+                    vfill(x - hw, x - hw + 1, y, y + 1, dark);
+                    vfill(x + hw, x + hw + 1, y, y + 1, dark);
+                }
+            continue;
+        }
+        hw = needle_half(h, k / (float)(h - 1));        /* the legs, and the core between */
+        vfill(x - hw, x - hw + 2, y, y + 1, pale);
+        vfill(x + hw - 1, x + hw + 1, y, y + 1, pale);
+        if (pc < 80) {
+            vfill(x - 1, x + 2, y, y + 1, dark);
+            if ((k % 11) < 5) vfill(x, x + 1, y, y + 1, lit);
+        } else if ((pc - 80) % 7 < 2) {                 /* cross-bracing down at the feet */
+            vfill(x - hw, x + hw + 1, y, y + 1, shade);
         }
     }
-    {   /* the pavilion ring at the feet */
-        int py = base - (int)(h * 0.13f), hw = needle_half(h, 0.87f) + 8;
-        vfill(x - hw, x + hw + 1, py, py + 2, pale);
-        vfill(x - hw + 2, x + hw - 1, py + 2, py + 4, dark);
+    {   /* the pavilion platform, four fifths of the way down */
+        int py = top + h * 80 / 100, hw = needle_half(h, 0.80f) + 7;
+        vfill(x - hw, x + hw + 1, py, py + 1, edge);
+        vfill(x - hw + 1, x + hw, py + 1, py + 3, pale);
     }
 }
 
@@ -795,11 +828,12 @@ void title_run(int shots)
                     int x0, x1, top, r, cc;
                     if (bld[i].layer != L) continue;
                     sx = bld[i].x - fly_z * speed;
-                    while (sx < -80) sx += STRIP;
-                    while (sx > STRIP - 80) sx -= STRIP;
+                    while (sx < -90) sx += strip_len[L];
+                    while (sx > strip_len[L] - 90) sx -= strip_len[L];
                     x0 = (int)sx; x1 = x0 + bld[i].w;
                     if (x1 < -2 || x0 > TW + 2) continue;
                     top = base - bld[i].h;
+                    if (bld[i].kind == 7) { draw_trees(x0, bld[i].w, base, P_CITY + (shade > 2 ? shade - 2 : 0)); continue; }
                     if (bld[i].kind == 3) { draw_needle(x0 + bld[i].w / 2, base, P_CITY + shade, P_WIN + win); continue; }
                     if (bld[i].kind == 4) { draw_dome(x0 + bld[i].w / 2, base, P_CITY + shade, P_WIN + win); continue; }
                     if (bld[i].kind == 5) { draw_columbia(x0 + bld[i].w / 2, base, bld[i].w, P_CITY + shade, P_WIN + win, bld[i].seed); continue; }
