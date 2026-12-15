@@ -1463,7 +1463,7 @@ def main():
     talk = open(os.path.join(SRC, 'talk', 'xmastalk.txt'), 'rb').read().replace(b'\r', b'')
     assets.append(Asset('talktxt', np.frombuffer(talk, np.uint8).reshape(1, -1).copy(), 0, 0))
     from build_cat import replace_cat
-    replace_cat(assets, hot, pal_h1, quantize, Asset, SRC)
+    replace_cat(assets, hot, pal_main, quantize, Asset, SRC)
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
 

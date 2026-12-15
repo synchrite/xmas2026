@@ -27,7 +27,20 @@ def compose(root, clip):
         yield im, (pivot[0] - off[0], pivot[1] - off[1])
 
 
-def replace_cat(assets, hot, pal_h1, quantize, Asset, source):
+def contrast_fur(im):
+    """Separate the tabby from the orange rug without moving any pixels.
+
+    A pointwise transform keeps all unchanged body/eye pixels consistent across
+    patches. The general scene palette still receives the room's warm light.
+    """
+    rgba = np.asarray(im.convert('RGBA')).copy()
+    lum = rgba[..., :3].astype(np.float32) @ np.array([.299, .587, .114])
+    value = np.clip((lum - 75) * 1.45 + 105, 8, 242)
+    rgba[..., :3] = np.clip(np.stack((value * 1.025, value, value * .94), axis=-1), 0, 255).astype(np.uint8)
+    return Image.fromarray(rgba, 'RGBA')
+
+
+def replace_cat(assets, hot, pal_cat, quantize, Asset, source):
     root = Path(source) / 'cat_v2'
     box = next(b for n, b in hot if n == 'cat_box')
     anchor = (box[0] + box[2] // 2, box[1] + box[3] - 2)
@@ -47,10 +60,11 @@ def replace_cat(assets, hot, pal_h1, quantize, Asset, source):
             im = im.resize((144, 144), Image.Resampling.NEAREST)
             bb = im.getchannel('A').getbbox()
             im = im.crop(bb)
+            im = contrast_fur(im)
             px, py = round(pivot[0] * 1.5) - bb[0], round(pivot[1] * 1.5) - bb[1]
             # Stable colour lookup preserves identical body pixels between
             # micro-animation frames; no frame-dependent error diffusion.
-            idx = quantize(im, pal_h1, np.asarray(im.getchannel('A')), dither=False)
+            idx = quantize(im, pal_cat, np.asarray(im.getchannel('A')), dither=False)
             name = prefix if first else prefix + str(k)
             assets.append(Asset(name, idx, anchor[0] - px, anchor[1] - py, px=px, py=py))
 

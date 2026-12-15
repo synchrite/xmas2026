@@ -21,8 +21,10 @@ Use PNG paths in these manifests. Index 0 is transparent.
 `tools/build_cat.py` converts only the clips used by the current game, once at
 1.5x nearest-neighbour scale, into tightly cropped indexed sprites. Each frame
 keeps its original ground pivot, including the feeding family's different pivot.
-Mapping into the existing firelit scene ramp keeps the shared palette and reserved
-lighting indices intact. Stable colour mapping prevents stationary fur from
+A pointwise contrast grade separates cool gray-brown fur, dark stripes and pale
+highlights from the orange rug. Mapping into the general scene ramp keeps the
+shared palette and reserved lighting indices intact; the room still applies its
+global warm firelight. Stable colour mapping prevents stationary fur from
 changing between frames. XMAS.DAT groups and aliases compress shared pixels.
 
 Runtime clips: sleeping/breathing/ear, standing, walking, running, stepping circle,
