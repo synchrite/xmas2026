@@ -26,21 +26,48 @@ tools/upx/
 # this repository; these are something else -- commercial game music converted from .spc
 # dumps by tools/xm/spc2mod.c.  This repository is public and the demo is published from
 # docs/, so they stay out of both.  They ride on the gift floppy only, the way GIFT.DAT
-# already does, and package.py keeps that file out of the web bundle.
+# already does, and package.py keeps that file out of the web bundle.  Named one by one
+# rather than by pattern, so the owner's own modules keep their exemption.
 /gift/spc/
 /gift/spc_mod/
-/gift/HAMAIN.MOD
-/gift/HAWALTZ.MOD
-/gift/HAHARRY.MOD
-/gift/DAZEXMAS.MOD
+/gift/AIRNAMER.MOD
+/gift/AIROPEN.MOD
+/gift/CTSINGMT.MOD
 /gift/DAZEFLT.MOD
+/gift/DAZEXMAS.MOD
+/gift/DK3JANGL.MOD
+/gift/DKCICE.MOD
+/gift/DKCNORTH.MOD
 /gift/EBSNOW.MOD
 /gift/EBWINTER.MOD
-/gift/DKCNORTH.MOD
-/gift/DKCICE.MOD
-/gift/DK3JANGL.MOD
+/gift/GOEADV.MOD
+/gift/GOEFANF.MOD
+/gift/GOETHEME.MOD
+/gift/HAHARRY.MOD
+/gift/HAMAIN.MOD
+/gift/HAWALTZ.MOD
 /gift/PARGALS.MOD
-/gift/CTSINGMT.MOD
+/gift/SF2.MOD
+/gift/SF2GUILE.MOD
+/gift/SF2KEN.MOD
+/gift/SF2SELCT.MOD
+/gift/SF2WORLD.MOD
+/gift/SIMCTITL.MOD
+/gift/SMKBATTL.MOD
+/gift/SMKCIRC.MOD
+/gift/SMKDONUT.MOD
+/gift/SMKDRIVR.MOD
+/gift/SMKGHOST.MOD
+/gift/SMKKOOPA.MOD
+/gift/SMKMAIN.MOD
+/gift/SMKVANIL.MOD
+/gift/SMNORFAR.MOD
+/gift/SMTHEME.MOD
+/gift/SMWATHL.MOD
+/gift/SMWFORT.MOD
+/gift/SMWHAUNT.MOD
+/gift/SMWINVNC.MOD
+/gift/SMWPLAIN.MOD
 !/gift/dl2/
 /gift/dl2/*
 !/gift/dl2/*.mod
