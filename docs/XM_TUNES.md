@@ -871,7 +871,7 @@ cost, so the whole pass left the floppy with 19,456 bytes free.
 | SILK and BAMBOO | teahouse | Restaurant B5 | 2,849 | 0:47 |
 | GOD REST ye MERRY GENTLEMEN | jazz | Jazz A2 | 12,352 | 1:55 |
 | RAGTIME WENCESLAS | jazz | Jazz B1 | 7,158 | 0:51 |
-| JOY to the WORLD | rock | Rock A3 | 21,088 | 1:55 |
+| JOY to the WORLD (not packed: `approved` false since the Rock tape went to originals) | rock | - | 21,088 | 1:55 |
 | GOD REST ye MOUNTAIN KING | rock | Rock B1 | 25,203 | 2:13 |
 | SLEIGHBELL SPEEDWAY | 16bit | Bonus Stage A1 | 8,734 | 0:54 |
 | STARLIGHT OVERDRIVE | 16bit | Bonus Stage A2 | 8,958 | 0:59 |

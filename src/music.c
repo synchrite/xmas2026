@@ -965,6 +965,9 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
         break; }
     case ST_ROCK: {
         int root = 40 + ((c->root + kshift + 8) % 12);          /* E2 and up */
+        /* a song's own feel (flavor & 3): 0 straight eights, 1 shuffle boogie (the fifth rocks up
+           to the sixth), 2 half-time stomp, 3 gallop (an eighth and two sixteenths, double kick) */
+        int fl = S->flavor & 3, up = (fl == 1 && ((inbar >> 2) & 1)) ? 9 : 7;
         if (light) {         /* clean guitar picks the chord before the band comes in */
             if ((inbar & 1) == 0) note_on(I_PLUCK, ctone(c, (inbar >> 1) % 3, 52), 3, hum(0.6f), 0.4f);
             if (inbar == 0) note_on(I_FMBASS, root - 12, 6, 0.7f, 0.5f);
@@ -972,13 +975,15 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
             break;
         }
         if ((inbar & 1) == 0) {
-            if (chord_start || P("x.....x...x.....", "x.....x.....")) {
-                note_on(I_DIST, root, 3, 0.5f, 0.25f); note_on(I_DIST, root + 7, 3, 0.45f, 0.75f);
+            if (chord_start || P(fl == 2 ? "x.........x....." : "x.....x...x.....", "x.....x.....")) {
+                note_on(I_DIST, root, fl == 2 ? 6 : 3, 0.5f, 0.25f); note_on(I_DIST, root + up, fl == 2 ? 6 : 3, 0.45f, 0.75f);
                 note_on(I_DIST, root + 12, 3, 0.3f, 0.5f);
             } else {         /* palm-muted chug */
-                note_on(I_MUTE, root, 1, hum(0.55f), 0.3f); note_on(I_MUTE, root + 7, 1, hum(0.45f), 0.7f);
+                note_on(I_MUTE, root, 1, hum(0.55f), 0.3f); note_on(I_MUTE, root + up, 1, hum(0.45f), 0.7f);
             }
             note_on(I_FMBASS, root - 12, 2, 0.6f, 0.5f);
+        } else if (fl == 3 && sub == 3) {      /* the gallop's second sixteenth */
+            note_on(I_MUTE, root, 1, hum(0.45f), 0.3f); note_on(I_MUTE, root + 7, 1, hum(0.38f), 0.7f);
         }
         if (newsec) note_on(I_CRASH, -1, 1, 0.9f, 0.4f);
         if (fill) {
@@ -987,8 +992,9 @@ static void backing(int t, int inbar, int bar16, const Chord *c, int chord_start
             if (sch == 2 || fk == 0) note_on(I_KICK, -1, 1, 0.9f, 0.5f);
             break;
         }
-        if (P(dense ? "x.....x.x.x....." : "x.......x.x.....", "x.........x.")) note_on(I_KICK, -1, 1, 1.0f, 0.5f);
-        if (P("....x.......x...", "......x.....")) note_on(I_SNARE, -1, 1, 1.0f, 0.5f);
+        if (P(fl == 2 ? "x.....x...x....." : fl == 3 ? "x.xxx.xxx.xxx.xx" : dense ? "x.....x.x.x....." : "x.......x.x.....", "x.........x."))
+            note_on(I_KICK, -1, 1, fl == 3 && sub ? 0.7f : 1.0f, 0.5f);
+        if (P(fl == 2 ? "........x......." : "....x.......x...", "......x.....")) note_on(I_SNARE, -1, 1, 1.0f, 0.5f);
         if (dense) { if (sub == 0) note_on(I_OHAT, -1, 1, 0.45f, 0.6f); else if (sub == 2) note_on(I_HAT, -1, 1, 0.5f, 0.6f); }
         else if ((inbar & 1) == 0) note_on(I_HAT, -1, 1, 0.6f, 0.6f);
         break; }
@@ -1267,6 +1273,7 @@ static void load_entry(const Entry *e)
         riff = tunes[e->tune].riff; flavor = tunes[e->tune].flavor;
     }
     cur_song.bpm = e->bpm; cur_song.bar8 = bar8; cur_song.swing = tapes[cur].swing;
+    if (tapes[cur].style == ST_ROCK && (flavor & 3) == 1) cur_song.swing = 1.0f;      /* a rock shuffle */
     cur_song.style = tapes[cur].style; cur_song.transpose = e->transpose;
     /* flavor bit 32: this song brings its own style with it, whatever tape it is on.  The two
        Restaurant tapes are mixed - lounge records and silk-and-bamboo pieces side by side, the

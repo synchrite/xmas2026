@@ -313,6 +313,19 @@ real engine, the strongest pitches went from 14-17 cents sharp with over half mo
 cents out, to 1-2 cents flat with about a tenth out.  The same string plays the harp and the
 plucked parts on every other tape, so they are all in tune now too.
 
+The tuning was not the whole complaint: the tape was ten carols through a distortion pedal,
+hymn phrasing with the amp turned up.  Eight of the ten places are now originals built the way
+rock is built: REINDEER RIOT, CHIMNEY SLIDE BOOGIE, BLIZZARD HIGHWAY, SANTA'S GOT A FLYING V
+(side A, with SLEIGH OF THUNDER, which stayed), TWELVE AMPS OF CHRISTMAS, SNOWBALL MOSH PIT,
+LAST TRAIN TO THE NORTH POLE and MIDNIGHT SLEIGH METAL (side B, after GOD REST YE MOUNTAIN
+KING, which stayed with its FM version).  Each has its own riff under the tune, a chord loop
+the riff follows, and one of four feels the Rock tape reads from a song's flavor & 3: straight
+eights, shuffle boogie (the fifth rocks up to the sixth), half-time stomp, and gallop with a
+double kick.  Seven keys, 132 to 184 bpm; the ten share 3 % of their four-note figures (worst
+pair 16 %), the same as ten carols.  The eight carols that came off are all still on other
+tapes or inside a mash-up.  Joy to the World's FM version, which belonged to Rock A3, came
+off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing left out.
+
 - Eleven tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
   New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk on the painted rack, and Bonus
   Stage and Tea and Tinsel on the drawn shelf beside it (both 14 Dec 2026). All eleven
@@ -477,7 +490,7 @@ plucked parts on every other tape, so they are all in tune now too.
 - Also shipped, approved by the owner on 12 Dec 2026 from the FM previews (all public
   domain): Silent Night (classic style, Christmas 2026 A4), Deck the Halls (8-bit A2),
   Carol of the Bells (16-bit B1; moved from A2 because with Winter Harvest that side
-  would not fit five minutes), Hark the Herald Angels Sing (80s B4), God Rest Ye Merry Gentlemen (Jazz A2), Joy to the World (Rock A3).
+  would not fit five minutes), Hark the Herald Angels Sing (80s B4), God Rest Ye Merry Gentlemen (Jazz A2), Joy to the World (Rock A3; off the floppy since the Rock tape went to originals, settings kept).
   Xin Nian Hao was approved with them and withdrawn the same day (too sleepy; the
   owner wants exciting tunes, with only the Restaurant tape corny); on 13 Dec 2026 its
   settings file and source MIDI were deleted as well, the melody being an American folk
