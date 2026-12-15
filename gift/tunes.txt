@@ -1,45 +1,25 @@
-# The drawn shelf beside the painted rack.  One module per line:
-#   FILE.MOD | TITLE - COMPOSER | longest seconds | tape | side | place | loudness %
-# Tapes 11, 12 and 13 are the three module tapes on the drawn shelf (tapes 9 and 10,
-# BONUS STAGE and TEA HOUSE, are song tapes and sit before them).  These modules are the owner's
-# under their own licences: they go on the floppy and nowhere else.
+# The tapes.  One tracker module per line:
+#   FILE.MOD | TITLE | longest seconds | tape | side | place | loudness %
+# Every music tape plays its modules and nothing else (the owner, 14 Dec 2026: "all of these
+# songs suck. Lets only use our mod tracker tunes"), no tune is on two tapes, and no two files
+# are the same tune (tools/xm/moddup.py).  Tape numbers are rack order: 0 CHRISTMAS MIX,
+# 1 8-BIT ARCADE, 2 CHRISTMAS 16-BIT, 9 BONUS STAGE, 10 PLAYER TWO, 11 PLAYER THREE,
+# 12 SLEIGH BELLS, 13 PLAYER ONE; 8 is XMAS TALK (speech); 3-7 hold nothing and are not shown.
 #
-# --- 11: SILENT NIGHT, the slow and the hushed -------------------------------
-SILENT1.MOD|Silent Night - Stroob/Stellar|90|11|0|0|76
-SILENT2.MOD|Silent Night - Howard of MD|90|11|0|1|61
-SNOWMAN.MOD|Snowman - Ramosa|90|11|0|2|54
-NOEL.MOD|Noel - unknown|90|11|0|3|100
-CHRISTMA.MOD|Christmas Tune - unknown|90|11|1|0|230
-SDREAM.MOD|Santas Dream - govatsapadam|90|11|1|1|77
-GOTO80.MOD|Xmas - Goto80|90|11|1|2|74
-# --- 12: SLEIGH BELLS, the bright and the busy ------------------------------
-JINGLE.MOD|Jingle Bells - Maktone|90|12|0|0|55
-XMASCHIP.MOD|Xmaschip - Estrayk/Paradox|90|12|0|1|62
-JINGLE2.MOD|Jingle Bells 2 - Maktone|90|12|0|2|66
-XMASJOFF.MOD|Xmas 1 - Nuke|90|12|0|3|63
-SNOWFALL.MOD|Snowfall - unknown|90|12|1|0|58
-JBALLS.MOD|Jingleballs - Mikromission|90|12|1|1|132
-# --- 13: PLAYER ONE, the arcade tape ----------------------------------------
-BUBBOB.MOD|Bubble Bobble|90|13|0|0|98
-METROID.MOD|Metroid|90|13|0|1|71
-POKECTR.MOD|Pokemon Center|90|13|0|2|49
-PACMAN.MOD|Pac-Man|90|13|0|3|66
-SF2.MOD|Street Fighter 2|90|13|0|4|40
-FINALFAN.MOD|Final Fantasy|90|13|1|0|44
-MM2AIR.MOD|Mega Man 2 - Air Man|90|13|1|1|148
-CASTLEV1.MOD|Castlevania|120|13|1|2|43
+# A line starting "#DISK2 " is a whole tune line for the second floppy: the packer is to put
+# those in GIFT2.DAT with a table named "modtunes2" and module names that carry on from this
+# disk's (src/music.c reads both).  Until it does they are comments, and a tape shows only what
+# disk one holds.  Disk one carries three whole tapes (2, 9 and 1) and the three smallest of
+# CHRISTMAS MIX; the packer's ceiling for GIFT.DAT is 379,904 bytes and this leaves a margin.
 #
-# --- SNES music converted from the owner's .spc dumps (gift/spc) by tools/xm/spc2mod.c ---
-# Each song plays at its own length, once through, as the dump's tag gives it: the owner does
-# not want them cut short.  A module takes its tape place over the song listed there.  Lines
-# starting "#DISK2 " are for the second floppy (and the web version, which has no size limit):
-# the owner chose a second disk on 2026-12-14.  They are whole tune lines with their tape places;
-# the packer is to put them in GIFT2.DAT with a table named "modtunes2" and module names that
-# carry on from this disk's (src/music.c reads both tables).  Until it does they are comments.  Home Alone - Main Theme was taken
-# out on 2026-12-14 (the owner: "it's awful in this version").  DKCNORTH starts 70 s in
-# (spc2mod --from 70): the piece is nearly silent before that.
+# The SNES songs (tapes 2, 9, 10 and most of 11) were converted from the owner's .spc dumps by
+# tools/xm/spc2mod.c and play once through at the length the dump gives.  DKCNORTH starts 70 s
+# in (--from 70): the piece is nearly silent before that.  Left off as duplicates or generic:
+# SILENT1, SILENT2, SNOWMAN, NOEL, SDREAM, XMASCHIP, JINGLE, JINGLE2, JBALLS (one Jingle Bells
+# is kept, the 4-Mat remix), SF2 and CASTLEV1 (the same tunes are here in better versions),
+# and Home Alone - Main Theme (the owner: "it's awful in this version").
 #
-# --- 2: CHRISTMAS 16-BIT, holiday music -------------------------------------
+# --- 2: CHRISTMAS 16-BIT, SNES holiday music ------------------------------
 EBSNOW.MOD|EarthBound - Snowman|137|2|0|0|140
 DK3JANGL.MOD|DKC3 - Jangle Bells|188|2|0|1|141
 EBWINTER.MOD|EarthBound - Winters White|137|2|0|2|136
@@ -48,37 +28,81 @@ CTSINGMT.MOD|Chrono Trigger - Singing Mountain|111|2|0|4|120
 HAHARRY.MOD|Home Alone - Harry and Marv|82|2|1|0|114
 HAWALTZ.MOD|Home Alone - Waltz of the Flowers|71|2|1|1|216
 DAZEXMAS.MOD|Daze Before Xmas - Merry Christmas|125|2|1|2|184
-#DISK2 DKCICE.MOD|DKC - Ice Cave Chant|196|2|1|3|219
-#DISK2 DKCNORTH.MOD|DKC - Northern Hemispheres|171|2|1|4|398
-#DISK2 PARGALS.MOD|Parodius - Beautiful Gals|87|12|1|2|221
+DKCICE.MOD|DKC - Ice Cave Chant|196|2|1|3|219
+DKCNORTH.MOD|DKC - Northern Hemispheres|171|2|1|4|398
 #
-# --- 9: BONUS STAGE, game music ----------------------------------------------
+# --- 9: BONUS STAGE, Mario on the SNES ------------------------------------
 SMKDRIVR.MOD|Mario Kart - Choose Your Driver|23|9|0|0|275
 SMKDONUT.MOD|Mario Kart - Donut Plains|64|9|0|1|180
 SMKKOOPA.MOD|Mario Kart - Koopa Beach|81|9|0|2|153
 SMKVANIL.MOD|Mario Kart - Vanilla Lake|61|9|0|3|234
-SMWATHL.MOD|Mario World - Athletic|75|9|0|4|176
-SMWPLAIN.MOD|Mario World - Wandering the Plains|28|9|1|0|209
-SMWHAUNT.MOD|Mario World - Haunted House|166|9|1|1|363
-SMWFORT.MOD|Mario World - Fortress|162|9|1|2|400
-#DISK2 SMWINVNC.MOD|Mario World - Invincible|9|9|1|3|141
-AIRNAMER.MOD|Air Management - North America|67|9|1|4|138
+SMKMAIN.MOD|Mario Kart - Main Theme|34|9|0|4|389
+SMKCIRC.MOD|Mario Kart - Mario Circuit|73|9|1|0|343
+SMKGHOST.MOD|Mario Kart - Ghost Valley|71|9|1|1|188
+SMKBATTL.MOD|Mario Kart - Battle Mode|70|9|1|2|299
+SMWATHL.MOD|Mario World - Athletic|75|9|1|3|176
+SMWPLAIN.MOD|Mario World - Wandering the Plains|28|9|1|4|209
 #
-# --- 13: PLAYER ONE, one more ----------------------------------------------
-#DISK2 SIMCTITL.MOD|Sim City - Title|34|13|1|3|214
+# --- 1: 8-BIT ARCADE, chip versions of console themes ---------------------
+MARIOSMW.MOD|Super Mario World - Maktone|35|1|0|0|39
+MARIOCHP.MOD|Mario Chip Tune - Bosco|23|1|0|1|80
+ZELDA1.MOD|Zelda - Nighthawk|39|1|0|2|108
+ZELDA2.MOD|Zelda II - Nighthawk|45|1|0|3|110
+GBTETRIS.MOD|Game Boy Tetris - Sinatra|64|1|0|4|52
+KRAID.MOD|Metroid - Kraid|56|1|1|0|39
+CASTLEVN.MOD|Castlevania - Nighthawk|31|1|1|1|143
+CASTLEV2.MOD|Castlevania II - Town|36|1|1|2|69
+POKEGYM.MOD|Pokemon - Gym|35|1|1|3|37
+METROID.MOD|Metroid|90|1|1|4|71
 #
-# --- second disk: TEA AND TINSEL (10) becomes game music; the rest fill free places ---
-SMKMAIN.MOD|Mario Kart - Main Theme|34|10|0|0|389
-#DISK2 SMKCIRC.MOD|Mario Kart - Mario Circuit|73|10|0|1|343
-#DISK2 SMKGHOST.MOD|Mario Kart - Ghost Valley|71|10|0|2|188
-#DISK2 SMKBATTL.MOD|Mario Kart - Battle Mode|70|10|0|3|299
-#DISK2 SF2WORLD.MOD|Street Fighter II - World Warrior|30|10|0|4|146
-#DISK2 SF2SELCT.MOD|Street Fighter II - Player Select|32|10|1|0|126
-#DISK2 SF2GUILE.MOD|Street Fighter II - Guile|132|10|1|1|164
-#DISK2 SF2KEN.MOD|Street Fighter II - Ken|125|10|1|2|132
-#DISK2 SMTHEME.MOD|Super Metroid - Theme|194|10|1|3|168
-#DISK2 SMNORFAR.MOD|Super Metroid - Norfair|132|10|1|4|148
-#DISK2 GOEFANF.MOD|Goemon - Title Fanfare|6|11|0|4|400
-#DISK2 GOETHEME.MOD|Goemon - Theme of Goemon|128|11|1|3|254
-#DISK2 GOEADV.MOD|Goemon - The Adventure Begins|8|11|1|4|127
-AIROPEN.MOD|Air Management - Opening|261|13|1|4|117
+# --- 0: CHRISTMAS MIX, tracker Christmas tunes of several kinds -----------
+#DISK2 XMASORGY.MOD|Xmas (two guitars)|62|0|0|0|41
+SANTABLU.MOD|Santa's Blues - Flower/Iris|74|0|0|1|66
+#DISK2 XMAS97.MOD|Christmas '97 - Roger/Victims|85|0|0|2|49
+JBREMIX.MOD|Jingle Bells Remix - 4-Mat|215|0|0|3|67
+CAROLBEL.MOD|Carol of the Bells - B. Jordan|31|0|0|4|79
+#DISK2 XMASSCRB.MOD|Xmass - Scott Cribbs|62|0|1|0|91
+#DISK2 XMASDEMO.MOD|Xmas Demo|81|0|1|1|54
+#DISK2 SANTACPR.MOD|Santa's Xmas Caper - Title|116|0|1|2|122
+#DISK2 PARGALS.MOD|Parodius - Beautiful Gals|87|0|1|3|221
+#DISK2 XMASJOFF.MOD|Xmas 1 - Nuke|90|0|1|4|63
+#
+# --- 10: PLAYER TWO, more from the SNES ------------------------------------
+#DISK2 SF2WORLD.MOD|Street Fighter II - World Warrior|30|10|0|0|146
+#DISK2 SF2SELCT.MOD|Street Fighter II - Player Select|32|10|0|1|126
+#DISK2 SF2GUILE.MOD|Street Fighter II - Guile|132|10|0|2|164
+#DISK2 SF2KEN.MOD|Street Fighter II - Ken|125|10|0|3|132
+#DISK2 SMTHEME.MOD|Super Metroid - Theme|194|10|0|4|168
+#DISK2 SMNORFAR.MOD|Super Metroid - Norfair|132|10|1|0|148
+#DISK2 SMWHAUNT.MOD|Mario World - Haunted House|166|10|1|1|363
+#DISK2 SMWFORT.MOD|Mario World - Fortress|162|10|1|2|400
+#DISK2 SMWINVNC.MOD|Mario World - Invincible|9|10|1|3|141
+#DISK2 SIMCTITL.MOD|Sim City - Title|34|10|1|4|214
+#
+# --- 13: PLAYER ONE, game themes -------------------------------------------
+#DISK2 MEGAMAN3.MOD|Mega Man 3|26|13|0|0|98
+#DISK2 SPARKMAN.MOD|Mega Man 3 - Spark Man|58|13|0|1|74
+#DISK2 M1942.MOD|1942 - Lizardking|48|13|0|2|122
+#DISK2 SPCHARR.MOD|Space Harrier|64|13|0|3|61
+#DISK2 AFTERBRN.MOD|After Burner|77|13|0|4|117
+#DISK2 MORTALK.MOD|Mortal Kombat|100|13|1|0|77
+#DISK2 PUNCHOUT.MOD|Punch-Out - Goto80|122|13|1|1|71
+#DISK2 TURRICN2.MOD|Turrican II|47|13|1|2|82
+#DISK2 GIANA.MOD|Giana Sisters|112|13|1|3|81
+#DISK2 BUBBOB.MOD|Bubble Bobble|90|13|1|4|98
+#
+# --- 11: PLAYER THREE, and the rest ----------------------------------------
+#DISK2 GOEFANF.MOD|Goemon - Title Fanfare|6|11|0|0|400
+#DISK2 GOETHEME.MOD|Goemon - Theme of Goemon|128|11|0|1|254
+#DISK2 GOEADV.MOD|Goemon - The Adventure Begins|8|11|0|2|127
+#DISK2 AIROPEN.MOD|Air Management - Opening|261|11|0|3|117
+#DISK2 AIRNAMER.MOD|Air Management - North America|67|11|0|4|138
+#DISK2 POKECTR.MOD|Pokemon Center|90|11|1|0|49
+#DISK2 PACMAN.MOD|Pac-Man|90|11|1|1|66
+#DISK2 FINALFAN.MOD|Final Fantasy|90|11|1|2|44
+#DISK2 MM2AIR.MOD|Mega Man 2 - Air Man|90|11|1|3|148
+#
+# --- 12: SLEIGH BELLS, older Christmas modules -----------------------------
+#DISK2 SNOWFALL.MOD|Snowfall - unknown|90|12|0|0|58
+#DISK2 GOTO80.MOD|Xmas - Goto80|90|12|0|1|74
+#DISK2 CHRISTMA.MOD|Christmas Tune - unknown|90|12|0|2|230

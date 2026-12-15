@@ -502,6 +502,19 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
   they wanted a hardware synth or a ROM nobody has, and they were never heard here.
   `docs/tunes.html` still renders them for comparison; the program does not.**
+- **2026-12-15, the tapes rebuilt around the modules.** The owner approved the lineup and added
+  "make sure no two songs are duplicates". Eight music tapes, 72 songs, none on two tapes:
+  CHRISTMAS MIX (tape 0, was Christmas 2026), 8-BIT ARCADE (1, was XMAS 8-bit), CHRISTMAS
+  16-BIT (2), BONUS STAGE (9), PLAYER TWO (10, was Tea and Tinsel), PLAYER THREE (11, was Silent
+  Night), SLEIGH BELLS (12), PLAYER ONE (13). Tapes 3-7 (80s, Chinese New Year, Restaurant, Jazz,
+  Rock) hold nothing and are not in the rack: no module suits Restaurant or Chinese New Year.
+  `tools/xm/moddup.py` compares modules by their runs of pitch steps to find the same tune in
+  different arrangements; it found three Zelda files, two Castlevania, two Silent Night and a
+  cluster around Jingle Bells, and one of each is kept. Eleven older modules are off the tapes
+  (duplicates and the slow ones). Disk one carries tapes 2, 9 and 1 whole and three songs of
+  CHRISTMAS MIX, 33 songs: nine files, 13,312 bytes free, GIFT.DAT 364,807 against a ceiling of
+  379,904. The other 39 are `#DISK2 ` lines (559 KB) for the second floppy, which is not built
+  yet. Seen in DOSBox-X: the rack lists the tapes that have songs on disk one.
 - **2026-12-14, modules only.** The owner, looking at the tape menu: "all of these songs suck.
   Lets only use our mod tracker tunes". Every music tape now plays its tracker modules and
   nothing else (`build_side` in `src/music.c`); a tape with none is not in the rack

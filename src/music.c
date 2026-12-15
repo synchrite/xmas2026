@@ -9,14 +9,14 @@
 #include "xmas.h"
 
 const char *tape_titles[NUM_TAPES] = {
-    "CHRISTMAS 2026", "XMAS 8-BIT", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "CHINESE NEW YEAR",
+    "CHRISTMAS MIX", "8-BIT ARCADE", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "CHINESE NEW YEAR",
     "RESTAURANT", "XMAS JAZZ", "XMAS ROCK", "XMAS TALK",
     /* the shelf drawn beside the painted rack.  The first of them is a song tape like the
        painted nine - the painted rack simply has no tenth slot in the picture - and the
        three after it are tracker modules, which only the owner's own build has, so those
        appear only when there is something on them */
-    "BONUS STAGE", "TEA AND TINSEL",
-    "SILENT NIGHT", "SLEIGH BELLS", "PLAYER ONE"
+    "BONUS STAGE", "PLAYER TWO",
+    "PLAYER THREE", "SLEIGH BELLS", "PLAYER ONE"
 };
 
 enum { I_SQ25, I_SQ50, I_TRI, I_SAW, I_PAD, I_BELL, I_EPIANO, I_ORGAN, I_PLUCK, I_DIST, I_SINEB,
