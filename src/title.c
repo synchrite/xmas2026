@@ -556,44 +556,42 @@ static void draw_needle(int x, int base, int c, int lit)
 /* The Kingdome: a wide shallow concrete dome on a ring wall, ribbed. */
 static void draw_dome(int x, int base, int c, int lit)
 {
-    /* The Kingdome's profile is the thing people knew it by: a very wide, very shallow
-       concrete cap -- 660 feet across and only about a fifth of that in rise -- with ribs
-       radiating from a small crown at the apex down to the rim, and a flat ring of ramps
-       standing out all round the base.  A tall half-dome is some other stadium. */
-    const int r = 48, rise = 17, ring = 9;
-    int k, j;
-    float tilt = 0.30f;                 /* just enough of a look down to show the shell */
-    for (k = 0; k <= rise; k++) {       /* the shell, drawn in flat courses */
-        float u = k / (float)rise;
-        int hw = (int)(r * sqrtf(1.0f - u * u));
-        vfill(x - hw, x + hw + 1, base - ring - k, base - ring - k + 1, c);
+    /* The Kingdome, from the photograph.  Three things make it itself: the shell is broad
+       wedge panels divided by ribs, not a smooth cap; the rim scallops, because each panel
+       hangs lower in its middle than at the ribs either side; and the sides are open
+       concourse decks on columns, with the ramps giving the deck lines a gentle undulation,
+       rather than a solid wall. */
+    const int r = 48, rise = 17, deck = 15, NP = 20;
+    int px, k;
+    int rim = base - deck;
+    for (px = -r; px <= r; px++) {
+        float u = px / (float)r, th, fp, f, top, dip, sq;
+        int y0, y1, rib;
+        if (u > 0.999f || u < -0.999f) continue;
+        sq = sqrtf(1.0f - u * u);
+        th = asinf(u);
+        fp = (th / 3.14159f + 0.5f) * NP;
+        f = fp - (int)fp;
+        top = rise * sq;
+        dip = sinf(f * 3.14159f) * 3.4f * sqrtf(1.0f - u * u * 0.5f);
+        y0 = (int)(rim - top); y1 = (int)(rim + dip);
+        rib = f < 0.14f || f > 0.86f;
+        vfill(x + px, x + px + 1, y0, y1, rib ? c : c + 1);
+        if (!rib) vfill(x + px, x + px + 1, y0, y0 + 1, c);
     }
-    for (j = 0; j < 13; j++) {          /* the ribs, fanning out from the crown */
-        float th = -1.5708f + j * (3.1416f / 12.0f);
-        int pv = -1, pu = 0;
-        for (k = 0; k <= 12; k++) {
-            float ph = k * (1.5708f / 12.0f);
-            float sx = r * sinf(ph) * sinf(th);
-            float sy = rise * cosf(ph) - tilt * r * sinf(ph) * cosf(th);
-            int px = x + (int)sx, py = base - ring - (int)sy;
-            if (px < 0 || px >= TW || py < 0 || py >= TH) { pv = -1; continue; }
-            if (pv >= 0) {              /* join to the last point so the rib is continuous */
-                int dx = px - pu, dy = py - pv, n = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy)
-                        ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy), q;
-                for (q = 0; q <= n; q++) {
-                    int lx = pu + (n ? dx * q / n : 0), ly = pv + (n ? dy * q / n : 0);
-                    if (lx >= 0 && lx < TW && ly >= 0 && ly < TH) fb[ly * TW + lx] = (unsigned char)(c + 1);
-                }
-            }
-            pu = px; pv = py;
+    for (k = 0; k < 3; k++) {               /* the concourse decks, and the columns under them */
+        int dy = rim + 1 + k * 5;
+        for (px = -r; px <= r; px++) {
+            int wob = (int)(sinf(px * 0.085f + k * 0.7f) * 1.5f);
+            if (px > r - 2 || px < -r + 2) continue;
+            vfill(x + px, x + px + 1, dy + wob, dy + wob + 2, c);
+            if (k < 2 && (px + r) % 9 < 2)
+                vfill(x + px, x + px + 1, dy + wob + 2, dy + wob + 5, c - 1 < 0 ? c : c - 1);
         }
     }
-    for (k = -3; k <= 3; k++)           /* the crown at the top of the ribs */
-        vfill(x + k, x + k + 1, base - ring - rise + 1, base - ring - rise + 3, c + 1);
-    vfill(x - r, x + r + 1, base - ring, base - 3, c);          /* the ring wall under it */
-    for (k = -5; k <= 5; k++)           /* lit at the concourse */
-        vfill(x + k * 9 - 1, x + k * 9 + 1, base - ring + 3, base - ring + 5, lit);
-    vfill(x - r - 5, x + r + 6, base - 3, base, c + 1);         /* the flat ring of ramps */
+    for (k = -4; k <= 4; k++)               /* lit inside, between the columns */
+        vfill(x + k * 10 - 1, x + k * 10 + 1, rim + 3, rim + 5, lit);
+    vfill(x - r - 4, x + r + 5, base - 2, base, c);          /* the apron it stands on */
 }
 
 static void draw_columbia(int x, int base, int w, int c, int lit, unsigned seed)
@@ -638,29 +636,38 @@ static void draw_rainier_t(int x, int base, int w, int c, int lit, unsigned seed
    a light; it costs one pass over forty rows. */
 static void draw_ferry(int fx, int fy)
 {
+    /* A Washington State boat is symmetrical: she is double-ended, so she has a pilot house
+       at each end and no bow or stern to tell apart, and her profile steps inward as it goes
+       up -- long low hull, a shorter passenger deck with windows the whole way along, a
+       shorter top deck above that.  A funnel and one wheelhouse amidships is a ship, but it
+       is not one of these. */
+    const int L = 132, H2 = 7;
     int x, k;
-    int hull = P_SNOW + 1, white = P_SNOW + 7, trim = P_BAUBLE + 2 * 6 + 2;
-    int win = P_WIN + 7, dk = P_CITY + 0, grn = P_BAUBLE + 2 * 6 + 4, red = P_BAUBLE + 0 * 6 + 4;
-    /* the hull: long, low, and blunt at both ends, the way a double-ender is */
-    for (k = 0; k < 7; k++) {
-        int in = k < 2 ? 0 : (k - 1) * 3;
-        vfill(fx + in, fx + 132 - in, fy + 10 + k, fy + 11 + k, k < 5 ? hull : dk);
+    int hull = P_SNOW + 1, white = P_SNOW + 7, win = P_WIN + 7;
+    int dk = P_CITY + 0, grn = P_BAUBLE + 2 * 6 + 4, red = P_BAUBLE + 0 * 6 + 4;
+    for (k = 0; k < H2; k++) {              /* the hull, drawn in to a point at both ends */
+        int in = k < 3 ? 0 : (k - 2) * 4;
+        vfill(fx + in, fx + L - in, fy + 8 + k, fy + 9 + k, k < 5 ? hull : dk);
     }
-    vfill(fx, fx + 132, fy + 9, fy + 10, white);            /* the deck edge, catching light */
-    vfill(fx + 8, fx + 124, fy + 4, fy + 9, white);         /* the car deck, open at the sides */
-    for (x = 0; x < 112; x += 8) vfill(fx + 12 + x, fx + 15 + x, fy + 5, fy + 8, dk);
-    vfill(fx + 38, fx + 96, fy - 4, fy + 4, white);         /* the house amidships */
-    for (x = 0; x < 50; x += 7) vfill(fx + 42 + x, fx + 46 + x, fy - 2, fy + 2, win);
-    vfill(fx + 56, fx + 78, fy - 9, fy - 4, white);         /* the pilothouse on top of it */
-    for (x = 0; x < 16; x += 6) vfill(fx + 59 + x, fx + 62 + x, fy - 7, fy - 5, win);
-    vfill(fx + 64, fx + 70, fy - 14, fy - 9, trim);         /* the funnel */
-    vfill(fx + 66, fx + 68, fy - 18, fy - 14, white);       /* and the mast above it */
-    vfill(fx + 66, fx + 68, fy - 20, fy - 18, grn);
-    vfill(fx + 2, fx + 5, fy + 6, fy + 8, red);             /* her running lights */
-    vfill(fx + 127, fx + 130, fy + 6, fy + 8, grn);
-    for (k = 0; k < 4; k++) {                               /* a wake trailing off astern */
+    vfill(fx, fx + L, fy + 7, fy + 8, white);               /* the deck edge catching light */
+    vfill(fx + 9, fx + L - 9, fy + 1, fy + 7, white);       /* the passenger deck */
+    for (x = 0; x < L - 26; x += 6)                         /* windows the whole way along */
+        vfill(fx + 13 + x, fx + 16 + x, fy + 3, fy + 6, win);
+    vfill(fx + 26, fx + L - 26, fy - 5, fy + 1, white);      /* the top deck, shorter again */
+    for (x = 0; x < L - 60; x += 7)
+        vfill(fx + 30 + x, fx + 33 + x, fy - 3, fy - 1, win);
+    for (k = 0; k < 2; k++) {               /* a pilot house at each end of the top deck */
+        int px = k ? fx + L - 42 : fx + 26;
+        vfill(px, px + 16, fy - 11, fy - 5, white);
+        vfill(px + 3, px + 13, fy - 9, fy - 7, win);
+        vfill(px + 7, px + 9, fy - 14, fy - 11, white);      /* her mast */
+        vfill(px + 7, px + 9, fy - 16, fy - 14, k ? grn : red);
+    }
+    vfill(fx + 2, fx + 5, fy + 4, fy + 6, red);             /* and her running lights */
+    vfill(fx + L - 5, fx + L - 2, fy + 4, fy + 6, grn);
+    for (k = 0; k < 4; k++) {               /* a wake trailing away behind her */
         int wx = fx - 10 - k * 9;
-        vfill(wx, wx + 7 - k, fy + 15 + k, fy + 16 + k, P_SEA + 3);
+        vfill(wx, wx + 7 - k, fy + 13 + k, fy + 14 + k, P_SEA + 3);
     }
 }
 
