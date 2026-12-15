@@ -27,20 +27,23 @@ static int built_tape = -2, built_lit = -1;
 static const struct {
     unsigned char sr, sg, sb, r0, g0, b0, r1, g1, b1, ir, ig, ib, style, c90;
 } design[NUM_TAPES] = {
-    { 28, 26, 30, 236,230,206,  150, 30, 36,  30, 28, 26, 0, 0 },   /* CHRISTMAS 2026 cream/red */
-    {222,108, 34, 240,234,214,   32, 70,140,  26, 24, 22, 3, 1 },   /* XMAS 8-BIT orange */
-    { 34, 34, 40, 198,206,212,   22, 92,164,  24, 24, 28, 2, 0 },   /* 16-BIT grey/blue */
-    { 24, 22, 34,  40, 34, 70,  216, 62,150,  236,232,240, 3, 1 },  /* 80s dark/magenta */
-    {150, 28, 30, 226,206,140,  170, 32, 34,  40, 30, 24, 1, 0 },   /* CHINESE NEW YEAR red/gold */
-    {214,206,186, 236,232,214,   28,104, 78,  32, 30, 26, 0, 0 },   /* RESTAURANT cream */
-    { 26, 26, 28, 196,170, 70,   30, 30, 34,  28, 26, 24, 1, 1 },   /* XMAS JAZZ black/gold */
-    { 30, 28, 30, 180, 36, 32,   28, 26, 28,  236,230,224, 3, 0 },  /* XMAS ROCK black/red */
-    {232,228,216, 240,238,228,   60,120,180,  34, 34, 36, 0, 0 },   /* XMAS TALK white */
-    { 40, 44, 52,  70,150,190,  236,232,214,  24, 26, 30, 2, 1 },   /* BONUS STAGE teal */
-    {198,186,160, 220,214,186,  150, 44, 40,  40, 36, 30, 1, 0 },   /* TEA AND TINSEL beige */
-    {186,196,204, 232,236,238,   40, 90,150,  30, 32, 36, 4, 0 },   /* SILENT NIGHT clear */
-    { 32, 86, 48, 226,232,214,   34,110, 56,  26, 30, 26, 2, 1 },   /* SLEIGH BELLS green */
-    { 36, 34, 38, 226,206, 60,   32, 30, 32,  28, 26, 24, 3, 0 },   /* PLAYER ONE yellow/black */
+    /* One shell per tape, by index.  The names here are the live ones in tape_titles; four
+       tapes were renamed and two dropped on 15 Dec 2026, and these comments drifted out of
+       step with them.  The dropped pair keep their rows so no index moves. */
+    { 28, 26, 30, 236,230,206,  150, 30, 36,  30, 28, 26, 0, 0 },   /* 0  CHRISTMAS MIX     cream/red */
+    {222,108, 34, 240,234,214,   32, 70,140,  26, 24, 22, 3, 1 },   /* 1  8-BIT ARCADE     orange */
+    { 34, 34, 40, 198,206,212,   22, 92,164,  24, 24, 28, 2, 0 },   /* 2  CHRISTMAS 16-BIT grey/blue */
+    { 24, 22, 34,  40, 34, 70,  216, 62,150,  236,232,240, 3, 1 },  /* 3  CHRISTMAS 80s    dark/magenta */
+    {150, 28, 30, 226,206,140,  170, 32, 34,  40, 30, 24, 1, 0 },   /* 4  (dropped)        red/gold -- kept so no index moves */
+    {214,206,186, 236,232,214,   28,104, 78,  32, 30, 26, 0, 0 },   /* 5  (dropped)        cream   -- kept so no index moves */
+    { 26, 26, 28, 196,170, 70,   30, 30, 34,  28, 26, 24, 1, 1 },   /* 6  XMAS JAZZ        black/gold */
+    { 30, 28, 30, 180, 36, 32,   28, 26, 28,  236,230,224, 3, 0 },  /* 7  XMAS ROCK        black/red */
+    {232,228,216, 240,238,228,   60,120,180,  34, 34, 36, 0, 0 },   /* 8  XMAS TALK        white */
+    { 40, 44, 52,  70,150,190,  236,232,214,  24, 26, 30, 2, 1 },   /* 9  BONUS STAGE      teal */
+    {198,186,160, 220,214,186,  150, 44, 40,  40, 36, 30, 1, 0 },   /* 10 PLAYER TWO       beige */
+    {186,196,204, 232,236,238,   40, 90,150,  30, 32, 36, 4, 0 },   /* 11 PLAYER THREE     clear */
+    { 32, 86, 48, 226,232,214,   34,110, 56,  26, 30, 26, 2, 1 },   /* 12 SLEIGH BELLS     green */
+    { 36, 34, 38, 226,206, 60,   32, 30, 32,  28, 26, 24, 3, 0 },   /* 13 PLAYER ONE       yellow/black */
 };
 
 static void box(int x, int y, int w, int h, int c)
