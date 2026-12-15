@@ -22,25 +22,14 @@ tools/upx/
 !/gift/*.XM
 !/gift/*.txt
 !/gift/README.md
-# ...but not the SNES conversions.  AGENTS.md allows the owner's supplied tracker modules in
-# this repository; these are something else -- commercial game music converted from .spc
-# dumps by tools/xm/spc2mod.c.  This repository is public and the demo is published from
-# docs/, so they stay out of both.  They ride on the gift floppy only, the way GIFT.DAT
-# already does, and package.py keeps that file out of the web bundle.
+# The SNES conversions (commercial game music converted from .spc dumps by tools/xm/spc2mod.c)
+# were first kept out of this public repository.  On 2026-12-14 the owner, told of that, said:
+# "put them in the github anyway".  The converted modules in gift/ are therefore tracked like
+# the other supplied modules.  They still never go into docs/ or the web bundle: package.py
+# keeps GIFT.DAT off the published page.  The .spc dumps and the full-length conversions stay
+# local.
 /gift/spc/
 /gift/spc_mod/
-/gift/HAMAIN.MOD
-/gift/HAWALTZ.MOD
-/gift/HAHARRY.MOD
-/gift/DAZEXMAS.MOD
-/gift/DAZEFLT.MOD
-/gift/EBSNOW.MOD
-/gift/EBWINTER.MOD
-/gift/DKCNORTH.MOD
-/gift/DKCICE.MOD
-/gift/DK3JANGL.MOD
-/gift/PARGALS.MOD
-/gift/CTSINGMT.MOD
 !/gift/dl2/
 /gift/dl2/*
 !/gift/dl2/*.mod
