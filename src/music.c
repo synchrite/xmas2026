@@ -346,6 +346,7 @@ typedef struct {
     float freq, f2, f3, phase, phase2, phase3, lfo, amp, env, vel, pan, slide, age;
     float lp, lp2, noise_lp;
     float *ks; int ks_len, ks_pos;
+    float ks_c, ks_x1, ks_y1;         /* tuning filter of the string loop */
     const short *pcm; int pcm_len; float pcm_pos;
 } Voice;
 #define NV 28
@@ -422,9 +423,19 @@ static Voice *note_on(int ins, int note, int len_ticks, float vel, float pan)
         int k;
         float prev = 0, bright = ins == I_PLUCK ? 0.55f + 0.4f * vel : 1.0f;
         x->ks = ksbuf[idx];
-        x->ks_len = (int)(rate_hz / x->freq);
-        if (x->ks_len > 1023) x->ks_len = 1023;
-        if (x->ks_len < 2) x->ks_len = 2;
+        /* The loop below averages each sample with the one AFTER it, so a string of n samples
+           repeats every n - 1/2: left at that, a whole number of samples put every note sharp
+           by a different amount, 16 cents at middle C and over 100 two octaves up, against a
+           bass that was exact.  A first-order all-pass makes up the fraction (Jaffe and Smith). */
+        {
+            float per = rate_hz / x->freq + 0.5f, d;
+            x->ks_len = (int)per;
+            d = per - x->ks_len;
+            if (d < 0.1f) { x->ks_len--; d += 1.0f; }
+            if (x->ks_len > 1023) { x->ks_len = 1023; d = 1.0f; }
+            if (x->ks_len < 2) { x->ks_len = 2; d = 1.0f; }
+            x->ks_c = (1.0f - d) / (1.0f + d);
+        }
         for (k = 0; k < x->ks_len; k++) {      /* softer plucks start duller */
             prev += (noise() - prev) * bright;
             x->ks[k] = prev * (ins == I_PLUCK ? 0.6f : 0.8f);
@@ -591,7 +602,10 @@ static float voice_sample(Voice *x)
     case I_PLUCK: case I_DIST: case I_MUTE: {
         int a = x->ks_pos, b = (a + 1) % x->ks_len;
         float o = x->ks[a];
-        x->ks[a] = (x->ks[a] + x->ks[b]) * (ins == I_DIST ? 0.4985f : ins == I_MUTE ? 0.475f : 0.4972f);
+        float in = (x->ks[a] + x->ks[b]) * (ins == I_DIST ? 0.4985f : ins == I_MUTE ? 0.475f : 0.4972f);
+        float ap = x->ks_c * in + x->ks_x1 - x->ks_c * x->ks_y1;
+        x->ks_x1 = in; x->ks_y1 = ap;
+        x->ks[a] = ap;
         x->ks_pos = b;
         s = o;
         if (ins != I_PLUCK) {                  /* amp and speaker cabinet */
