@@ -301,6 +301,18 @@ cut dark with a light edge below.
   **done, checked in DOSBox-X on the 8-bit, jazz, 16-bit and talk tapes**
 
 ## Tapes and music
+
+The engine's plucked string is a Karplus-Strong loop, and its filter averages each sample with
+the next, so a string of n samples repeats every n - 1/2.  The length was a whole number, which
+put every plucked, distorted and palm-muted note sharp by a different amount -- 16 cents at
+middle C, 23 to 50 across the Rock tape's lead range, over a semitone two octaves up where the
+last verse doubles the lead, against a bass that was exact.  That, not the melodies or the
+chord charts, was why the Rock tape sounded out of key.  A first-order all-pass in the loop
+(Jaffe and Smith) makes up the fraction; measured over four Rock tunes rendered through the
+real engine, the strongest pitches went from 14-17 cents sharp with over half more than 15
+cents out, to 1-2 cents flat with about a tenth out.  The same string plays the harp and the
+plucked parts on every other tape, so they are all in tune now too.
+
 - Eleven tapes: Christmas 2026, XMAS 8-bit, Christmas 16-bit, Christmas 80s, Chinese
   New Year, Restaurant, XMAS Jazz, XMAS Rock, XMAS Talk on the painted rack, and Bonus
   Stage and Tea and Tinsel on the drawn shelf beside it (both 14 Dec 2026). All eleven
