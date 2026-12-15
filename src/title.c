@@ -564,6 +564,11 @@ static void draw_dome(int x, int base, int c, int lit)
     const int r = 48, rise = 17, deck = 15, NP = 20;
     int px, k;
     int rim = base - deck;
+    /* The shell is a shallow cap cut from a big sphere, not a half-ellipse.  An ellipse holds
+       its height almost to the edge and then falls away vertically, which gave a bulging roof
+       that dropped off a cliff at the sides; the real shell comes down steadily and meets the
+       rim at about 37 degrees.  R is the radius of the sphere this cap comes off. */
+    float R = (r * (float)r + rise * (float)rise) / (2.0f * rise);
     for (px = -r; px <= r; px++) {
         float u = px / (float)r, th, fp, f, top, dip, sq;
         int y0, y1, rib;
@@ -572,21 +577,24 @@ static void draw_dome(int x, int base, int c, int lit)
         th = asinf(u);
         fp = (th / 3.14159f + 0.5f) * NP;
         f = fp - (int)fp;
-        top = rise * sq;
-        dip = sinf(f * 3.14159f) * 3.4f * sqrtf(1.0f - u * u * 0.5f);
+        top = sqrtf(R * R - (float)px * px) - (R - rise);
+        dip = sinf(f * 3.14159f) * 3.0f * sqrtf(1.0f - u * u * 0.55f) * (sq > 0 ? 1.0f : 1.0f);
         y0 = (int)(rim - top); y1 = (int)(rim + dip);
         rib = f < 0.14f || f > 0.86f;
         vfill(x + px, x + px + 1, y0, y1, rib ? c : c + 1);
         if (!rib) vfill(x + px, x + px + 1, y0, y0 + 1, c);
     }
-    for (k = 0; k < 3; k++) {               /* the concourse decks, and the columns under them */
-        int dy = rim + 1 + k * 5;
-        for (px = -r; px <= r; px++) {
-            int wob = (int)(sinf(px * 0.085f + k * 0.7f) * 1.5f);
-            if (px > r - 2 || px < -r + 2) continue;
+    for (k = 0; k < 3; k++) {
+        /* The ramps spiral round the outside, so the deck lines swoop up and down rather than
+           running level.  The phase goes by azimuth, not by screen x, so the waves crowd
+           together towards the edges the way they really do on a round building. */
+        int dy = rim + 2 + k * 5;
+        for (px = -r + 2; px <= r - 2; px++) {
+            float u = px / (float)r;
+            int wob = (int)(sinf(asinf(u) * 6.0f + k * 0.5f) * 3.2f);
             vfill(x + px, x + px + 1, dy + wob, dy + wob + 2, c);
             if (k < 2 && (px + r) % 9 < 2)
-                vfill(x + px, x + px + 1, dy + wob + 2, dy + wob + 5, c - 1 < 0 ? c : c - 1);
+                vfill(x + px, x + px + 1, dy + wob + 2, dy + wob + 6, c - 1 < 0 ? c : c - 1);
         }
     }
     for (k = -4; k <= 4; k++)               /* lit inside, between the columns */
