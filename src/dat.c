@@ -46,7 +46,10 @@ static const struct { const char *prefix; int frames; } groups[] = {
     {"t_", 9}, {NULL, 0}       /* the knobs and reel hubs are drawn in code (src/knob.c) */
 };
 static const char *required[] = {
-    "room", "logs", "deck", "rack", "c_arrow", "c_hand",
+    /* "rack" is no longer required: src/rack.c draws the unit now.  A name left in this list
+       after its asset stops being built makes the program fatal() before it draws anything,
+       which looks exactly like a silent no-op start. */
+    "room", "logs", "deck", "c_arrow", "c_hand",
     "d_meters_off", "d_lamp_off", "d_dooropen", "d_lever_up", "d_lever_dn",
     "k_eject_up", "k_eject_dn", "k_stop_up", "k_stop_dn", "k_rew_up", "k_rew_dn",
     "k_play_up", "k_play_dn", "k_ffwd_up", "k_ffwd_dn", "k_pause_up", "k_pause_dn",

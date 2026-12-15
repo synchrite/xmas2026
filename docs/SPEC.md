@@ -688,41 +688,28 @@ back as 440 x 292 pixels, and:
 
 LETTER.TXT is still written, as a plain-text copy of what was typed.
 
-## The second shelf (src/rack.c)
+## The rack (src/rack.c)
 
-The painted rack holds nine tapes and the picture has no tenth slot, so the tapes beyond
-it stand in a unit of their own, drawn from rectangles beside it: a walnut carcass, a
-shelf board under each tape, and a cassette spine with a gold hairline and a paper label.
-Its colours are read out of the painted rack at run time - a side rail, the lit top edge,
-the plinth - so the two cannot drift apart as the artwork changes.  When the shelf is
-there both units shift left together, so the pair stays centred.
+The rack is drawn, not painted.  There was a 495x500 picture of a walnut unit with nine
+cassette spines in it, 126,625 bytes packed -- the second largest thing on the floppy after
+the room itself.  The owner asked for it to go so the SNES conversions would have room, and
+the program draws the unit now: a carcass, a well for each column, a shelf board under every
+spine, and a spine with a paper label lettered with the tape's name.  It sizes itself to
+however many tapes have something on them, in as many columns as it takes to fit the screen,
+so adding or removing a tape needs no change here.
 
-It appears only when there is something on it.  Tape 9 (BONUS STAGE) is a song tape like
-the painted nine and is always there; tapes 10 to 12 (SILENT NIGHT, SLEIGH BELLS, PLAYER
-ONE) hold tracker modules and nothing else, and those live in the owner's private gift
-file.  On a build without the gift file those three tapes do not exist and the shelf holds
-BONUS STAGE alone; with no extra tape at all the shelf is not drawn and the painted rack
-stays exactly where it always was.  A place on a module tape with no module is not a silent
-song - it is simply not in the running order.
+What is lost is the nine hand-painted spine labels -- the holly, the pixel Santas, the 80s
+sunset.  They are lettered instead.  The small crops of them that the deck shows in its bay
+and window are built separately and are untouched, so the artwork survives where it is seen
+close up, and the source picture is archived under `assets/source/archive`.  Setting
+`XMAS_PAINTED_RACK=1` packs the painted one again for a comparison.
 
-The shelf takes however many tapes there are.  It lists the ones that really exist rather
-than counting up from the first, so a tape with nothing on it leaves no hole and a song
-tape and a module tape can sit side by side in any order; each spine takes its colour from
-a cycle of six; and when a column would run off the bottom of the screen the shelf starts
-another column beside it (about ten tapes fit in a column at 600 lines).  Adding a tape is
-a title in `tape_titles`, a style in `tapes[]` and a side list in the song book - nothing
-in `rack.c`.
+It took the floppy from 14,336 bytes free to 140,800.
 
-What tells a song tape from a module tape is the song book and nothing else: `tape_songs[]`
-is set for each tape the book writes an `@` line for, and the side builder, the liner card
-and `music_tape_used` all read it.  That is why the tape number in the `@` line may now be
-any tape but the talking one, and why `tools/build_songs.py` writes out every tape the book
-defines rather than the first eight.
-
-The shelf's tapes have no painted spine to cut a cassette label from, so the deck borrows the
-first tape's label for its shape and paints its own over the top: cream paper, a ruled
-line and the tape's name, in both the open bay and the door window.
-
+One trap it uncovered: `"rack"` was in the required-asset list in src/dat.c, which `fatal()`s
+on anything missing.  With the asset gone the program died before drawing a frame -- no
+window, no error, nothing.  A name left in that list after its asset stops being built looks
+exactly like a silent no-op start.
 ## One floppy, and what plays the music
 
 The project makes exactly one disk image, `dist/XMAS2026.IMG`: the program, its data, the

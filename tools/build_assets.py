@@ -1119,7 +1119,14 @@ def main():
         assets.append(Asset(name, quantize(im, pal_full, a), 0, 0, px=im.size[0] // 2, py=im.size[1] // 2))
     for name, im in digits:
         assets.append(Asset(name, quantize(im, pal_full, dither=False), 0, 0))
-    assets.append(Asset('rack', quantize(rack, pal_full), RACK_X, RACK_Y))
+    # The painted rack is no longer packed.  It was 126,625 bytes -- the second largest thing
+    # on the floppy -- and the owner asked for the program to draw one instead so the SNES
+    # conversions have room.  src/rack.c draws it.  The picture is still read here, because
+    # the small spine crops the deck shows in its bay and window are cut out of it below, and
+    # the source art is archived under assets/source/archive; nothing is thrown away.
+    _unpacked_rack = quantize(rack, pal_full)
+    if os.environ.get('XMAS_PAINTED_RACK') == '1':      # put it back for a comparison
+        assets.append(Asset('rack', _unpacked_rack, RACK_X, RACK_Y))
     for name, im in labels:
         assets.append(Asset(name, quantize(im, pal_full), 0, 0))
     la = np.asarray(logs_im.split()[-1])
@@ -1631,7 +1638,6 @@ def write_previews(assets, palette, prefix=''):
         im.convert('RGB').save(os.path.join(PREV, out))
     comp(['logs'], '_room.png')
     comp(['deck', 'd_doorwin', 'k_play_dn'], '_deck.png')
-    comp(['rack'], '_rack.png')
     im = Image.open(os.path.join(PREV, '_room.png')).convert('RGB')
     d = ImageDraw.Draw(im)
     for k, b in ROOM_HOT.items():
