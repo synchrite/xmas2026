@@ -605,6 +605,7 @@ static void title_music_next(void)
 #define STEP  (30.0 / BPM)              /* one eighth note, 0.1875s */
 #define BAR   (6 * STEP)                /* 1.125s */
 #define TEND  (20 * BAR)                /* 22.5s of music */
+#define TITLE_SECS 41.6                 /* the owner's MIDI, start to end; it loops on that */
 
 static int skipped(void)
 {
@@ -616,7 +617,7 @@ static int skipped(void)
 void title_run(int shots)
 {
     double t0, t, tshot = 0, fade0 = -1, tprev = 0;
-    int shot = 0, i, running = 1, handed = 0, was_mute;
+    int shot = 0, i, running = 1, handed = 0, was_mute, use_fm;
     Rect full = {0, 0, SCR_W, SCR_H};
 
     build_palette();
@@ -642,7 +643,12 @@ void title_run(int shots)
        and put it back as it was, so the room still begins with the deck off. */
     was_mute = actl.mute;
     actl.mute = 0;
-    gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
+    /* The owner's own MIDI, arranged for the chip, when there is a card to play it on and the
+       settings are not set to the little synthesiser; the carol on that synthesiser otherwise,
+       so a machine with no OPL still gets music rather than silence. */
+    use_fm = fm_ready() && dat_find("fm_simcity") != NULL;
+    if (use_fm) fm_select("fm_simcity");
+    else gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
@@ -659,7 +665,8 @@ void title_run(int shots)
         if (fade0 < 0 && !shots && skipped()) fade0 = t;         /* pressed: fade down and go in */
         if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
-        if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
+        if (use_fm) fm_service(1, fmod(t, TITLE_SECS), 1.0);    /* round again when it ends */
+        else if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
         else if (handed && music_ended()) title_music_next();
 
         /* ---- where we are in the piece ---- */
@@ -959,6 +966,7 @@ void title_run(int shots)
     }
 
     gmus_stop();
+    if (use_fm) fm_service(0, 0, 1.0);
     actl.mute = was_mute;
     music_play(0);
     music_load(-1);                 /* the room starts quiet, whatever the hold was playing */

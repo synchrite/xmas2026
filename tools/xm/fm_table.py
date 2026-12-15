@@ -37,14 +37,20 @@ def table(everything=None):
     for path in sorted(glob.glob(os.path.join(TUNES, "*.json"))):
         c = json.load(open(path, encoding="utf-8"))
         name = os.path.splitext(os.path.basename(path))[0]
-        if c.get("tape") is None or not (c.get("approved") or everything):
+        standalone = bool(c.get("standalone"))
+        if (c.get("tape") is None and not standalone) or not (c.get("approved") or everything):
             continue
-        tape, side, slot = c["tape"], "AB".index(str(c.get("side", "A")).upper()), int(c.get("slot", 1)) - 1
-        if not (0 <= tape < len(TAPES) and 0 <= slot < 5) or tape in NO_FM:
+        if standalone:
+            # No place in the rack: packed as an asset for something else to play -- the title
+            # screen does this.  It takes no slot and writes no line in the table music.c reads.
+            tape, side, slot = -1, 0, 0
+        else:
+            tape, side, slot = c["tape"], "AB".index(str(c.get("side", "A")).upper()), int(c.get("slot", 1)) - 1
+        if not standalone and (not (0 <= tape < len(TAPES) and 0 <= slot < 5) or tape in NO_FM):
             sys.exit("%s: tape must be 0-%d (not %s) and slot 1-5" % (path, len(TAPES) - 1, sorted(NO_FM)))
-        if (tape, side, slot) in used:
+        if not standalone and (tape, side, slot) in used:
             sys.exit("%s: %s side %s place %d is already taken by %s" % (path, TAPES[tape], "AB"[side], slot + 1, used[(tape, side, slot)]))
-        used[(tape, side, slot)] = name
+        if not standalone: used[(tape, side, slot)] = name
         mid = os.path.join(MIDI, name + ".mid")
         if not os.path.exists(mid):
             sys.exit("%s is missing: run  python tools/xm/xmasify.py %s" % (os.path.relpath(mid, ROOT), os.path.relpath(path, ROOT)))
@@ -57,11 +63,12 @@ def table(everything=None):
             sys.exit("%s: title longer than 34 characters, or contains |" % path)
         asset = c.get("asset") or ("fm_" + name)[:15]
         rows.append(dict(name=name, asset=asset, title=title, seconds=m.seconds(m.end_tick), tape=tape, side=side, slot=slot,
-                         data=data, mid=mid, approved=bool(c.get("approved"))))
+                         data=data, mid=mid, approved=bool(c.get("approved")), standalone=standalone))
     if len(set(r["asset"] for r in rows)) != len(rows):
         sys.exit("two tunes share an asset name: give one of them an \"asset\" setting (at most 15 characters)")
-    for (tape, side) in sorted(set((r["tape"], r["side"]) for r in rows)):
-        on = [r for r in rows if (r["tape"], r["side"]) == (tape, side)]
+    placed = [r for r in rows if not r["standalone"]]
+    for (tape, side) in sorted(set((r["tape"], r["side"]) for r in placed)):
+        on = [r for r in placed if (r["tape"], r["side"]) == (tape, side)]
         # the synth songs that share the side need room too: at least 30 s each, played once
         t = sum(r["seconds"] + TAIL + GAP for r in on) + (5 - len(on)) * (30 + GAP)
         if t > SIDE_SECONDS:
@@ -71,13 +78,16 @@ def table(everything=None):
 
 
 def text(rows):
-    return "".join("%s|%s|%.1f|%d|%d|%d\n" % (r["asset"], r["title"], r["seconds"], r["tape"], r["side"], r["slot"]) for r in rows) or "\n"
+    return "".join("%s|%s|%.1f|%d|%d|%d\n" % (r["asset"], r["title"], r["seconds"], r["tape"], r["side"], r["slot"])
+                   for r in rows if not r["standalone"]) or "\n"
 
 
 if __name__ == "__main__":
     rows = table(True if "--all" in sys.argv else None)
     for r in rows:
-        print("%-22s %-16s %-24s %6d bytes %6.1f s  %s side %s place %d%s" % (
-            r["name"], r["asset"], r["title"], len(r["data"]), r["seconds"], TAPES[r["tape"]], "AB"[r["side"]], r["slot"] + 1,
+        where = "no tape (standalone)" if r["standalone"] else "%s side %s place %d" % (
+            TAPES[r["tape"]], "AB"[r["side"]], r["slot"] + 1)
+        print("%-22s %-16s %-24s %6d bytes %6.1f s  %s%s" % (
+            r["name"], r["asset"], r["title"], len(r["data"]), r["seconds"], where,
             "" if r["approved"] else "  (not approved)"))
     print("%d tune(s), %d bytes" % (len(rows), sum(len(r["data"]) for r in rows)))

@@ -1091,7 +1091,8 @@ def load_cfg(path):
     if cfg["style"] not in STYLES:
         raise SystemExit("%s: unknown style %r (one of %s)" % (path, cfg["style"], ", ".join(STYLES)))
     for k in raw:
-        if k not in DEFAULTS and k not in ("title", "source", "tape", "side", "slot", "approved", "christmas", "beats_per_bar", "notes", "asset"):
+        if k not in DEFAULTS and k not in ("title", "source", "tape", "side", "slot", "approved", "christmas",
+                                           "beats_per_bar", "notes", "asset", "standalone"):
             raise SystemExit("%s: unknown setting %r" % (path, k))
     for k in cfg.get("christmas", {}):
         if k not in XMAS_DEFAULTS:
