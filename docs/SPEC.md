@@ -1477,3 +1477,18 @@ not an expansion-disk change; it is restoring about 37 KB of dropped source and
 then fixing the corruption that got it dropped. Songs on disk 2 are a small,
 contained change. ROMs on disk 2 are a different project, and the games the
 console plays now are ours and already on disk 1.
+
+## Selected skyline and clean carpet - 15 December 2026
+
+The selected city is the Pike Place Market version preserved in bd63ecf, with
+the red PUBLIC MARKET sign and clock. Its extracted city layers and Seattle
+modifications are in `assets/source/title/reference_city/`; the original
+512/256-pixel loops and 2:1 scrolling are retained. The current persistent title
+tune alternation and real-time chip-music stepping are preserved.
+
+`assets/source/room/cat_floor_clean.png` replaces the complete fur/shadow halo
+in the fixed room render, at source position (550,780), size 340x205. Both the
+room and cat background restoration now use the clean carpet. The original cat
+is active. The build retains all nine floppy files, with 1,024 bytes free.
+`python tools/verify_title_data.py` reads XMAS.DAT back and verifies the visible
+colours and transparency of all twelve packed title images.

@@ -57,3 +57,14 @@
 | 1980s Christmas Eve: CRT, Fire, Tree.png | 3599548 | [Source](https://chatgpt.com/library?file_id=libfile_37d8473416a08191b346c99a9d2f542e&account_id=personal) |
 | Pixel Christmas Eve by Firelight.png | 3368702 | [Source](https://chatgpt.com/library?file_id=libfile_295e5f709ecc8191950e65a0f9c11a9c&account_id=personal) |
 
+
+## Approved cat-free carpet and selected title
+
+`assets/source/room/cat_floor_clean.png` is the clean 340x205 source patch at
+(550,780) on the 1448x1086 room. It replaces the previous cat-shaped smear,
+including the full painted fur/shadow halo. Coordinates are also recorded in
+`cat_floor_clean.json`.
+
+The selected Pike Place city is preserved in `assets/source/title/reference_city/`,
+with original-city layers, Seattle modifications, registered pivots and its own
+palette. See that folder's README and `docs/reference/simcity_layers.md`.
