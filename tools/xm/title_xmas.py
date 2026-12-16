@@ -3,8 +3,8 @@
     python tools/xm/title_xmas.py [CAROL ...] [--out FILE.mid]
     (CAROL: song-book ids in four-four; default DECK JOY HARK OCOME ANGELS WENCES)
 
-Reads the owner's title MIDI (assets/source/music/midi/src/simcity.mid: an 8-bar theme played
-twice, then a closing bar) and writes src/simcity_xmas.mid: the theme's eight bars exactly as
+Reads the owner's title MIDI (assets/source/music/midi/src/title.mid: an 8-bar theme played
+twice, then a closing bar) and writes src/title_xmas.mid: the theme's eight bars exactly as
 supplied, then eight bars of the first carol, the theme again, the second carol, and so on,
 with the supplied closing bar at the very end.  The title screen loops the whole thing.
 
@@ -25,8 +25,8 @@ import smf  # noqa: E402
 import build_songs  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SRC = os.path.join(ROOT, "assets", "source", "music", "midi", "src", "simcity.mid")
-OUT = os.path.join(ROOT, "assets", "source", "music", "midi", "src", "simcity_xmas.mid")
+SRC = os.path.join(ROOT, "assets", "source", "music", "midi", "src", "title.mid")
+OUT = os.path.join(ROOT, "assets", "source", "music", "midi", "src", "title_xmas.mid")
 LEAD, BASS, XYLO, SYNTH, DRUMS = 2, 1, 0, 3, 9      # channels, counted from 0
 
 

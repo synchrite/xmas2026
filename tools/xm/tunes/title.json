@@ -1,0 +1,21 @@
+{
+  "title": "TITLE THEME",
+  "source": "assets/source/music/midi/src/title_xmas.mid",
+  "style": "80s",
+  "restyle": "light",
+  "notes": "The title screen's music, from the owner's own MIDI.  It was called simcity until 15 Dec 2026, because the MIDI reached us mislabelled; it is not Sim City's theme and the owner has asked for it to be called Title.  The genuine Sim City title is a separate SNES conversion, gift/SIMCTITL.MOD. It has no tape: \"standalone\" packs it as an asset the title screen plays directly. tools/xm/title_xmas.py writes the source as a rondo, at the owner's word (14 Dec 2026): the theme, Deck the Halls, the theme, Joy to the World, the theme, Hark the Herald, the theme, O Come All Ye Faithful, the theme, Angels We Have Heard on High, the theme, Good King Wenceslas, and round again. The backing follows each carol. Sleigh bells on the beat (-3 dB against the tune); the tune sits above its accompaniment; no slowing or held chord at the end, because it loops.",
+  "standalone": true,
+  "approved": true,
+  "mix": {
+    "sleigh": -3,
+    "part1": -7,
+    "bass": -3,
+    "part4": -10,
+    "drums": -5
+  },
+  "christmas": {
+    "ritard": 0,
+    "hold": 0
+  },
+  "max_seconds": 300
+}
