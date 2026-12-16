@@ -1,6 +1,6 @@
 {
   "transparent_index": 0,
-  "source": "Indexed ti_l0/ti_l1 sprites; ferry native drawing routine",
+  "source": "tools/refine_title_landmarks.py for indexed Needle/Dome; src/title.c for ferry",
   "sprites": {
     "space_needle": {
       "png": "space_needle.png",

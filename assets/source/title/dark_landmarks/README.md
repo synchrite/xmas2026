@@ -1,5 +1,7 @@
-Dark landmark restyle, 16 December 2026.
+Refined 16 December 2026.
 
-space_needle.png and kingdome.png are the active indexed reference_city landmark0/1 art, using the office-building palette and original dimensions/pivots. ferry.png previews src/title.c draw_ferry. Prior art is archived under source/archive/title_landmarks_before_dark.
+Needle: shallow saucer, tapered supports and high waist, bright deck windows, red beacon halo. Kingdome: radial shell ribs converging on the crown. Ferry: bright cream deck windows on a dark hull.
 
-Offline authored geometry is retained in tools/title_landmark_art.h; tools/render_title_landmarks.c captures the native drawing routines. Needle is fitted with nearest-neighbour to its existing 41x110 registered frame. No additional runtime textures or models are loaded.
+Active indexed Needle/Dome sprites are authored reproducibly at native size by tools/refine_title_landmarks.py; the ferry is rendered by src/title.c and captured by tools/render_title_landmarks.c. Registered frames and pivots remain unchanged. The prior dark revision is archived under source/archive/title_landmarks_dark_v1. No additional runtime sprite loads.
+
+References: https://www.spaceneedle.com/about/ and https://www.wje.com/projects/detail/seattle-kingdome

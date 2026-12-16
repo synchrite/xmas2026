@@ -676,7 +676,7 @@ static void draw_moon(int cx, int cy)
 static void draw_ferry(int fx, int fy)
 {
     /* Double-ended Puget Sound ferry: shadowed hull, green service stripe,
-       gridded deck windows and two small pilot houses. No white slab or halo. */
+       bright framed deck windows and two small pilot houses; the hull stays dark. */
     const int L=132;
     int x,k, dark=P_CITY, hull=P_CITY+1, deck=P_CITY+3, trim=P_CITY+4;
     int red=P_BAUBLE+1, green=P_BAUBLE+13;
@@ -689,19 +689,19 @@ static void draw_ferry(int fx, int fy)
     vfill(fx+9,fx+L-9,fy+5,fy+6,P_TREE+2);
     for(x=0;x<L-26;x+=6) {
         vfill(fx+13+x,fx+17+x,fy+2,fy+5,dark);
-        if((x/6)%4!=1)vfill(fx+14+x,fx+16+x,fy+3,fy+4,P_WIN+1);
+        if((x/6)%4!=1)vfill(fx+14+x,fx+16+x,fy+3,fy+4,P_WIN+6);
     }
     vfill(fx+26,fx+L-26,fy-5,fy+1,deck);
     vfill(fx+28,fx+L-27,fy-5,fy-4,trim);
     for(x=0;x<L-60;x+=7) {
         vfill(fx+30+x,fx+34+x,fy-3,fy-1,dark);
-        if((x/7)%3!=0)vfill(fx+31+x,fx+33+x,fy-3,fy-2,P_WIN);
+        if((x/7)%3!=0)vfill(fx+31+x,fx+33+x,fy-3,fy-2,P_WIN+5);
     }
     for(k=0;k<2;k++) {
         int px=k?fx+L-42:fx+26;
         vfill(px,px+16,fy-11,fy-5,deck);
         vfill(px+1,px+15,fy-12,fy-11,trim);
-        for(x=3;x<13;x+=3)vfill(px+x,px+x+2,fy-9,fy-7,P_WIN+1);
+        for(x=3;x<13;x+=3)vfill(px+x,px+x+2,fy-9,fy-7,P_WIN+6);
         vfill(px+7,px+8,fy-15,fy-12,trim);
         vfill(px+7,px+8,fy-16,fy-15,k?green:red);
     }

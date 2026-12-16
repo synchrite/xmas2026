@@ -1597,3 +1597,13 @@ detail with restrained highlights. Ferry wake/reflections are dimmed too.
 Review PNGs are in `assets/source/title/dark_landmarks/`, with the prior
 artwork archived. Needle and Kingdome replace the existing indexed ti_l0/ti_l1 sprites; the ferry
 remains procedural. Existing pivots, layout and 26-colour palette budget are retained.
+
+### Landmark shape and lighting refinement
+
+Needle now has a shallow lens-shaped top house, narrow high waist and separately
+shaded legs. Its red beacon has a compact pixel halo and observation windows use
+bright cream/cool office-window colours. Ferry deck/pilot-house windows use the
+bright end of the title window ramp. Kingdome roof seams are projected radial
+curves from the crown to the perimeter, without the previous rectangular grid.
+Indexed frames/pivots and foreground spacing are retained. Authoring script:
+`tools/refine_title_landmarks.py`; previous dark art is archived.
