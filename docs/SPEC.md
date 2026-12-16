@@ -586,7 +586,7 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   tune play the built-in song again until a module takes them. Seven SNES holiday songs
   converted with `tools/xm/spc2mod.c` are on Christmas 16-bit (side A all five, side B the
   first two) through `gift/tunes.txt`; five more are converted and wait for room (`#WAIT`
-  lines there). The title screen's own tune (`simcity.json`, standalone, not a tape) stays on.
+  lines there). The title screen's own tune (`title.json`, standalone, not a tape) stays on.
   Built with all twelve converted files present: nine files, 4,608 bytes free, nothing left
   out. Scripted run under DOSBox-X (SB16): the card for Christmas 16-bit lists the seven titles,
   PLAY shows "1. Home Alone - Main Theme" with the counter and meters moving, and the recorded

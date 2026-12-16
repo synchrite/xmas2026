@@ -1066,9 +1066,9 @@ void title_run(int shots)
     /* The owner's own MIDI, arranged for the chip, when there is a card to play it on and the
        settings are not set to the little synthesiser; the carol on that synthesiser otherwise,
        so a machine with no OPL still gets music rather than silence. */
-    use_fm = fm_ready() && dat_find("fm_simcity") != NULL;
-    tune_secs = use_fm ? tune_seconds("fm_simcity") : 237.55;
-    if (use_fm) fm_select("fm_simcity");
+    use_fm = fm_ready() && dat_find("fm_title") != NULL;
+    tune_secs = use_fm ? tune_seconds("fm_title") : 237.55;
+    if (use_fm) fm_select("fm_title");
     else gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
