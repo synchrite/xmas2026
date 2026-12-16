@@ -1489,8 +1489,15 @@ void music_load_side(int tp, int side)
     cur = tp; cur_side = side;
     if (tp < 0 || tp >= NUM_TAPES) { cur = -1; return; }
     build_side(tp, side);
+    /* Nothing is recorded on this side.  ent_[0] still holds the first song of whatever side
+       played last, so loading it would quietly play that song again - which is heard as the
+       tape starting over instead of moving on.  Leave the side empty and over. */
+    if (nent == 0) { memset(&ent_[0], 0, sizeof ent_[0]); cur_ent = 0; in_gap = 0; ended = 1; side_len = 0; return; }
     start_entry(0);
 }
+
+/* True when the side in the deck has no song on it at all. */
+int music_side_empty(void) { return cur >= 0 && nent == 0; }
 
 void music_load(int tp) { music_load_side(tp, 0); }
 /* song library (used by the standalone player): any song in any tape's style */
