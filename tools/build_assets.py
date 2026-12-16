@@ -1473,6 +1473,9 @@ def main():
     tr = os.path.join(SRC, 'title', 'reference_city')
     if os.path.exists(os.path.join(tr, 'manifest.json')):
         tm = json.load(open(os.path.join(tr, 'manifest.json')))
+        fg = json.load(open(os.path.join(tr, 'foreground_layout.json')))
+        positions = {p['id']: p['left'] for p in fg['landmarks']}
+        hot.append(('ti_fg', (fg['speed_px_per_second'], 0, fg['loop_width'], 1)))
         title_colours = Image.open(os.path.join(tr, 'near.png')).getpalette()
         lut = np.arange(256, dtype=np.uint8); seen = {}
         for ci in range(1, 96):
@@ -1485,7 +1488,8 @@ def main():
         for entry in tm['landmarks']:
             i = entry['id']; im = Image.open(os.path.join(tr, 'landmark%d.png' % i))
             px, py = entry['pivot']
-            assets.append(Asset('ti_l%d' % i, lut[np.asarray(im)].copy(), px=px, py=py))
+            assets.append(Asset('ti_l%d' % i, lut[np.asarray(im)].copy(),
+                                x=positions[i], y=fg['baseline_y'], px=px, py=py))
         pp = open(os.path.join(tr, 'palette.bin'), 'rb').read()
         assert len(pp) == 288
         assets.append(Asset('ti_pal', np.frombuffer(pp, np.uint8).reshape(1, -1).copy()))

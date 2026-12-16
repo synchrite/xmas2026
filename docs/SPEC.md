@@ -1492,3 +1492,10 @@ room and cat background restoration now use the clean carpet. The original cat
 is active. The build retains all nine floppy files, with 1,024 bytes free.
 `python tools/verify_title_data.py` reads XMAS.DAT back and verifies the visible
 colours and transparency of all twelve packed title images.
+
+Foreground spacing update: the primary landmark silhouettes now have their own
+768-pixel placement loop, with at least 14 pixels clear between buildings and
+32-pixel gaps following the Space Needle and Kingdome. Pike Place is in the
+opening group. Overlap is retained only within the dense background planes;
+the original background 512/256-pixel loops and 30/15 px/s speeds are unchanged.
+The packed-data verifier checks every primary boundary and the wrap seam.

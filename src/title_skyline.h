@@ -236,13 +236,14 @@ static void skyline_city(float t)
     float moving=t>15.7f?t-15.7f:0;
     int near_=(int)(moving*30)%512, far_=(int)(moving*15)%256;
     if(ref_near && ref_far) {
-        static const short anchor[9]={43,111,202,268,175,124,357,310,344};
+        const Asset *layout=dat_find("ti_fg");
+        int width=layout?layout->w:768;
+        int front=(int)(moving*(layout?layout->x:30))%width;
         for(copy=0;copy<3;copy++)title_blit(ref_far,copy*256-far_,164);
         for(copy=0;copy<2;copy++)title_blit(ref_near,copy*512-near_,164);
         for(copy=0;copy<2;copy++)for(k=0;k<9;k++) {
-            static const unsigned char order[9]={7,6,5,4,3,2,0,1,8};
-            int n=order[k];const Asset *a=ref_landmark[n];
-            if(a)title_blit(a,anchor[n]+copy*512-near_-a->px,276-a->py);
+            const Asset *a=ref_landmark[k];
+            if(a)title_blit(a,a->x+copy*width-front,a->y-a->py);
         }
         return;
     }
