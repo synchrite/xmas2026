@@ -1032,17 +1032,12 @@ static double tune_seconds(const char *asset)
     return secs > 1.0 ? secs : 237.55;
 }
 
-/* Step the chip tune with the clock as it stands right now, not with the frame's own t.
-   fm_service advances the music to the position it is handed, so one call per drawn frame
-   moves the notes in whatever lump a frame happens to take: measured, 14.1 ms of jump per
-   half-second at the browser's speed against 3.0 at full tilt.  Calling this between the
-   drawing passes puts a step every few milliseconds however slow the frame is. */
-static double fm_t0 = 0, fm_len = 1;
-static int fm_on = 0;
-static void fm_tick(void)
-{
-    if (fm_on) fm_service(1, fmod(now_seconds() - fm_t0, fm_len), 1.0);
-}
+/* The chip tune is stepped by fm_tick() from src/fm.c, called between the slow parts of a
+   frame.  I had a version of this here that called fm_service several times in a row, which
+   did nothing at all: fm_service advances by the real time since its last call, not to the
+   position it is handed, so the first call played everything due and the other three played
+   silence.  Measured by the music session: 16.8 ms of jump per half-second that way, 1.4 ms
+   with real elapsed time between the calls. */
 
 static int skipped(double t)
 {
@@ -1117,12 +1112,11 @@ void title_run(int shots)
     }
     use_fm = !use_mod && fm_ready() && dat_find("fm_title") != NULL;
     tune_secs = use_fm ? tune_seconds("fm_title") : 237.55;
-    if (use_fm) { fm_select("fm_title"); fm_on = 1; fm_len = tune_secs; }
+    if (use_fm) fm_select("fm_title");
     else if (!use_mod) gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
-    fm_t0 = t0;
 
     while (running) {
         float bright = 1, ang, formed, plasma_in, star_in, title_in;
@@ -1136,9 +1130,7 @@ void title_run(int shots)
         if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
         if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
-        /* Nothing here: the tune is stepped by fm_tick() at several points through the
-           frame instead.  Four calls in a row at one instant advanced the music in four
-           hops but all at the same moment, so the notes still landed on frame boundaries. */
+        if (use_fm) fm_service(1, fmod(t, tune_secs), 1.0);   /* once, to keep position honest */
         /* the module needs no clock from us: it loops itself inside music_render */
         else if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
         else if (handed && music_ended()) title_music_next();
