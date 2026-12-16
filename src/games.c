@@ -1516,9 +1516,16 @@ void games_close(void) { if (is_open) { is_open = 0; dirty_all(); } }
 
 void games_palette(unsigned char *pal48) { memcpy(pal48, gpal, 48); }
 
-unsigned char games_tv_pixel(int x, int y, int w, int h)
+/* the game's picture, shrunk to the room's television */
+void games_tv_frame(unsigned char *d, int w, int h)
 {
-    return fb[(y * GH / h) * GW + x * GW / w];
+    static short col[SCR_W];
+    int x, y;
+    for (x = 0; x < w; x++) col[x] = (short)(x * GW / w);
+    for (y = 0; y < h; y++) {
+        const unsigned char *q = fb + (y * GH / h) * GW;
+        for (x = 0; x < w; x++) *d++ = q[col[x]];
+    }
 }
 
 void games_update(double dt)

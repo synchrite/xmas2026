@@ -4,7 +4,7 @@
  * 31 samples; the usual effects
  * (arpeggio, slides, tone portamento, vibrato, tremolo, sample offset, volume slides, jumps,
  * pattern break, speed/tempo, and the E-commands for fine slides, loops, retrigger, cut and delay).
- * One call makes one output sample, so the tape engine (music.c) keeps the clock: PLAY, PAUSE,
+ * mod_render mixes a block at a time, cut at the song's ticks; the tape engine (music.c) keeps the clock: PLAY, PAUSE,
  * F.FWD, REW, the counter and the liner notes work as for any other song.
  *
  * Modules are not part of this project.  They come from the owner's private gift folder (GIFT.DAT,
@@ -175,37 +175,75 @@ static void advance(void)        /* one tick of the song */
     }
 }
 
-/* one output sample */
-void mod_frame(float *l, float *r)
+/* Mix n samples of one channel into acc.  Integer arithmetic and one tight loop per stretch of
+   sample: a tape used to cost a third of the machine at one call and forty floating point steps
+   per channel per output sample.  acc holds sample * 256 * volume. */
+static void mix_chan(Chan *c, int *acc, int n)
 {
-    float out[2] = {0, 0}, g;
-    int i;
-    *l = *r = 0;
-    if (!ok || ended) return;
-    if (smp_left <= 0) { advance(); smp_left += out_rate * 2.5 / bpm; if (ended) return; }
-    smp_left -= 1; played += 1.0 / out_rate;
-    for (i = 0; i < nch; i++) {
-        Chan *c = &ch[i];
-        const Smp *s = c->s;
-        long ip;
-        int v = c->vol;
-        float a, b, f;
-        if (!s || !s->len || c->step <= 0) continue;
-        ip = (long)c->pos;
-        if (ip >= s->len) {
-            if (!s->llen) continue;
-            c->pos = s->lstart + fmod(c->pos - s->lstart, (double)s->llen); ip = (long)c->pos;
-        } else if (s->llen && ip >= s->lstart + s->llen) { c->pos -= s->llen; ip = (long)c->pos; }
-        if (c->fx == 7) { v += ((c->trem_pos < 32 ? sine[c->trem_pos] : -sine[c->trem_pos - 32]) * (c->trem_arg & 15)) / 64; if (v < 0) v = 0; if (v > 64) v = 64; }
-        f = (float)(c->pos - ip); a = s->data[ip];
-        b = ip + 1 < s->len ? s->data[ip + 1] : (s->llen ? s->data[s->lstart] : 0);
-        out[c->pan] += (a + (b - a) * f) * v;
-        c->pos += c->step;
+    const Smp *s = c->s;
+    int v = c->vol;
+    long end;
+    if (!s || !s->len || c->step <= 0) return;
+    if (c->fx == 7) { v += ((c->trem_pos < 32 ? sine[c->trem_pos] : -sine[c->trem_pos - 32]) * (c->trem_arg & 15)) / 64; if (v < 0) v = 0; if (v > 64) v = 64; }
+    end = s->llen ? s->lstart + s->llen : s->len;
+    if (end > s->len) end = s->len;
+    while (n > 0) {
+        long ip = (long)c->pos;
+        int run;
+        if (ip >= end) {
+            if (!s->llen) return;
+            c->pos = s->lstart + fmod(c->pos - s->lstart, (double)s->llen);
+            ip = (long)c->pos;
+            if (ip >= end) return;
+        }
+        run = (int)((end - 1 - c->pos) / c->step);      /* all of these have a next sample to lean on */
+        if (run > n) run = n;
+        if (run <= 0) {                                 /* one at a time at the very end; the last leans on the loop's start */
+            int a = s->data[ip], b = ip + 1 < end ? s->data[ip + 1] : s->llen ? s->data[s->lstart] : 0;
+            *acc++ += (a * 256 + (int)((b - a) * (c->pos - ip) * 256)) * v;
+            c->pos += c->step; n--;
+            continue;
+        }
+        if (v) {
+            const signed char *p = s->data + ip;
+            unsigned f = (unsigned)((c->pos - ip) * 65536), st = (unsigned)(c->step * 65536);
+            int i;
+            for (i = 0; i < run; i++) {
+                int a = p[0];
+                acc[i] += (a * 256 + (((p[1] - a) * (int)(f >> 1)) >> 7)) * v;
+                f += st; p += f >> 16; f &= 0xFFFF;
+            }
+        }
+        acc += run; n -= run; c->pos += c->step * run;
     }
-    g = user_gain * 0.26f / (128.0f * 64.0f) * (nch > 4 ? 4.0f / nch + 0.3f : 1.0f);
-    if (played > limit_s - 2.5) { float k = (float)((limit_s - played) / 2.5); g *= k > 0 ? k : 0; }     /* fade out at the cut */
-    *l = (out[0] * 0.72f + out[1] * 0.28f) * g;
-    *r = (out[1] * 0.72f + out[0] * 0.28f) * g;
+}
+
+/* add n samples to L and R; returns how many were made (fewer when the song ends) */
+int mod_render(float *L, float *R, int n)
+{
+    static int acc[2][512];
+    int done = 0, i, k;
+    while (done < n && ok && !ended) {
+        float g, dg = 0;
+        if (smp_left <= 0) { advance(); smp_left += out_rate * 2.5 / bpm; if (ended) break; }
+        k = (int)ceil(smp_left);
+        if (k > 512) k = 512;
+        if (k > n - done) k = n - done;
+        memset(acc, 0, sizeof acc);
+        for (i = 0; i < nch; i++) mix_chan(&ch[i], acc[ch[i].pan], k);
+        g = user_gain * 0.26f / (256.0f * 128.0f * 64.0f) * (nch > 4 ? 4.0f / nch + 0.3f : 1.0f);
+        if (played > limit_s - 2.5) {                   /* fade out at the cut */
+            float a = (float)((limit_s - played) / 2.5);
+            dg = -g * (float)(1 / (2.5 * out_rate)); g *= a > 0 ? a : 0; if (a <= 0) dg = 0;
+        }
+        for (i = 0; i < k; i++, g += dg) {
+            float l = acc[0][i], r = acc[1][i];
+            L[done + i] += (l * 0.72f + r * 0.28f) * g;
+            R[done + i] += (r * 0.72f + l * 0.28f) * g;
+        }
+        smp_left -= k; played += k / out_rate; done += k;
+    }
+    return done;
 }
 int mod_ended(void) { return !ok || ended; }
 void mod_limit(double secs) { limit_s = secs > 0 ? secs : 1e9; }

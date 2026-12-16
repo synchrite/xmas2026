@@ -155,6 +155,9 @@ int vid_init(int mode)
 
 int vid_mode(void) { return cur_mode; }
 int vid_using_lfb(void) { return use_lfb; }
+/* the card's own memory, for a full-screen effect that makes its picture as it goes; NULL when the
+   mode or the card needs the ordinary route through the back buffer */
+unsigned char *vid_direct(int *p) { if (cur_mode != MODE_SVGA || !use_lfb) return NULL; *p = pitch; return lfb; }
 
 /* target size per mode */
 static void mode_size(int *w, int *h)

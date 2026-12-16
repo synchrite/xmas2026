@@ -10,12 +10,18 @@
 
 int pal_nearest(int r, int g, int b)
 {
+    /* the same few colours are asked for on every redraw: remember the answers */
+    static unsigned key[128]; static unsigned char val[128];
+    unsigned k = ((unsigned)(r & 255) << 16 | (unsigned)(g & 255) << 8 | (unsigned)(b & 255)) + 1;
+    unsigned char *hit = &val[(k * 2654435761u) >> 25];
     int i, best = PAL_GEN0, bd = 1 << 30;
+    if (key[hit - val] == k) return *hit;
     for (i = PAL_GEN0; i < 256; i++) {
         int dr = dat_palette[i * 3] - r, dg = dat_palette[i * 3 + 1] - g, db = dat_palette[i * 3 + 2] - b;
         int d = dr * dr * 3 + dg * dg * 4 + db * db * 2;
         if (d < bd) { bd = d; best = i; }
     }
+    key[hit - val] = k; *hit = (unsigned char)best;
     return best;
 }
 
@@ -361,7 +367,25 @@ static Rect undies_rect(void)
     return q;
 }
 
-static Rect walk_rect(void) { Rect r; r.x = (int)walk_x - 90; r.y = (int)walk_y - 110; r.w = 180; r.h = 116; return r; }
+/* What she covers while she is up: the real reach of her frames from their pivots, either way
+   round, and a little more when something is in her mouth. */
+static int reach_x = 2, reach_up = 2, reach_dn = 2;
+static void reach_add(const Asset *a)
+{
+    int l, r;
+    if (!a) return;
+    l = a->px; r = a->w - a->px; if (r > l) l = r;
+    if (l + 3 > reach_x) reach_x = l + 3;
+    if (a->py + 2 > reach_up) reach_up = a->py + 2;
+    if (a->h - a->py + 2 > reach_dn) reach_dn = a->h - a->py + 2;
+}
+static Rect walk_rect(void)
+{
+    Rect r;
+    int x = reach_x + (carried >= 0 || snack_run || undies_state == 2 ? 18 : 0);
+    r.x = (int)walk_x - x; r.y = (int)walk_y - reach_up; r.w = 2 * x; r.h = reach_up + reach_dn;
+    return r;
+}
 
 static void cat_dirty(void) { Rect r = cat_box; r.x -= 6; r.y -= 8; r.w += 12; r.h += 14; dirty_addr(&r); }
 
@@ -512,6 +536,8 @@ void props_init(void)
         sprintf(nm, "cf_%d", i); if ((cf_art[ncf] = dat_find(nm)) != NULL) ncf++;
         sprintf(nm, "cb_%d", i); if ((cb_art[ncb] = dat_find(nm)) != NULL) ncb++;
     }
+    for (i = 0; i < 8; i++) { reach_add(cw_art[i]); reach_add(cc_art[i]); reach_add(cr_art[i]); reach_add(cl_art[i]); reach_add(cf_art[i]); reach_add(cb_art[i]); }
+    if (!ncw) { reach_x = 90; reach_up = 110; reach_dn = 6; }
     for (i = 0; i < NWALL; i++) {
         img_spr[i] = wall_spr[i]; slot_img[i] = i;
         sprintf(nm, "repl_%s", wall_names[i]); repl[i] = dat_find(nm) != NULL;
@@ -567,7 +593,11 @@ void props_update(double t, double dt)
         int want_eyes = 0, frame;
         float period = n >= 1 && !content ? 2.0f : 3.2f;
         int overlay = deck_is_open() || rack_is_open() || games_is_open();
-        if (cat_state != CS_SLEEP && cat_state != CS_GUARD && cat_state != CS_INBOX) { Rect wr = walk_rect(); dirty_addr(&wr); cat_dirty(); }
+        static int was_state = CS_SLEEP;
+        /* where she was drawn last; where she is now is marked after she has moved.  Her spot on
+           the rug only changes when what she is doing does. */
+        if (cat_state != CS_SLEEP && cat_state != CS_GUARD && cat_state != CS_INBOX) { Rect wr = walk_rect(); dirty_addr(&wr); }
+        if (cat_state != was_state) { was_state = cat_state; cat_dirty(); }
         walk_vmax = snack_run ? 170 : 75;
         { int k; for (k = 0; k < 2; k++) if (xp_state[k] == XP_BACK) { Rect q = xp_rect(k, t); q.x -= 12; q.y -= 12; q.w += 24; q.h += 24; dirty_addr(&q); if (t - xp_t[k] > 0.9) xp_state[k] = XP_WALL; } }
         switch (cat_state) {
@@ -723,6 +753,7 @@ void props_update(double t, double dt)
             break;
         }
     }
+    if (cat_state != CS_SLEEP && cat_state != CS_GUARD && cat_state != CS_INBOX) { Rect wr = walk_rect(); dirty_addr(&wr); }
     if (t - hearts_t < 2.6) { Rect r = cat_box; r.y -= 60; r.h = 70; dirty_addr(&r); }
     if (star_mode && treestar) dirty_addr(&r_tstar);
 }

@@ -96,6 +96,25 @@ sound has only been checked by meters and measurement, never by ear.
 
 ## Title screen (src/title.c, src/titleasm.S)
 
+### Title screen, as it stands (16 December 2026; the account after this one is the history)
+
+- **City.** Nine landmark sprites (`ti_l0`-`ti_l8`, about 2 KB packed) on a 768-pixel loop. Their 26
+  colours ship as `ti_pal` and go to entries 195-220; never copy a whole palette over 0-95. The far
+  city is made at start-up from the same sprites at half size, a pixel or two apart, over a low town.
+- **Palette lights.** Offices come on and go off and the market's neon buzzes by DAC writes alone.
+- **Waterfront.** Pavement, road with traffic, lamps and sea wall between the city and the bay.
+- **Water.** Each row is a row of the finished picture above, read upside down, pushed sideways by a
+  swell and put through a table that keeps warm lights and drowns the rest.
+- **Mountains.** Mt. Rainier from its outline as Seattle sees it (a broad dome, Liberty Cap on one
+  shoulder, Little Tahoma on the other), small, hazy and nearly still, because the owner wanted it far
+  off and "way smaller"; Baker, foothills and a fir ridge. Worked out once into a seamless strip.
+- **Aurora.** Half the columns each frame, odd then even, with the fall-off looked up.
+- **Screen.** Doubled straight into the card's memory; the card is never read back.
+- Night sky is RGB(2,8,20): the teal from the reference was "too light" to the owner.
+- Measured at 60 000 cycles: about 46 ms a frame through the opening, 55 ms with all the lettering up
+  (58 ms before, with less in it).
+
+
 A demo intro before the room: twenty-two and a half seconds, no artwork at all, every pixel
 arithmetic.  It works in a 400x300 buffer that assembly doubles onto the 800x600 screen, the
 way this was done when a full-screen fill was still dear, and it keeps all 256 palette entries
@@ -1006,6 +1025,35 @@ screen skips the desk painting; the synth does no work while the FM tune plays; 
 room's TV is not redrawn for a still game frame. The synth still takes about a
 quarter of a Pentium 100 while a tape plays.
 
+### Loading (16 December 2026)
+
+Start-up took 21.8 s at 60 000 cycles with both disks' songs, 13.6 s of it unpacking and measuring
+every song. It takes 5.3 s now. Songs stay packed in memory until played (`dat_song`; one is unpacked
+at a time, a third of a second at most in testing), which also saves about 3.5 MB. Their lengths come
+from `gift/lengths.txt` by way of the tune tables: a new tune needs a line there
+(`tools/xm/modlen.c`), or it is measured at start-up as before. The LZMA decoder works in local
+variables with every bit decoded in line, about twice as fast, and gives the same bytes on all 110
+blobs.
+
+### The 16 December 2026 pass
+
+Fixed 60 000 cycles, SB16, with a tape playing (frames per second, or milliseconds):
+
+| View | Before | After |
+|---|---|---|
+| Cat walking, tape playing | 10 | 54-56 |
+| Deck open, tape playing | 11 | 35 |
+| Console's picture on the room's TV | 21 | 54 |
+| Title screen, per frame | 58 ms | see "Title screen, as it stands" |
+| First frame of the room, both disks' songs loaded | 2,716 ms | 20 ms |
+
+What changed: tracker modules are mixed in integer blocks (`mod_render`), not one float frame at a
+time; a turned sprite is stepped in 16.16 over its real bounding box, and a mirrored one is a plain
+copy; the cat's dirty rectangle is the reach of her sprites; the little tape shelf is baked into the
+room once; the TV makes thirty pictures a second and draws them by rows; every module is measured
+behind "loading" rather than in the first frame. Performance runs must not use DOSBox-X `-silent`:
+it has no sound card, so the mixing cost is missing.
+
 ## Sound start-up
 - The DMA ring starts as silence, and the interrupt handler silences each block once
   it has played. Before, the card played uninitialised memory while the program was
@@ -1418,7 +1466,17 @@ from the floppy image mounted as A:.
 **Not tested, and cannot be here:** real silicon.  Everything above is DOSBox-X standing
 in for it.
 
-## Planned: a second floppy that adds songs (spec, not started)
+## The second floppy (done, 16 December 2026)
+
+`dist/XMASDSK2.IMG` holds `GIFT2.DAT`: 39 songs, the `#DISK2` lines of `gift/tunes.txt`, about 0.6 MB in
+memory, packed. Beside the program it is simply read, which is how a hard disk and the web version get it. Run
+from A: or B:, the program asks for disk 2 once, in text mode, and then for disk 1 back, because the
+settings, the voice driver and the swap file live there; Esc goes without. Tested from a floppy image:
+the prompt waits, Esc goes on, and with the wrong disk in it goes on. An actual change of disks has not
+been tested. The painted rack spines left disk 1 the same day (28 KB): labels are drawn from the
+tape's own name.
+
+### The plan it was built from
 
 Disk 2 is optional. Everything on disk 1 works without it, and nothing on disk 1
 changes when it is there. Measured figures below are from the build of 13 Dec 2026.

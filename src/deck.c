@@ -28,19 +28,22 @@ static int drag = -1, drag_y0, drag_x0, drag_v0, drag_moved;
 static Asset knob_art[NKNOBS], reel_art[8];
 static int knob_drawn[NKNOBS];
 
-/* A plain cassette label, drawn, for the tapes on the shelf beside the painted rack:
-   cream paper, a ruled line, and the tape's name across it. */
+/* The cassette's label, drawn: cream paper, a ruled line, and the tape's own name across it, so
+   the label can never disagree with the lineup.  h may be less than the label's full height:
+   that is the cassette caught turning over, and a name that does not fit is left off. */
+#define LAB_W 160               /* seen in the open door */
+#define LAB_H 15
+#define WLAB_W 186              /* seen through the window */
+#define WLAB_H 18
 static void paper_label(int x, int y, int w, int h, int tape)
 {
-    int lw;
-    if (tape < NUM_SHELF1 || w < 24 || h < 10) return;
+    const char *t = tape_titles[tape];
     gfx_fill(x, y, w, h, pal_nearest(238, 234, 216));
+    if (h < 10) return;
     gfx_fill(x, y, w, 1, pal_nearest(255, 255, 240));
     gfx_fill(x, y + h - 2, w, 2, pal_nearest(176, 168, 148));
-    gfx_fill(x + 3, y + h / 2 + 2, w - 6, 1, pal_nearest(196, 190, 170));
-    lw = gfx_text_w(tape_titles[tape]);
-    if (lw < w - 6) gfx_text(x + (w - lw) / 2, y + h / 2 - 16, tape_titles[tape], PAL_BLACK);
-    else gfx_text8(x + 4, y + h / 2 - 10, tape_titles[tape], PAL_BLACK);
+    if (h >= 18) gfx_text(x + (w - gfx_text_w(t)) / 2, y, t, PAL_BLACK);
+    else gfx_text8(x + (w - (int)strlen(t) * 8) / 2, y + (h - 8) / 2, t, PAL_BLACK);
 }
 
 static const Asset *knob_face(int i)
@@ -89,8 +92,8 @@ static void deck_badge(int x, int y)
             }
         }
 }
-static const Asset *a_doorwin, *a_bayview, *a_wlabel[NUM_TAPES];
-static const Asset *a_key[NKEYS][2], *a_reel[8], *a_dig[10][2], *a_label[NUM_TAPES];
+static const Asset *a_doorwin, *a_bayview;
+static const Asset *a_key[NKEYS][2], *a_reel[8], *a_dig[10][2];
 static Rect r_panel, r_key[NKEYS], r_knob[NKNOBS], r_reel[2], r_dig[3], r_door, r_open, r_lever, r_vu[2], r_caption;
 static Rect r_window, r_label;
 
@@ -124,14 +127,6 @@ void deck_init(void)
     for (f = 0; f < 10; f++) {
         sprintf(nm, "g_%d", f); a_dig[f][0] = dat_get(nm);
         sprintf(nm, "g_%dh", f); a_dig[f][1] = dat_get(nm);
-    }
-    for (f = 0; f < NUM_TAPES; f++) {
-        /* the shelf's tapes have no painted spine in the rack picture, so they borrow the
-           first one's shape and get their own paper over the top (paper_label below) */
-        sprintf(nm, "t_%d", f); a_label[f] = dat_find(nm);
-        sprintf(nm, "w_%d", f); a_wlabel[f] = dat_find(nm);
-        if (!a_label[f]) a_label[f] = a_label[0];
-        if (!a_wlabel[f]) a_wlabel[f] = a_wlabel[0];
     }
     for (i = 0; i < 2; i++) { sprintf(nm, "hub%d", i); r_reel[i] = dat_hot(nm); }
     for (f = 0; f < 8; f++) {                     /* six-spoke hubs: eight frames over a sixth of a turn */
@@ -472,7 +467,10 @@ void deck_draw(const Rect *clip)
     if (!is_open || !rect_overlap(clip, &ov)) return;
     gfx_clip(clip);
     gfx_blit(a_deck, a_deck->x, a_deck->y);
-    deck_badge(a_deck->x + 546, a_deck->y + 24);
+    {   /* small pieces redraw sixty times a second; lettering they do not touch is skipped */
+        Rect q; q.x = a_deck->x + 530; q.y = a_deck->y + 20; q.w = 190; q.h = 24;
+        if (rect_overlap(clip, &q)) deck_badge(a_deck->x + 546, a_deck->y + 24);
+    }
     if (!power) {
         gfx_blit_opaque(a_meters_off, a_meters_off->x, a_meters_off->y);
         gfx_blit_opaque(a_lamp_off, a_lamp_off->x, a_lamp_off->y);
@@ -480,34 +478,24 @@ void deck_draw(const Rect *clip)
     if (door_open) {
         gfx_blit_opaque(a_open, a_open->x, a_open->y);
         if (tape >= 0) {
-            const Asset *l = a_label[tape];
-            int lx = r_open.x + (r_open.w - l->w) / 2, ly = r_open.y + r_open.h / 6;
+            int lx = r_open.x + (r_open.w - LAB_W) / 2, ly = r_open.y + r_open.h / 6;
             if (flip_t >= 0.5f && flip_t < 1.5f) {
                 /* turning over: the cassette lifts and is squeezed flat, then opens out again showing the other side */
                 float p = flip_t - 0.5f, k = fabsf(cosf(p * 3.14159f));
-                int hh = (int)(l->h * k + 0.5f), lift = (int)(14 * sinf(p * 3.14159f)), y, x0 = lx, x1 = lx + l->w, top = ly + (l->h - hh) / 2 - lift;
-                if (x0 < clip->x) x0 = clip->x;
-                if (x1 > clip->x + clip->w) x1 = clip->x + clip->w;
-                for (y = 0; y < hh; y++) {
-                    int sy = p < 0.5f ? y * l->h / hh : l->h - 1 - y * l->h / hh, dy = top + y;
-                    if (dy < clip->y || dy >= clip->y + clip->h || x1 <= x0) continue;
-                    memcpy(back + dy * SCR_W + x0, l->pix + sy * l->w + (x0 - lx), x1 - x0);
-                }
-                if (hh > 0) { gfx_fill(lx, top - 1, l->w, 1, PAL_BLACK); gfx_fill(lx, top + hh, l->w, 1, PAL_BLACK); }
-            } else { gfx_blit_opaque(l, lx, ly); paper_label(lx, ly, l->w, l->h, tape); }
-            if (flip_t >= 0) gfx_text8(lx + l->w - 14, ly + 2, side ? "B" : "A", PAL_BLACK);
+                int hh = (int)(LAB_H * k + 0.5f), lift = (int)(14 * sinf(p * 3.14159f)), top = ly + (LAB_H - hh) / 2 - lift;
+                if (hh > 0) { paper_label(lx, top, LAB_W, hh, tape); gfx_fill(lx, top - 1, LAB_W, 1, PAL_BLACK); gfx_fill(lx, top + hh, LAB_W, 1, PAL_BLACK); }
+            } else paper_label(lx, ly, LAB_W, LAB_H, tape);
+            if (flip_t >= 0) gfx_text8(lx + LAB_W - 14, ly + 3, side ? "B" : "A", PAL_BLACK);
         }
     } else if (rect_overlap(clip, &r_window)) {
         /* closed door: the cassette is seen only through the door window */
         int f = ((int)(reel_angle * 8 * 6 / 6.28318f) % 8 + 8) % 8;
         if (tape >= 0) {
             const Asset *c = cass_art(tape, power);      /* each tape has its own shell */
-            const Asset *l = a_wlabel[tape];
             gfx_fill(r_window.x, r_window.y, r_window.w, r_window.h, PAL_BLACK);
             gfx_blit_opaque(c, c->x, c->y);
             gfx_text8(r_label.x + 4, r_label.y + r_label.h - 30, side ? "B" : "A", PAL_BLACK);
-            gfx_blit_opaque(l, r_label.x + (r_label.w - l->w) / 2, r_label.y + r_label.h - l->h - 1);
-            paper_label(r_label.x + (r_label.w - l->w) / 2, r_label.y + r_label.h - l->h - 1, l->w, l->h, tape);
+            paper_label(r_label.x + (r_label.w - WLAB_W) / 2, r_label.y + r_label.h - WLAB_H - 1, WLAB_W, WLAB_H, tape);
             for (i = 0; i < 2; i++) gfx_blit(a_reel[f], r_reel[i].x, r_reel[i].y);
         } else {
             gfx_blit_opaque(a_bayview, a_bayview->x, a_bayview->y);
@@ -540,7 +528,7 @@ void deck_draw(const Rect *clip)
         }
     }
     for (i = 0; i < 2; i++) draw_needle(i, clip);
-    {
+    if (rect_overlap(clip, &r_caption) || clip->y < r_caption.y) {
         char cap[80];
         const char *state = !power ? "POWER OFF" : door_open ? "DOOR OPEN" : paused ? "PAUSED" : wind_to >= 0 ? "WINDING" :
                             transport == T_PLAY ? "PLAYING" : transport == T_REW ? "REWIND" : transport == T_FFWD ? "FAST FWD" : "STOPPED";

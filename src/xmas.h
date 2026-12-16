@@ -40,12 +40,15 @@ typedef struct {
     char name[16];
     int x, y, w, h, px, py;
     unsigned char *pix;      /* NULL for hotspots */
+    const unsigned char *packed;    /* a song, left as it came off the disk until it is played (dat_song) */
+    unsigned ncomp;
 } Asset;
 
 int  dat_load(const char *path);
 int  dat_load_extra(const char *path);
 const Asset *dat_get(const char *name);       /* fatal if missing */
 const Asset *dat_find(const char *name);      /* NULL if missing */
+unsigned char *dat_song(const Asset *a);      /* unpack this song and let the last one go; NULL if it cannot */
 Rect dat_hot(const char *name);               /* hotspot rect, fatal if missing */
 extern unsigned char dat_palette[768];        /* 8-bit RGB */
 extern unsigned char dat_lite[256][4];        /* fire, tree, tv, glow weights */
@@ -64,6 +67,7 @@ void vid_present(const Rect *r);              /* copy rect of back buffer to VRA
 void vid_setpal(const unsigned char *rgb8);   /* 256 entries, 8-bit components */
 void vid_vsync(void);
 int  vid_using_lfb(void);
+unsigned char *vid_direct(int *pitch);      /* the card's memory, or NULL */
 
 /* ---- drawing (all clipped to the current clip rect) ---- */
 void gfx_clip(const Rect *r);
@@ -335,7 +339,7 @@ int  games_mouse(void);
 int  games_hover(int x, int y);
 void games_key(int k);
 void games_palette(unsigned char *pal48);
-unsigned char games_tv_pixel(int x, int y, int w, int h);
+void games_tv_frame(unsigned char *d, int w, int h);      /* the game, shrunk to w x h */
 
 void rack_init(void);
 void rack_open(void);

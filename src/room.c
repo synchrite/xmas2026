@@ -524,26 +524,37 @@ static void tv_palette(double t)
 static const char *santa_spr[10] = {
     "..4444..", ".444444.", "..5555..", "..5055..", "..5555..", ".333333.", "44444444", "44888844", ".44..44.", ".00..00."};
 
-static int game_pixel(int x, int y, int hill, double t)
+/* The console's own attract picture, a row at a time.  Whatever depends only on the column is
+   worked out once a frame: asking two remainders and a division of every pixel took 21 ms. */
+static void game_rows(void)
 {
-    int H = r_screen.h, W = r_screen.w;
-    int ground = H * 3 / 4;
-    int wx = x + (int)game_x;
-    int sx, sy, px;
-    (void)t;
-    /* santa */
-    sx = x - W / 4; sy = y - (ground - 20 - (int)santa_y);
-    if (sx >= 0 && sx < 16 && sy >= 0 && sy < 20) {
-        char c = santa_spr[sy / 2][sx / 2];
-        if (c != '.') return c - '0';
+    static const unsigned char remap[12] = {0, 1, 13, 3, 5, 10, 7, 9, 11, 14, 3, 8};
+    static short hill[SCR_W], star[SCR_W];
+    static unsigned char gift[SCR_W];
+    int H = r_screen.h, W = r_screen.w, ground = H * 3 / 4, x, y, x0 = W / 4, y0 = ground - 20 - (int)santa_y;
+    for (x = 0; x < W; x++) {
+        int wx = x + (int)game_x, px = wx % 70;
+        hill[x] = (short)(ground - 10 + (int)(6 * sinf(wx * 0.05f) + 4 * sinf(wx * 0.11f + 1)));
+        star[x] = (short)(wx / 3 * 7 % 97);
+        gift[x] = (unsigned char)(px < 50 || px >= 60 ? 0 : px == 54 ? 8 : 9);      /* a present every 70 px */
     }
-    /* presents every 70 px */
-    px = (wx % 70 + 70) % 70;
-    if (px >= 50 && px < 60 && y >= ground - 10 && y < ground) return (px == 54 || y == ground - 6) ? 8 : 9;
-    if (y >= ground) return (y == ground) ? 3 : ((x + y) & 3 ? 6 : 11);
-    if (y >= hill) return 3;
-    if (((wx / 3 * 7 + y * 13) % 97) == 0) return 10;
-    return y < H / 3 ? 1 : 2;
+    for (y = 0; y < H; y++) {
+        unsigned char *d = tv_buf + y * W;
+        int s0 = (97 - y * 13 % 97) % 97, sky = PAL_TV0 + remap[y < H / 3 ? 1 : 2];
+        if (y >= ground) {
+            for (x = 0; x < W; x++) d[x] = (unsigned char)(PAL_TV0 + remap[y == ground ? 3 : (x + y) & 3 ? 6 : 11]);
+            continue;
+        }
+        for (x = 0; x < W; x++)
+            d[x] = (unsigned char)(y >= hill[x] ? PAL_TV0 + remap[3] : star[x] == s0 ? PAL_TV0 + remap[10] : sky);
+        if (y >= ground - 10)
+            for (x = 0; x < W; x++) if (gift[x]) d[x] = (unsigned char)(PAL_TV0 + remap[y == ground - 6 ? 8 : gift[x]]);
+    }
+    for (y = 0; y < 20; y++)                            /* Santa, over the top of all of it */
+        for (x = 0; x < 16 && y0 + y >= 0; x++) {
+            char c = santa_spr[y / 2][x / 2];
+            if (c != '.') tv_buf[(y0 + y) * W + x0 + x] = (unsigned char)(PAL_TV0 + remap[c - '0']);
+        }
 }
 
 static void game_update(double dt)
@@ -593,18 +604,16 @@ static void tv_render(double t, int ch)      /* the whole flat picture for this 
 {
     int x, y, W = r_screen.w, H = r_screen.h;
     static float plasma_x[SCR_W], plasma_y[SCR_H];
-    static int hills[SCR_W];
     float step_s = sinf(0.049f), step_c = cosf(0.049f);
     int textx = W - (int)(t * 40) % (gfx_text_w(scroll_msg) + W);
     if (IS_MOV(ch)) { tvmov_render(ch - CH_MOV0, t, tv_buf, W, H); return; }
     if (ch == CH_PLASMA) {
         for (x = 0; x < W; x++) plasma_x[x] = sinf(x * 0.07f + (float)t);
         for (y = 0; y < H; y++) plasma_y[y] = sinf(y * 0.09f * 1.3f - (float)t * 1.1f);
-    } else if (ch == CH_GAME && nes_on && !games_has_frame()) {
-        for (x = 0; x < W; x++) {
-            int wx = x + (int)game_x;
-            hills[x] = H * 3 / 4 - 10 + (int)(6 * sinf(wx * 0.05f) + 4 * sinf(wx * 0.11f + 1));
-        }
+    } else if (ch == CH_GAME && nes_on) {
+        if (games_has_frame()) games_tv_frame(tv_buf, W, H);
+        else { game_rows(); tv_text(6, 4, "PUSH START", PAL_TV0 + 3); }
+        return;
     }
     for (y = 0; y < H; y++) {
         float wave_s = 0, wave_c = 0;
@@ -632,10 +641,7 @@ static void tv_render(double t, int ch)      /* the whole flat picture for this 
                 v = (int)((sm + 3) * 2.5f) % 15;
                 break; }
             case CH_GAME:
-                if (!nes_on) { v = rand() & 15; break; }
-                if (games_has_frame()) { d[x] = games_tv_pixel(x, y, W, H); continue; }
-                { static const unsigned char remap[12] = {0, 1, 13, 3, 5, 10, 7, 9, 11, 14, 3, 8};
-                  v = remap[game_pixel(x, y, hills[x], t)]; }
+                v = rand() & 15;
                 break;
             case CH_OFF: v = (abs(x - W / 2) < 2 && abs(y - H / 2) < 2 && fmod(t, 1.0) < 0.5) ? 15 : 0; break;
             }
@@ -647,8 +653,6 @@ static void tv_render(double t, int ch)      /* the whole flat picture for this 
         tv_text(textx, H / 2 - 8, scroll_msg, PAL_TV0 + 15);
     } else if (ch == CH_BARS) {
         tv_text(W / 2 - 36, H * 2 / 3 - 22, "XMAS 2026", PAL_TV0 + 0);
-    } else if (ch == CH_GAME && nes_on && !games_has_frame()) {
-        tv_text(6, 4, "PUSH START", PAL_TV0 + 3);
     }
 }
 static void tv_draw(double t, const Rect *clip)
@@ -664,7 +668,12 @@ static void tv_draw(double t, const Rect *clip)
         }
         return;
     }
-    if (tv_stale) { tv_stale = 0; tv_render(t, ch); }
+    if (tv_stale) {                 /* a television shows thirty pictures a second, and the test card only ever one */
+        static int was = -99;
+        static double at = -1;
+        tv_stale = 0;
+        if (ch != was || t < at || (ch != CH_BARS && t - at > 0.030)) { was = ch; at = t; tv_render(t, ch); }
+    }
     x0 = clip->x - r_screen.x; if (x0 < 0) x0 = 0;
     y0 = clip->y - r_screen.y; if (y0 < 0) y0 = 0;
     x1 = clip->x + clip->w - r_screen.x; if (x1 > W) x1 = W;
@@ -1025,8 +1034,21 @@ void room_update(double t, double dt)
 void room_draw(const Rect *clip)
 {
     gfx_clip(clip);
+    {   /* The little shelf of tapes is drawn from the live list, but the list is fixed once the
+           program is up: draw it into the room picture the first time and never again. */
+        static int baked = 0;
+        if (!baked) {
+            Rect all = {0, 0, SCR_W, SCR_H};
+            int y;
+            baked = 1;
+            gfx_clip(&all);
+            gfx_blit_opaque(room, 0, 0);
+            cass_shelf_draw();
+            for (y = 360; y < 504; y++) memcpy((unsigned char *)room->pix + y * SCR_W, back + y * SCR_W, 100);
+            gfx_clip(clip);
+        }
+    }
     gfx_blit_opaque(room, 0, 0);
-    cass_shelf_draw();              /* over the painted shelf: it follows the live tapes */
     stock_draw(0); stock_draw(1);
     PERF(0);
     props_draw(clip, 0);

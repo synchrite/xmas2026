@@ -99,30 +99,51 @@ void gfx_blit(const Asset *a, int x, int y)
 /* rotated/scaled sprite: pivot (a->px,a->py) lands on (dx,dy); index 0 transparent */
 void gfx_blit_xform(const Asset *a, int dx, int dy, float ang, float sx, float sy)
 {
-    float c, s, hw, hh, ext;
-    int x0, y0, x1, y1, x, y;
+    float c, s, fx0 = 1e9f, fx1 = -1e9f, fy0 = 1e9f, fy1 = -1e9f;
+    int x0, y0, x1, y1, x, y, i, du, dv;
     /* Static wall art and idle props need no inverse transform. */
     if (ang == 0 && sx == 1 && sy == 1) { gfx_blit(a, dx - a->px, dy - a->py); return; }
+    if (ang == 0 && sx == -1 && sy == 1) {              /* the cat facing left: a plain mirrored copy */
+        x0 = dx + a->px - a->w + 1; y0 = dy - a->py; x1 = x0 + a->w; y1 = y0 + a->h;
+        i = x1 - 1;                                     /* where column 0 lands */
+        if (x0 < clip.x) x0 = clip.x;
+        if (x1 > clip.x + clip.w) x1 = clip.x + clip.w;
+        y = y0 < clip.y ? clip.y : y0;
+        if (y1 > clip.y + clip.h) y1 = clip.y + clip.h;
+        for (; y < y1; y++) {
+            unsigned char *row = back + y * SCR_W;
+            const unsigned char *src = a->pix + (y - y0) * a->w + (i - x0);
+            for (x = x0; x < x1; x++) { unsigned char p = *src--; if (p) row[x] = p; }
+        }
+        return;
+    }
+    if ((sx < 0.02f && sx > -0.02f) || (sy < 0.02f && sy > -0.02f)) return;
     c = cosf(ang); s = sinf(ang);
-    if (sx < 0.02f && sx > -0.02f) return;
-    if (sy < 0.02f && sy > -0.02f) return;
-    hw = (a->w > a->h ? a->w : a->h) * (fabsf(sx) > fabsf(sy) ? fabsf(sx) : fabsf(sy));
-    ext = hw * 1.5f + 2; hh = ext;
-    x0 = (int)(dx - ext); x1 = (int)(dx + ext); y0 = (int)(dy - hh); y1 = (int)(dy + hh);
+    for (i = 0; i < 4; i++) {                           /* the box its four corners really need */
+        float u = ((i & 1 ? a->w : 0) - a->px) * sx, v = ((i & 2 ? a->h : 0) - a->py) * sy;
+        float fx = c * u - s * v, fy = s * u + c * v;
+        if (fx < fx0) fx0 = fx;
+        if (fx > fx1) fx1 = fx;
+        if (fy < fy0) fy0 = fy;
+        if (fy > fy1) fy1 = fy;
+    }
+    x0 = dx + (int)fx0 - 1; x1 = dx + (int)fx1 + 2; y0 = dy + (int)fy0 - 1; y1 = dy + (int)fy1 + 2;
     if (x0 < clip.x) x0 = clip.x;
     if (y0 < clip.y) y0 = clip.y;
     if (x1 > clip.x + clip.w) x1 = clip.x + clip.w;
     if (y1 > clip.y + clip.h) y1 = clip.y + clip.h;
+    /* 16.16 steps along the row instead of a division and a floor for every pixel.  The sprite is
+       convex, so a row enters it once and leaves it once. */
+    du = (int)(c / sx * 65536); dv = (int)(-s / sy * 65536);
     for (y = y0; y < y1; y++) {
-        float ry = y - dy;
         unsigned char *row = back + y * SCR_W;
-        for (x = x0; x < x1; x++) {
-            float rx = x - dx;
-            int u = (int)floorf((c * rx + s * ry) / sx + a->px);
-            int v = (int)floorf((-s * rx + c * ry) / sy + a->py);
+        float rx = x0 - dx, ry = y - dy;
+        int u = (int)(((c * rx + s * ry) / sx + a->px) * 65536), v = (int)(((-s * rx + c * ry) / sy + a->py) * 65536), in = 0;
+        for (x = x0; x < x1; x++, u += du, v += dv) {
             unsigned char p;
-            if ((unsigned)u >= (unsigned)a->w || (unsigned)v >= (unsigned)a->h) continue;
-            p = a->pix[v * a->w + u];
+            if ((unsigned)(u >> 16) >= (unsigned)a->w || (unsigned)(v >> 16) >= (unsigned)a->h) { if (in) break; continue; }
+            in = 1;
+            p = a->pix[(v >> 16) * a->w + (u >> 16)];
             if (p) row[x] = p;
         }
     }
@@ -182,6 +203,7 @@ int gfx_text_w(const char *s) { return (int)strlen(s) * 8; }
 
 void gfx_text(int x, int y, const char *s, int c)
 {
+    if (y >= clip.y + clip.h || y + 16 <= clip.y || x >= clip.x + clip.w || x + (int)strlen(s) * 8 <= clip.x) return;
     for (; *s; s++, x += 8) {
         const unsigned char *g = rom_font + (unsigned char)*s * 16;
         int r, b;
@@ -193,6 +215,7 @@ void gfx_text(int x, int y, const char *s, int c)
 
 void gfx_text8(int x, int y, const char *s, int c)
 {
+    if (y >= clip.y + clip.h || y + 8 <= clip.y || x >= clip.x + clip.w || x + (int)strlen(s) * 8 <= clip.x) return;
     for (; *s; s++, x += 8) {
         const unsigned char *g = rom_font8 + (unsigned char)*s * 8;
         int r, b;

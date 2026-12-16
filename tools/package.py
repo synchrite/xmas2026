@@ -31,6 +31,16 @@ there.
 (C) 2026 - made with love, DJGPP and CWSDPMI.
 """
 
+README2 = b"""XMAS 2026 - DISK 2, MORE MUSIC
+==============================
+
+This disk is optional. Start the program from disk 1. When it asks for disk 2,
+put this one in and press a key, then put disk 1 back when it says so.
+
+On a hard disk there is nothing to swap: copy GIFT2.DAT into the same
+directory as XMAS.EXE. It needs about 1 MB more memory.
+"""
+
 BAT = b"@ECHO OFF\r\nXMAS.EXE %1 %2\r\n"
 
 
@@ -107,17 +117,19 @@ def gift_files():
                     (tape 0-7 in rack order, side 0 or 1, place 0-4; the title is what the liner notes show)
     Writes dist/GIFT.DAT (the modules, compressed, with their table) and returns it, so the
     floppy carries it.  GIFT.DAT goes on the
-    floppy.  It goes into the web bundle too: on 2026-12-14 the owner asked for the floppy
+    floppy.  Lines starting '#DISK2 ' go to GIFT2.DAT, the optional second floppy.  It goes into the web bundle too: on 2026-12-14 the owner asked for the floppy
     and the browser to carry the same music, in those words, having been told what the
     converted modules are."""
     import lzma, glob
     out_dat = os.path.join(DIST, 'GIFT.DAT')
-    for f in (out_dat, os.path.join(DIST, 'GIFT.IMG')):
+    for f in (out_dat, os.path.join(DIST, 'GIFT2.DAT'), os.path.join(DIST, 'GIFT.IMG')):
         if os.path.exists(f): os.remove(f)
     lst = os.path.join(GIFT, 'tunes.txt')
     extra = []
-    if os.path.exists(lst):
+    number = 0                          # module names carry on from disk one's, the program holds both at once
+    for disk in (1, 2) if os.path.exists(lst) else ():
         entries, table = [], []
+        exact = dict(l.split() for l in open(os.path.join(GIFT, 'lengths.txt')) if l.strip() and l[0] != '#')
         def add(name, raw):
             raw = raw + bytes(-len(raw) % 256)
             comp = lzma.compress(raw, format=lzma.FORMAT_RAW, filters=[{'id': lzma.FILTER_LZMA1, 'preset': 9 | lzma.PRESET_EXTREME,
@@ -126,26 +138,37 @@ def gift_files():
             return len(comp)
         for line in open(lst, encoding='utf8'):
             line = line.strip()
+            if line.startswith('#DISK2 ') != (disk == 2): continue
+            if disk == 2: line = line[7:].strip()
             if not line or line.startswith('#'): continue
             f = [x.strip() for x in line.split('|')]
             fp = os.path.join(GIFT, f[0])
             if len(f) == 6: f.append('100')
             if len(f) != 7 or not os.path.exists(fp):
                 print('gift: skipping', line); continue
-            name = 'mod%d' % len(table)
+            name = 'mod%d' % number; number += 1
             # reshaped so the packer does better (about a tenth smaller); src/modpack.h puts it back at load
             sys.path.insert(0, os.path.join(ROOT, 'tools', 'xm'))
             from modpack import pack_mod
             n = add(name, pack_mod(open(fp, 'rb').read()))
-            table.append('%s|%s|%s|%s|%s|%s|%s' % (name, f[1][:34], f[2], f[3], f[4], f[5], f[6]))
-            print('gift tune: %-14s %6d bytes packed  %s' % (f[0], n, f[1]))
+            # How long it really runs, so the program need not unpack and play it through to find out.
+            # A new tune needs a line: tools/xm/modlen.c says how.  Without one it still works, but
+            # starting the program takes a little longer.
+            secs, tail = f[2], ''
+            if f[0] in exact:
+                n_ = float(exact[f[0]]); lim = float(f[2])
+                secs, tail = '%.3f' % (n_ if n_ < lim or lim <= 1 else lim), '|x'
+            else: print('gift: no length for %s in gift/lengths.txt; it will be measured at start-up' % f[0])
+            table.append('%s|%s|%s|%s|%s|%s|%s%s' % (name, f[1][:34], secs, f[3], f[4], f[5], f[6], tail))
+            print('gift tune (disk %d): %-14s %6d bytes packed  %s' % (disk, f[0], n, f[1]))
         if table:
-            add('modtunes', ('\n'.join(table) + '\n').encode('ascii', 'replace'))
+            add('modtunes' if disk == 1 else 'modtunes2', ('\n'.join(table) + '\n').encode('ascii', 'replace'))
             data = b'XM26' + struct.pack('<HH', 2, len(entries)) + bytes(768 + 1024) + b''.join(entries)
-            open(out_dat, 'wb').write(data)
-            extra.append(('GIFT.DAT', data))
+            nm = 'GIFT.DAT' if disk == 1 else 'GIFT2.DAT'
+            open(os.path.join(DIST, nm), 'wb').write(data)
+            extra.append((nm, data))
     for nm, data in extra:              # beside the program in dist/ too, so it runs from there
-        if nm != 'GIFT.DAT': open(os.path.join(DIST, nm), 'wb').write(data)
+        if not nm.startswith('GIFT'): open(os.path.join(DIST, nm), 'wb').write(data)
     return extra
 
 
@@ -182,7 +205,9 @@ def main():
         if os.path.exists(fp):
             extras.append((nm, talker_bytes(fp) if nm == 'SBTALKER.EXE' else open(fp, 'rb').read()))
     files += extras
-    files += gift_files()               # one floppy, and it carries the owner's tunes too
+    gifts = gift_files()
+    disk2 = [g for g in gifts if g[0] == 'GIFT2.DAT']
+    files += [g for g in gifts if g[0] != 'GIFT2.DAT']      # the first floppy stands on its own
     while True:
         try:
             img, free = fat12_image(files)
@@ -201,6 +226,11 @@ def main():
             print('')
     open(os.path.join(DIST, 'XMAS2026.IMG'), 'wb').write(img)
     print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk, %d files)' % (free, len(files)))
+
+    if disk2:                           # the second floppy: songs only, and nothing needs it
+        img2, free2 = fat12_image(disk2 + [('README.TXT', README2.replace(b'\n', b'\r\n'))], b'XMAS DISK 2')
+        open(os.path.join(DIST, 'XMASDSK2.IMG'), 'wb').write(img2)
+        print('second floppy: dist/XMASDSK2.IMG (%d bytes free on the disk)' % free2)
 
     # js-dos bundle for the browser: preset config so it goes straight in (SVGA + SB16)
     cfg = b"graphics=svga\r\nsound=1\r\nport=220\r\nirq=7\r\ndma=1\r\nhdma=5\r\nmouse=0\r\n"
@@ -260,6 +290,7 @@ XMAS.EXE
         for nm, data in files:
             if nm.startswith('GIFT') and nm.endswith('.DAT'):
                 z.writestr(nm, data)
+        for nm, data in disk2: z.writestr(nm, data)     # no disks to swap in a browser: it gets both
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))
     # Building the bundle is not publishing it.  docs/ is what GitHub Pages serves, and a

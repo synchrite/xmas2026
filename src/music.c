@@ -70,7 +70,7 @@ static int nfmt = 0;
 #define MODT 400
 #include "modpack.h"
 int mod_open(const unsigned char *d, long len, double rate);
-void mod_frame(float *l, float *r);
+int mod_render(float *L, float *R, int n);
 void mod_seek(double secs);
 void mod_limit(double secs);
 void mod_gain(float g);
@@ -95,7 +95,15 @@ static short tape_list[NUM_TAPES][2][5] = {
 static unsigned char tape_songs[NUM_TAPES];
 #define TALK_TAPE (NUM_SHELF1 - 1)      /* XMAS TALK: speech, the one tape that is not tracker modules */
 
-/* a tune table: asset|TITLE|seconds|tape|side|slot, one per line */
+/* a module ready to play: unpacked, and put back from the shape it is stored in (modpack.h) */
+static unsigned char *song_data(const Asset *a)
+{
+    unsigned char *d = dat_song(a);
+    if (d) mod_unpack(d, (long)a->w * a->h);
+    return d;
+}
+/* a tune table: asset|TITLE|seconds|tape|side|slot|gain|exact, one per line.  The last is there when
+   the seconds are already the shorter of the song and its limit, worked out when the disk was made */
 static void read_table(const char *name, FmTune *tab, int *n, int is_mod)
 {
     const Asset *f = dat_find(name);
@@ -119,10 +127,10 @@ static void read_table(const char *name, FmTune *tab, int *n, int is_mod)
         x->slot = *q == '|' ? (int)strtol(q + 1, &q, 10) : -1;
         x->gain = *q == '|' ? (int)strtol(q + 1, &q, 10) : 100;      /* loudness, percent (gift tunes) */
         m = dat_find(x->asset);
-        if (is_mod && m && m->pix) {            /* a module runs to its end or to the given limit, whichever is sooner */
+        if (is_mod && m && m->packed && *q != '|') {    /* no exact length in the table (gift/lengths.txt has none): measure it here.  A module runs to its end or to the given limit, whichever is sooner */
             double len;
-            mod_unpack((unsigned char *)m->pix, (long)m->w * m->h);     /* stored reshaped for the packer: see modpack.h */
-            len = mod_length(m->pix, (long)m->w * m->h);
+            unsigned char *d = song_data(m);
+            len = d ? mod_length(d, (long)m->w * m->h) : 0;
             if (len < x->secs || x->secs <= 1) x->secs = len;
         }
         if (x->secs > 1 && m) (*n)++;
@@ -1261,7 +1269,8 @@ static void load_entry(const Entry *e)
         talk_cur = -1; melody = "R:32"; chords = "C:32";
         if (e->tune >= MODT) {              /* a gift tune: the module player takes over */
             const Asset *ma = dat_find(mdt_[e->tune - MODT].asset);
-            if (ma && ma->pix && !title_on) { mod_open(ma->pix, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(mdt_[e->tune - MODT].secs); mod_gain(mdt_[e->tune - MODT].gain / 100.0f); }
+            const unsigned char *md = title_on ? NULL : song_data(ma);
+            if (md) { mod_open(md, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(mdt_[e->tune - MODT].secs); mod_gain(mdt_[e->tune - MODT].gain / 100.0f); }
         }
     } else if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
         talk_cur = e->tune - 200; talk_live = 1; talk_idx = 0; talk_next = 1.0;
@@ -1584,7 +1593,8 @@ static int title_open(int rate)
 {
     const FmTune *t = title_mod();
     const Asset *a = t ? dat_find(t->asset) : NULL;
-    if (!a || !a->pix || !mod_open(a->pix, (long)a->w * a->h, rate)) return 0;
+    const unsigned char *d = song_data(a);
+    if (!d || !mod_open(d, (long)a->w * a->h, rate)) return 0;
     mod_limit(0);                       /* no fade at the end: it goes round */
     mod_gain(t->gain / 100.0f);
     title_rate = rate;
@@ -1613,10 +1623,9 @@ void music_render(float *L, float *R, int frames, int rate)
     if (title_on) {
         if (rate != title_rate && title_open(rate)) mod_seek(title_at);      /* the mixer changed speed: go on from here */
         title_at += (double)frames / rate;
-        for (i = 0; i < frames; i++) {
-            float ml, mr;
-            if (mod_ended()) { title_open(rate); title_at = (double)(frames - i) / rate; }
-            mod_frame(&ml, &mr); L[i] += ml; R[i] += mr;
+        for (i = 0, k = 0; i < frames && k < 4; k++) {
+            i += mod_render(L + i, R + i, frames - i);
+            if (i < frames) { title_open(rate); title_at = (double)(frames - i) / rate; }       /* round again */
         }
         return;
     }
@@ -1655,11 +1664,17 @@ void music_render(float *L, float *R, int frames, int rate)
             }
         }
         if (playing && !in_gap && ent_[cur_ent].tune >= MODT) {            /* a gift tune: the module player's sample */
-            float ml, mr;
-            mod_frame(&ml, &mr); L[i] += ml; R[i] += mr;
+            int n = sample_in_tick + 1 < frames - i ? (int)sample_in_tick + 1 : frames - i;       /* up to the next tick in one go */
+            if (n < 1) n = 1;
+            mod_render(L + i, R + i, n);
+            sample_in_tick -= n - 1; i += n - 1;
             continue;
         }
-        if (playing && !in_gap && ent_[cur_ent].tune >= FMT) continue;     /* the FM chip is playing: nothing to mix */
+        if (playing && !in_gap && ent_[cur_ent].tune >= FMT) {              /* the FM chip is playing: nothing to mix */
+            int n = sample_in_tick + 1 < frames - i ? (int)sample_in_tick + 1 : frames - i;
+            if (n > 1) { sample_in_tick -= n - 1; i += n - 1; }
+            continue;
+        }
         for (k = 0; k < NV; k++) {
             Voice *x = &v[k];
             float s;

@@ -6,7 +6,7 @@
 # 1 8-BIT ARCADE, 2 CHRISTMAS 16-BIT, 9 BONUS STAGE, 10 PLAYER TWO, 11 PLAYER THREE,
 # 12 SLEIGH BELLS, 13 PLAYER ONE; 8 is XMAS TALK (speech); 3-7 hold nothing and are not shown.
 #
-# A line starting "#DISK2 " is a whole tune line for the second floppy: the packer is to put
+# A line starting "#DISK2 " is a whole tune line for the second floppy: tools/package.py puts
 # those in GIFT2.DAT with a table named "modtunes2" and module names that carry on from this
 # disk's (src/music.c reads both).  Until it does they are comments, and a tape shows only what
 # disk one holds.  Disk one carries three whole tapes (2, 9 and 1) and the three smallest of

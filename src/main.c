@@ -16,6 +16,7 @@
 #include <dpmi.h>
 #include <go32.h>
 #include "xmas.h"
+#include <conio.h>
 
 /* leave out parts of the C runtime the program never uses (saves floppy space):
    no wildcard expansion of the command line, no DJGPP.ENV file */
@@ -210,6 +211,24 @@ static void next_shot_name(char *out)
     }
 }
 
+/* The second disk holds more songs and nothing else.  Beside the program it is simply read.  Run
+   from a floppy, ask for it once; everything is in memory afterwards, and disk 1 goes back in
+   because the voice driver, the settings and the swap file all live there. */
+static void load_disk2(void)
+{
+    char p[300];
+    int k;
+    exe_file(p, "GIFT2.DAT");
+    if (dat_load_extra(p) || demo_on) return;
+    if (p[1] != ':' || !strchr("aAbB", p[0])) return;
+    printf("\nIf you have DISK 2 (more music), put it in and press a key.  Esc goes without it.\n");
+    k = getch(); if (!k) getch();
+    if (k == 27) return;
+    printf(dat_load_extra(p) ? "Loaded.  " : "No songs found on that disk.  ");
+    printf("Put DISK 1 back and press a key.\n");
+    if (!getch()) getch();
+}
+
 int main(int argc, char **argv)
 {
     int no_voice = 0, want_title = 1, title_shots = 0;
@@ -259,13 +278,15 @@ int main(int argc, char **argv)
     dat_load(dat);
     { char p2[300]; exe_file(p2, "PC.DAT"); dat_load_extra(p2); }      /* optional: the painted Dandy PC */
     { char p2[300]; exe_file(p2, "GIFT.DAT"); dat_load_extra(p2); }    /* optional, private: the gift floppy's tracker tunes */
+    quiet_critical_errors();            /* an empty drive is an answer, not "Abort, Retry, Fail" */
+    load_disk2();
+    music_tape_used(0);                 /* measure every module now, behind "loading", not in the first frame of the room */
     {   /* live voice for the XMAS TALK tape (SBTALKER + our capture driver), loaded in text mode */
         char p[300];
         exe_file(p, "XMASTALK.TXT");
         music_talk_script(p);
         if (!no_voice && talker_init(exe_dir)) printf("SBTALKER voice ready.\n");
     }
-    quiet_critical_errors();
     if (!sb_init() && cfg.sound) printf("Sound Blaster not found at %Xh - running silent.\n", cfg.port);
 
     vid_init(cfg.gfx);

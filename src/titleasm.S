@@ -25,47 +25,51 @@
  * sw must be even, which at 400 it is.
  */
 	.globl	_ta_zoom2
+	.lcomm	zline, 2048		/* one doubled row, in ordinary memory */
 _ta_zoom2:
 	pushl	%ebp
 	movl	%esp, %ebp
-	subl	$8, %esp		/* -4: rows left   -8: parked src */
 	pushl	%ebx
 	pushl	%esi
 	pushl	%edi
-	movl	8(%ebp), %ebx		/* ebx = start of the destination row pair */
-	movl	16(%ebp), %esi		/* esi = src */
-	movl	24(%ebp), %eax
-	movl	%eax, -4(%ebp)
+	movl	8(%ebp), %ebx		/* ebx = the destination row */
 	cld
 .Lz_row:
-	cmpl	$0, -4(%ebp)
-	jle	.Lz_done
-	movl	%ebx, %edi
-	movl	20(%ebp), %ecx		/* ecx = sw */
+	decl	24(%ebp)		/* sh rows, counted in the argument itself */
+	js	.Lz_done
+	/* Build the row in memory and write it out twice.  The destination is usually the card,
+	   and copying the second row from the first would mean reading video memory back, which
+	   over PCI costs ten times what writing it does. */
+	movl	16(%ebp), %esi		/* esi = src */
+	movl	20(%ebp), %ecx
+	shrl	$1, %ecx		/* two source pixels make one dword; right to left */
 .Lz_col:
-	lodsb
+	movb	-1(%esi,%ecx,2), %al
 	movb	%al, %ah
-	stosw
+	shll	$16, %eax
+	movb	-2(%esi,%ecx,2), %al
+	movb	%al, %ah
+	movl	%eax, zline-4(,%ecx,4)
 	decl	%ecx
 	jnz	.Lz_col
-	movl	%esi, -8(%ebp)		/* park the source; esi is wanted for the row copy */
-	movl	%ebx, %esi
+	movl	$2, %edx
+.Lz_out:
+	movl	$zline, %esi
 	movl	%ebx, %edi
-	addl	12(%ebp), %edi		/* ... to the row below it */
 	movl	20(%ebp), %ecx
-	shrl	$1, %ecx		/* 2*sw bytes is sw/2 dwords */
+	shrl	$1, %ecx
 	rep movsl
-	movl	-8(%ebp), %esi
-	movl	12(%ebp), %eax
-	addl	%eax, %ebx
-	addl	%eax, %ebx		/* down two rows */
-	decl	-4(%ebp)
+	addl	12(%ebp), %ebx
+	decl	%edx
+	jnz	.Lz_out
+	movl	20(%ebp), %eax
+	addl	%eax, 16(%ebp)		/* the next source row */
 	jmp	.Lz_row
 .Lz_done:
 	popl	%edi
 	popl	%esi
 	popl	%ebx
-	leave
+	popl	%ebp
 	ret
 
 /* -------------------------------------------------------------- particles ----
@@ -192,6 +196,16 @@ _ta_stencil:
 	movl	-12(%ebp), %esi
 	movl	24(%ebp), %ecx		/* ecx = w */
 .Lst_col:
+	cmpl	$4, %ecx		/* most of a mask is empty: step over it four at a time */
+	jl	.Lst_one
+	cmpl	$0, (%esi)
+	jne	.Lst_one
+	addl	$4, %esi
+	addl	$4, %edi
+	subl	$4, %ecx
+	jnz	.Lst_col
+	jmp	.Lst_next
+.Lst_one:
 	movb	(%esi), %al
 	incl	%esi
 	testb	%al, %al
@@ -201,6 +215,7 @@ _ta_stencil:
 	incl	%edi
 	decl	%ecx
 	jnz	.Lst_col
+.Lst_next:
 	movl	12(%ebp), %eax
 	addl	%eax, -8(%ebp)
 	movl	20(%ebp), %eax

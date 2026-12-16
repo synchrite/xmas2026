@@ -852,13 +852,8 @@ def main():
     rack = demagenta(crop_scale(rack_arr, RACK_CROP, RSCALE))
     for i, (y0, y1) in enumerate(SPINE_Y):
         hot.append((f'tape{i}', rbox((SPINE_X[0], y0, SPINE_X[1], y1))))
-    # small label for the loaded tape shown in the open deck bay
-    labels = []
-    for i, (y0, y1) in enumerate(SPINE_Y):
-        lab = Image.fromarray(rack_arr.astype(np.uint8)).crop((SPINE_X[0], y0, SPINE_X[1], y1))
-        bw = int(round((DECK_PARTS['dooropen'][2] - DECK_PARTS['dooropen'][0]) * DSCALE * 0.62))
-        labels.append((f't_{i}', lab.resize((bw, int(bw * (y1 - y0) / (SPINE_X[1] - SPINE_X[0]))), Image.LANCZOS)))
-        labels.append((f'w_{i}', lab.resize((win_label_w, int(win_label_w * (y1 - y0) / (SPINE_X[1] - SPINE_X[0]))), Image.LANCZOS)))
+    # The loaded cassette's label is drawn by src/deck.c from the tape's own name.  The painted
+    # spines shipped here until 16 Dec 2026: 28 KB packed, and the names on them were out of date.
 
     # logs (static, in front of the procedural flames)
     logs_im = src('Charred Firewood and Glowing Embers.png').convert('RGBA')
@@ -1132,8 +1127,6 @@ def main():
     _unpacked_rack = quantize(rack, pal_full)
     if os.environ.get('XMAS_PAINTED_RACK') == '1':      # put it back for a comparison
         assets.append(Asset('rack', _unpacked_rack, RACK_X, RACK_Y))
-    for name, im in labels:
-        assets.append(Asset(name, quantize(im, pal_full), 0, 0))
     la = np.asarray(logs_im.split()[-1])
     logs_idx = quantize(logs_im, pal_h1, la)
     lh = np.asarray(logs_im.convert('HSV')).astype(np.int32)
@@ -1475,19 +1468,22 @@ def main():
         tm = json.load(open(os.path.join(tr, 'manifest.json')))
         fg = json.load(open(os.path.join(tr, 'foreground_layout.json')))
         positions = {p['id']: p['left'] for p in fg['landmarks']}
-        hot.append(('ti_fg', (fg['speed_px_per_second'], 0, fg['loop_width'], 1)))
-        title_colours = Image.open(os.path.join(tr, 'near.png')).getpalette()
-        lut = np.arange(256, dtype=np.uint8); seen = {}
-        for ci in range(1, 96):
-            key = tuple(title_colours[ci*3:ci*3+3])
-            lut[ci] = seen.setdefault(key, ci)
-        # near/far/sky are 158 KB of composed skyline we do not use; ours is drawn.
+        # The nine landmarks use 26 colours between them.  Number those from 1 and ship them as
+        # ti_pal; src/title.c puts the block wherever it has room (P_LM), so nothing of the
+        # sky's or the tree's is overwritten the way a straight 96-entry copy did.
+        seen, sprites = {}, []
         for entry in tm['landmarks']:
-            i = entry['id']; im = Image.open(os.path.join(tr, 'landmark%d.png' % i))
-            px, py = entry['pivot']
-            assets.append(Asset('ti_l%d' % i, lut[np.asarray(im)].copy(),
-                                x=positions[i], y=fg['baseline_y'], px=px, py=py))
-        # no ti_pal: it is 96 entries and overwrote our sky, aurora and tree ramps.
+            k = entry['id']; im = Image.open(os.path.join(tr, 'landmark%d.png' % k))
+            assert im.mode == 'P'
+            a, pl = np.asarray(im), im.getpalette()
+            out = np.zeros_like(a)
+            for ci in np.unique(a):
+                if ci: out[a == ci] = seen.setdefault(tuple(pl[int(ci)*3:int(ci)*3+3]), len(seen) + 1)
+            sprites.append((k, out, entry['pivot']))
+        assert len(seen) <= 26, 'the title has room for 26 landmark colours, not %d' % len(seen)
+        for k, out, (px, py) in sprites:
+            assets.append(Asset('ti_l%d' % k, out, x=positions[k], y=fg['baseline_y'], px=px, py=py))
+        assets.append(Asset('ti_pal', np.array([c for rgb_ in seen for c in rgb_], np.uint8).reshape(1, -1)))
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
 

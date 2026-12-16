@@ -37,14 +37,20 @@ void ta_stencil(unsigned char *dst, int dpitch, const unsigned char *msk, int mp
 
 #define CLAMP01(v) ((v) < 0 ? 0 : (v) > 1 ? 1 : (v))
 
-#define MTN_BASE 246            /* where the mountains stand, behind both rows of buildings */
+#define C_ROAD   221            /* single colours, in the gaps the blocks leave */
+#define C_KERB   222
+#define C_WALL   223
+#define C_WALLD  224
+#define C_LANE   225
+#define C_FIRS   226
+#define C_ROCK   243
+#define MTN_BASE 240            /* where the mountains stand, behind both rows of buildings */
 #define SEA_Y    256            /* the waterfront: Elliott Bay, in front of everything */
 #define HOR  168                /* the rooftops */
 #define AUR_H 148               /* the lights hang above this and stop short of the roofs */
 #define STRIP 900               /* how long each layer's loop of skyline is, in pixels */
 
 #define NPE  700                /* the pixels of PRESS ENTER, carried into 3D */
-#define NBLD 44                 /* the towers of the city we are flying over */
 #define NVOX 2400                /* the voxels Santa, his sleigh and his team are built from.
                                    put() drops silently once this fills, so it has to have room:
                                    the model needs 461 and at 420 the lead reindeer lost its
@@ -60,7 +66,9 @@ void ta_stencil(unsigned char *dst, int dpitch, const unsigned char *msk, int mp
 #define P_BAUBLE 109            /* 30: five C-7 hues of six, the last a white-hot filament */
 #define NHUE     5
 #define P_STAR   139            /* 24: gold to white */
-#define P_BAR    163            /* 64: the bars of colour that slide up the letters */
+#define P_BAR    163            /* 32: the bars of colour that slide up the letters; BARC() folds 64 steps into them */
+#define BARC(v)  (P_BAR + (((v) & 32) ? 31 - ((v) & 31) : ((v) & 31)))
+#define P_LM     194            /* 1..32 over this: the landmark sprites' own colours */
 #define P_CITY   227            /* 8: the faces of the buildings, by distance */
 #define P_WIN    235            /* 8: their lit windows */
 #define P_SNTA   244            /* 7: red, dark red, white, skin, hide, dark hide, gold */
@@ -105,11 +113,9 @@ static const struct { signed char dx, dy; unsigned char mag, h; } con_taurus[] =
     { -22, -12, 2, 1 }, { -25, -14, 2, 1 }, { -19, -15, 2, 1 }, /* the Pleiades */
     { -23, -10, 2, 1 }, { -20, -11, 2, 1 }
 };
-static struct { float x; short w, h, kind; unsigned char cols, rows, seed, layer; } bld[NBLD];
 static struct { signed char x, y, z; unsigned char c; } vox[NVOX];
 static int nvox = 0, n_star = 0;
 static float fly_z = 0;         /* how far we have flown */
-static float strip_len[2];      /* how long each layer's loop came out */
 /* Room for every point, plus the three extra plots a bulb or the star needs to come out as a
    4x4 block rather than a speck -- a bulb that cannot be seen is not a Christmas tree. */
 #define NPROJ (NPT + NSNOW)
@@ -175,8 +181,7 @@ static void build_palette(void)
     /* the title's bars: gold, white, gold again, so a bar sweeping up reads as polished metal */
     ramp(P_BAR +  0, 16,  90, 50,  10,  255, 205,  70);
     ramp(P_BAR + 16, 16, 255, 205,  70,  255, 255, 255);
-    ramp(P_BAR + 32, 16, 255, 255, 255,  255, 205,  70);
-    ramp(P_BAR + 48, 16, 255, 205,  70,   90,  50,  10);
+
     /* The city: faces almost black, a touch bluer and lighter as they come near, and windows
        from a dull ember to a warm lit square. */
     /* The bottom of this ramp used to be RGB(18,20,30), which against a black sky left the
@@ -185,7 +190,13 @@ static void build_palette(void)
     /* Measured off the owner's own Sim City ROM (docs/reference/simcity_title.md): its sky
        is not black but a dark teal, #002929 over #002121, and its towers are blue rather
        than the grey we had.  Entry 0 is whatever is left undrawn, so the sky costs nothing. */
-    pal[0] = 0; pal[1] = 41; pal[2] = 41;
+    pal[0] = 2; pal[1] = 8; pal[2] = 20;       /* then taken down to night at the owner's word: "too light" */
+    {   /* the street, the hills and the rock: the seven entries nothing else had */
+        static const unsigned char st[7][3] = {{30, 32, 42}, {86, 90, 104}, {58, 56, 66}, {34, 33, 42},
+                                               {150, 126, 62}, {3, 20, 27}, {24, 40, 60}};
+        static const unsigned char at[7] = {C_ROAD, C_KERB, C_WALL, C_WALLD, C_LANE, C_FIRS, C_ROCK};
+        for (i = 0; i < 7; i++) memcpy(pal + at[i] * 3, st[i], 3);
+    }
     ramp(P_CITY, 8,   0, 24, 44,   33,107,173);
     ramp(P_WIN,  8,  90, 70, 30,  255, 255, 255);     /* to white; the cream is P_WIN+5 */
     {   /* Santa, his sleigh and the team, in seven colours */
@@ -393,95 +404,248 @@ static void vfill(int x0, int x1, int y0, int y1, int c)
     }
 }
 
-/* ------------------------------------------------- the city and the sleigh ---- */
-/* A night city to fly over: towers standing on a ground plane below the camera, each one a
-   grid of lit windows, which at this size reads as a building far better than any outline
-   would.  They are recycled from the back as we pass them, so the flight never ends. */
+static const short hh[5] = {96, 118, 74, 128, 88};      /* how tall each curtain of the aurora hangs */
+static unsigned short aur_fall[5][128];
+static void build_aurora(void)
+{
+    int c, y;
+    for (c = 0; c < 5; c++)
+        for (y = 0; y < hh[c]; y++) {
+            float u = 1.0f - y / (float)hh[c];
+            aur_fall[c][y] = (unsigned short)(u * u * (y < 3 ? 0.45f + 0.18f * y : 1.0f) * 62 * 256);       /* crisp at the foot */
+        }
+}
 
-/* Seattle, side on and scrolling left, in two layers: a dim far one that creeps and a brighter
-   near one that moves.  Flat silhouettes with lit windows, which is how a skyline at night
-   actually reads, and far kinder to a 400-wide screen than the perspective city this replaces.
-   kind: 0 plain, 1 stepped, 2 pyramid cap, 3 Needle, 4 Kingdome, 5 Columbia, 6 Rainier Tower. */
-/* Seattle, composed the way the owner's silhouette has it rather than scattered: the Needle
-   standing apart on the left, a treeline, then the downtown cluster packed shoulder to
-   shoulder with Columbia Center the tallest thing in it -- taller than the Needle, which is
-   the part I kept getting wrong -- then the stadium, then Rainier away on the right. */
+/* ------------------------------------------------- the city and the sleigh ---- */
+/* Seattle, in the manner of a 16-bit title screen: nine landmark sprites standing apart from one
+   another along a 768-pixel loop (the Space Needle, the Kingdome, Pike Place Market, Columbia
+   Center, Smith Tower, Rainier Tower, 1201 Third, Two Union Square and the Municipal Tower), and
+   behind them a row of the same towers at half size, in two flat blues, creeping at a third of
+   the speed.  The far row is made here from the near one, so it costs the disk nothing. */
+#define NLM   9
+#define LOOPW 768
+#define FARW  512
+#define FARH  80
+#define CITY_Y (SEA_Y - 14)     /* where the landmarks stand: Alaskan Way and the sea wall are in front of them */
+static const Asset *lm[NLM];
+static unsigned char farb[FARW * FARH];
+static unsigned char refl[256];                 /* what each colour looks like lying in the water */
+
+static int luma(int c) { return (pal[c * 3] * 3 + pal[c * 3 + 1] * 6 + pal[c * 3 + 2]) / 10; }
+
 static void build_city(void)
 {
-    static const struct { short x, w, h; unsigned char kind; } plan[] = {
-        {   0, 44,  96, 3 },                                   /* the Space Needle, apart */
-        {  54, 30,  26, 7 }, {  84, 34,  22, 7 },              /* the treeline under it */
-        { 122, 26,  54, 1 }, { 150, 30,  72, 0 }, { 182, 22,  48, 0 },
-        { 206, 28,  88, 1 }, { 236, 24,  62, 2 }, { 262, 32, 104, 1 },
-        { 296, 34, 124, 5 },                                   /* Columbia Center, tallest */
-        { 332, 22,  70, 2 }, { 356, 30,  96, 0 },              /* a capped tower, then a plain slab */
-        { 388, 26,  58, 0 }, { 416, 30,  78, 6 }, { 448, 24,  44, 1 },
-        { 474, 96,  34, 4 },                                   /* the stadium */
-        { 578, 26,  40, 0 }, { 606, 30,  30, 7 }               /* and out to the trees again */
-    };
-    int i, n = (int)(sizeof plan / sizeof plan[0]);
-    for (i = 0; i < NBLD; i++) {
-        int far_ = i >= n;
-        /* The Needle and the two tallest towers belong on the far layer: they stand well back
-           from the waterfront in life, and on the near layer they loomed over the foreground.
-           Out there they scroll at a third the speed, sit higher against the horizon and take
-           the darker shade, which is what reads as distance. */
-        /* The Needle comes back to the front at the owner's word; only the two tallest
-           towers stay out on the far layer. */
-        if (!far_ && plan[i].kind != 3 && plan[i].h >= 112) far_ = 1;
-        bld[i].layer = (unsigned char)far_;
-        if (i < n) {                  /* keep planned landmarks when changing their layer */
-            bld[i].x = plan[i].x; bld[i].w = plan[i].w;
-            bld[i].h = plan[i].h; bld[i].kind = plan[i].kind;
-        } else {                      /* the far row: low filler, to give the near one depth */
-            int k = i - n;
-            bld[i].x = (short)(k * 46 + (frnd() * 16));
-            bld[i].w = (short)(20 + frnd() * 26);
-            bld[i].h = (short)(16 + frnd() * 30);
-            bld[i].kind = (short)(i % 3);
-        }
-        /* Three pixels apart.  Measured against the owner's own Sim City ROM, ours lit 2.7%
-           of the skyline where the real one lights 8.9%, and the spacing was the reason --
-           at four and five there were simply too few slots for any thinning of the skips to
-           make up the difference. */
-        bld[i].cols = (unsigned char)((bld[i].w - 4) / 3);
-        bld[i].rows = (unsigned char)((bld[i].h - 6) / 3);
-        bld[i].seed = (unsigned char)(frnd() * 255);
+    static const unsigned char plan[] = {7, 3, 5, 4, 2, 6, 3, 7, 4, 5, 6, 3, 2, 7, 5, 4, 6, 3, 7, 5};
+    static int coloured = 0;
+    const Asset *p = dat_find("ti_pal");
+    int i, x, y, n, used = 0, at;
+    for (i = 0; i < NLM; i++) { char nm[16]; sprintf(nm, "ti_l%d", i); lm[i] = dat_find(nm); }
+    if (p) memcpy(pal + (P_LM + 1) * 3, p->pix, p->w < 78 ? p->w : 78);
+    if (!coloured) {                            /* the sprites count their colours from 1: move them to our block */
+        coloured = 1;
+        for (i = 0; i < NLM; i++)
+            if (lm[i]) for (x = 0; x < lm[i]->w * lm[i]->h; x++) if (lm[i]->pix[x]) lm[i]->pix[x] += P_LM;
     }
-    strip_len[0] = 652;
-    strip_len[1] = (float)((NBLD - n) * 46);
+    memset(farb, 0, sizeof farb);
+    /* a low town first, shoulder to shoulder, so no gap shows bare hillside at street level */
+    for (x = 0, n = 0; x < FARW; n++) {
+        int w = 9 + n * 7 % 11, h = 12 + n * 13 % 17, q;
+        for (q = x; q < x + w && q < FARW; q++)
+            for (y = 0; y < h; y++)
+                farb[(FARH - 1 - y) * FARW + q] = (unsigned char)(q == x ? P_CITY + 1 : y > 1 && y < h - 2 && y % 3 == 0 && (q - x) % 2 == 0 && (q * 7 + y * 5 + n) % 5 < 2 ? P_CITY + 3 : P_CITY);
+        x += w;
+    }
+    /* then the towers, as many as fit, with what is left over shared out between them: a pixel
+       or two of sky apart instead of the half-street they used to stand at */
+    for (n = 0; n < (int)sizeof plan && lm[plan[n]] && used + lm[plan[n]]->w / 2 <= FARW - n; n++) used += lm[plan[n]]->w / 2;
+    for (i = 0, at = 0; i < n; i++) {
+        const Asset *a = lm[plan[i]];
+        int x0 = at + (FARW - used) * i / n;
+        for (y = 0; y < a->h / 2 && y < FARH; y++)
+            for (x = 0; x < a->w / 2; x++) {
+                const unsigned char *q = a->pix + (a->h - 1 - y * 2) * a->w + x * 2;
+                if (q[0] && x0 + x < FARW) farb[(FARH - 1 - y) * FARW + x0 + x] = (unsigned char)(luma(q[0]) > 130 ? P_CITY + 4 : P_CITY + 1);
+            }
+        at += a->w / 2;
+    }
+    for (i = 0; i < 256; i++) {                 /* water keeps a light's warmth and drowns everything else */
+        int lum = luma(i), warm = pal[i * 3] > pal[i * 3 + 2] + 30;
+        refl[i] = (unsigned char)(warm && lum > 110 ? P_WIN + 2 : lum > 170 ? P_SEA + 4 : lum > 110 ? P_SEA + 3 : lum > 60 ? P_SEA + 2 : lum > 34 ? P_SEA + 1 : P_SEA);
+    }
+}
+
+/* a sprite into the working buffer, clipped left and right, four empty pixels at a time */
+static void fb_sprite(const unsigned char *pix, int stride, int w, int h, int x, int y)
+{
+    int r, c, c0 = x < 0 ? -x : 0, c1 = x + w > TW ? TW - x : w;
+    if (c1 <= c0) return;
+    for (r = y < 0 ? -y : 0; r < h && y + r < TH; r++) {
+        const unsigned char *q = pix + r * stride;
+        unsigned char *d = fb + (y + r) * TW + x;
+        for (c = c0; c < c1; c++) {
+            if (c + 4 <= c1) {
+                unsigned long v;
+                memcpy(&v, q + c, 4);
+                if (!v) { c += 3; continue; }
+                if (!((v - 0x01010101UL) & ~v & 0x80808080UL)) { memcpy(d + c, &v, 4); c += 3; continue; }
+            }
+            if (q[c]) d[c] = q[c];
+        }
+    }
+}
+
+/* The city lives by its palette: offices come on and go off, and the market's neon buzzes, by
+   moving a few DAC entries.  Not one pixel is redrawn for it. */
+static void city_lights(float t)
+{
+    static unsigned char base[78];
+    static int kept = 0;
+    int i;
+    if (!kept) { kept = 1; memcpy(base, pal + (P_LM + 1) * 3, 78); }
+    for (i = 0; i < 26; i++) {
+        const unsigned char *b = base + i * 3;
+        int hot = b[0] > b[2] + 60, neon = hot && b[0] > 190 && b[1] < 110;
+        float k = 1;
+        int c;
+        if (neon) k = sinf(t * 37.0f) * sinf(t * 5.3f) > 0.72f ? 0.45f : 0.92f + 0.08f * sinf(t * 60.0f);
+        else if (hot) k = 0.80f + 0.20f * sinf(t * (0.5f + i * 0.07f) + i * 1.9f);
+        else if (b[2] > 150) k = 0.90f + 0.10f * sinf(t * (0.31f + i * 0.05f) + i * 2.7f);
+        else continue;
+        for (c = 0; c < 3; c++) pal[(P_LM + 1 + i) * 3 + c] = (unsigned char)(b[c] * k > 255 ? 255 : b[c] * k);
+    }
+}
+
+static void draw_city(float off, float t)
+{
+    int i, x = -((int)(off * 0.34f) % FARW), k;
+    for (; x < TW; x += FARW) fb_sprite(farb, FARW, FARW, FARH, x, CITY_Y - 4 - FARH);
+    vfill(0, TW, CITY_Y - 4, CITY_Y, P_CITY + 0);
+    for (i = 0; i < NLM; i++) {
+        if (!lm[i]) continue;
+        for (k = 0; k < 2; k++) {
+            int sx = lm[i]->x - (int)off % LOOPW + k * LOOPW, sy = CITY_Y - lm[i]->py;
+            if (sx >= TW || sx + lm[i]->w <= 0) continue;
+            fb_sprite(lm[i]->pix, lm[i]->w, lm[i]->w, lm[i]->h, sx, sy);
+            if (i == 0) {                       /* the aircraft lamp on the Needle: swells, holds, dies right down */
+                float w = 0.5f + 0.5f * sinf(t * 1.57f);
+                int g = P_BAUBLE + (int)(4.9f * w * w * w), mx = sx + lm[0]->px;
+                vfill(mx - 1, mx + 2, sy, sy + 2, g);
+                if (w > 0.85f) { vfill(mx - 2, mx + 3, sy, sy + 1, P_BAUBLE + 2); vfill(mx, mx + 1, sy, sy + 1, P_BAUBLE + 5); }
+            }
+        }
+    }
+}
+
+static void car(int x, int y, int right, int body)
+{
+    vfill(x + 2, x + 6, y, y + 1, P_CITY + 6);              /* glass, under a roof the body colour would lose */
+    vfill(x, x + 8, y + 1, y + 2, body);
+    vfill(x + 1, x + 3, y + 2, y + 3, 0); vfill(x + 5, x + 7, y + 2, y + 3, 0);
+    vfill(right ? x + 8 : x - 1, right ? x + 9 : x, y + 1, y + 2, P_WIN + 7);       /* lights: white ahead, red behind */
+    vfill(right ? x + 9 : x - 4, right ? x + 12 : x - 1, y + 2, y + 3, C_LANE);
+    vfill(right ? x - 1 : x + 8, right ? x : x + 9, y + 1, y + 2, P_BAUBLE + 4);
+}
+
+/* The waterfront: pavement, Alaskan Way with its traffic, a kerb with lamps along it, and the sea
+   wall going down into the bay.  It is fixed to the landmarks and passes at their speed. */
+static void draw_street(float off, float t)
+{
+    static const unsigned char paint[6] = {P_SNTA + 1, P_SNOW + 8, P_CITY + 5, P_SNOW + 4, P_BAUBLE + 2 * 6 + 2, P_SNTA + 3};
+    int o = (int)off, x, y = CITY_Y, k;
+    vfill(0, TW, y, y + 2, C_KERB);
+    vfill(0, TW, y + 2, y + 9, C_ROAD);
+    vfill(0, TW, y + 9, y + 10, C_KERB);
+    vfill(0, TW, y + 10, SEA_Y - 1, C_WALL);
+    vfill(0, TW, SEA_Y - 1, SEA_Y, C_WALLD);
+    for (x = -(o % 12); x < TW; x += 12) {
+        vfill(x, x + 6, y + 5, y + 6, C_LANE);              /* the line down the middle */
+        vfill(x, x + 1, y, y + 2, C_WALL);                  /* paving */
+        vfill(x + 3, x + 4, y + 10, y + 12, C_WALLD);       /* coursed stone */
+        vfill(x + 9, x + 10, y + 12, y + 14, C_WALLD);
+    }
+    for (k = 0; k < 6; k++) {
+        float a = fmodf(t * 21.0f + k * 97.0f + (k & 1) * 22, TW + 60.0f), b = fmodf(t * 47.0f + k * 83.0f, TW + 60.0f);
+        car((int)a - 30, y + 2, 1, paint[k]);
+        car(TW + 30 - (int)b, y + 6, 0, paint[5 - k]);
+    }
+    for (x = -(o % 48) + 20; x < TW; x += 48) {
+        vfill(x, x + 1, y - 5, y + 9, C_KERB);
+        vfill(x - 2, x + 3, y - 6, y - 5, C_KERB);
+        vfill(x - 2, x, y - 5, y - 4, P_WIN + 6); vfill(x + 1, x + 3, y - 5, y - 4, P_WIN + 6);
+        vfill(x - 5, x + 6, y + 8, y + 9, C_WALL);          /* its pool of light on the road */
+        vfill(x - 4, x + 5, y + 9, y + 10, P_WIN + 2);
+    }
 }
 
 /* Rainier and Baker, away behind the city.  They barely move -- a mountain forty miles off
    does not slide past the way a building does, and that difference is what sells the
    distance.  Rock is the dimmest city colour, the snowfields the pale end of the snow ramp. */
-static int peak(float wx, float cx, float hw, float h)
+#define MTNW 1000
+#define MTNH 128
+static unsigned char mtn[MTNW * MTNH];
+/* every wave below goes a whole number of times round the loop, so it has no seam */
+#define WAVE(n, x, ph) sintab[((x) * (n) * 1024 / MTNW + (ph)) & 1023]
+/* Rainier's outline as Seattle sees it: not a peak but a great rounded dome, flat along the top,
+   with Liberty Cap stepping down on one side, and on the other shoulder the spike of Little
+   Tahoma standing clear of the slope; then long skirts that ease out into the haze. */
+static int rainier(int dx)
 {
-    float d = wx - cx;
-    if (d < 0) d = -d;
-    if (d > hw) return 0;
-    d = 1.0f - d / hw;
-    return (int)(h * (d * d * 0.35f + d * 0.65f) * (1.0f + 0.35f * d * d * d));
+    static const short at[][2] = {{-235, 0}, {-185, 7}, {-145, 17}, {-118, 27}, {-103, 33}, {-94, 45}, {-87, 38}, {-68, 46},
+        {-48, 60}, {-32, 73}, {-20, 81}, {-8, 86}, {5, 87}, {13, 84}, {19, 79}, {27, 81}, {33, 77}, {48, 63}, {68, 49},
+        {96, 35}, {132, 20}, {178, 8}, {235, 0}};
+    int k;
+    dx = dx * 2;
+    if (dx <= -235 || dx >= 235) return 0;
+    for (k = 1; dx > at[k][0]; k++) ;
+    k = at[k - 1][1] * 64 + (at[k][1] - at[k - 1][1]) * 64 * (dx - at[k - 1][0]) / (at[k][0] - at[k - 1][0]);
+    return 45 + k * 28 / (87 * 64);     /* lifted clear of the rooftops: from the city you see the top two thirds */
+}
+static int lattice(int u, int v) { unsigned h = (unsigned)u * 374761393u + (unsigned)v * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return (h >> 16) & 255; }
+static int rough(int u, int v)          /* smooth noise, 0..255; 256 to a lattice step */
+{
+    int a = u >> 8, b = v >> 8, fu = u & 255, fv = v & 255;
+    int p = lattice(a, b) * (256 - fu) + lattice(a + 1, b) * fu, q = lattice(a, b + 1) * (256 - fu) + lattice(a + 1, b + 1) * fu;
+    return (p * (256 - fv) + q * fv) >> 16;
+}
+static void build_mountains(void)
+{
+    int x, y;
+    memset(mtn, 0, sizeof mtn);
+    for (x = 0; x < MTNW; x++) {
+        int d1 = x - 250, d2 = x - 750;                             /* Rainier, and Baker the other way round and smaller */
+        int big = rainier(d1), dx = d1, h, full = 73;
+        int hills = 45 + (WAVE(3, x, 0) * 4 + WAVE(8, x, 300) * 3 + WAVE(19, x, 700)) / 1024;
+        int firs = 34 + (WAVE(2, x, 500) * 7 + WAVE(7, x, 100) * 4) / 1024;
+        static const signed char tooth[7] = {0, 2, 4, 1, 3, 1, 0};
+        if (x >= 500) { big = (rainier(-d2 * 3 / 2) - 45) * 2 / 3 + 45; dx = d2; full = 63; }
+        h = big <= 45 ? 0 : big + (full - big) * (WAVE(61, x, 90) + WAVE(137, x, 400)) / (1024 * 12);    /* smooth ice on top, rougher lower down */
+        for (y = 1; y <= h; y++) {
+            /* Glaciers fan out from the summit and break up as they go; cleavers of rock stand
+               between them.  So: noise stretched down the slope, its slope is the light, and the
+               highest of it low on the mountain is bare rock. */
+            int down = full - y, fan = dx * 2600 / (down + 12) + 90000;
+            int n = (rough(fan, down * 45) * 2 + rough(fan * 2, down * 100 + 5000)) / 3;
+            int n2 = (rough(fan + 110, down * 45) * 2 + rough(fan * 2 + 200, down * 100 + 5000)) / 3;
+            int light = (n - n2) * 5 + dx * 4 + 25 + (((x + y) & 1) ? 22 : -22), c;        /* the moon is on the right */
+            int bare = 205 - down * 4;
+            if (down > 3 && n > bare) c = light > 0 ? P_SNOW + 0 : C_ROCK;
+            else c = light > 70 ? P_SNOW + 4 : light > 0 ? P_SNOW + 3 : light > -60 ? P_SNOW + 2 : P_SNOW + 1;
+            /* sixty miles of air: the lower it is, the more it goes to one blue */
+            if (y + (int)(lattice(x, y) >> 5) - 4 < full * 80 / 100 && c > P_SNOW && c != C_ROCK) c--;
+            if (y < full * 74 / 100 && ((x + y) & 1)) c = P_SNOW + 0;
+            if (y < full * 68 / 100 && !((x + y) & 1)) c = C_ROCK;
+            mtn[(MTNH - y) * MTNW + x] = (unsigned char)c;
+        }
+        for (y = 1; y <= hills; y++)                                /* the foothills, hazy, with a lit edge */
+            mtn[(MTNH - y) * MTNW + x] = (unsigned char)(y == hills || (y > hills - 4 && ((x + y) & 1)) ? C_ROCK : P_CITY);
+        firs += tooth[x % 7] + tooth[(x * 3 + x / 11) % 7] / 2;     /* and the near ridge, every fir on it */
+        for (y = 1; y <= firs; y++) mtn[(MTNH - y) * MTNW + x] = C_FIRS;
+    }
 }
 static void draw_mountains(float off)
 {
-    int x;
-    for (x = 0; x < TW; x++) {
-        float wx = x + off;
-        int hills = 9 + (int)(5 * sinf(wx * 0.011f) + 3 * sinf(wx * 0.027f + 1.7f));
-        int rain = peak(wx, 600.0f, 430.0f, 46.0f);
-        int bak  = peak(wx, 120.0f, 230.0f, 30.0f);
-        int h = hills > rain ? hills : rain;
-        int top, snow;
-        if (bak > h) h = bak;
-        top = MTN_BASE - h;
-        snow = MTN_BASE - (int)(h * 0.70f);
-        vfill(x, x + 1, top, MTN_BASE, P_CITY + 0);
-        if (h > 24) {
-            vfill(x, x + 1, top, snow, P_SNOW + 1);
-            vfill(x, x + 1, top, top + 1, P_SNOW + 3);
-        }
-    }
+    int x = -((int)off % MTNW);
+    for (; x < TW; x += MTNW) fb_sprite(mtn, MTNW, MTNW, MTNH, x, MTN_BASE - MTNH);
 }
 
 /* The moon, showing through only where the curtains thin out. */
@@ -505,197 +669,6 @@ static void draw_moon(int cx, int cy)
         }
 }
 
-/* a stand of firs along the waterfront, as the silhouette has them */
-static void draw_trees(int x0, int w, int base, int c)
-{
-    int i, x;
-    vfill(x0, x0 + w, base - 4, base, c);       /* continuous undergrowth at the feet */
-    for (i = 0, x = x0; x < x0 + w; i++, x += 7 + (i % 3) * 3) {
-        int th = 13 + (i % 4) * 5, k;
-        for (k = 0; k < th; k++) {
-            int hw = 1 + (k * 5) / th;
-            vfill(x - hw, x + hw + 1, base - th + k, base - th + k + 1, c);
-        }
-    }
-}
-
-/* The Space Needle, measured off the owner's silhouette rather than guessed at.  Half-widths
-   in thousandths of the tower's full height, every 2% down from the tip -- so the proportions
-   are the real ones and cannot drift.  What this fixed: the saucer was half again too wide
-   (it is 0.157 of the height at its brim, not 0.24) and the legs were nearly double what they
-   should be at top and foot (0.082, not 0.14), which made an hourglass far too flared. */
-static const unsigned char needle_prof[51] = {
-      5,  5,  5,  5,  5,  6,  44, 57, 48, 99,      /*  0-18%  spire, dome, saucer rising */
-    157,153,139,130,130, 82,  79, 76, 72, 68,      /* 20-38%  the brim, then the legs begin */
-     64, 59, 56, 52, 48,  46, 42, 40, 39, 37,      /* 40-58%  narrowing to the waist */
-     38, 38, 40, 41, 43,  45, 47, 48, 51, 52,      /* 60-78%  and splaying out again */
-     55, 57, 59, 62, 64,  67, 70, 73, 77, 82, 82   /* 80-100% to the feet */
-};
-static int needle_half(int h, float u)          /* u: 0 at the tip, 1 at the ground */
-{
-    float f = u * 50.0f;
-    int i = (int)f;
-    if (i < 0) i = 0;
-    if (i > 49) i = 49;
-    return (int)((needle_prof[i] + (needle_prof[i + 1] - needle_prof[i]) * (f - i)) * h / 1000.0f + 0.5f);
-}
-static void draw_needle(int x, int base, int c, int lit)
-{
-    /* Pale concrete, drawn out of the snow ramp so it reads light against the sky.  Two
-       pixels to a leg and three to the core: at three and five it looked like a mast.
-       The head is a stack of discs rather than one mass -- a cap, a neck, a narrow disc, the
-       wide ribbed brim, a flange beneath it -- which is what the owner's line art shows, and
-       the feet flare out and are cross-braced. */
-    static const struct { unsigned char at, hw, kind; } head[] = {
-        { 13,  5, 0 }, { 15,  8, 0 }, { 17,  9, 1 },   /* the cap, lit */
-        { 18,  5, 2 }, { 19,  6, 2 },                  /* the neck under it */
-        { 20, 12, 0 }, { 21, 14, 0 },                  /* a narrow disc */
-        { 22, 15, 3 }, { 23, 16, 3 }, { 24, 16, 3 },   /* the wide brim, ribbed */
-        { 26, 13, 2 }, { 27,  9, 2 }, { 28,  5, 2 }    /* the flange beneath */
-    };
-    int h = 88, top = base - h, k, j;
-    int pale = P_SNOW + 4, edge = P_SNOW + 6, shade = P_SNOW + 2, dark = P_CITY + 1;
-    (void)c;
-    for (k = 0; k < h; k++) {
-        int y = top + k, pc = k * 100 / (h - 1), hw;
-        if (pc < 13) {              /* the spire, with the aircraft lamp burning at its tip */
-            if (k < 3) {
-                /* An obstruction lamp does not shimmer: it swells, holds, and dies right
-                   down to dark, about once every four seconds.  Raising a sine to a power
-                   keeps the long dark part and the soft rise of a filament lamp. */
-                float ph_ = (float)now_seconds() * 1.57f;
-                float w_ = 0.5f + 0.5f * sinf(ph_);
-                int g = P_BAUBLE + 2 + (int)(2.9f * w_ * w_ * w_);
-                vfill(x - (k == 1), x + 1 + (k == 1), y, y + 1, g);
-            } else vfill(x, x + 1, y, y + 1, pale);
-            continue;
-        }
-        if (pc <= 28) {                                 /* the head, layer by layer */
-            for (j = 0; j < (int)(sizeof head / sizeof head[0]); j++) if (pc <= head[j].at) break;
-            if (j >= (int)(sizeof head / sizeof head[0])) j--;
-            hw = head[j].hw * h / 88;
-            vfill(x - hw, x + hw + 1, y, y + 1,
-                  head[j].kind == 1 ? lit : head[j].kind == 2 ? shade : pale);
-            if (head[j].kind == 0 || head[j].kind == 3)
-                { vfill(x - hw, x - hw + 1, y, y + 1, edge); vfill(x + hw, x + hw + 1, y, y + 1, edge); }
-            if (head[j].kind == 3)                      /* the ribs under the brim */
-                for (; hw > 1; hw -= 4) {
-                    vfill(x - hw, x - hw + 1, y, y + 1, dark);
-                    vfill(x + hw, x + hw + 1, y, y + 1, dark);
-                }
-            continue;
-        }
-        hw = needle_half(h, k / (float)(h - 1));        /* the legs, and the core between */
-        vfill(x - hw, x - hw + 2, y, y + 1, pale);
-        vfill(x + hw - 1, x + hw + 1, y, y + 1, pale);
-        if (pc < 80) {
-            vfill(x - 1, x + 2, y, y + 1, dark);
-            if ((k % 11) < 5) vfill(x, x + 1, y, y + 1, lit);
-        } else if ((pc - 80) % 7 < 2) {                 /* cross-bracing down at the feet */
-            vfill(x - hw, x + hw + 1, y, y + 1, shade);
-        }
-    }
-    {   /* the pavilion platform, four fifths of the way down */
-        int py = top + h * 80 / 100, hw = needle_half(h, 0.80f) + 7;
-        vfill(x - hw, x + hw + 1, py, py + 1, edge);
-        vfill(x - hw + 1, x + hw, py + 1, py + 3, pale);
-    }
-}
-
-/* The Kingdome: a wide shallow concrete dome on a ring wall, ribbed. */
-static void draw_dome(int x, int base, int c, int lit)
-{
-    /* The Kingdome, from the photograph.  Three things make it itself: the shell is broad
-       wedge panels divided by ribs, not a smooth cap; the rim scallops, because each panel
-       hangs lower in its middle than at the ribs either side; and the sides are open
-       concourse decks on columns, with the ramps giving the deck lines a gentle undulation,
-       rather than a solid wall. */
-    const int r = 48, rise = 17, deck = 15, NP = 20;
-    int px, k;
-    int rim = base - deck;
-    /* The shell is a shallow cap cut from a big sphere, not a half-ellipse.  An ellipse holds
-       its height almost to the edge and then falls away vertically, which gave a bulging roof
-       that dropped off a cliff at the sides; the real shell comes down steadily and meets the
-       rim at about 37 degrees.  R is the radius of the sphere this cap comes off. */
-    float R = (r * (float)r + rise * (float)rise) / (2.0f * rise);
-    for (px = -r; px <= r; px++) {
-        float u = px / (float)r, th, fp, f, top, dip, sq;
-        int y0, y1, rib;
-        if (u > 0.999f || u < -0.999f) continue;
-        sq = sqrtf(1.0f - u * u);
-        th = asinf(u);
-        fp = (th / 3.14159f + 0.5f) * NP;
-        f = fp - (int)fp;
-        top = sqrtf(R * R - (float)px * px) - (R - rise);
-        dip = sinf(f * 3.14159f) * 3.0f * sqrtf(1.0f - u * u * 0.55f) * (sq > 0 ? 1.0f : 1.0f);
-        y0 = (int)(rim - top); y1 = (int)(rim + dip);
-        rib = f < 0.14f || f > 0.86f;
-        vfill(x + px, x + px + 1, y0, y1, rib ? c : c + 1);
-        if (!rib) vfill(x + px, x + px + 1, y0, y0 + 1, c);
-    }
-    for (k = 0; k < 3; k++) {
-        /* The ramps spiral round the outside, so the deck lines swoop up and down rather than
-           running level.  The phase goes by azimuth, not by screen x, so the waves crowd
-           together towards the edges the way they really do on a round building. */
-        int dy = rim + 2 + k * 5;
-        for (px = -r + 2; px <= r - 2; px++) {
-            float u = px / (float)r;
-            int wob = (int)(sinf(asinf(u) * 6.0f + k * 0.5f) * 3.2f);
-            vfill(x + px, x + px + 1, dy + wob, dy + wob + 2, c);
-            if (k < 2 && (px + r) % 9 < 2)
-                vfill(x + px, x + px + 1, dy + wob + 2, dy + wob + 6, c - 1 < 0 ? c : c - 1);
-        }
-    }
-    for (k = -4; k <= 4; k++)               /* lit inside, between the columns */
-        vfill(x + k * 10 - 1, x + k * 10 + 1, rim + 3, rim + 5, lit);
-    vfill(x - r - 4, x + r + 5, base - 2, base, c);          /* the apron it stands on */
-}
-
-static void draw_columbia(int x, int base, int w, int c, int lit, unsigned seed)
-{
-    int t, r, cc, left = x - w / 2;
-    for (t = 0; t < 3; t++) {
-        int a = left + t * w / 3, b = left + (t + 1) * w / 3;
-        int top = base - 128 + t * 16;
-        /* Three adjoining shafts, each with its own crown and a shadowed return. */
-        vfill(a, b, top + 3, base, c);
-        vfill(a + 1, b - 1, top, top + 3, c);
-        vfill(b - 2, b, top + 3, base, c - 1);
-        for (r = 0; top + 6 + r * 4 < base - 3; r++) {
-            unsigned floor_ = (seed + (r / 3) * 37) * 2654435761u;
-            if ((r + seed) % 7 == 0 || (floor_ >> 28) < 5) continue;
-            for (cc = 0; a + 2 + cc * 3 < b - 2; cc++) {
-                unsigned hs = (seed + t * 31 + (r / 3) * 37 + cc * 101) * 2654435761u;
-                int wx = a + 2 + cc * 3, wy = top + 6 + r * 4;
-                if ((hs >> 28) < 4) continue;
-                vfill(wx, wx + 1, wy, wy + 2, lit - (int)((hs >> 26) & 1));
-            }
-        }
-    }
-}
-
-/* Rainier Tower, standing on its inverted pedestal. */
-static void draw_rainier_t(int x, int base, int w, int c, int lit, unsigned seed)
-{
-    int k, r, cc, top = base - 96;
-    for (k = 0; k < 30; k++) {                               /* the pedestal, flaring upward */
-        int hw = (int)(6 + (w / 2 - 6) * (k / 29.0f));
-        vfill(x - hw, x + hw + 1, base - k, base - k + 1, c);
-    }
-    vfill(x - w / 2, x + w / 2 + 1, top, base - 29, c);
-    vfill(x + w / 2 - 4, x + w / 2 + 1, top, base - 29, c - 1);
-    for (r = 0; r < (base - 33 - top) / 5; r++) {
-        unsigned floor_ = (seed + (r / 3) * 41) * 2654435761u;
-        if ((r + seed) % 6 == 0 || (floor_ >> 28) < 4) continue;
-        for (cc = 0; cc < (w - 4) / 4; cc++) {
-            unsigned hs = (seed + (r / 3) * 41 + cc * 97) * 2654435761u;
-            int wx = x - w / 2 + 2 + cc * 4, wy = top + 4 + r * 5;
-            if ((hs >> 28) < 5 && cc != 0) continue;
-            vfill(wx, wx + 2, wy, wy + 2, lit - (cc == (w - 4) / 4 - 1));
-        }
-    }
-}
-
 /* Elliott Bay in the foreground: deep blue water with the city shimmering in it, and a
    Washington State ferry crossing, lit up.  The reflection is the skyline itself sampled back
    out of the buffer and smeared downward with a sideways wobble, which is what water does to
@@ -707,30 +680,66 @@ static void draw_ferry(int fx, int fy)
        up -- long low hull, a shorter passenger deck with windows the whole way along, a
        shorter top deck above that.  A funnel and one wheelhouse amidships is a ship, but it
        is not one of these. */
-    const int L = 132, H2 = 7;
-    int x, k;
-    int hull = P_SNOW + 1, white = P_SNOW + 7, win = P_WIN + 7;
-    int dk = P_CITY + 0, grn = P_BAUBLE + 2 * 6 + 4, red = P_BAUBLE + 0 * 6 + 4;
-    for (k = 0; k < H2; k++) {              /* the hull, drawn in to a point at both ends */
-        int in = k < 3 ? 0 : (k - 2) * 4;
-        vfill(fx + in, fx + L - in, fy + 8 + k, fy + 9 + k, k < 5 ? hull : dk);
+    const int L = 132;
+    const int lit = P_SNOW + 10, wht = P_SNOW + 8, shd = P_SNOW + 5, dim = P_SNOW + 2, ink = P_CITY + 0;
+    const int glow = P_WIN + 6, pane = P_WIN + 3, grn = P_BAUBLE + 2 * 6 + 2, red = P_BAUBLE + 4;
+    int x, k, y;
+#define F(x0, x1, y0, y1, c) vfill(fx + (x0), fx + (x1), fy + (y0), fy + (y1), c)
+    /* the hull: white topsides, the green line, dark below, drawn in a pixel at a time to each end */
+    for (k = 0; k < 8; k++) {
+        static const unsigned char in[8] = {0, 0, 1, 2, 4, 7, 11, 17};
+        int c = k == 0 ? lit : k == 1 ? wht : k == 2 ? grn : k == 3 ? shd : k < 6 ? dim : ink;
+        F(in[k], L - in[k], 7 + k, 8 + k, c);
     }
-    vfill(fx, fx + L, fy + 7, fy + 8, white);               /* the deck edge catching light */
-    vfill(fx + 9, fx + L - 9, fy + 1, fy + 7, white);       /* the passenger deck */
-    for (x = 0; x < L - 26; x += 6)                         /* windows the whole way along */
-        vfill(fx + 13 + x, fx + 16 + x, fy + 3, fy + 6, win);
-    vfill(fx + 26, fx + L - 26, fy - 5, fy + 1, white);      /* the top deck, shorter again */
-    for (x = 0; x < L - 60; x += 7)
-        vfill(fx + 30 + x, fx + 33 + x, fy - 3, fy - 1, win);
-    for (k = 0; k < 2; k++) {               /* a pilot house at each end of the top deck */
-        int px = k ? fx + L - 42 : fx + 26;
-        vfill(px, px + 16, fy - 11, fy - 5, white);
-        vfill(px + 3, px + 13, fy - 9, fy - 7, win);
-        vfill(px + 7, px + 9, fy - 14, fy - 11, white);      /* her mast */
-        vfill(px + 7, px + 9, fy - 16, fy - 14, k ? grn : red);
+    for (x = 14; x < L - 14; x += 6) F(x, x + 1, 10, 11, pane);             /* portholes */
+    /* the car deck: open sides, a row of arches with the lit lanes behind them */
+    F(3, L - 3, 2, 7, wht);
+    F(3, L - 3, 6, 7, shd);
+    for (x = 8; x < L - 12; x += 7) {
+        F(x, x + 5, 3, 6, ink);
+        F(x + 1, x + 4, 3, 4, pane);
+        if (x % 3) F(x + 1, x + 4, 5, 6, x % 2 ? P_CITY + 4 : red - 2);     /* somebody's car */
     }
-    vfill(fx + 2, fx + 5, fy + 4, fy + 6, red);             /* and her running lights */
-    vfill(fx + L - 5, fx + L - 2, fy + 4, fy + 6, grn);
+    F(3, 7, 2, 7, ink); F(L - 7, L - 3, 2, 7, ink);                         /* the doors at either end she loads through */
+    F(4, 6, 3, 4, glow); F(L - 6, L - 4, 3, 4, glow);
+    /* the passenger deck: a window every third pixel, most of them lit, under a shaded overhang */
+    F(8, L - 8, -5, 2, wht);
+    F(7, L - 7, -6, -5, lit);
+    F(8, L - 8, -4, -3, shd);
+    F(8, L - 8, 1, 2, shd);
+    for (x = 11; x < L - 12; x += 3) F(x, x + 2, -3, 0, (x * 7) % 5 ? glow : pane);
+    for (x = 32; x < L - 20; x += 33) F(x, x + 2, -5, 2, wht);              /* frames between the cabins */
+    /* the sun deck: rails, lifeboats in their davits, and the cabin set back behind them */
+    F(24, L - 24, -12, -6, wht);
+    F(23, L - 23, -13, -12, lit);
+    F(24, L - 24, -7, -6, shd);
+    for (x = 45; x < L - 45; x += 3) F(x, x + 2, -11, -9, (x * 5) % 7 > 1 ? glow : pane);
+    F(8, 24, -9, -8, shd); F(L - 24, L - 8, -9, -8, shd);
+    for (x = 8; x < 24; x += 3) { F(x, x + 1, -8, -6, shd); F(L - 1 - x, L - x, -8, -6, shd); }
+    for (k = 0; k < 4; k++) {
+        int b = k < 2 ? 27 + k * 9 : L - 43 + (k - 2) * 9;
+        F(b, b + 7, -10, -9, lit); F(b, b + 7, -9, -8, P_BAUBLE + 6 + 4); F(b + 1, b + 6, -8, -7, P_BAUBLE + 6 + 2);
+    }
+    /* a wheelhouse at each end, its windows raked round the front, a mast and its lamp above */
+    for (k = 0; k < 2; k++) {
+        int a = k ? L - 43 : 27;
+        F(a, a + 16, -19, -13, wht);
+        F(a - 1, a + 17, -20, -19, lit);
+        F(a, a + 16, -14, -13, shd);
+        F(a + 1, a + 15, -18, -15, ink);
+        for (x = 1; x < 15; x += 3) F(a + x, a + x + 2, -18, -16, glow);
+        F(a + 8, a + 9, -27, -20, shd);
+        F(a + 5, a + 12, -24, -23, shd);                                    /* the radar's yard */
+        F(a + 8, a + 9, -28, -27, k ? P_BAUBLE + 2 * 6 + 4 : red);
+    }
+    /* two funnels amidships, green with a white band and a black top */
+    for (k = 0; k < 2; k++) {
+        int a = L / 2 - 11 + k * 14;
+        for (y = -21; y < -13; y++) F(a, a + 8, y, y + 1, y < -19 ? ink : y == -17 ? lit : grn);
+        F(a + 6, a + 8, -19, -13, grn - 1);
+    }
+    F(0, 2, 4, 6, red); F(L - 2, L, 4, 6, P_BAUBLE + 2 * 6 + 4);            /* and her running lights */
+#undef F
     for (k = 0; k < 4; k++) {               /* a wake trailing away behind her */
         int wx = fx - 10 - k * 9;
         vfill(wx, wx + 7 - k, fy + 13 + k, fy + 14 + k, P_SEA + 3);
@@ -739,37 +748,28 @@ static void draw_ferry(int fx, int fy)
 
 static void draw_waterfront(float off, float t)
 {
-    static unsigned char lit_col[TW];       /* how many rows this column keeps a reflection */
     int x, y, k;
-    memset(lit_col, 0, sizeof lit_col);
-    vfill(0, TW, SEA_Y, TH, P_SEA + 0);                     /* the bay */
-    /* Reflections, broken up.  A light on the far shore does not lay an unbroken bar down the
-       water: the swell chops it into a ladder of dashes that wanders from side to side and
-       gets shorter the further the light is from you.  Drawn as unbroken columns it read as
-       vertical scratches, which is what it looked like. */
-    for (x = 0; x < TW; x++) {
-        int src = lit_col[x];
-        if (!src) continue;
-        {
-            int len = 10 + (src & 7) * 3, q;
-            for (q = 0; q < len; q++) {
-                int yy = SEA_Y + 1 + q;
-                float w = sinf(q * 0.9f + x * 0.21f + t * 2.3f)
-                        + 0.5f * sinf(q * 2.1f - t * 1.7f + x * 0.07f);
-                int wx = x + (int)(w * (1.4f + q * 0.16f));
-                if (yy >= TH || wx < 0 || wx >= TW) continue;
-                /* the gaps: where the swell tips away, the light simply is not there */
-                if (sinf(q * 1.6f + x * 0.11f - t * 2.9f) < -0.15f) continue;
-                fb[yy * TW + wx] = (unsigned char)(q < len / 3 ? src : P_SEA + 3);
-                if (q < len / 4 && wx + 1 < TW)
-                    fb[yy * TW + wx + 1] = (unsigned char)(P_SEA + 2);
-            }
+    /* The bay is a mirror.  Each row of it is a row of the finished picture above, read upside
+       down and two lines at a time (you are looking along the water, not down at it), pushed
+       sideways by a swell that grows towards you, and put through a table that keeps a light's
+       warmth and drowns everything else.  The towers, the aurora and Santa all lie in it, and it
+       costs forty-odd row copies. */
+    for (y = SEA_Y; y < TH; y++) {
+        int d = y - SEA_Y, from = SEA_Y - 2 - d * 4;
+        float a = d * 0.95f - t * 2.6f;
+        int sh = (int)((0.8f + d * 0.10f) * (sinf(a) + 0.5f * sinf(a * 0.41f + t * 1.9f))), fade = sinf(a) < -0.45f;
+        const unsigned char *src = fb + (from < 0 ? 0 : from) * TW;
+        unsigned char *dst = fb + y * TW;
+        for (x = 0; x < TW; x++) {
+            int sx = x + sh;
+            int c = refl[src[sx < 0 ? 0 : sx >= TW ? TW - 1 : sx]];
+            dst[x] = (unsigned char)(fade && c > P_SEA ? (c >= P_SEA ? c - 1 : c) : c);
         }
     }
 
     /* Ripples with a shape to them: each one is a shallow arc, brighter along its crest and
        dark in its trough, drifting at its own speed.  Flat dashes read as a dotted line. */
-    for (k = 0; k < 7; k++) {
+    for (k = 1; k < 6; k += 2) {           /* a few only: the reflections carry the water now */
         int yy = SEA_Y + 3 + k * 6;
         float ph = off * (0.30f + k * 0.07f) + k * 53.0f;
         int j;
@@ -778,7 +778,7 @@ static void draw_waterfront(float off, float t)
                                  (float)(TW + 140))) - 70;
             int ww = 22 + ((k * 11 + j * 17) % 40), q;
             for (q = 0; q < ww; q++) {
-                int bow = (int)(sinf(q * 3.1416f / ww) * 2.2f);
+                int bow = q * (ww - q) * 9 / (ww * ww);
                 int px = wx + q;
                 if (px < 0 || px >= TW || yy - bow < SEA_Y || yy - bow >= TH) continue;
                 fb[(yy - bow) * TW + px] = (unsigned char)(P_SEA + (k < 3 ? 3 : 2));
@@ -794,21 +794,22 @@ static void draw_waterfront(float off, float t)
         static const short pierx[3] = {18, 168, 300};
         for (k = 0; k < 3; k++) {
             int px = pierx[k];
-            vfill(px, px + 86, SEA_Y - 3, SEA_Y + 1, P_CITY + 3);
-            vfill(px, px + 86, SEA_Y - 8, SEA_Y - 3, P_CITY + 4);
-            for (x = 0; x < 86; x += 14) vfill(px + x, px + x + 2, SEA_Y, SEA_Y + 10, P_CITY + 1);
-            for (x = 7; x < 78; x += 22) vfill(px + x, px + x + 4, SEA_Y - 7, SEA_Y - 5, P_WIN + 5);
+            /* below the street, so nothing of the market or the Kingdome is ever behind them */
+            vfill(px, px + 86, SEA_Y, SEA_Y + 3, P_CITY + 2);
+            vfill(px, px + 86, SEA_Y, SEA_Y + 1, P_CITY + 4);
+            for (x = 0; x < 86; x += 14) vfill(px + x, px + x + 2, SEA_Y + 3, SEA_Y + 9, P_CITY + 1);
+            for (x = 7; x < 78; x += 22) vfill(px + x, px + x + 2, SEA_Y + 1, SEA_Y + 2, P_WIN + 5);
         }
     }
     {   /* the ferry, crossing in the foreground */
         int fx = (int)(TW + 130 - fmodf(off * 0.30f, TW + 280.0f));
-        draw_ferry(fx, SEA_Y + 14);
+        draw_ferry(fx, SEA_Y + 18);
         for (y = 0; y < 10; y++) {                          /* its lights, running in the water */
             int wob = (int)(sinf(y * 0.5f + t * 3.1f) * 2.4f);
             for (x = 0; x < 100; x += 6) {
                 int px = fx + 13 + x + wob;
-                if (px < 0 || px >= TW || SEA_Y + 31 + y >= TH) continue;
-                fb[(SEA_Y + 31 + y) * TW + px] = (unsigned char)(P_WIN + (y < 4 ? 3 : 1));
+                if (px < 0 || px >= TW || SEA_Y + 33 + y >= TH) continue;
+                fb[(SEA_Y + 33 + y) * TW + px] = (unsigned char)(P_WIN + (y < 4 ? 3 : 1));
             }
         }
     }
@@ -922,14 +923,21 @@ static void build_press(void)
 /* the greet line, drawn small and straight into the buffer a character at a time */
 static void small_text(int x, int y, const char *s, int c)
 {
+    /* with a black edge all round, worked out on the font's own bits: one pass, not five */
     int r, b;
     for (; *s; s++, x += 8) {
         const unsigned char *g = rom_font8 + (unsigned char)*s * 8;
-        if (x > TW || x < -8) continue;
-        for (r = 0; r < 8; r++)
-            for (b = 0; b < 8; b++)
-                if ((g[r] & (0x80 >> b)) && x + b >= 0 && x + b < TW && y + r >= 0 && y + r < TH)
-                    fb[(y + r) * TW + x + b] = (unsigned char)c;
+        if (x > TW || x < -9 || *s == ' ') continue;
+        for (r = -1; r < 9; r++) {
+            unsigned in = r >= 0 && r < 8 ? g[r] << 1 : 0;              /* bit 8 is the glyph's left column */
+            unsigned edge = (in << 1 | in >> 1 | (r > 0 ? g[r - 1] << 1 : 0) | (r < 7 ? g[r + 1] << 1 : 0)) & ~in;
+            unsigned char *d = fb + (y + r) * TW + x - 1;
+            if (!(in | edge) || y + r < 0 || y + r >= TH) continue;
+            for (b = 0; b < 10; b++) {
+                unsigned m = 0x200u >> b;
+                if (((in | edge) & m) && x - 1 + b >= 0 && x - 1 + b < TW) d[b] = (unsigned char)(in & m ? c : 0);
+            }
+        }
     }
 }
 
@@ -1068,6 +1076,8 @@ void title_run(int shots)
     ta_zoom2(msk2, 256, msk, 128, 16);                  /* 256x32 of chunky 2x pixels */
     build_press();
     build_city();
+    build_mountains();
+    build_aurora();
     build_sleigh();
     mask_text(mskb, 64, 64, 16, "2026");                /* the year, doubled twice over */
     ta_zoom2(mskb2, 128, mskb, 64, 16);
@@ -1163,20 +1173,24 @@ void title_run(int shots)
         {
             float ph = (float)t * 0.42f;
             int x, y;
-            memset(fb, 0, (size_t)TW * AUR_H);
-            for (x = 0; x < TW; x++) {
+            /* Half the columns each frame, even then odd.  The curtains move less than half a
+               column in that time, so the eye cannot tell, and the dearest thing on the screen
+               costs half as much. */
+            static unsigned char skyb[TW * AUR_H];
+            static int odd = 0;
+            odd ^= 1;
+            for (x = odd; x < TW; x += 2) {
                 float wx = x * 0.055f + ph;
                 /* The aurora is 27 ms of a 58 ms frame, so the notes cannot wait for the end
                    of it.  Every 32 columns measured 1.4 ms of jump against 5.6 without. */
-                if ((x & 31) == 0) fm_tick();
-                int c, bestb = 0, besth = 0;
+                if ((x & 30) == 0) fm_tick();
+                int c, bestb = 0, besth = 0, bestc = 0;
                 float besta = 0;
                 for (c = 0; c < 5; c++) {
                     static const float f[5] = {0.47f, 0.79f, 1.21f, 1.7f, 2.4f};
                     static const float g[5] = {4.1f, 6.7f, 3.3f, 9.1f, 5.9f};
                     static const float sp[5] = {0.31f, -0.23f, 0.17f, -0.37f, 0.11f};
                     static const short b0[5] = {126, 104, 138, 92, 118};
-                    static const short hh[5] = {96, 118, 74, 128, 88};
                     /* where this curtain exists at all: a broad hump, zero between humps */
                     float env = sinf(wx * f[c] + ph * sp[c] * 6.0f);
                     float ray, amp;
@@ -1187,24 +1201,24 @@ void title_run(int shots)
                     if (amp <= besta) continue;
                     besta = amp;
                     bestb = b0[c] + (int)(13.0f * sinf(wx * 0.9f + ph * 1.3f));  /* the lower edge waves */
-                    besth = hh[c];
+                    besth = hh[c]; bestc = c;
                 }
+                for (y = 0; y < AUR_H; y++) skyb[y * TW + x] = 0;
                 if (besta <= 0.02f) continue;
-                for (y = 0; y < besth; y++) {
-                    int py = bestb - y;
-                    float u, v;
-                    if (py < 0) break;
-                    if (py >= AUR_H) continue;
-                    u = 1.0f - y / (float)besth;
-                    v = besta * u * u * (y < 3 ? 0.45f + 0.18f * y : 1.0f);   /* crisp at the foot */
-                    if (v > 1) v = 1;
-                    /* Below this the curtain is not visible anyway, and painting it laid a
-                       near-black value over the sky which then counted as "something is in
-                       front" and swallowed every star behind it. */
-                    if (v < 0.025f) continue;
-                    fb[py * TW + x] = (unsigned char)(P_PLASMA + (int)(v * 62));
+                {   /* the fall-off up a curtain is the same for every column: look it up, and stop
+                       where it stops being visible instead of climbing on to its top */
+                    const unsigned short *fall = aur_fall[bestc];
+                    unsigned ba = (unsigned)(besta * 256);
+                    unsigned char *d = skyb + bestb * TW + x;
+                    for (y = 0; y < besth && y <= bestb; y++, d -= TW) {
+                        unsigned v = (ba * fall[y]) >> 16;                  /* (int)(v * 62), as it always was */
+                        if (bestb - y >= AUR_H) continue;
+                        if (v < 2) { if (y >= 3) break; continue; }
+                        *d = (unsigned char)(P_PLASMA + (v > 62 ? 62 : v));
+                    }
                 }
             }
+            memcpy(fb, skyb, sizeof skyb);
             memset(fb + (size_t)AUR_H * TW, 0, (size_t)(TH - AUR_H) * TW);
             /* the stars, scintillating, each on its own phase and through its own range */
             for (i = 0; i < n_star; i++) {
@@ -1226,104 +1240,10 @@ void title_run(int shots)
         fm_tick();                              /* a step between each heavy pass */
         /* ---- the moon, then the mountains, then the city ---- */
         draw_moon(TW - 86 - (int)(fly_z * 0.012f) % (TW + 160), 54);
-        draw_mountains(fly_z * 0.055f);
-        {
-            int L;
-            fly_z += (float)dt * 26.0f;
-            for (L = 1; L >= 0; L--) {              /* far layer first, so the near one sits over it */
-                float speed = L ? 0.34f : 1.0f;
-                int base = L ? 240 : 252, shade = L ? 2 : 5, win = L ? 2 : 6;
-                /* Opaque ground belongs to each layer, before its buildings and windows. */
-                vfill(0, TW, base, SEA_Y, P_CITY + shade);
-                for (i = 0; i < NBLD; i++) {
-                    float sx;
-                    int copy;
-                    if ((i & 3) == 0) fm_tick();        /* the city is another 15 ms */
-                    if (bld[i].layer != L) continue;
-                    sx = bld[i].x - fly_z * speed;
-                    while (sx > 0) sx -= strip_len[L];
-                    while (sx <= -strip_len[L]) sx += strip_len[L];
-                    /* Both seam copies: even the stadium apron must leave the screen before
-                       recycling.  A fixed -90 cutoff clipped its still-visible right edge. */
-                    for (copy = 0; copy < 2; copy++, sx += strip_len[L]) {
-                        int x0, x1, top, r, cc;
-                        x0 = (int)sx; x1 = x0 + bld[i].w;
-                        if (x1 < -8 || x0 > TW + 8) continue;
-                        top = base - bld[i].h;
-                        if (bld[i].kind == 7) { draw_trees(x0, bld[i].w, base, P_CITY + shade); continue; }
-                        if (bld[i].kind == 3) { draw_needle(x0 + bld[i].w / 2, base, P_CITY + shade, P_WIN + win); continue; }
-                        if (bld[i].kind == 4) { draw_dome(x0 + bld[i].w / 2, base, P_CITY + shade, P_WIN + win); continue; }
-                        if (bld[i].kind == 5) { draw_columbia(x0 + bld[i].w / 2, base, bld[i].w, P_CITY + shade, P_WIN + win, bld[i].seed); continue; }
-                        if (bld[i].kind == 6) { draw_rainier_t(x0 + bld[i].w / 2, base, bld[i].w, P_CITY + shade, P_WIN + win, bld[i].seed); continue; }
-                        /* Use the same wall limits for masonry and windows.  No lights can float
-                           outside a setback or pitched crown.  The narrow right face stays dark. */
-                        for (r = top; r < base; r++) {
-                            int in = 0, side;
-                            if (bld[i].kind == 1) {
-                                if (r < top + 4) in = 7;
-                                else if (r < top + bld[i].h / 4) in = 4;
-                                else if (r < top + bld[i].h / 2) in = 2;
-                            } else if (bld[i].kind == 2 && r < top + bld[i].w / 2)
-                                in = bld[i].w / 2 - (r - top);
-                            side = x1 - in - (L ? 3 : 4);
-                            if (side < x0 + in) side = x0 + in;
-                            vfill(x0 + in, x1 - in, r, r + 1, P_CITY + shade);
-                            vfill(side, x1 - in, r, r + 1, P_CITY + shade - 1);
-                        }
-                        /* Three marks taken from the owner's reference sheets, which is what makes
-                           a tower of this era read as one rather than as a lit box: a brighter
-                           strip of glazing running the full height a third of the way across, a
-                           band of colour a little below the crown, and a mast with a lamp on it.
-                           The tall ones get all three, the squat ones only the band. */
-                        {
-                            int tall = bld[i].h >= 46, g = x0 + 2 + bld[i].w / 3;
-                            int bandy = top + (tall ? 6 : 4) + bld[i].h / 9;
-                            /* The glazing is glass catching the sky, so it takes the palest of
-                               the building blues -- in a window colour it came out beige and
-                               read as a crack down the face. */
-                            if (tall && g < x1 - 3)
-                                vfill(g, g + 1, top + 5, base - 2, P_CITY + 7);
-                            /* And the band is a row of coloured glass set inside the walls, one
-                               pixel of it, on about half the towers.  Full width and two deep it
-                               looked like paint. */
-                            if (bld[i].w > 11 && (bld[i].seed & 3) < 2)
-                                vfill(x0 + 4, x1 - 4, bandy, bandy + 1,
-                                      P_BAUBLE + ((bld[i].seed & 4) ? 4 : 0) * 6 + 1);
-                            if (tall) {
-                                int mx = x0 + bld[i].w / 2;
-                                vfill(mx, mx + 1, top - (L ? 4 : 6), top, P_CITY + shade + 1);
-                                vfill(mx - 1, mx + 2, top - (L ? 5 : 7), top - (L ? 4 : 6),
-                                      P_BAUBLE + 0 * 6 + 4);
-                            }
-                        }
-                        /* Complete each building before the next occluder.  Queuing all windows
-                           until after both layers made far offices shine through near walls. */
-                        for (r = 0; r < bld[i].rows; r++) {
-                            unsigned floor_ = (unsigned)(bld[i].seed + (r / 3) * 37) * 2654435761u;
-                            if ((r + bld[i].seed) % 7 == 0 || (floor_ >> 28) < 4) continue;
-                            for (cc = 0; cc < bld[i].cols; cc++) {
-                                int wx = x0 + 2 + cc * (bld[i].w - 4) / bld[i].cols;
-                                int wy = top + 4 + r * (bld[i].h - 6) / bld[i].rows;
-                                int in = 0, ww = L ? 1 : 2;
-                                unsigned hsh = (unsigned)(bld[i].seed + (r / 3) * 37 + cc * 101) * 2654435761u;
-                                if ((hsh >> 28) < (unsigned)(L ? 4 : 3) && cc != 0) continue;
-                                if (bld[i].kind == 1) {
-                                    if (wy < top + 4) in = 7;
-                                    else if (wy < top + bld[i].h / 4) in = 4;
-                                    else if (wy < top + bld[i].h / 2) in = 2;
-                                } else if (bld[i].kind == 2 && wy < top + bld[i].w / 2)
-                                    in = bld[i].w / 2 - (wy - top);
-                                if (wx < x0 + in + 1 || wx + ww > x1 - in - 1) continue;
-                                vfill(wx, wx + ww, wy, wy + (L ? 1 : 2),
-                                      P_WIN + win - (int)((hsh >> 26) & 1) - (cc == bld[i].cols - 1));
-                            }
-                        }
-                    }
-                }
-            }
-            fm_tick();
-            draw_waterfront(fly_z, (float)t);
-        }
+        draw_mountains(fly_z * 0.025f);
+        fly_z += (float)dt * 26.0f;
+        draw_city(fly_z, (float)t);
+        draw_street(fly_z, (float)t);
 
         fm_tick();
         /* ---- Santa, crossing the sky ---- */
@@ -1351,6 +1271,9 @@ void title_run(int shots)
                 ta_points1(fb, TW, TW - 1, TH - 1, projb, nb2);
             }
         }
+
+        fm_tick();
+        draw_waterfront(fly_z, (float)t);
 
         /* ---- the fir, and the snow going past it ---- */
         ang = (float)t * 0.55f;
@@ -1450,7 +1373,7 @@ void title_run(int shots)
             int yy = (int)(176 + (1 - title_in) * 220);
             for (i = 0; i < 64; i++) {
                 int v = ((int)(t * 110) + i * 5) & 63;
-                rowcol[i] = (unsigned char)(P_BAR + v);
+                rowcol[i] = (unsigned char)BARC(v);
             }
             if (ty > 0 && ty + 32 < TH) {
                 ta_stencil(fb + ty * TW + tx, TW, msk2o, 256, 256, 32, blackrow);
@@ -1466,7 +1389,7 @@ void title_run(int shots)
                 int len = (int)strlen(g) * 8;
                 int x = TW - (int)((t - 16.0 * BAR) * 70);
                 while (x < -len) x += len;
-                small_text(x, TH - 24, g, P_SNOW + 11);
+                small_text(x, TH - 24, g, P_SNOW + 11);         /* inked all round, or it is lost on the ferry's white side */
                 small_text(x + len, TH - 24, g, P_SNOW + 11);
             }
         }
@@ -1475,19 +1398,28 @@ void title_run(int shots)
         if (title_in >= 1) {
             float a = sinf((float)t * 0.85f) * 0.32f, ca = cosf(a), sa = sinf(a);
             int k, n2 = 0;
+            /* everything but a point's height depends on its column alone, so work it out by column */
+            static short csx[512], ccol[512];
+            static float cscale[512];
+            static unsigned char cset[512];
+            memset(cset, 0, sizeof cset);
             for (k = 0; k < npe; k++) {
-                float wx = pe[k].x * 0.0145f, wy = pe[k].y * 0.0145f;
-                float wz = sinf(pe[k].x * 0.17f + (float)t * 3.4f) * 0.055f;
-                float rx = wx * ca - wz * sa, rz = wx * sa + wz * ca;
-                float d = 3.40f + rz;
-                int sx, sy;
-                if (d < 0.40f) continue;
-                sx = TW / 2 + (int)(rx * 440 / d);
-                sy = 252 + (int)(wy * 440 / d);
-                projb[n2 * 3] = sx;
-                projb[n2 * 3 + 1] = sy;
-                /* lit by how near it leans: the face turning towards you catches the bar */
-                projb[n2 * 3 + 2] = P_BAR + ((((int)(t * 70) + (int)((0.12f - rz) * 260)) & 63));
+                int c = (int)pe[k].x + 256;
+                if (c < 0 || c > 511) continue;
+                if (!cset[c]) {
+                    float wx = pe[k].x * 0.0145f, wz = sinf(pe[k].x * 0.17f + (float)t * 3.4f) * 0.055f;
+                    float rx = wx * ca - wz * sa, rz = wx * sa + wz * ca, d = 3.40f + rz;
+                    cset[c] = d < 0.40f ? 2 : 1;
+                    if (cset[c] == 2) continue;
+                    csx[c] = (short)(TW / 2 + (int)(rx * 440 / d));
+                    cscale[c] = 0.0145f * 440 / d;
+                    /* lit by how near it leans: the face turning towards you catches the bar */
+                    ccol[c] = (short)BARC((int)(t * 70) + (int)((0.12f - rz) * 260));
+                }
+                if (cset[c] == 2) continue;
+                projb[n2 * 3] = csx[c];
+                projb[n2 * 3 + 1] = 252 + (int)(pe[k].y * cscale[c]);
+                projb[n2 * 3 + 2] = ccol[c];
                 n2++;
             }
             for (k = 0; k < n2; k++) {          /* the ink behind it, so it reads off the sky */
@@ -1500,9 +1432,14 @@ void title_run(int shots)
         }
 
         /* ---- out to the screen ---- */
-        ta_zoom2(back, SCR_W, fb, TW, TH);
+        city_lights((float)t);
         send_palette(bright);
-        vid_present(&full);
+        {
+            int vp;
+            unsigned char *card = shots ? NULL : vid_direct(&vp);
+            if (card) ta_zoom2(card, vp, fb, TW, TH);       /* doubled straight onto the screen: one pass, not two */
+            else { ta_zoom2(back, SCR_W, fb, TW, TH); vid_present(&full); }
+        }
         sb_update();
 
         if (shots && t >= tshot) {

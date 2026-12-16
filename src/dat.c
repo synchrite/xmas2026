@@ -43,7 +43,7 @@ static int rds16(const unsigned char *p) { return (short)rd16(p); }
 
 /* sprite groups that must exist with uniform frame sizes */
 static const struct { const char *prefix; int frames; } groups[] = {
-    {"t_", 9}, {NULL, 0}       /* the knobs and reel hubs are drawn in code (src/knob.c) */
+    {NULL, 0}       /* the knobs and reel hubs are drawn in code (src/knob.c) */
 };
 static const char *required[] = {
     /* "rack" is no longer required: src/rack.c draws the unit now.  A name left in this list
@@ -99,7 +99,7 @@ int dat_load_extra(const char *path)
     FILE *fp = fopen(path, "rb");
     long size;
     unsigned char *buf, *p;
-    int i, n;
+    int i, n, keep = 0;
     if (!fp) return 0;
     fseek(fp, 0, SEEK_END); size = ftell(fp); fseek(fp, 0, SEEK_SET);
     buf = malloc(size);
@@ -131,7 +131,10 @@ int dat_load_extra(const char *path)
             g.at = g.buf; g.end = g.buf + raw;
             p += comp;
         } else if (type == 0) {
-            if (comp) {
+            if (comp && !strncmp(a->name, "mod", 3) && a->name[3] >= '0' && a->name[3] <= '9') {
+                a->packed = p; a->ncomp = comp; keep = 1;       /* sixty-odd songs: unpacking them all was most of the wait at start-up */
+                p += comp;
+            } else if (comp) {
                 a->pix = malloc(raw);
                 if (!a->pix || unpack(p, comp, a->pix, raw, ver) != (int)raw) fatal("%s: corrupt %s", path, a->name);
                 p += comp;
@@ -145,8 +148,24 @@ int dat_load_extra(const char *path)
     free(img);
     }
     nassets += n;
-    free(buf);
+    if (!keep) free(buf);
     return 1;
+}
+
+unsigned char *dat_song(const Asset *a)
+{
+    static unsigned char *cur = NULL;
+    static const unsigned char *whose = NULL;
+    unsigned char *d;
+    int raw;
+    if (!a || !a->packed) return a ? a->pix : NULL;
+    if (whose == a->packed) return cur;
+    raw = a->w * a->h;
+    d = malloc(raw);
+    if (!d || unpack(a->packed, a->ncomp, d, raw, 3) != raw) { free(d); return NULL; }
+    free(cur);              /* there is one module player, and the caller is about to open this in it */
+    cur = d; whose = a->packed;
+    return d;
 }
 
 int dat_load(const char *path)
@@ -215,10 +234,20 @@ int dat_load(const char *path)
 
 const Asset *dat_find(const char *name)
 {
+    /* Some things are looked up by name every time they are drawn.  Remember where the last 64
+       names were (or that they are not there) instead of comparing 300 strings each time. */
+    static struct { char n[16]; short at; } seen[64];
+    static int upto = -1;
+    unsigned h = 5381;
+    const char *c;
     int i;
-    for (i = 0; i < nassets; i++)
-        if (!strcmp(assets[i].name, name)) return &assets[i];
-    return NULL;
+    if (upto != nassets) { memset(seen, 0, sizeof seen); upto = nassets; }
+    for (c = name; *c; c++) h = h * 33 + (unsigned char)*c;
+    h = (h ^ (h >> 7)) & 63;
+    if (name[0] && !strncmp(seen[h].n, name, 16)) return seen[h].at < 0 ? NULL : &assets[seen[h].at];
+    for (i = 0; i < nassets; i++) if (!strcmp(assets[i].name, name)) break;
+    if (c - name < 16) { strcpy(seen[h].n, name); seen[h].at = (short)(i < nassets ? i : -1); }
+    return i < nassets ? &assets[i] : NULL;
 }
 
 const Asset *dat_get(const char *name)

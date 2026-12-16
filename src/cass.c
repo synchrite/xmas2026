@@ -11,6 +11,7 @@
  * The brands in the references are trademarks, so none of them appears: the marks are the
  * house brand, or invented, in the manner of the originals rather than copied from them.
  */
+#include <stdio.h>
 #include <string.h>
 #include "xmas.h"
 
@@ -288,6 +289,7 @@ void cass_shelf_draw(void)
         if (!music_tape_used(i)) continue;
         t = tape_titles[i];
         if (!t || !*t) continue;
+        if (strlen(t) > 15 && !strncmp(t, "CHRISTMAS ", 10)) { sprintf(cut, "XMAS %.14s", t + 10); t = cut; }    /* a spine this narrow abbreviates */
         y = SH_TOP + 5 + (int)(slot * SH_PITCH);
         lab  = pal_nearest(design[i].r0, design[i].g0, design[i].b0);
         band = pal_nearest(design[i].r1, design[i].g1, design[i].b1);

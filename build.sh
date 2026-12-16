@@ -24,8 +24,13 @@ fi
 mkdir -p build dist
 # the music synth is the hot loop: build it for speed, everything else for size
 $CC ${CFLAGS/-Os/-O1} -c -o build/music.o src/music.c
-OTHERS="$(ls src/*.c | grep -v src/music.c) src/titleasm.S tools/xm/dos/midiplay.c"
-$CC $CFLAGS -o build/xmas.exe $OTHERS build/music.o -lm
+# and the files that are mostly inner loops: the blitters, the module mixer and the title
+$CC ${CFLAGS/-Os/-O2} -c -o build/gfx.o src/gfx.c
+$CC ${CFLAGS/-Os/-O2} -c -o build/modplay.o src/modplay.c
+$CC ${CFLAGS/-Os/-O2} -c -o build/title.o src/title.c
+$CC ${CFLAGS/-Os/-O2} -c -o build/lzma.o src/lzma.c
+OTHERS="$(ls src/*.c | grep -v -e src/music.c -e src/gfx.c -e src/modplay.c -e src/title.c -e src/lzma.c) src/titleasm.S tools/xm/dos/midiplay.c"
+$CC $CFLAGS -o build/xmas.exe $OTHERS build/music.o build/gfx.o build/modplay.o build/title.o build/lzma.o -lm
 $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
 # replace the go32 stub with CWSDSTUB so no separate DPMI host is needed.
 # exe2coff writes its output beside its input with the .exe taken off, and a stale one

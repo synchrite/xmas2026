@@ -10,49 +10,22 @@ typedef unsigned short Prob;
 #define NUM_BITS 11
 #define MOVE_BITS 5
 
-typedef struct { const unsigned char *in; unsigned pos, len; unsigned range, code; int err; } RC;
-
-static unsigned rc_byte(RC *rc) { if (rc->pos >= rc->len) { rc->err = 1; return 0; } return rc->in[rc->pos++]; }
-static void rc_init(RC *rc)
-{
-    int i;
-    rc->range = 0xFFFFFFFFu; rc->code = 0;
-    rc_byte(rc);
-    for (i = 0; i < 4; i++) rc->code = (rc->code << 8) | rc_byte(rc);
-}
-static void rc_norm(RC *rc) { if (rc->range < (1u << 24)) { rc->range <<= 8; rc->code = (rc->code << 8) | rc_byte(rc); } }
-static int rc_bit(RC *rc, Prob *p)
-{
-    unsigned bound = (rc->range >> NUM_BITS) * *p;
-    int b;
-    if (rc->code < bound) { *p += ((1 << NUM_BITS) - *p) >> MOVE_BITS; rc->range = bound; b = 0; }
-    else { *p -= *p >> MOVE_BITS; rc->code -= bound; rc->range -= bound; b = 1; }
-    rc_norm(rc);
-    return b;
-}
-static unsigned rc_direct(RC *rc, int n)
-{
-    unsigned r = 0;
-    while (n--) {
-        rc->range >>= 1;
-        rc->code -= rc->range;
-        { unsigned t = 0u - (rc->code >> 31); rc->code += rc->range & t; r = (r << 1) + (t + 1); }
-        rc_norm(rc);
-    }
-    return r;
-}
-static unsigned bittree(RC *rc, Prob *p, int n)
-{
-    unsigned m = 1; int i;
-    for (i = 0; i < n; i++) m = (m << 1) + rc_bit(rc, &p[m]);
-    return m - (1u << n);
-}
-static unsigned bittree_rev(RC *rc, Prob *p, int n)
-{
-    unsigned m = 1, sym = 0; int i;
-    for (i = 0; i < n; i++) { unsigned b = rc_bit(rc, &p[m]); m = (m << 1) + b; sym |= b << i; }
-    return sym;
-}
+/* The range coder lives in lzma_decode()'s own variables and every bit is decoded in line.  It was
+   a structure and a function call per bit, and loading spent most of its time on the calls. */
+#define NORM() do { if (range < (1u << 24)) { range <<= 8; code = (code << 8) | (in < end ? *in++ : (err = 1, 0)); } } while (0)
+/* decode one bit with probability *(pp): does A when it is 0, B when it is 1 */
+#define BIT(pp, A, B) do { Prob *q_ = (pp); unsigned v_ = *q_, bound_ = (range >> NUM_BITS) * v_; \
+    if (code < bound_) { range = bound_; *q_ = (Prob)(v_ + (((1 << NUM_BITS) - v_) >> MOVE_BITS)); NORM(); A; } \
+    else { range -= bound_; code -= bound_; *q_ = (Prob)(v_ - (v_ >> MOVE_BITS)); NORM(); B; } } while (0)
+#define TREE(p, n, out) do { Prob *t_ = (p); unsigned m_ = 1; int i_; \
+    for (i_ = (n); i_; i_--) { BIT(t_ + m_, m_ <<= 1, m_ = (m_ << 1) | 1); } (out) = m_ - (1u << (n)); } while (0)
+#define TREE_REV(p, n, out) do { Prob *t_ = (p); unsigned m_ = 1, s_ = 0; int i_; \
+    for (i_ = 0; i_ < (int)(n); i_++) { BIT(t_ + m_, m_ <<= 1, (m_ = (m_ << 1) | 1, s_ |= 1u << i_)); } (out) = s_; } while (0)
+#define LEN(d, out) do { int c_; BIT(&(d)->choice, c_ = 0, c_ = 1); \
+    if (c_) BIT(&(d)->choice2, c_ = 1, c_ = 2); \
+    if (c_ == 0) TREE((d)->low[ps], 3, out); \
+    else if (c_ == 1) { TREE((d)->mid[ps], 3, out); (out) += 8; } \
+    else { TREE((d)->high, 8, out); (out) += 16; } } while (0)
 
 typedef struct { Prob choice, choice2, low[16][8], mid[16][8], high[256]; } LenDec;
 static void len_init(LenDec *d)
@@ -62,16 +35,11 @@ static void len_init(LenDec *d)
     for (i = 0; i < 16; i++) for (j = 0; j < 8; j++) d->low[i][j] = d->mid[i][j] = PROB_INIT;
     for (i = 0; i < 256; i++) d->high[i] = PROB_INIT;
 }
-static unsigned len_dec(RC *rc, LenDec *d, unsigned pos)
-{
-    if (!rc_bit(rc, &d->choice)) return bittree(rc, d->low[pos], 3);
-    if (!rc_bit(rc, &d->choice2)) return 8 + bittree(rc, d->mid[pos], 3);
-    return 16 + bittree(rc, d->high, 8);
-}
-
 int lzma_decode(const unsigned char *in, unsigned inlen, unsigned char *out, unsigned outlen, int lc, int lp, int pb)
 {
-    RC rc;
+    const unsigned char *end = in + inlen;
+    unsigned range = 0xFFFFFFFFu, code = 0;
+    int err = 0, b;
     Prob *lit;
     Prob is_match[12 << 4], is_rep[12], is_rep0[12], is_rep1[12], is_rep2[12], is_rep0long[12 << 4];
     Prob pos_slot[4][64], pos_special[115], align[16];
@@ -89,78 +57,89 @@ int lzma_decode(const unsigned char *in, unsigned inlen, unsigned char *out, uns
     for (i = 0; i < 115; i++) pos_special[i] = PROB_INIT;
     for (i = 0; i < 16; i++) align[i] = PROB_INIT;
     len_init(&len_d); len_init(&rep_len_d);
-    rc.in = in; rc.pos = 0; rc.len = inlen; rc.err = 0;
-    rc_init(&rc);
+    for (i = 0; i < 5; i++) code = (code << 8) | (in < end ? *in++ : (err = 1, 0));
 
     while (pos < outlen) {
-        unsigned ps = pos & pbmask;
-        if (rc.err) break;
-        if (!rc_bit(&rc, &is_match[(state << 4) + ps])) {
-            /* literal */
-            unsigned prev = pos ? out[pos - 1] : 0;
+        unsigned ps = pos & pbmask, len;
+        if (err) break;
+        BIT(&is_match[(state << 4) + ps], b = 0, b = 1);
+        if (!b) {                               /* a literal */
+            unsigned prev = pos ? out[pos - 1] : 0, sym = 1;
             Prob *p = lit + 0x300 * (((pos & lpmask) << lc) + (prev >> (8 - lc)));
-            unsigned sym = 1;
             if (state >= 7) {
                 unsigned mb = out[pos - rep0 - 1];
                 do {
-                    unsigned matchbit = (mb >> 7) & 1, b;
+                    unsigned matchbit = (mb >> 7) & 1;
                     mb <<= 1;
-                    b = rc_bit(&rc, &p[((1 + matchbit) << 8) + sym]);
+                    BIT(&p[((1 + matchbit) << 8) + sym], b = 0, b = 1);
                     sym = (sym << 1) | b;
-                    if (matchbit != b) break;
+                    if ((int)matchbit != b) break;
                 } while (sym < 0x100);
             }
-            while (sym < 0x100) sym = (sym << 1) | rc_bit(&rc, &p[sym]);
+            while (sym < 0x100) BIT(p + sym, sym <<= 1, sym = (sym << 1) | 1);
             out[pos++] = (unsigned char)sym;
             state = state < 4 ? 0 : state < 10 ? state - 3 : state - 6;
             continue;
         }
-        {
-            unsigned len;
-            if (rc_bit(&rc, &is_rep[state])) {
-                if (!pos) { free(lit); return -2; }
-                if (!rc_bit(&rc, &is_rep0[state])) {
-                    if (!rc_bit(&rc, &is_rep0long[(state << 4) + ps])) {
-                        state = state < 7 ? 9 : 11;
-                        out[pos] = out[pos - rep0 - 1]; pos++;
-                        continue;
-                    }
-                } else {
-                    unsigned d;
-                    if (!rc_bit(&rc, &is_rep1[state])) d = rep1;
-                    else {
-                        if (!rc_bit(&rc, &is_rep2[state])) d = rep2;
-                        else { d = rep3; rep3 = rep2; }
-                        rep2 = rep1;
-                    }
-                    rep1 = rep0; rep0 = d;
+        BIT(&is_rep[state], b = 0, b = 1);
+        if (b) {
+            if (!pos) { free(lit); return -2; }
+            BIT(&is_rep0[state], b = 0, b = 1);
+            if (!b) {
+                BIT(&is_rep0long[(state << 4) + ps], b = 0, b = 1);
+                if (!b) {
+                    state = state < 7 ? 9 : 11;
+                    out[pos] = out[pos - rep0 - 1]; pos++;
+                    continue;
                 }
-                len = len_dec(&rc, &rep_len_d, ps);
-                state = state < 7 ? 8 : 11;
             } else {
-                unsigned slot, lenstate;
-                rep3 = rep2; rep2 = rep1; rep1 = rep0;
-                len = len_dec(&rc, &len_d, ps);
-                state = state < 7 ? 7 : 10;
-                lenstate = len < 3 ? len : 3;
-                slot = bittree(&rc, pos_slot[lenstate], 6);
-                if (slot < 4) rep0 = slot;
+                unsigned d;
+                BIT(&is_rep1[state], b = 0, b = 1);
+                if (!b) d = rep1;
                 else {
-                    unsigned nd = (slot >> 1) - 1;
-                    rep0 = (2 | (slot & 1)) << nd;
-                    if (slot < 14) rep0 += bittree_rev(&rc, pos_special + rep0 - slot, nd);
-                    else {
-                        rep0 += rc_direct(&rc, nd - 4) << 4;
-                        rep0 += bittree_rev(&rc, align, 4);
-                    }
-                    if (rep0 == 0xFFFFFFFFu) break;     /* end marker */
+                    BIT(&is_rep2[state], b = 0, b = 1);
+                    if (!b) d = rep2; else { d = rep3; rep3 = rep2; }
+                    rep2 = rep1;
                 }
-                if (rep0 >= pos) { free(lit); return -3; }
+                rep1 = rep0; rep0 = d;
             }
-            len += 2;
-            while (len-- && pos < outlen) { out[pos] = out[pos - rep0 - 1]; pos++; }
+            LEN(&rep_len_d, len);
+            state = state < 7 ? 8 : 11;
+        } else {
+            unsigned slot;
+            rep3 = rep2; rep2 = rep1; rep1 = rep0;
+            LEN(&len_d, len);
+            state = state < 7 ? 7 : 10;
+            TREE(pos_slot[len < 3 ? len : 3], 6, slot);
+            if (slot < 4) rep0 = slot;
+            else {
+                unsigned nd = (slot >> 1) - 1, low;
+                rep0 = (2 | (slot & 1)) << nd;
+                if (slot < 14) { TREE_REV(pos_special + rep0 - slot, nd, low); rep0 += low; }
+                else {
+                    unsigned r = 0, k;
+                    for (k = nd - 4; k; k--) {
+                        range >>= 1;
+                        if (code >= range) { code -= range; r = (r << 1) | 1; } else r <<= 1;
+                        NORM();
+                    }
+                    TREE_REV(align, 4, low);
+                    rep0 += (r << 4) + low;
+                }
+                if (rep0 == 0xFFFFFFFFu) break;     /* end marker */
+            }
+            if (rep0 >= pos) { free(lit); return -3; }
+        }
+        len += 2;
+        if (len > outlen - pos) len = outlen - pos;
+        {
+            unsigned char *d = out + pos;
+            const unsigned char *q = d - rep0 - 1;
+            pos += len;
+            if (rep0 >= 3) for (; len >= 4; len -= 4, d += 4, q += 4) { unsigned w; memcpy(&w, q, 4); memcpy(d, &w, 4); }
+            while (len--) *d++ = *q++;
         }
     }
     free(lit);
-    return rc.err ? -4 : (int)pos;
+    return err ? -4 : (int)pos;
 }
