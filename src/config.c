@@ -23,7 +23,7 @@ static const char *music_keys[MUSIC_COUNT] = {"fm", "synth"};
 static void defaults(void)
 {
     const char *e = getenv("BLASTER");
-    cfg.gfx = MODE_SVGA; cfg.sound = e ? 1 : 0; cfg.port = 0x220; cfg.irq = 7; cfg.dma = 1; cfg.hdma = 5; cfg.mouse = 0;
+    cfg.gfx = MODE_SVGA; cfg.sound = e ? 1 : 0; cfg.port = 0x220; cfg.irq = 7; cfg.dma = 1; cfg.hdma = 5; cfg.mouse = 0; cfg.lasttune = -1;   /* -1: no tune has played yet, let the clock pick */
     cfg.music = MUSIC_FM;
     while (e && *e) {
         while (*e == ' ') e++;
@@ -78,6 +78,7 @@ int cfg_load(void)
         else if (!strcmp(key, "irq")) cfg.irq = atoi(val);
         else if (!strcmp(key, "dma")) cfg.dma = atoi(val);
         else if (!strcmp(key, "hdma")) cfg.hdma = atoi(val);
+        else if (!strcmp(key, "lasttune")) cfg.lasttune = atoi(val);
         else if (!strcmp(key, "mouse")) cfg.mouse = atoi(val);
         else if (!strcmp(key, "music")) {
             int m;
@@ -102,6 +103,9 @@ int cfg_save(void)
     fprintf(f, "graphics=%s\n; svga, vga or ega\n", gfx_keys[cfg.gfx]);
     fprintf(f, "sound=%d\nport=%X\nirq=%d\ndma=%d\nhdma=%d\n", cfg.sound, cfg.port, cfg.irq, cfg.dma, cfg.hdma);
     fprintf(f, "mouse=%d\n; 0 mouse driver (CuteMouse if none), 1 arrow-key cursor\n", cfg.mouse);
+    /* Which title tune played last, so the next start takes the other one.  The title screen
+       is drawn once per launch, so nothing in memory can alternate across starts. */
+    fprintf(f, "lasttune=%d\n", cfg.lasttune);
     fprintf(f, "music=%s\n; tape tunes on: fm (the AdLib / Sound Blaster FM chip) or\n"
                "; synth (the built-in synthesizer)\n", music_keys[cfg.music]);
     return fclose(f) == 0;

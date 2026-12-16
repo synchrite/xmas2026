@@ -219,7 +219,7 @@ void say_line(const char *text);          /* say one short line now (room hints)
 int  speech_say(const char *phonemes, short **out_samples, int rate);
 
 /* ---- settings ---- */
-typedef struct { int gfx, sound, port, irq, dma, hdma, mouse, music, mpu; } Config;
+typedef struct { int gfx, sound, port, irq, dma, hdma, mouse, music, mpu, lasttune; } Config;
 enum { MUSIC_FM, MUSIC_SYNTH, MUSIC_COUNT };   /* what plays the tape tunes */
 extern Config cfg;
 enum { CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, CFG_MOUSE, CFG_ITEMS };

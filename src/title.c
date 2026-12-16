@@ -21,6 +21,8 @@
 #include <string.h>
 #include <math.h>
 #include <conio.h>
+#include <sys/farptr.h>
+#include <go32.h>
 #include "xmas.h"
 
 extern unsigned char rom_font[256 * 16];
@@ -1030,6 +1032,18 @@ static double tune_seconds(const char *asset)
     return secs > 1.0 ? secs : 237.55;
 }
 
+/* Step the chip tune with the clock as it stands right now, not with the frame's own t.
+   fm_service advances the music to the position it is handed, so one call per drawn frame
+   moves the notes in whatever lump a frame happens to take: measured, 14.1 ms of jump per
+   half-second at the browser's speed against 3.0 at full tilt.  Calling this between the
+   drawing passes puts a step every few milliseconds however slow the frame is. */
+static double fm_t0 = 0, fm_len = 1;
+static int fm_on = 0;
+static void fm_tick(void)
+{
+    if (fm_on) fm_service(1, fmod(now_seconds() - fm_t0, fm_len), 1.0);
+}
+
 static int skipped(double t)
 {
     /* In the browser you have to click the canvas to start js-dos and give it focus, and that
@@ -1085,18 +1099,30 @@ void title_run(int shots)
        machine that is only ever switched on once does not always hear the same one.
        While the module plays, nothing else may touch the mixer: no fm_service, no gmus. */
     {
-        static int turn = -1;
-        if (turn < 0) turn = (int)(now_seconds() * 7) & 1;
-        else turn ^= 1;
+        /* A real turn, kept in XMAS.CFG.  title_run is called once per launch, so nothing held
+           in memory can alternate across starts -- the previous attempt flipped a static that
+           never got a second chance, and seeded it from now_seconds(), which is time since the
+           program started rather than time of day, so a machine that loads at the same speed
+           every time got the same tune every time.  Where there is no saved value (the browser
+           keeps nothing between visits) the clock decides afresh. */
+        int turn = cfg.lasttune ? 0 : 1;
+        /* The BIOS tick count at 0040:006C, which is ticks since midnight: it varies between
+           starts and costs nothing.  time(NULL) would do as well but drags in libc's time
+           machinery, and that cost very nearly four kilobytes -- enough to push the tape music
+           off the floppy entirely. */
+        if (cfg.lasttune < 0) turn = (int)((_farpeekl(_dos_ds, 0x46CUL) >> 2) & 1);
         use_mod = turn ? music_title_start() : 0;   /* 0 when the module is not on this disk */
+        cfg.lasttune = use_mod ? 1 : 0;
+        cfg_save();
     }
     use_fm = !use_mod && fm_ready() && dat_find("fm_title") != NULL;
     tune_secs = use_fm ? tune_seconds("fm_title") : 237.55;
-    if (use_fm) fm_select("fm_title");
+    if (use_fm) { fm_select("fm_title"); fm_on = 1; fm_len = tune_secs; }
     else if (!use_mod) gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
+    fm_t0 = t0;
 
     while (running) {
         float bright = 1, ang, formed, plasma_in, star_in, title_in;
@@ -1110,18 +1136,9 @@ void title_run(int shots)
         if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
         if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
-        if (use_fm) {
-            /* Step the tune several times a frame rather than once.  fm_service advances the
-               music to the position it is handed, so at one call per redraw the notes move in
-               whatever lump a frame happens to take -- fine at ninety frames a second, lurchy
-               in a browser at twenty.  Four sub-steps across the frame keep it even however
-               long the frame runs, and cost four register writes apiece. */
-            int k;
-            double prev = fmod(t - dt, tune_secs), now_ = fmod(t, tune_secs);
-            if (now_ < prev) prev = now_;               /* it wrapped: do not walk backwards */
-            for (k = 1; k <= 4; k++)
-                fm_service(1, prev + (now_ - prev) * k / 4.0, 1.0);
-        }
+        /* Nothing here: the tune is stepped by fm_tick() at several points through the
+           frame instead.  Four calls in a row at one instant advanced the music in four
+           hops but all at the same moment, so the notes still landed on frame boundaries. */
         /* the module needs no clock from us: it loops itself inside music_render */
         else if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
         else if (handed && music_ended()) title_music_next();
@@ -1206,6 +1223,7 @@ void title_run(int shots)
             }
         }
 
+        fm_tick();                              /* a step between each heavy pass */
         /* ---- the moon, then the mountains, then the city ---- */
         draw_moon(TW - 86 - (int)(fly_z * 0.012f) % (TW + 160), 54);
         draw_mountains(fly_z * 0.055f);
@@ -1302,9 +1320,11 @@ void title_run(int shots)
                     }
                 }
             }
+            fm_tick();
             draw_waterfront(fly_z, (float)t);
         }
 
+        fm_tick();
         /* ---- Santa, crossing the sky ---- */
         {
             float cyc = (float)fmod(t + 3.0, 15.0);
@@ -1399,11 +1419,13 @@ void title_run(int shots)
                     proj[np * 3] = sx; proj[np * 3 + 1] = sy; proj[np * 3 + 2] = c; np++;
                 }
             }
+            fm_tick();
             ta_points1(fb, TW, TW, TH, proj, np);
             ta_points(fb, TW, TW - 1, TH - 1, projb, nb);
             for (i = 0; i < nbulb; i++) draw_bulb(bulbx[i], bulby[i], bulbh[i], bulbl[i]);
         }
 
+        fm_tick();
         /* ---- the star's rays, once it has caught ---- */
         if (star_in > 0 && starx >= 0) {
             int cx = starx, cy = stary;
