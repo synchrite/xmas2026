@@ -408,21 +408,20 @@ void deck_update(double t, double dt)
             if (was < 0.4f && flip_t >= 0.4f) { door_open = 1; auto_close = 0; audio_sfx(SFX_CLUNK); }
             if (!flip_done && flip_t >= 1.0f) {
                 flip_done = 1; side = !side; tpos = 0; music_load_side(tape, side); audio_sfx(SFX_WHOOSH);
-                /* Nothing is recorded on the side we just turned to: the tape is finished.  Come
-                   back to side A and stop there, rather than turn it over again and again. */
+                /* Nothing is recorded on the side we just turned to.  An auto-reverse deck keeps
+                   playing, so go back to the side that has the music and play that again.  Only a
+                   tape with nothing on either side has nowhere to go: that one stops. */
                 if (music_side_empty()) {
-                    flip_blank = 1;
-                    if (side) { side = 0; music_load_side(tape, 0); }
+                    side = !side; music_load_side(tape, side);
+                    flip_blank = music_side_empty();
                 }
             }
             if (was < 1.7f && flip_t >= 1.7f) { door_open = 0; audio_sfx(SFX_CLUNK); }
             if (flip_t >= 2.1f) {
                 flip_t = -1;
                 if (flip_blank) {
-                    int nothing = music_side_empty();
                     flip_blank = 0; tpos = 0; set_transport(T_STOP);
-                    if (!is_open) { Rect q = dat_hot("h_deck");
-                        room_toast(q, nothing ? "There is nothing recorded on this tape." : "The other side is blank: the tape is finished."); }
+                    if (!is_open) { Rect q = dat_hot("h_deck"); room_toast(q, "There is nothing recorded on this tape."); }
                 } else {
                     set_transport(T_PLAY);
                     if (!is_open) { Rect q = dat_hot("h_deck"); room_toast(q, side ? "The tape turns over: side B." : "The tape turns over: side A."); }
