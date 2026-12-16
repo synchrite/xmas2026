@@ -110,7 +110,8 @@ static float fly_z = 0;         /* how far we have flown */
 static float strip_len[2];      /* how long each layer's loop came out */
 /* Room for every point, plus the three extra plots a bulb or the star needs to come out as a
    4x4 block rather than a speck -- a bulb that cannot be seen is not a Christmas tree. */
-static int proj[(NPT + NSNOW) * 3];     /* needles and snow: one pixel each */
+#define NPROJ (NPT + NSNOW)
+static int proj[NPROJ * 3];             /* needles and snow: one pixel each */
 static int projb[(NPT + 64) * 3];       /* lights and the star: 2x2, four plots to a 4x4 */
 static short bulbx[NPT / 8], bulby[NPT / 8];        /* the bulbs, drawn after the needles */
 static unsigned char bulbh[NPT / 8], bulbl[NPT / 8];
@@ -165,7 +166,10 @@ static void build_palette(void)
         pal[(P_BAUBLE + i * 6 + 5) * 3 + 2] = (unsigned char)(160 + hue[i][2] / 3);
     }
     ramp(P_STAR,   24,  60, 45,  10,  255, 252, 220);
-    ramp(P_SEA, 5,   2,  5, 18,   26, 54, 98);          /* the bay: very dark navy to a swell */
+    /* Dark to bright, not bright throughout: the real waterfront has #000039 under its
+       #0052C6 and #216BAD, and that contrast is what the ripples are made of.  Starting the
+       ramp bright made the bay one flat slab. */
+    ramp(P_SEA, 5,   0,  0, 57,   33,107,173);
     /* the title's bars: gold, white, gold again, so a bar sweeping up reads as polished metal */
     ramp(P_BAR +  0, 16,  90, 50,  10,  255, 205,  70);
     ramp(P_BAR + 16, 16, 255, 205,  70,  255, 255, 255);
@@ -176,8 +180,12 @@ static void build_palette(void)
     /* The bottom of this ramp used to be RGB(18,20,30), which against a black sky left the
        far towers all but invisible -- you saw their windows and nothing else, and they read as
        transparent.  It starts solid now, and still stays grey and in the background. */
-    ramp(P_CITY, 8,  36, 39, 50,   76, 80, 96);
-    ramp(P_WIN,  8,  70, 48, 16,  255, 226, 150);
+    /* Measured off the owner's own Sim City ROM (docs/reference/simcity_title.md): its sky
+       is not black but a dark teal, #002929 over #002121, and its towers are blue rather
+       than the grey we had.  Entry 0 is whatever is left undrawn, so the sky costs nothing. */
+    pal[0] = 0; pal[1] = 41; pal[2] = 41;
+    ramp(P_CITY, 8,   0, 24, 44,   33,107,173);
+    ramp(P_WIN,  8,  90, 70, 30,  255, 255, 255);     /* to white; the cream is P_WIN+5 */
     {   /* Santa, his sleigh and the team, in seven colours */
         static const unsigned char sc[7][3] = {{206, 36, 36}, {120, 18, 20}, {240, 240, 240},
                                                {226, 170, 132}, {128, 84, 44}, {74, 46, 24},
@@ -430,8 +438,12 @@ static void build_city(void)
             bld[i].h = (short)(16 + frnd() * 30);
             bld[i].kind = (short)(i % 3);
         }
-        bld[i].cols = (unsigned char)((bld[i].w - 4) / (far_ ? 4 : 5));
-        bld[i].rows = (unsigned char)((bld[i].h - 6) / (far_ ? 4 : 5));
+        /* Three pixels apart.  Measured against the owner's own Sim City ROM, ours lit 2.7%
+           of the skyline where the real one lights 8.9%, and the spacing was the reason --
+           at four and five there were simply too few slots for any thinning of the skips to
+           make up the difference. */
+        bld[i].cols = (unsigned char)((bld[i].w - 4) / 3);
+        bld[i].rows = (unsigned char)((bld[i].h - 6) / 3);
         bld[i].seed = (unsigned char)(frnd() * 255);
     }
     strip_len[0] = 652;
@@ -1238,7 +1250,7 @@ void title_run(int shots)
                                 int wy = top + 4 + r * (bld[i].h - 6) / bld[i].rows;
                                 int in = 0, ww = L ? 1 : 2;
                                 unsigned hsh = (unsigned)(bld[i].seed + (r / 3) * 37 + cc * 101) * 2654435761u;
-                                if ((hsh >> 28) < (unsigned)(L ? 7 : 5) && cc != 0) continue;
+                                if ((hsh >> 28) < (unsigned)(L ? 4 : 3) && cc != 0) continue;
                                 if (bld[i].kind == 1) {
                                     if (wy < top + 4) in = 7;
                                     else if (wy < top + bld[i].h / 4) in = 4;

@@ -86,3 +86,25 @@ Window colours are white `#FFFFFF` and a warm cream `#FFD684`.
 - `#B51852`   0.01%
 - `#FF5273`   0.00%
 - `#9C9C9C`   0.00%
+
+## What we matched, and what we measured afterwards
+
+| | Sim City | ours before | ours now |
+| --- | --- | --- | --- |
+| sky | `#002929` / `#002121` | black | `#002929` |
+| lit windows | 8.9% of the skyline | 2.7% | 8.4% |
+| towers | blue, `#002139`..`#216BAD` | neutral grey | blue, same span |
+| bay | `#000039`..`#216BAD` | very dark navy | same span |
+
+Two things worth remembering from doing it.
+
+The window density would not move by thinning the skips, because the grid itself was the
+limit: at four and five pixels apart there were too few slots to light, whatever proportion
+of them we lit. Three pixels apart got it from 2.7% to 8.4% in one change.
+
+And the bay went flat the first time, because the whole ramp was pushed bright. The real
+waterfront has `#000039` underneath its `#0052C6`; that contrast is what the ripples are
+made of, and a ramp that starts bright has none of it.
+
+The logo and the Maxis and Nintendo marks are deliberately not reproduced. What is taken here
+is colour and density -- the things that make a night skyline read as one.
