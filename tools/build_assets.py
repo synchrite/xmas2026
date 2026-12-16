@@ -1481,18 +1481,13 @@ def main():
         for ci in range(1, 96):
             key = tuple(title_colours[ci*3:ci*3+3])
             lut[ci] = seen.setdefault(key, ci)
-        for fn, name, py in [('near', 'ti_near', 164), ('far', 'ti_far', 164), ('sky', 'ti_sky', 68)]:
-            im = Image.open(os.path.join(tr, fn + '.png'))
-            assert im.mode == 'P' and im.info.get('transparency') == 0
-            assets.append(Asset(name, lut[np.asarray(im)].copy(), 0, py))
+        # near/far/sky are 158 KB of composed skyline we do not use; ours is drawn.
         for entry in tm['landmarks']:
             i = entry['id']; im = Image.open(os.path.join(tr, 'landmark%d.png' % i))
             px, py = entry['pivot']
             assets.append(Asset('ti_l%d' % i, lut[np.asarray(im)].copy(),
                                 x=positions[i], y=fg['baseline_y'], px=px, py=py))
-        pp = open(os.path.join(tr, 'palette.bin'), 'rb').read()
-        assert len(pp) == 288
-        assets.append(Asset('ti_pal', np.frombuffer(pp, np.uint8).reshape(1, -1).copy()))
+        # no ti_pal: it is 96 entries and overwrote our sky, aurora and tree ramps.
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
 
