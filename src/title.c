@@ -1110,7 +1110,18 @@ void title_run(int shots)
         if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
         if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
-        if (use_fm) fm_service(1, fmod(t, tune_secs), 1.0);     /* round again when it ends */
+        if (use_fm) {
+            /* Step the tune several times a frame rather than once.  fm_service advances the
+               music to the position it is handed, so at one call per redraw the notes move in
+               whatever lump a frame happens to take -- fine at ninety frames a second, lurchy
+               in a browser at twenty.  Four sub-steps across the frame keep it even however
+               long the frame runs, and cost four register writes apiece. */
+            int k;
+            double prev = fmod(t - dt, tune_secs), now_ = fmod(t, tune_secs);
+            if (now_ < prev) prev = now_;               /* it wrapped: do not walk backwards */
+            for (k = 1; k <= 4; k++)
+                fm_service(1, prev + (now_ - prev) * k / 4.0, 1.0);
+        }
         /* the module needs no clock from us: it loops itself inside music_render */
         else if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
         else if (handed && music_ended()) title_music_next();
@@ -1239,6 +1250,32 @@ void title_run(int shots)
                             if (side < x0 + in) side = x0 + in;
                             vfill(x0 + in, x1 - in, r, r + 1, P_CITY + shade);
                             vfill(side, x1 - in, r, r + 1, P_CITY + shade - 1);
+                        }
+                        /* Three marks taken from the owner's reference sheets, which is what makes
+                           a tower of this era read as one rather than as a lit box: a brighter
+                           strip of glazing running the full height a third of the way across, a
+                           band of colour a little below the crown, and a mast with a lamp on it.
+                           The tall ones get all three, the squat ones only the band. */
+                        {
+                            int tall = bld[i].h >= 46, g = x0 + 2 + bld[i].w / 3;
+                            int bandy = top + (tall ? 6 : 4) + bld[i].h / 9;
+                            /* The glazing is glass catching the sky, so it takes the palest of
+                               the building blues -- in a window colour it came out beige and
+                               read as a crack down the face. */
+                            if (tall && g < x1 - 3)
+                                vfill(g, g + 1, top + 5, base - 2, P_CITY + 7);
+                            /* And the band is a row of coloured glass set inside the walls, one
+                               pixel of it, on about half the towers.  Full width and two deep it
+                               looked like paint. */
+                            if (bld[i].w > 11 && (bld[i].seed & 3) < 2)
+                                vfill(x0 + 4, x1 - 4, bandy, bandy + 1,
+                                      P_BAUBLE + ((bld[i].seed & 4) ? 4 : 0) * 6 + 1);
+                            if (tall) {
+                                int mx = x0 + bld[i].w / 2;
+                                vfill(mx, mx + 1, top - (L ? 4 : 6), top, P_CITY + shade + 1);
+                                vfill(mx - 1, mx + 2, top - (L ? 5 : 7), top - (L ? 4 : 6),
+                                      P_BAUBLE + 0 * 6 + 4);
+                            }
                         }
                         /* Complete each building before the next occluder.  Queuing all windows
                            until after both layers made far offices shine through near walls. */
