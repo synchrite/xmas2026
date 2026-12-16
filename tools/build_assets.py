@@ -132,6 +132,11 @@ def build_room():
     ImageDraw.Draw(cm2).polygon(CAT_POLY, fill=255)
     cmask = np.asarray(cm2.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(3))).astype(np.float32)[..., None] / 255
     out = out * (1 - cmask) + relit * cmask
+    # Approved cat-free carpet replaces the full painted fur/shadow halo.
+    # This source patch includes clean surrounding carpet, not a blurred cat.
+    clean_floor = Image.open(os.path.join(SRC, 'room', 'cat_floor_clean.png')).convert('RGB')
+    assert clean_floor.size == (340, 205)
+    out[780:985, 550:890] = np.asarray(clean_floor, np.float32)
     # window keeps the clear cool night sky (snow is coded)
     m = feather_mask(lit.shape, (104, 58, 410, 378), 2)
     out = out * (1 - m) + empty * m
@@ -1462,6 +1467,28 @@ def main():
     print(f'PC disks: {len(pct)} bytes of text')
     talk = open(os.path.join(SRC, 'talk', 'xmastalk.txt'), 'rb').read().replace(b'\r', b'')
     assets.append(Asset('talktxt', np.frombuffer(talk, np.uint8).reshape(1, -1).copy(), 0, 0))
+    # Title assets carry their own palette and are restored independently when
+    # entering/leaving the intro; never quantize them to the room palette.
+    import json
+    tr = os.path.join(SRC, 'title', 'reference_city')
+    if os.path.exists(os.path.join(tr, 'manifest.json')):
+        tm = json.load(open(os.path.join(tr, 'manifest.json')))
+        title_colours = Image.open(os.path.join(tr, 'near.png')).getpalette()
+        lut = np.arange(256, dtype=np.uint8); seen = {}
+        for ci in range(1, 96):
+            key = tuple(title_colours[ci*3:ci*3+3])
+            lut[ci] = seen.setdefault(key, ci)
+        for fn, name, py in [('near', 'ti_near', 164), ('far', 'ti_far', 164), ('sky', 'ti_sky', 68)]:
+            im = Image.open(os.path.join(tr, fn + '.png'))
+            assert im.mode == 'P' and im.info.get('transparency') == 0
+            assets.append(Asset(name, lut[np.asarray(im)].copy(), 0, py))
+        for entry in tm['landmarks']:
+            i = entry['id']; im = Image.open(os.path.join(tr, 'landmark%d.png' % i))
+            px, py = entry['pivot']
+            assets.append(Asset('ti_l%d' % i, lut[np.asarray(im)].copy(), px=px, py=py))
+        pp = open(os.path.join(tr, 'palette.bin'), 'rb').read()
+        assert len(pp) == 288
+        assets.append(Asset('ti_pal', np.frombuffer(pp, np.uint8).reshape(1, -1).copy()))
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
 
@@ -1537,6 +1564,7 @@ def validate(assets, hot):
 # Frames that are alike enough to be worth compressing as one blob.  Everything not
 # matched here is still compressed on its own.
 DAT_GROUPS = [
+    (r'^ti_', 'titlecity'),
     (r'^c[rlwbf]_\d+$', 'catwalk'), (r'^cat_', 'catsleep'),
     (r'^g_\d+h?$', 'digits'), (r'^(o|ob)_', 'orn'),
     (r'^k_\w+_(up|dn)$', 'keys'), (r'^w_\d$', 'spines'), (r'^t_\d$', 'tspines'),
@@ -1621,6 +1649,7 @@ def write_previews(assets, palette, prefix=''):
     flat = [v for c in palette for v in c]
     full = Image.new('P', (SCREEN_W, SCREEN_H)); full.putpalette(flat)
     for a in assets:
+        if a.name.startswith('ti_'): continue
         im = Image.fromarray(a.img, 'P'); im.putpalette(flat)
         im.save(os.path.join(PREV, prefix + a.name + '.png'))
     if prefix:

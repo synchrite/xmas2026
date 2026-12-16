@@ -1,0 +1,121 @@
+{
+  "transparent_index": 0,
+  "native_scene": [
+    400,
+    300
+  ],
+  "runtime": "src/title.c and src/title_skyline.h draw these exact sprites",
+  "copyright": "Original procedural artwork; no Nintendo image pixels included.",
+  "sprites": {
+    "space_needle": {
+      "png": "space_needle.png",
+      "width": 41,
+      "height": 110,
+      "pivot": [
+        20,
+        110
+      ],
+      "colours": 6
+    },
+    "kingdome": {
+      "png": "kingdome.png",
+      "width": 105,
+      "height": 34,
+      "pivot": [
+        52,
+        32
+      ],
+      "colours": 4
+    },
+    "columbia_center": {
+      "png": "columbia_center.png",
+      "width": 49,
+      "height": 157,
+      "pivot": [
+        20,
+        157
+      ],
+      "colours": 7
+    },
+    "smith_tower": {
+      "png": "smith_tower.png",
+      "width": 27,
+      "height": 99,
+      "pivot": [
+        15,
+        99
+      ],
+      "colours": 8
+    },
+    "rainier_tower": {
+      "png": "rainier_tower.png",
+      "width": 34,
+      "height": 94,
+      "pivot": [
+        17,
+        94
+      ],
+      "colours": 8
+    },
+    "1201_third_avenue": {
+      "png": "1201_third_avenue.png",
+      "width": 53,
+      "height": 119,
+      "pivot": [
+        26,
+        119
+      ],
+      "colours": 8
+    },
+    "two_union_square": {
+      "png": "two_union_square.png",
+      "width": 35,
+      "height": 127,
+      "pivot": [
+        20,
+        127
+      ],
+      "colours": 8
+    },
+    "seattle_municipal_tower": {
+      "png": "seattle_municipal_tower.png",
+      "width": 43,
+      "height": 123,
+      "pivot": [
+        20,
+        123
+      ],
+      "colours": 8
+    },
+    "pike_place_market": {
+      "png": "pike_place_market.png",
+      "width": 88,
+      "height": 44,
+      "pivot": [
+        44,
+        44
+      ],
+      "colours": 7
+    }
+  },
+  "layers": {
+    "near": {
+      "png": "near_layer.png",
+      "size": [
+        512,
+        176
+      ],
+      "screen_y": 100,
+      "pixels_per_second": 30
+    },
+    "far": {
+      "png": "far_layer.png",
+      "size": [
+        256,
+        128
+      ],
+      "screen_y": 148,
+      "pixels_per_second": 15
+    }
+  }
+}

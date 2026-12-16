@@ -1,0 +1,128 @@
+{
+  "source": "Title layers extracted from user-supplied SimCity SNES ROM",
+  "near_size": [
+    512,
+    136
+  ],
+  "near_y": 164,
+  "far_size": [
+    256,
+    112
+  ],
+  "far_y": 164,
+  "sky_y": 68,
+  "transparent_index": 0,
+  "near_px_per_second": 30,
+  "far_px_per_second": 15,
+  "initial_hold_seconds": 15.7,
+  "landmarks": [
+    {
+      "name": "space_needle",
+      "id": 0,
+      "pivot": [
+        20,
+        110
+      ],
+      "size": [
+        41,
+        110
+      ]
+    },
+    {
+      "name": "kingdome",
+      "id": 1,
+      "pivot": [
+        52,
+        32
+      ],
+      "size": [
+        105,
+        34
+      ]
+    },
+    {
+      "name": "columbia_center",
+      "id": 2,
+      "pivot": [
+        20,
+        157
+      ],
+      "size": [
+        49,
+        157
+      ]
+    },
+    {
+      "name": "smith_tower",
+      "id": 3,
+      "pivot": [
+        15,
+        99
+      ],
+      "size": [
+        27,
+        99
+      ]
+    },
+    {
+      "name": "rainier_tower",
+      "id": 4,
+      "pivot": [
+        17,
+        94
+      ],
+      "size": [
+        34,
+        94
+      ]
+    },
+    {
+      "name": "1201_third_avenue",
+      "id": 5,
+      "pivot": [
+        26,
+        119
+      ],
+      "size": [
+        53,
+        119
+      ]
+    },
+    {
+      "name": "two_union_square",
+      "id": 6,
+      "pivot": [
+        20,
+        127
+      ],
+      "size": [
+        35,
+        127
+      ]
+    },
+    {
+      "name": "seattle_municipal_tower",
+      "id": 7,
+      "pivot": [
+        20,
+        123
+      ],
+      "size": [
+        43,
+        123
+      ]
+    },
+    {
+      "name": "pike_place_market",
+      "id": 8,
+      "pivot": [
+        44,
+        44
+      ],
+      "size": [
+        88,
+        44
+      ]
+    }
+  ]
+}
