@@ -1,0 +1,27 @@
+{
+  "transparent_index": 0,
+  "source": "Indexed ti_l0/ti_l1 sprites; ferry native drawing routine",
+  "sprites": {
+    "space_needle": {
+      "png": "space_needle.png",
+      "size": [
+        41,
+        110
+      ]
+    },
+    "kingdome": {
+      "png": "kingdome.png",
+      "size": [
+        105,
+        34
+      ]
+    },
+    "ferry": {
+      "png": "ferry.png",
+      "size": [
+        169,
+        33
+      ]
+    }
+  }
+}

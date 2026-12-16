@@ -1587,3 +1587,13 @@ warble is closed.
 Worth keeping in mind if it ever comes back: none of the three faults was the one first
 guessed, and all three were found by measuring rather than by listening -- but only listening
 could say when it was over.
+
+## Dark landmark restyle - 16 December 2026
+
+Space Needle, Kingdome and ferry now use the dark foreground wall palette
+instead of bright snow/white fill. Their registered frame sizes, pivots and placement are
+unchanged. Saucer windows, roof-panel seams and deck-window grids supply
+detail with restrained highlights. Ferry wake/reflections are dimmed too.
+Review PNGs are in `assets/source/title/dark_landmarks/`, with the prior
+artwork archived. Needle and Kingdome replace the existing indexed ti_l0/ti_l1 sprites; the ferry
+remains procedural. Existing pivots, layout and 26-colour palette budget are retained.

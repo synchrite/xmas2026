@@ -675,74 +675,41 @@ static void draw_moon(int cx, int cy)
    a light; it costs one pass over forty rows. */
 static void draw_ferry(int fx, int fy)
 {
-    /* A Washington State boat is symmetrical: she is double-ended, so she has a pilot house
-       at each end and no bow or stern to tell apart, and her profile steps inward as it goes
-       up -- long low hull, a shorter passenger deck with windows the whole way along, a
-       shorter top deck above that.  A funnel and one wheelhouse amidships is a ship, but it
-       is not one of these. */
-    const int L = 132;
-    const int lit = P_SNOW + 10, wht = P_SNOW + 8, shd = P_SNOW + 5, dim = P_SNOW + 2, ink = P_CITY + 0;
-    const int glow = P_WIN + 6, pane = P_WIN + 3, grn = P_BAUBLE + 2 * 6 + 2, red = P_BAUBLE + 4;
-    int x, k, y;
-#define F(x0, x1, y0, y1, c) vfill(fx + (x0), fx + (x1), fy + (y0), fy + (y1), c)
-    /* the hull: white topsides, the green line, dark below, drawn in a pixel at a time to each end */
-    for (k = 0; k < 8; k++) {
-        static const unsigned char in[8] = {0, 0, 1, 2, 4, 7, 11, 17};
-        int c = k == 0 ? lit : k == 1 ? wht : k == 2 ? grn : k == 3 ? shd : k < 6 ? dim : ink;
-        F(in[k], L - in[k], 7 + k, 8 + k, c);
+    /* Double-ended Puget Sound ferry: shadowed hull, green service stripe,
+       gridded deck windows and two small pilot houses. No white slab or halo. */
+    const int L=132;
+    int x,k, dark=P_CITY, hull=P_CITY+1, deck=P_CITY+3, trim=P_CITY+4;
+    int red=P_BAUBLE+1, green=P_BAUBLE+13;
+    for(k=0;k<7;k++) {
+        int in=k<3?0:(k-2)*4;
+        vfill(fx+in,fx+L-in,fy+8+k,fy+9+k,k<4?hull:dark);
     }
-    for (x = 14; x < L - 14; x += 6) F(x, x + 1, 10, 11, pane);             /* portholes */
-    /* the car deck: open sides, a row of arches with the lit lanes behind them */
-    F(3, L - 3, 2, 7, wht);
-    F(3, L - 3, 6, 7, shd);
-    for (x = 8; x < L - 12; x += 7) {
-        F(x, x + 5, 3, 6, ink);
-        F(x + 1, x + 4, 3, 4, pane);
-        if (x % 3) F(x + 1, x + 4, 5, 6, x % 2 ? P_CITY + 4 : red - 2);     /* somebody's car */
+    vfill(fx,fx+L,fy+7,fy+8,trim);
+    vfill(fx+9,fx+L-9,fy+1,fy+7,deck);
+    vfill(fx+9,fx+L-9,fy+5,fy+6,P_TREE+2);
+    for(x=0;x<L-26;x+=6) {
+        vfill(fx+13+x,fx+17+x,fy+2,fy+5,dark);
+        if((x/6)%4!=1)vfill(fx+14+x,fx+16+x,fy+3,fy+4,P_WIN+1);
     }
-    F(3, 7, 2, 7, ink); F(L - 7, L - 3, 2, 7, ink);                         /* the doors at either end she loads through */
-    F(4, 6, 3, 4, glow); F(L - 6, L - 4, 3, 4, glow);
-    /* the passenger deck: a window every third pixel, most of them lit, under a shaded overhang */
-    F(8, L - 8, -5, 2, wht);
-    F(7, L - 7, -6, -5, lit);
-    F(8, L - 8, -4, -3, shd);
-    F(8, L - 8, 1, 2, shd);
-    for (x = 11; x < L - 12; x += 3) F(x, x + 2, -3, 0, (x * 7) % 5 ? glow : pane);
-    for (x = 32; x < L - 20; x += 33) F(x, x + 2, -5, 2, wht);              /* frames between the cabins */
-    /* the sun deck: rails, lifeboats in their davits, and the cabin set back behind them */
-    F(24, L - 24, -12, -6, wht);
-    F(23, L - 23, -13, -12, lit);
-    F(24, L - 24, -7, -6, shd);
-    for (x = 45; x < L - 45; x += 3) F(x, x + 2, -11, -9, (x * 5) % 7 > 1 ? glow : pane);
-    F(8, 24, -9, -8, shd); F(L - 24, L - 8, -9, -8, shd);
-    for (x = 8; x < 24; x += 3) { F(x, x + 1, -8, -6, shd); F(L - 1 - x, L - x, -8, -6, shd); }
-    for (k = 0; k < 4; k++) {
-        int b = k < 2 ? 27 + k * 9 : L - 43 + (k - 2) * 9;
-        F(b, b + 7, -10, -9, lit); F(b, b + 7, -9, -8, P_BAUBLE + 6 + 4); F(b + 1, b + 6, -8, -7, P_BAUBLE + 6 + 2);
+    vfill(fx+26,fx+L-26,fy-5,fy+1,deck);
+    vfill(fx+28,fx+L-27,fy-5,fy-4,trim);
+    for(x=0;x<L-60;x+=7) {
+        vfill(fx+30+x,fx+34+x,fy-3,fy-1,dark);
+        if((x/7)%3!=0)vfill(fx+31+x,fx+33+x,fy-3,fy-2,P_WIN);
     }
-    /* a wheelhouse at each end, its windows raked round the front, a mast and its lamp above */
-    for (k = 0; k < 2; k++) {
-        int a = k ? L - 43 : 27;
-        F(a, a + 16, -19, -13, wht);
-        F(a - 1, a + 17, -20, -19, lit);
-        F(a, a + 16, -14, -13, shd);
-        F(a + 1, a + 15, -18, -15, ink);
-        for (x = 1; x < 15; x += 3) F(a + x, a + x + 2, -18, -16, glow);
-        F(a + 8, a + 9, -27, -20, shd);
-        F(a + 5, a + 12, -24, -23, shd);                                    /* the radar's yard */
-        F(a + 8, a + 9, -28, -27, k ? P_BAUBLE + 2 * 6 + 4 : red);
+    for(k=0;k<2;k++) {
+        int px=k?fx+L-42:fx+26;
+        vfill(px,px+16,fy-11,fy-5,deck);
+        vfill(px+1,px+15,fy-12,fy-11,trim);
+        for(x=3;x<13;x+=3)vfill(px+x,px+x+2,fy-9,fy-7,P_WIN+1);
+        vfill(px+7,px+8,fy-15,fy-12,trim);
+        vfill(px+7,px+8,fy-16,fy-15,k?green:red);
     }
-    /* two funnels amidships, green with a white band and a black top */
-    for (k = 0; k < 2; k++) {
-        int a = L / 2 - 11 + k * 14;
-        for (y = -21; y < -13; y++) F(a, a + 8, y, y + 1, y < -19 ? ink : y == -17 ? lit : grn);
-        F(a + 6, a + 8, -19, -13, grn - 1);
-    }
-    F(0, 2, 4, 6, red); F(L - 2, L, 4, 6, P_BAUBLE + 2 * 6 + 4);            /* and her running lights */
-#undef F
-    for (k = 0; k < 4; k++) {               /* a wake trailing away behind her */
-        int wx = fx - 10 - k * 9;
-        vfill(wx, wx + 7 - k, fy + 13 + k, fy + 14 + k, P_SEA + 3);
+    vfill(fx+2,fx+3,fy+4,fy+5,red);
+    vfill(fx+L-3,fx+L-2,fy+4,fy+5,green);
+    for(k=0;k<4;k++) {
+        int wx=fx-10-k*9;
+        vfill(wx,wx+7-k,fy+13+k,fy+14+k,P_SEA+1);
     }
 }
 
@@ -809,7 +776,7 @@ static void draw_waterfront(float off, float t)
             for (x = 0; x < 100; x += 6) {
                 int px = fx + 13 + x + wob;
                 if (px < 0 || px >= TW || SEA_Y + 33 + y >= TH) continue;
-                fb[(SEA_Y + 33 + y) * TW + px] = (unsigned char)(P_WIN + (y < 4 ? 3 : 1));
+                fb[(SEA_Y + 33 + y) * TW + px] = (unsigned char)(P_SEA + (y < 4 ? 2 : 1));
             }
         }
     }
