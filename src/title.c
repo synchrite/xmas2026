@@ -433,6 +433,13 @@ static unsigned char refl[256];                 /* what each colour looks like l
 
 static int luma(int c) { return (pal[c * 3] * 3 + pal[c * 3 + 1] * 6 + pal[c * 3 + 2]) / 10; }
 
+/* The Space Needle stands back from the waterfront: three quarters the size, in its own colours,
+   between the far city and the landmarks, and passing at a speed between theirs. */
+#define NDW 48
+#define NDH 96
+static unsigned char ndl[NDW * NDH];
+static int ndl_h, ndl_px;
+
 static void build_city(void)
 {
     static const unsigned char plan[] = {7, 3, 5, 4, 2, 6, 3, 7, 4, 5, 6, 3, 2, 7, 5, 4, 6, 3, 7, 5};
@@ -446,6 +453,24 @@ static void build_city(void)
         for (i = 0; i < NLM; i++)
             if (lm[i]) for (x = 0; x < lm[i]->w * lm[i]->h; x++) if (lm[i]->pix[x]) lm[i]->pix[x] += P_LM;
     }
+    memset(ndl, 0, sizeof ndl);
+    if (lm[0] && lm[0]->w * 3 / 4 < NDW && lm[0]->h * 3 / 4 < NDH) {
+        const Asset *a = lm[0];
+        ndl_h = a->h * 3 / 4 + 1; ndl_px = a->px * 3 / 4;
+        for (y = 4; y < a->h; y++)              /* the painted beacon is left out: draw_needle_back pulses one */
+            for (x = 0; x < a->w; x++) {        /* every pixel lands somewhere and the brighter wins, so no line thins to nothing */
+                unsigned char c = a->pix[y * a->w + x], *d = &ndl[y * 3 / 4 * NDW + x * 3 / 4];
+                if (c && (!*d || luma(c) > luma(*d))) *d = c;
+            }
+    }
+    if (lm[1])                                  /* the dome's ramps have the stadium behind them, not the far city */
+        for (y = 0; y < lm[1]->h; y++) {
+            unsigned char *q = lm[1]->pix + y * lm[1]->w;
+            int l = 0, r = lm[1]->w - 1;
+            while (l < r && !q[l]) l++;
+            while (r > l && !q[r]) r--;
+            for (x = l; x < r; x++) if (!q[x]) q[x] = C_ROAD;
+        }
     memset(farb, 0, sizeof farb);
     /* a low town first, shoulder to shoulder, so no gap shows bare hillside at street level */
     for (x = 0, n = 0; x < FARW; n++) {
@@ -515,23 +540,33 @@ static void city_lights(float t)
     }
 }
 
+static void draw_needle_back(float off, float t)
+{
+    int x = 170 - (int)(off * 0.6f) % 520, k, y = CITY_Y - 3 - ndl_h;
+    if (!ndl_h) return;
+    for (k = 0; k < 2; k++, x += 520) {
+        float w = 0.5f + 0.5f * sinf(t * 1.57f);            /* the aircraft lamp: swells, holds, dies right down */
+        int g = (int)(4.9f * w * w * w), mx = x + ndl_px;
+        if (x >= TW || x + NDW <= 0) continue;
+        fb_sprite(ndl, NDW, NDW, ndl_h, x, y);
+        vfill(mx, mx + 1, y + 1, y + 4, P_SNOW + 2);        /* the mast */
+        if (g > 1) { vfill(mx - 1, mx + 2, y + 1, y + 2, P_BAUBLE + g - 1); vfill(mx, mx + 1, y, y + 3, P_BAUBLE + g - 1); }
+        vfill(mx, mx + 1, y + 1, y + 2, P_BAUBLE + (w > 0.85f ? 5 : g));
+    }
+}
+
 static void draw_city(float off, float t)
 {
     int i, x = -((int)(off * 0.34f) % FARW), k;
     for (; x < TW; x += FARW) fb_sprite(farb, FARW, FARW, FARH, x, CITY_Y - 4 - FARH);
     vfill(0, TW, CITY_Y - 4, CITY_Y, P_CITY + 0);
-    for (i = 0; i < NLM; i++) {
+    draw_needle_back(off, t);
+    for (i = 1; i < NLM; i++) {             /* 0 is the Needle, drawn above */
         if (!lm[i]) continue;
         for (k = 0; k < 2; k++) {
             int sx = lm[i]->x - (int)off % LOOPW + k * LOOPW, sy = CITY_Y - lm[i]->py;
             if (sx >= TW || sx + lm[i]->w <= 0) continue;
             fb_sprite(lm[i]->pix, lm[i]->w, lm[i]->w, lm[i]->h, sx, sy);
-            if (i == 0) {                       /* the aircraft lamp on the Needle: swells, holds, dies right down */
-                float w = 0.5f + 0.5f * sinf(t * 1.57f);
-                int g = P_BAUBLE + (int)(4.9f * w * w * w), mx = sx + lm[0]->px;
-                vfill(mx - 1, mx + 2, sy, sy + 2, g);
-                if (w > 0.85f) { vfill(mx - 2, mx + 3, sy, sy + 1, P_BAUBLE + 2); vfill(mx, mx + 1, sy, sy + 1, P_BAUBLE + 5); }
-            }
         }
     }
 }

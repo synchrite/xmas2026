@@ -101,6 +101,10 @@ sound has only been checked by meters and measurement, never by ear.
 - **City.** Nine landmark sprites (`ti_l0`-`ti_l8`, about 2 KB packed) on a 768-pixel loop. Their 26
   colours ship as `ti_pal` and go to entries 195-220; never copy a whole palette over 0-95. The far
   city is made at start-up from the same sprites at half size, a pixel or two apart, over a low town.
+- **Space Needle.** Stands back at the owner's word: the same sprite and colours at three quarters the
+  size, between the far city and the landmarks, at 0.6 of their speed on its own 520-pixel loop. Its
+  beacon is drawn, not painted, so it can die right down between pulses.
+- **Kingdome.** The gaps in its ramps are filled at load: no building may be seen through.
 - **Palette lights.** Offices come on and go off and the market's neon buzzes by DAC writes alone.
 - **Waterfront.** Pavement, road with traffic, lamps and sea wall between the city and the bay.
 - **Water.** Each row is a row of the finished picture above, read upside down, pushed sideways by a
