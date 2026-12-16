@@ -151,6 +151,7 @@ void fm_init(void);
 void fm_shutdown(void);
 int  fm_ready(void);
 void fm_service(int want, double pos, double ratio);
+void fm_tick(void);                     /* between the slow parts of a frame, so an FM tune's notes are not held up by it */
 void fm_select(const char *asset);   /* the tune the next fm_service calls play */
 void music_fm_service(void);
 
