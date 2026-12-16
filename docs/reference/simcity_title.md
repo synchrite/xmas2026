@@ -21,7 +21,6 @@ edges. Ours is pure black, which is the single biggest difference between the tw
 | upper sky | `#002929` 44%, `#002121` 40%, `#003131` 2% |
 | skyline | `#002139` 18%, black 12%, `#003131` 11%, `#000042` 9%, `#000852` 7%, `#084A73` 6% |
 | waterfront | `#00007B` 15%, `#0052C6` 10%, `#000039` 8%, `#216BAD` 8%, `#084A73` 6% |
-| logo | `#0000FF`, `#AD0000`, `#FFFFFF`, `#FFD684` |
 
 Lit windows are 8.9% of the skyline band -- far denser than ours.
 Window colours are white `#FFFFFF` and a warm cream `#FFD684`.
@@ -106,5 +105,4 @@ And the bay went flat the first time, because the whole ramp was pushed bright. 
 waterfront has `#000039` underneath its `#0052C6`; that contrast is what the ripples are
 made of, and a ramp that starts bright has none of it.
 
-The logo and the Maxis and Nintendo marks are deliberately not reproduced. What is taken here
 is colour and density -- the things that make a night skyline read as one.
