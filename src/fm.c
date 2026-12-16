@@ -17,7 +17,7 @@
 
 static int ready = 0, on = 0, loaded = 0;
 static char cur_asset[17];
-static double fm_pos = 0, fm_off = 0, last_t = 0;
+static double fm_pos = 0, fm_off = 0, last_t = 0, last_ratio = 1;
 static float level = 0;
 static int master_v = -1, master_p = -1;
 static double master_t = 0;
@@ -60,6 +60,7 @@ void fm_service(int want, double pos, double ratio)
 {
     double t = now_seconds(), dt = t - last_t;
     last_t = t;
+    last_ratio = ratio;
     if (!ready) return;
     if (!want || actl.mute || !loaded) {
         if (on) { mid_stop(); on = 0; }
@@ -104,4 +105,21 @@ void fm_service(int want, double pos, double ratio)
         if (level * l > actl.vu_l) actl.vu_l = level * (l > 1 ? 1 : l);
         if (level * r > actl.vu_r) actl.vu_r = level * (r > 1 ? 1 : r);
     }
+}
+
+/* The notes of an FM tune are register writes made the moment this program gets round to them, so
+   a tune served once a frame plays its notes in lumps a frame long.  Call this between the slow
+   parts of a frame: it plays whatever has come due since the last call, by the real clock, and
+   costs next to nothing when nothing has.  fm_service must still be called once a frame; several
+   fm_service calls in a row do not help, because no time passes between them. */
+void fm_tick(void)
+{
+    double t, dt;
+    if (!ready || !on || !loaded || actl.mute) return;
+    t = now_seconds(); dt = t - last_t;
+    if (dt <= 0) return;
+    last_t = t;
+    if (dt > 0.25) dt = 0.25;
+    mid_update((unsigned long)(dt * last_ratio * 1e6));
+    fm_pos += dt * last_ratio;
 }
