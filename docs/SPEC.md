@@ -1522,5 +1522,10 @@ against 1.364 wanted; the FM title tune 2.43-2.45 against 2.45; a tape song's ei
 tones within 1 cent of the reference at four points across 50 s, no gaps; and both tunes
 appeared across three visits, so the turn-taking varies.
 
-No known fault remains. What has not been established is how it *sounds* -- one tape song was
-measured, not all of them, and measurement cannot answer that question anyway.
+No known fault remains, and on 16 Dec 2026 the owner listened to the published page and
+confirmed it: "Sounds right now." That is the part measurement could not settle, so the
+warble is closed.
+
+Worth keeping in mind if it ever comes back: none of the three faults was the one first
+guessed, and all three were found by measuring rather than by listening -- but only listening
+could say when it was over.
