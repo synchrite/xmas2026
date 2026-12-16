@@ -777,7 +777,10 @@ preview, the paper and the file.  On Print the page is drawn into the back buffe
 back as 440 x 292 pixels, and:
 
 - sent to LPT1 as **bit images**: `ESC *` in mode 1, eight rows of dots to a pass, each
-  pixel doubled both ways, with the line feed set to 24/216in so the passes meet.  Ink is
+  pixel doubled across only (mode 1's dots are twice as fine across as down; doubling both
+  ways printed the page twice its height), with the line feed set to 24/216in so the passes
+  meet.  The page is ejected (FF) before the printer is reset (ESC @): the other way round,
+  DOSBox-X's printer wipes the page first and hands out a blank sheet.  Ink is
   decided by brightness against a threshold worked out from the page itself, so it does
   not depend on where the palette happens to sit.  DOSBox-X's printer turns that into a
   PDF; a real dot-matrix prints it.
@@ -785,6 +788,11 @@ back as 440 x 292 pixels, and:
   for that file inside the emulator, turns it into a canvas by hand (bottom row first,
   its own colour table) and hands it to the browser's print window, so Save as PDF gives
   the same page.
+
+The file's spare header field counts the printouts, so each Print is new to the page, even the
+first of a visit or the same letter twice.  The page never focuses its print frame: that took
+the keyboard away from the demo.  **checked in DOSBox-X (PNG printer) and on a local copy of
+the page, with the browser's print call stubbed**
 
 LETTER.TXT is still written, as a plain-text copy of what was typed.
 
