@@ -1131,7 +1131,12 @@ void title_run(int shots)
         if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
         if (use_fm) fm_service(1, fmod(t, tune_secs), 1.0);   /* once, to keep position honest */
-        /* the module needs no clock from us: it loops itself inside music_render */
+        /* The module loops itself inside music_render and wants no clock from us -- but it
+           must also be said out loud that nothing else may be started.  Without this the
+           branch below fell through on the module's turn, because use_fm is false then, and
+           loaded a random tape about 35 seconds in; that tape's first module took the one
+           module player away from the title and the tune changed mid-screen. */
+        else if (use_mod) ;
         else if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
         else if (handed && music_ended()) title_music_next();
 
@@ -1161,6 +1166,9 @@ void title_run(int shots)
             memset(fb, 0, (size_t)TW * AUR_H);
             for (x = 0; x < TW; x++) {
                 float wx = x * 0.055f + ph;
+                /* The aurora is 27 ms of a 58 ms frame, so the notes cannot wait for the end
+                   of it.  Every 32 columns measured 1.4 ms of jump against 5.6 without. */
+                if ((x & 31) == 0) fm_tick();
                 int c, bestb = 0, besth = 0;
                 float besta = 0;
                 for (c = 0; c < 5; c++) {
@@ -1230,6 +1238,7 @@ void title_run(int shots)
                 for (i = 0; i < NBLD; i++) {
                     float sx;
                     int copy;
+                    if ((i & 3) == 0) fm_tick();        /* the city is another 15 ms */
                     if (bld[i].layer != L) continue;
                     sx = bld[i].x - fly_z * speed;
                     while (sx > 0) sx -= strip_len[L];
