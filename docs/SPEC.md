@@ -502,6 +502,19 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   checks. The SC-55 and MT-32 paths this once described were dropped on 13 Dec 2026:
   they wanted a hardware synth or a ROM nobody has, and they were never heard here.
   `docs/tunes.html` still renders them for comparison; the program does not.**
+- **2026-12-15, a second title tune, with the SNES's own sound.** The owner: "lets add this song
+  as an alternate for the title screen. Do the same thing we did before, have it fade in and out
+  of christmas tunes." `tools/xm/title_snes.py` makes `gift/TITLSNES.MOD` from his dump of Sim
+  City's Title music. It is not the piece the FM title plays (that MIDI is the game's Main Menu,
+  in four-four): this one is eight bars in triple time, so its carols are triple-time ones too:
+  We Wish You a Merry Christmas, The First Noel, Carol of the Bells, O Christmas Tree, What Child
+  Is This and I Saw Three Ships, with the theme between them, cross-faded, on the game's four
+  samples and a sleigh bell. 3 min 38 s, 12 channels, 273 KB in memory, 9,060 bytes packed.
+  It rides in GIFT.DAT as the `gift/tunes.txt` line with tape -1. Interface (`src/music.c`):
+  `music_title_start()` returns the seconds of one round, or 0 if the disk has none;
+  `music_render` then plays it round and round until `music_title_stop()`. The title screen
+  itself does not call it yet. Checked with a temporary hook: 4 min 20 s recorded under
+  DOSBox-X, 23 of 23 eight-bar sections in order, the loop included.
 - **2026-12-15, Restaurant and Chinese New Year are dropped.** The owner, offered three choices
   (drop, keep their built-in songs as an exception, look for modules that fit): "Drop both
   tapes." Their thirty songs are out of the song book (57 remain), with the three tape lists

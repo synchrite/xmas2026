@@ -10,6 +10,9 @@
  * chip (key on, key off, pitch, volume, envelope, sample number) is followed.  What the chip
  * was told to play is then written out as tracker rows:
  *
+ *   --dump FILE also writes the key-ons (time, voice, sample, playing rate, volumes) and every
+ *   voice's level per row as text.
+ *
  *   samples   decoded from the chip's BRR format, resampled so that the notes each one plays
  *             sit where a module's pitch steps are fine (--period, default 300), 8 bit
  *   notes     one per key on, as a raw period (the deck's player and OpenMPT take any period)
@@ -551,6 +554,7 @@ int main(int argc, char **argv)
     double secs = 0, max_secs = 150, target_period = 300, row_ms = 0, d = 0.02, off = 0, amax = 1e-9;
     int volstep = 1;
     double from = 0;
+    const char *dump = NULL;
     unsigned long base = 0;
     int verbose = 0, i, v, speed = 2, bpm = 250, nch, used_v = 0, nrows, npat, nins = 0, noise_used = 0, chan_of[8], vused[8] = {0};
     long n, k, k0;
@@ -567,6 +571,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--row") && i + 1 < argc) row_ms = atof(argv[++i]);
         else if (!strcmp(argv[i], "--volstep") && i + 1 < argc) volstep = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--from") && i + 1 < argc) from = atof(argv[++i]);
+        else if (!strcmp(argv[i], "--dump") && i + 1 < argc) dump = argv[++i];
         else if (!strcmp(argv[i], "-v")) verbose = 1;
         else if (!inp) inp = argv[i];
         else if (!outp) outp = argv[i];
@@ -681,6 +686,22 @@ int main(int argc, char **argv)
             if (a > amax) amax = a;
             if (s->fl & 1) { vpan_n[v] += (r - l) * s->env; vpan_d[v] += (r + l) * s->env; }
         }
+
+    if (dump) {                                   /* what was heard, for tools that re-arrange it (tools/xm/title_snes.py) */
+        FILE *df = fopen(dump, "w");
+        if (!df) { fprintf(stderr, "spc2mod: cannot write %s\n", dump); return 1; }
+        for (k = 0; k < nkon; k++) {
+            const Snap *s = SNAP_AT(kt[k] + 0.006, kons[k].v);
+            const Ins *q = &ins[(s->fl & 2) ? 256 : s->srcn];
+            fprintf(df, "N %.4f %d %d %.4f %d %d\n", kt[k], kons[k].v, q->mod_no, s->pitch / 4096.0 * 32000.0 / (q->ratio > 0 ? q->ratio : 1), s->vl, s->vr);
+        }
+        for (i = 1; i < nrows; i++) {
+            fprintf(df, "A %.4f", off + (i - 1 + k0 + 0.5) * d);
+            for (v = 0; v < 8; v++) fprintf(df, " %.6f", amp[(size_t)i * 8 + v]);
+            fprintf(df, "\n");
+        }
+        fclose(df);
+    }
 
     /* voices to channels: a module's channels are left, right, right, left, ... */
     nch = used_v <= 4 ? 4 : used_v <= 6 ? 6 : 8;

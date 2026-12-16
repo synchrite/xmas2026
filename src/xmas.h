@@ -203,6 +203,8 @@ void music_seek(double seconds);
 double music_pos(void);
 double music_length(void);
 void music_render(float *l, float *r, int frames, int rate);
+double music_title_start(void);         /* the title screen's module instead of the tape: seconds of one round, 0 if the disk has none */
+void music_title_stop(void);
 int  music_playing(void);
 
 /* SBTALKER live voice (talker.c) */

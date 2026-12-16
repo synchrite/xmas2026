@@ -74,6 +74,7 @@ void mod_frame(float *l, float *r);
 void mod_seek(double secs);
 void mod_limit(double secs);
 void mod_gain(float g);
+int mod_ended(void);
 double mod_length(const unsigned char *d, long len);
 static FmTune mdt_[MAXFM];
 static int nmdt = 0;
@@ -1564,12 +1565,56 @@ void music_seek(double sec)
     }
 }
 
+/* ---- the title screen's own module: the line in gift/tunes.txt whose tape is -1.
+   music_title_start() opens it and returns the seconds of one round, or 0 when the disk does not
+   carry it (the caller then plays the FM tune).  From there the mixer plays it, round and round,
+   instead of the tape until music_title_stop(). */
+static int title_on = 0, title_rate = 0;
+static const FmTune *title_mod(void)
+{
+    int k;
+    songs_init();
+    for (k = 0; k < nmdt; k++) if (mdt_[k].tape < 0) return &mdt_[k];
+    return NULL;
+}
+static int title_open(int rate)
+{
+    const FmTune *t = title_mod();
+    const Asset *a = t ? dat_find(t->asset) : NULL;
+    if (!a || !a->pix || !mod_open(a->pix, (long)a->w * a->h, rate)) return 0;
+    mod_limit(0);                       /* no fade at the end: it goes round */
+    mod_gain(t->gain / 100.0f);
+    title_rate = rate;
+    return 1;
+}
+double music_title_start(void)
+{
+    title_on = title_open(rate_hz > 0 ? rate_hz : 22050);
+    return title_on ? title_mod()->secs : 0;
+}
+void music_title_stop(void)
+{
+    if (!title_on) return;
+    title_on = 0;
+    /* there is one module player: give it back to the tape if a tape was using it */
+    if (cur >= 0 && nent > 0 && ent_[cur_ent].tune >= MODT) { double at = music_pos(); start_entry(cur_ent); music_seek(at); }
+}
+
 void music_render(float *L, float *R, int frames, int rate)
 {
     int i, k;
     static const float room[9] = {0.50f, 0.05f, 0.30f, 0.38f, 0.35f, 0.30f, 0.25f, 0.20f, 0.30f};   /* reverb per style */
     static float lim = 1;
     rate_hz = rate;
+    if (title_on) {
+        if (rate != title_rate) title_open(rate);
+        for (i = 0; i < frames; i++) {
+            float ml, mr;
+            if (mod_ended()) title_open(rate);
+            mod_frame(&ml, &mr); L[i] += ml; R[i] += mr;
+        }
+        return;
+    }
     if (rv_rate != rate) reverb_setup(rate);
     if (cur < 0) return;
     for (i = 0; i < frames; i++) {

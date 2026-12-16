@@ -106,3 +106,9 @@ CAROLBEL.MOD|Carol of the Bells - B. Jordan|31|0|0|4|79
 #DISK2 SNOWFALL.MOD|Snowfall - unknown|90|12|0|0|58
 #DISK2 GOTO80.MOD|Xmas - Goto80|90|12|0|1|74
 #DISK2 CHRISTMA.MOD|Christmas Tune - unknown|90|12|0|2|230
+#
+# --- no tape: the title screen's SNES tune --------------------------------
+# Tape -1 is the title screen (music_title_start in src/music.c), not a place in the rack.  Made
+# by tools/xm/title_snes.py from the owner's dump of Sim City's Title music: the theme with six
+# carols between its statements.  Without it the title plays the FM tune.
+TITLSNES.MOD|Sim City Title, with carols|240|-1|0|0|216
