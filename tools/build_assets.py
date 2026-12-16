@@ -1473,22 +1473,26 @@ def main():
     tr = os.path.join(SRC, 'title', 'reference_city')
     if os.path.exists(os.path.join(tr, 'manifest.json')):
         tm = json.load(open(os.path.join(tr, 'manifest.json')))
+        fg = json.load(open(os.path.join(tr, 'foreground_layout.json')))
+        positions = {p['id']: p['left'] for p in fg['landmarks']}
+        hot.append(('ti_fg', (fg['speed_px_per_second'], 0, fg['loop_width'], 1)))
         title_colours = Image.open(os.path.join(tr, 'near.png')).getpalette()
         lut = np.arange(256, dtype=np.uint8); seen = {}
         for ci in range(1, 96):
             key = tuple(title_colours[ci*3:ci*3+3])
             lut[ci] = seen.setdefault(key, ci)
-        # Only the landmarks are imported.  near/far/sky are whole composed sheets, 158 KB
-        # of them raw, and they describe a skyline we are not using -- ours is drawn, and the
-        # owner prefers it.  Carrying them pushed the tape music off the floppy.
+        for fn, name, py in [('near', 'ti_near', 164), ('far', 'ti_far', 164), ('sky', 'ti_sky', 68)]:
+            im = Image.open(os.path.join(tr, fn + '.png'))
+            assert im.mode == 'P' and im.info.get('transparency') == 0
+            assets.append(Asset(name, lut[np.asarray(im)].copy(), 0, py))
         for entry in tm['landmarks']:
             i = entry['id']; im = Image.open(os.path.join(tr, 'landmark%d.png' % i))
             px, py = entry['pivot']
-            assets.append(Asset('ti_l%d' % i, lut[np.asarray(im)].copy(), px=px, py=py))
-        # No ti_pal either.  It is 96 entries and the loader memcpy'd it over palette 0..95,
-        # which is our sky, the whole aurora ramp and the whole tree ramp -- that is why the
-        # tree and the water disappeared.  Measured, the landmarks use 26 distinct colours and
-        # their top 16 cover 95.9% of their pixels, so they fit the block the city already has.
+            assets.append(Asset('ti_l%d' % i, lut[np.asarray(im)].copy(),
+                                x=positions[i], y=fg['baseline_y'], px=px, py=py))
+        pp = open(os.path.join(tr, 'palette.bin'), 'rb').read()
+        assert len(pp) == 288
+        assets.append(Asset('ti_pal', np.frombuffer(pp, np.uint8).reshape(1, -1).copy()))
     write_dat(assets, hot, palette, lite)
     write_previews(assets, palette)
 

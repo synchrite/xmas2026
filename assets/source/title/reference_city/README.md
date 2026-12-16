@@ -27,3 +27,13 @@ Reproduce from the local VRAM/CGRAM captures with
 `python tools/import_title_reference.py <capture-folder>`, then build normally.
 The independent original-drawing draft is retained in `../seattle/`, with its
 earlier neon-edged draft archived under `assets/source/archive/`.
+
+## Foreground spacing
+
+`foreground_layout.json` is the active placement plan. The nine primary
+landmarks occupy a separate 768-pixel loop with at least 14 pixels between
+trimmed sprite bounds, including across the wrap seam. The Space Needle and
+Kingdome have 32-pixel gaps to their next neighbours. Pike Place Market remains
+in the opening foreground group. No primary building overlaps another primary
+building. The two dense original background layers retain their 512/256-pixel
+loops and 30/15 px/s parallax. Foreground landmarks also move at 30 px/s.
