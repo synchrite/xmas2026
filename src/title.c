@@ -1036,7 +1036,7 @@ static int skipped(double t)
 void title_run(int shots)
 {
     double t0, t, tshot = 0, fade0 = -1, tprev = 0;
-    double tune_secs = 237.55;
+    double tune_secs = 237.55, use_mod = 0;
     int shot = 0, i, running = 1, handed = 0, was_mute, use_fm;
     Rect full = {0, 0, SCR_W, SCR_H};
 
@@ -1066,10 +1066,22 @@ void title_run(int shots)
     /* The owner's own MIDI, arranged for the chip, when there is a card to play it on and the
        settings are not set to the little synthesiser; the carol on that synthesiser otherwise,
        so a machine with no OPL still gets music rather than silence. */
-    use_fm = fm_ready() && dat_find("fm_title") != NULL;
+    /* Two tunes take turns.  One is the owner's MIDI on the chip; the other is a tracker
+       module built from the SNES dump, which rides in GIFT.DAT and so is only on his own
+       disk -- music_title_start() returns 0 when it is not there, and then this falls back
+       to the chip exactly as before.  Which one goes first is taken off the clock, so a
+       machine that is only ever switched on once does not always hear the same one.
+       While the module plays, nothing else may touch the mixer: no fm_service, no gmus. */
+    {
+        static int turn = -1;
+        if (turn < 0) turn = (int)(now_seconds() * 7) & 1;
+        else turn ^= 1;
+        use_mod = turn ? music_title_start() : 0;   /* 0 when the module is not on this disk */
+    }
+    use_fm = !use_mod && fm_ready() && dat_find("fm_title") != NULL;
     tune_secs = use_fm ? tune_seconds("fm_title") : 237.55;
     if (use_fm) fm_select("fm_title");
-    else gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
+    else if (!use_mod) gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
@@ -1087,6 +1099,7 @@ void title_run(int shots)
         if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
         if (use_fm) fm_service(1, fmod(t, tune_secs), 1.0);     /* round again when it ends */
+        /* the module needs no clock from us: it loops itself inside music_render */
         else if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
         else if (handed && music_ended()) title_music_next();
 
@@ -1430,6 +1443,7 @@ void title_run(int shots)
 
     gmus_stop();
     if (use_fm) fm_service(0, 0, 1.0);
+    if (use_mod) music_title_stop();
     actl.mute = was_mute;
     music_play(0);
     music_load(-1);                 /* the room starts quiet, whatever the hold was playing */
