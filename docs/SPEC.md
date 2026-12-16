@@ -1499,3 +1499,28 @@ Foreground spacing update: the primary landmark silhouettes now have their own
 opening group. Overlap is retained only within the dense background planes;
 the original background 512/256-pixel loops and 30/15 px/s speeds are unchanged.
 The packed-data verifier checks every primary boundary and the wrap seam.
+
+## Sound on the published page, measured (15 Dec 2026)
+
+The owner reported the browser sounding warbly. Three separate faults were found and fixed,
+and the page was then measured at commit 300f23e, bundle byte-identical to the repository:
+
+- The emulator ran at `cycles=max`, which lets the emulated CPU speed wander in a browser
+  tab. Since the audio is clocked off emulated time, the pitch wandered with it. Now a fixed
+  cycle count, with the mixer's prebuffer raised from 50 ms to 100 ms.
+- `fm_service` advances by the real time since its last call, not to the position it is
+  handed. It was called once per drawn frame, so the notes moved in whatever lump a frame
+  took: 16.8 ms of jump per half-second at the browser's speed. It is now ticked through the
+  drawing, including inside the aurora's column loop and the building loop, which are 27 ms
+  and 15 ms of a 58 ms frame. Measured result: 1.4 ms.
+- On the module's turn the title loaded a random tape about 35 s in, because the hand-over
+  branch was guarded by `use_fm`, which is false then. The tape's first module took the one
+  module player away from the title and the tune changed mid-screen.
+
+Measured afterwards on the live page: the SNES title tune holds 1.360-1.364 s a bar for 70 s
+against 1.364 wanted; the FM title tune 2.43-2.45 against 2.45; a tape song's eight strongest
+tones within 1 cent of the reference at four points across 50 s, no gaps; and both tunes
+appeared across three visits, so the turn-taking varies.
+
+No known fault remains. What has not been established is how it *sounds* -- one tape song was
+measured, not all of them, and measurement cannot answer that question anyway.
