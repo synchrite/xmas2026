@@ -77,6 +77,7 @@ void mod_gain(float g);
 int mod_ended(void);
 double mod_length(const unsigned char *d, long len);
 static FmTune mdt_[MAXFM];
+static int title_on = 0;                /* the title screen has the module player: no tape may open it (see music_title_start) */
 static int nmdt = 0;
 #ifdef __DJGPP__
 #include "fm.h"
@@ -1260,7 +1261,7 @@ static void load_entry(const Entry *e)
         talk_cur = -1; melody = "R:32"; chords = "C:32";
         if (e->tune >= MODT) {              /* a gift tune: the module player takes over */
             const Asset *ma = dat_find(mdt_[e->tune - MODT].asset);
-            if (ma && ma->pix) { mod_open(ma->pix, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(mdt_[e->tune - MODT].secs); mod_gain(mdt_[e->tune - MODT].gain / 100.0f); }
+            if (ma && ma->pix && !title_on) { mod_open(ma->pix, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(mdt_[e->tune - MODT].secs); mod_gain(mdt_[e->tune - MODT].gain / 100.0f); }
         }
     } else if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
         talk_cur = e->tune - 200; talk_live = 1; talk_idx = 0; talk_next = 1.0;
@@ -1556,7 +1557,7 @@ void music_seek(double sec)
         double beats = (sec - ent_[i].start) * ent_[i].bpm / 60.0;
         tick = (int)(beats * 4);
         loop_count = tick > intro_ticks ? (tick - intro_ticks) / song_ticks : 0;
-        if (ent_[i].tune >= MODT) mod_seek(sec - ent_[i].start);
+        if (ent_[i].tune >= MODT && !title_on) mod_seek(sec - ent_[i].start);
         if (talk_live) {   /* jump to the matching sentence */
             talk_idx = (int)((sec - ent_[i].start) / ent_[i].dur * talk_nsent[talk_cur]);
             if (talk_idx >= talk_nsent[talk_cur]) talk_idx = talk_nsent[talk_cur] - 1;
@@ -1568,8 +1569,10 @@ void music_seek(double sec)
 /* ---- the title screen's own module: the line in gift/tunes.txt whose tape is -1.
    music_title_start() opens it and returns the seconds of one round, or 0 when the disk does not
    carry it (the caller then plays the FM tune).  From there the mixer plays it, round and round,
-   instead of the tape until music_title_stop(). */
-static int title_on = 0, title_rate = 0;
+   instead of the tape until music_title_stop().  There is one module player, so while the title
+   has it a tape that is loaded or started does not touch it. */
+static int title_rate = 0;
+static double title_at = 0;             /* seconds into this round */
 static const FmTune *title_mod(void)
 {
     int k;
@@ -1589,6 +1592,7 @@ static int title_open(int rate)
 }
 double music_title_start(void)
 {
+    title_at = 0;
     title_on = title_open(rate_hz > 0 ? rate_hz : 22050);
     return title_on ? title_mod()->secs : 0;
 }
@@ -1607,10 +1611,11 @@ void music_render(float *L, float *R, int frames, int rate)
     static float lim = 1;
     rate_hz = rate;
     if (title_on) {
-        if (rate != title_rate) title_open(rate);
+        if (rate != title_rate && title_open(rate)) mod_seek(title_at);      /* the mixer changed speed: go on from here */
+        title_at += (double)frames / rate;
         for (i = 0; i < frames; i++) {
             float ml, mr;
-            if (mod_ended()) title_open(rate);
+            if (mod_ended()) { title_open(rate); title_at = (double)(frames - i) / rate; }
             mod_frame(&ml, &mr); L[i] += ml; R[i] += mr;
         }
         return;
