@@ -505,8 +505,9 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
 - **2026-12-15, a second title tune, with the SNES's own sound.** The owner: "lets add this song
   as an alternate for the title screen. Do the same thing we did before, have it fade in and out
   of christmas tunes." `tools/xm/title_snes.py` makes `gift/TITLSNES.MOD` from his dump of Sim
-  City's Title music. It is not the piece the FM title plays (that MIDI is the game's Main Menu,
-  in four-four): this one is eight bars in triple time, so its carols are triple-time ones too:
+  City's Title music. It is not the piece the FM title plays (the owner says that MIDI was
+  mistitled; its own text calls it "Main Menu", from SimCity on the SNES, and it is in
+  four-four): this one is eight bars in triple time, so its carols are triple-time ones too:
   We Wish You a Merry Christmas, The First Noel, Carol of the Bells, O Christmas Tree, What Child
   Is This and I Saw Three Ships, with the theme between them, cross-faded, on the game's four
   samples and a sleigh bell. 3 min 38 s, 12 channels, 273 KB in memory, 9,060 bytes packed.
