@@ -12,7 +12,7 @@ static float bass_a, treb_a;
 
 typedef struct { short *data; int len; } Sample;
 static Sample sfx[SFX_COUNT];
-typedef struct { const Sample *s; float pos, step, gain; } Play;
+typedef struct { const Sample *s; float pos, step, gain; int delay; } Play;
 #define NPLAY 6
 static Play play[NPLAY];
 
@@ -60,6 +60,13 @@ static float g_line(float t, float d) { return (sq(t * 880) * 0.5f + frand() * 0
 static float g_chomp(float t, float d) { (void)d; return sq(t * (t < 0.04f ? 330 : 440)) * 0.25f; }
 static float g_shoot(float t, float d) { return (sq(t * (1400 - 1200 * t / d)) * 0.3f) * (1 - t / d); }
 static float g_boom(float t, float d) { lp_state += (frand() - lp_state) * 0.15f; return lp_state * 2.5f * (1 - t / d); }
+static float g_firework(float t,float d)
+{
+    static unsigned lfsr=1;static int clock;
+    int tick=(int)(t*4200);
+    if(tick!=clock){clock=tick;lfsr=(lfsr>>1)^((0u-(lfsr&1))&0x6000);}
+    return ((lfsr&1)?1:-1)*.65f*(1-t/d)*(1-t/d);
+}
 static float g_rattle(float t, float d) { (void)d; lp_state += (frand() - lp_state) * 0.5f; return lp_state * (sinf(t * 6.2832f * 9) > 0.3f ? 1.4f : 0.1f) * (1 - t / d); }
 static float g_ting(float t, float d) { (void)d; return (sinf(t * 6.2832f * 2350) * 0.5f + sinf(t * 6.2832f * 3920) * 0.25f) * expf(-t * 5); }
 static float g_bump(float t, float d) { (void)d; return sq(t * 160) * 0.4f * expf(-t * 30); }
@@ -104,9 +111,11 @@ void audio_init(int r)
     sfx[SFX_TING] = render(900, g_ting);
     sfx[SFX_BUMP] = render(120, g_bump);
     sfx[SFX_JINGLE] = render(700, g_jingle);
+    sfx[SFX_FIREWORK] = render(260,g_firework);
 }
 
-void audio_sfx(int which)
+void audio_sfx(int which){audio_sfx_at(which,0);}
+void audio_sfx_at(int which,int frames)
 {
     static const float pent[5] = {1.0f, 1.122f, 1.26f, 1.498f, 1.682f};
     int i, best = 0;
@@ -115,7 +124,7 @@ void audio_sfx(int which)
         for (i = 1; i < NPLAY; i++) if (play[i].pos > play[best].pos) best = i;
     }
     play[best].s = &sfx[which];
-    play[best].pos = 0;
+    play[best].pos = 0;play[best].delay=frames;
     play[best].step = which == SFX_CHIME ? pent[rand() % 5] : 1.0f;
     play[best].gain = which == SFX_CLICK ? 0.35f : which == SFX_STATIC ? 0.3f : which >= SFX_JUMP && which <= SFX_BUMP ? 0.4f : 0.55f;
 }
@@ -176,6 +185,7 @@ void audio_mix(short *out, int frames)
         if (!pl->s) continue;
         for (i = 0; i < frames; i++) {
             int k = (int)pl->pos;
+            if(pl->delay>0){pl->delay--;continue;}
             float v;
             if (k >= pl->s->len) { pl->s = NULL; break; }
             v = pl->s->data[k] / 32768.0f * pl->gain;

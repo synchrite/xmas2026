@@ -176,10 +176,12 @@ int  sb_irq_rate_x10(void);         /* blocks finished per second x10, -1 until 
 void audio_stop_pcm(void);
 void audio_mix(short *out, int frames); /* stereo interleaved */
 void audio_sfx(int which);
+void audio_sfx_at(int which,int frames);
+void note_arm(int n);
 void audio_play_pcm(const short *pcm, int len, float gain);   /* mono 22050 Hz one-shot (the PC's singing) */
 enum { SFX_CLICK, SFX_KEY, SFX_CHIME, SFX_STATIC, SFX_PURR, SFX_GONG, SFX_WHOOSH, SFX_CLUNK,
        SFX_JUMP, SFX_COIN, SFX_STOMP, SFX_POWER, SFX_DIE, SFX_LINE, SFX_CHOMP, SFX_SHOOT, SFX_BOOM,
-       SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_COUNT };
+       SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_FIREWORK, SFX_COUNT };
 
 /* music / tape transport */
 #define NUM_SHELF1 9                 /* tapes on the painted rack */
@@ -214,6 +216,7 @@ double music_pos(void);
 double music_length(void);
 void music_render(float *l, float *r, int frames, int rate);
 unsigned music_title_loops(void);
+double music_title_remaining(void);
 double music_title_start(void);         /* the title screen's module instead of the tape: seconds of one round, 0 if the disk has none */
 void music_title_stop(void);
 int  music_playing(void);
@@ -382,5 +385,14 @@ void music_load_imports(const int *queue,int n);
 void music_load_one(int tape,int tune);
 int music_import_add(Asset *a,const char *title,const unsigned char *raw,unsigned size,int gain,double seconds);
 void room_watch_import(int i);
+
+/* Note-on timing for intro effects; no audio or image assets. */
+void note_watch(int on);
+void note_block(double at,int rate);
+void note_emit(int frame);
+void note_live(void);
+int note_poll(double at);
+extern void (*mod_note_hook)(int frame);
+extern void (*mid_note_hook)(void);
 
 #endif

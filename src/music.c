@@ -440,9 +440,11 @@ static Voice *alloc_voice(void)
     return &v[best];
 }
 
+static int note_frame;
 static Voice *note_on(int ins, int note, int len_ticks, float vel, float pan)
 {
     Voice *x = alloc_voice();
+    note_emit(note_frame);
     int idx = (int)(x - v);
     memset(x, 0, sizeof *x);
     x->active = 1; x->ins = ins; x->note = note;
@@ -1617,7 +1619,9 @@ void music_seek(double sec)
 static int title_rate = 0;
 static unsigned title_rounds=0;
 unsigned music_title_loops(void) {return title_rounds;}
-static double title_at = 0;             /* seconds into this round */
+static const FmTune *title_mod(void);
+static double title_at = 0;
+double music_title_remaining(void){const FmTune *m=title_mod();return m?m->secs-title_at:0;}             /* seconds into this round */
 static const FmTune *title_mod(void)
 {
     int k;
@@ -1693,6 +1697,7 @@ void music_render(float *L, float *R, int frames, int rate)
     if (cur < 0) return;
     for (i = 0; i < frames; i++) {
         float l = 0, r = 0, wet = 0, wl, wr, pk;
+        note_frame=i;
         if (playing) {
             if (in_gap) {
                 if (--gap_left <= 0) {

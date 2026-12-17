@@ -7,6 +7,7 @@ int talker_available(void){return 0;}
 short *talker_say(const char *s,int rate,int *n){(void)s;(void)rate;*n=0;return NULL;}
 int speech_say(const char *s,short **p,int rate){(void)s;(void)rate;*p=NULL;return 0;}
 void sb_prefill(void){}
+void note_emit(int n){(void)n;}
 static unsigned char data[2][4000000];
 int main(void)
 {

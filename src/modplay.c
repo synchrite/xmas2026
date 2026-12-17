@@ -12,6 +12,8 @@
 #include <math.h>
 #include <string.h>
 
+void (*mod_note_hook)(int frame);
+static int note_hit;
 #define MAXCH 32
 typedef struct {
     const signed char *data; long len, lstart, llen; int vol, fine;
@@ -72,6 +74,7 @@ int mod_open(const unsigned char *d, long len, double rate)
 
 static void trigger(Chan *c)
 {
+    if(c->s && c->s->len && c->vol)note_hit=1;
     c->pos = c->offs; c->offs = 0;
     c->period = c->note_period; set_step(c, c->period);
     if (!(c->vib_arg & 0x100)) c->vib_pos = 0;
@@ -225,7 +228,7 @@ int mod_render(float *L, float *R, int n)
     int done = 0, i, k;
     while (done < n && ok && !ended) {
         float g, dg = 0;
-        if (smp_left <= 0) { advance(); smp_left += out_rate * 2.5 / bpm; if (ended) break; }
+        if (smp_left <= 0) { note_hit=0;advance();if(note_hit && mod_note_hook)mod_note_hook(done); smp_left += out_rate * 2.5 / bpm; if (ended) break; }
         k = (int)ceil(smp_left);
         if (k > 512) k = 512;
         if (k > n - done) k = n - done;

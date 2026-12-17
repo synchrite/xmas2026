@@ -87,3 +87,17 @@ Keep function/data section GC and lossless DAT packing. Every required file
 plus at least one settings cluster must fit the 1.44 MB card image; the packer
 now fails if it cannot, instead of dropping files. See tools/test_imports.c,
 tools/test_title_lights.c and tools/test_goemon_join.c for DOS checks.
+
+
+### Intro controls / camera update
+
+`src/titlecamera.h` owns the loop-ending ease-out, temporary foreground gap,
+Needle framing/zoom, upward fireworks view and sky/downward return. Automatic
+shows anticipate the remaining title-track time; manual F requests queue the
+same sequence. T toggles all intro overlay text, M still changes songs.
+`src/notetime.c` is a bounded note-event queue armed only while a rocket is
+ready. SB mixing supplies audible block time and note callbacks supply sample
+positions. A scheduled burst also queues its synthesized SFX at that offset.
+OPL dispatch calls the live-note hook. Disable hooks when leaving the intro.
+No new source artwork or audio files: tree/presents/team/cat remain procedural.
+The diagnostic `/titleloopshots` now captures the approach and full return.

@@ -336,6 +336,7 @@ void games_music_render(float *L, float *R, int frames, int rate)
             mus_step++;
             if (mus_step >= n) { if (t->loop) mus_step = 0; else { mus_done = 1; return; } }
             mus_left += rate * 30.0f / (t->bpm * (mus_fast ? 1.3f : 1.0f));
+            {float hz; if(mus_tok(t->lead,mus_step,&hz)==1 || mus_tok(t->bass,mus_step,&hz)==1)note_emit(i);}
             mus_note(0, t->lead, mus_step, 0.15f, 0.99992f, rate);
             if (t->harm) mus_note(1, t->harm, mus_step, 0.085f, 0.9999f, rate);
             else if (mus_step > 0) mus_note(1, t->lead, mus_step - 1, 0.06f, 0.99985f, rate);     /* echo */

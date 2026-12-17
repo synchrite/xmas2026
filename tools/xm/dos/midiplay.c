@@ -246,6 +246,8 @@ static void opl_note_off(int ch, int key)
         }
 }
 
+void (*mid_note_hook)(void);
+
 static void opl_note_on(int ch, int key, int vel)
 {
     const OplIns *ins = opl_find(ch == 9 ? 128 + key : ch_prog[ch]);
@@ -421,7 +423,7 @@ static void channel_msg(int st, int a, int b)
             else { a += ch_tr[ch]; if (a < 0 || a > 127) return; }
         }
     }
-    if (kind == 0x90 && b) { if (muted) return; pulse += b; }
+    if (kind == 0x90 && b) { if (muted) return; if(mid_note_hook)mid_note_hook();pulse += b; }
     if (dev == MID_OPL2 || dev == MID_OPL3) {
         if (kind == 0x90 && b) opl_note_on(ch, a, b);
         else if (kind == 0x80 || kind == 0x90) opl_note_off(ch, a);
