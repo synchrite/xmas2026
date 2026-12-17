@@ -4,8 +4,8 @@
 #include <keys.h>
 #include "xmas.h"
 
-enum { M_RESUME, M_GFX, M_SOUND, M_PORT, M_IRQ, M_DMA, M_HDMA, M_MUSIC, M_APPLY, M_MOUSE, M_SHOT, M_RESET, M_QUIT, M_COUNT };
-static const int item_cfg[M_COUNT] = {-1, CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, -1, CFG_MOUSE, -1, -1, -1};
+enum { M_RESUME, M_GFX, M_SOUND, M_PORT, M_IRQ, M_DMA, M_HDMA, M_MUSIC, M_APPLY, M_MOUSE, M_PRINTER, M_SHOT, M_RESET, M_QUIT, M_COUNT };
+static const int item_cfg[M_COUNT] = {-1, CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, -1, CFG_MOUSE, CFG_PRINTER, -1, -1, -1};
 static int is_open = 0, sel = 0, action = MENU_NONE;
 static char status[96];
 static Rect r_panel;

@@ -544,6 +544,42 @@ static void letter_page(int px, int py)
  * the web page prints. */
 static unsigned char page_px[LPAGE_H][LPAGE_W];
 static int ink_cut = 128;
+
+/* ---- the colour ribbon ----------------------------------------------------------
+ * A four-colour ribbon carries black, magenta, cyan and yellow, and the printer makes
+ * violet, red and green by striking the same line twice.  ESC/P numbers them 0-6 in
+ * that order, so a palette entry only has to say which of the seven it is nearest -
+ * or that it is paper, and nothing is struck at all. */
+#define PRN_COLS 7
+static const unsigned char prn_rgb[PRN_COLS][3] = {
+    {  0,   0,   0},      /* 0 black   */
+    {224,   0, 120},      /* 1 magenta */
+    {  0, 160, 224},      /* 2 cyan    */
+    {112,  60, 168},      /* 3 violet  */
+    {248, 224,   0},      /* 4 yellow  */
+    {224,  48,  48},      /* 5 red     */
+    {  0, 160,  80}       /* 6 green   */
+};
+static signed char ink_col[256];          /* ribbon colour per palette entry, -1 for paper */
+
+static void ribbon_map(void)
+{
+    int i, c;
+    for (i = 0; i < 256; i++) {
+        const unsigned char *p = dat_palette + i * 3;
+        long best = -1;
+        int pick = 0, lum = (p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8;
+        /* Paper is paper: anything this pale is left unstruck, so the page does not come
+           out as a solid block of ink the way a photograph would. */
+        if (lum >= 200 && p[0] > 150 && p[1] > 150 && p[2] > 150) { ink_col[i] = -1; continue; }
+        for (c = 0; c < PRN_COLS; c++) {
+            long dr = (long)p[0] - prn_rgb[c][0], dg = (long)p[1] - prn_rgb[c][1], db = (long)p[2] - prn_rgb[c][2];
+            long d = dr * dr * 3 + dg * dg * 6 + db * db;          /* eye-weighted */
+            if (best < 0 || d < best) { best = d; pick = c; }
+        }
+        ink_col[i] = (signed char)pick;
+    }
+}
 static void letter_grab(void)
 {
     Rect full;
@@ -560,6 +596,7 @@ static void letter_grab(void)
             if (l > hi) hi = l;
         }
     ink_cut = lo + (hi - lo) * 55 / 100;
+    ribbon_map();
     dirty_all();
 }
 static int is_ink(unsigned char c)
@@ -617,6 +654,47 @@ static int letter_graphics(void)                 /* the page, as dots, down the 
     return lpt_byte(27) && lpt_byte('@') && lpt_byte(12);     /* reset, eject the page */
 }
 
+/* The same page on a colour ribbon.  A dot-matrix printer lays one colour at a time, so
+   each band of eight dots is struck once per colour it needs: select the colour, send the
+   bit image of just that colour's dots, then carriage return without a line feed so the
+   next pass lands on the same line.  The paper only moves once the band is finished. */
+static int letter_graphics_color(void)
+{
+    static const char head[] = "\033@\0333\030";         /* reset, 24/216in line feed */
+    int band, col, k, i, c;
+    for (i = 0; head[i]; i++) if (!lpt_byte(head[i])) return 0;
+    for (band = 0; band * 8 < LPAGE_H * 2; band++) {
+        int n = LPAGE_W * 2, last = -1;
+        for (c = 0; c < PRN_COLS; c++) {
+            int any = 0;
+            for (col = 0; col < n && !any; col++) {
+                int sx = col / 2;
+                for (k = 0; k < 8; k++) {
+                    int sy = (band * 8 + k) / 2;
+                    if (sy < LPAGE_H && ink_col[page_px[sy][sx]] == c) { any = 1; break; }
+                }
+            }
+            if (!any) continue;                             /* this colour is not on this line */
+            if (last >= 0 && !lpt_byte(13)) return 0;        /* back to the left margin, same line */
+            last = c;
+            if (!lpt_byte(27) || !lpt_byte('r') || !lpt_byte(c)) return 0;
+            if (!lpt_byte(27) || !lpt_byte('*') || !lpt_byte(1) ||
+                !lpt_byte(n & 255) || !lpt_byte(n >> 8)) return 0;
+            for (col = 0; col < n; col++) {
+                int sx = col / 2, b = 0;
+                for (k = 0; k < 8; k++) {
+                    int sy = (band * 8 + k) / 2;
+                    if (sy < LPAGE_H && ink_col[page_px[sy][sx]] == c) b |= 0x80 >> k;
+                }
+                if (!lpt_byte(b)) return 0;
+            }
+        }
+        if (!lpt_byte(13) || !lpt_byte(10)) return 0;        /* the paper moves on one band */
+    }
+    return lpt_byte(27) && lpt_byte('r') && lpt_byte(0) &&   /* black again for whoever prints next */
+           lpt_byte(27) && lpt_byte('@') && lpt_byte(12);    /* reset, eject the page */
+}
+
 static int printer_ready(void)
 {
     __dpmi_regs r;
@@ -648,8 +726,10 @@ static void letter_print(void)
     letter_grab();                       /* the page, as pixels, for the printer and the web page */
     bmp = letter_bmp("LETTER.BMP");
     lpt = printer_ready();
-    if (lpt && !letter_graphics()) lpt = 2;
-    sprintf(l_msg, "%s", lpt == 1 ? "Printed on LPT1, and saved as LETTER.BMP" : lpt == 2 ? "The printer stopped: saved as LETTER.BMP"
+    if (lpt && !(cfg.colorprn ? letter_graphics_color() : letter_graphics())) lpt = 2;
+    sprintf(l_msg, "%s", lpt == 1 ? (cfg.colorprn ? "Printed in colour on LPT1, and saved as LETTER.BMP"
+                                                  : "Printed on LPT1, and saved as LETTER.BMP")
+                         : lpt == 2 ? "The printer stopped: saved as LETTER.BMP"
                          : bmp ? "No printer found: saved as LETTER.BMP" : f ? "No printer: saved as LETTER.TXT" : "Could not save the letter");
     l_mode = 1; l_printed = 1;
     audio_sfx(SFX_RATTLE);

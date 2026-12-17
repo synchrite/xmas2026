@@ -23,7 +23,7 @@ static const char *music_keys[MUSIC_COUNT] = {"fm", "synth"};
 static void defaults(void)
 {
     const char *e = getenv("BLASTER");
-    cfg.gfx = MODE_SVGA; cfg.sound = e ? 1 : 0; cfg.port = 0x220; cfg.irq = 7; cfg.dma = 1; cfg.hdma = 5; cfg.mouse = 0; cfg.lasttune = -1;   /* -1: no tune has played yet, let the clock pick */
+    cfg.gfx = MODE_SVGA; cfg.sound = e ? 1 : 0; cfg.port = 0x220; cfg.irq = 7; cfg.dma = 1; cfg.hdma = 5; cfg.mouse = 0; cfg.lasttune = -1; cfg.colorprn = 0;   /* -1: no tune has played yet, let the clock pick */
     cfg.music = MUSIC_FM;
     while (e && *e) {
         while (*e == ' ') e++;
@@ -80,6 +80,7 @@ int cfg_load(void)
         else if (!strcmp(key, "hdma")) cfg.hdma = atoi(val);
         else if (!strcmp(key, "lasttune")) cfg.lasttune = atoi(val);
         else if (!strcmp(key, "mouse")) cfg.mouse = atoi(val);
+        else if (!strcmp(key, "printer")) cfg.colorprn = atoi(val);
         else if (!strcmp(key, "music")) {
             int m;
             cfg.music = MUSIC_FM;
@@ -103,6 +104,8 @@ int cfg_save(void)
     fprintf(f, "graphics=%s\n; svga, vga or ega\n", gfx_keys[cfg.gfx]);
     fprintf(f, "sound=%d\nport=%X\nirq=%d\ndma=%d\nhdma=%d\n", cfg.sound, cfg.port, cfg.irq, cfg.dma, cfg.hdma);
     fprintf(f, "mouse=%d\n; 0 mouse driver (CuteMouse if none), 1 arrow-key cursor\n", cfg.mouse);
+    fprintf(f, "printer=%d\n; 0 black ribbon, 1 colour ribbon (ESC/P, an Epson JX or LQ and the like).\n"
+               "; A black-ribbon printer prints the letter in grey tones either way.\n", cfg.colorprn);
     /* Which title tune played last, so the next start takes the other one.  The title screen
        is drawn once per launch, so nothing in memory can alternate across starts. */
     fprintf(f, "lasttune=%d\n", cfg.lasttune);
@@ -124,6 +127,7 @@ void cfg_cycle(int item, int dir)
     case CFG_DMA: i = idx_of(sb_dmas, 3, cfg.dma); cfg.dma = sb_dmas[(i + dir + 3) % 3]; break;
     case CFG_HDMA: i = idx_of(sb_hdmas, 4, cfg.hdma); cfg.hdma = sb_hdmas[(i + dir + 4) % 4]; break;
     case CFG_MOUSE: cfg.mouse = !cfg.mouse; break;
+    case CFG_PRINTER: cfg.colorprn = !cfg.colorprn; break;
     case CFG_MUSIC: cfg.music = (cfg.music + dir + MUSIC_COUNT) % MUSIC_COUNT; break;
     }
 }
@@ -139,6 +143,7 @@ const char *cfg_value(int item)
     case CFG_DMA: sprintf(b, "%d", cfg.dma); return b;
     case CFG_HDMA: if (!cfg.hdma) return "none (8-bit)"; sprintf(b, "%d", cfg.hdma); return b;
     case CFG_MOUSE: return cfg.mouse ? "Arrow-key cursor" : "Mouse driver";
+    case CFG_PRINTER: return cfg.colorprn ? "Colour ribbon" : "Black ribbon";
     case CFG_MUSIC: {
         static const char *n[MUSIC_COUNT] = {"FM chip (AdLib/SB)", "Built-in synth"};
         return n[cfg.music];
@@ -149,7 +154,7 @@ const char *cfg_value(int item)
 
 const char *cfg_label(int item)
 {
-    static const char *l[] = {"Graphics mode", "Sound", "SB port", "SB IRQ", "SB DMA (8-bit)", "SB high DMA", "Tape music", "Mouse"};
+    static const char *l[] = {"Graphics mode", "Sound", "SB port", "SB IRQ", "SB DMA (8-bit)", "SB high DMA", "Tape music", "Mouse", "Printer"};
     return item >= 0 && item < CFG_ITEMS ? l[item] : "";
 }
 

@@ -368,6 +368,8 @@ static void p_letter(void)
     body(80, 464, "2  The printer, if one is connected.");
     body(80, 496, "Press F2 to print. Press F3 to send it instead,");
     body(80, 518, "and watch it go to the North Pole.");
+    body(80, 546, "A colour ribbon prints it in colour: set Printer in");
+    body(80, 568, "XMAS /SETUP. A black ribbon needs nothing set.");
 }
 
 static void p_care(void)
