@@ -1,0 +1,51 @@
+/* Tiny shared, palette-only waterfront details. No bitmap or sound assets. */
+static void __attribute__((optimize("Os"))) christmas_boats(float off,float t)
+{
+    int k,j;
+    for(k=0;k<3;k++){
+        int w=18+k*3,x=(int)fmodf(48+k*151+t*(k+2)-off*.14f+100000,460)-30;
+        int y=SEA_Y+20+k*6+(int)(sinf(t*1.2f+k)*.7f),mast=x+w/2;
+        if(y>=TH-4)continue;
+        vfill(x+2,x+w-2,y,y+2,P_SNOW+5);vfill(x+4,x+w-4,y+2,y+3,P_CITY+1);
+        vfill(x,x+w,y-1,y,P_WIN+2);
+        if(k==0){
+            vfill(mast,mast+1,y-14,y,C_KERB);
+            for(j=1;j<11;j++){int a=mast-j*6/11;vfill(a,a+1,y-12+j,y-11+j,P_SNOW+3);}
+        }else{
+            vfill(x+5,x+w-5,y-5,y,C_WALL);vfill(x+4,x+w-4,y-6,y-5,P_SNOW+4);
+            vfill(x+7,x+10,y-4,y-2,P_WIN+5);vfill(x+w-10,x+w-7,y-4,y-2,P_WIN+5);
+        }
+        for(j=0;j<7;j++){
+            int a=x+2+j*(w-4)/6,b=y-2-(k==0?(j<3?j:6-j)*4:4);
+            int c=P_BAUBLE+((j+k)%3)*6+3+((int)(t*.7f+j+k)%5==0);
+            vfill(a,a+1,b,b+1,c);
+            vfill(a+(int)(sinf(t*2+j)),a+1+(int)(sinf(t*2+j)),y+4+j%2,y+5+j%2,c-2);
+        }
+        vfill(x-6,x-1,y+3,y+4,P_SEA+2);
+    }
+}
+static void __attribute__((optimize("Os"))) airplane(float t)
+{
+    float q=fmodf(t+1,57);
+    int x=TW+25-(int)(q*(TW+50)/22),y=58+PAN(35),j;
+    if(q>22)return;
+    vfill(x,x+18,y,y+1,P_SNOW+5);vfill(x+2,x+15,y-1,y,P_SNOW+3);
+    vfill(x+15,x+17,y-4,y,P_SNOW+4);
+    for(j=0;j<4;j++){vfill(x+7+j,x+9+j,y-j-1,y-j,P_SNOW+4);vfill(x+7+j,x+9+j,y+j+1,y+j+2,P_SNOW+3);}
+    vfill(x+10,x+11,y-5,y-4,P_BAUBLE+4);vfill(x+10,x+11,y+4,y+5,P_BAUBLE+16);
+    if(fmodf(t,1.3f)<.1f)vfill(x+17,x+18,y-1,y+1,P_SNOW+11);
+}
+static void __attribute__((optimize("Os"))) viaduct(float off)
+{
+    int first=(int)(off-camera.lost)/LOOPW-1,k,j;
+    if(first<0)first=0;
+    for(k=first;k<first+3;k++)for(j=0;j<7;j++){
+        int world=k*LOOPW+210+j*18,x=front_x(world,off),y=CITY_Y-12;
+        if(front_x(world+18,off)-x!=18 || x>=TW || x+18<=0)continue;
+        vfill(x,x+18,y-1,y,C_KERB);vfill(x,x+18,y,y+2,C_WALLD);
+        vfill(x,x+18,y+4,y+5,C_KERB);vfill(x,x+18,y+5,y+7,C_WALLD);
+        vfill(x+2,x+4,y+2,y+13,C_WALL);vfill(x+1,x+6,y+11,y+13,C_WALLD);
+        vfill(x+7,x+11,y,y+1,C_LANE);
+    }
+}
+

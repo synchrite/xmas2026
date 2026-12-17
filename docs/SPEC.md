@@ -1774,3 +1774,15 @@ files and reserve at least 512 bytes for settings; incomplete images are rejecte
 - Camera scratch, particles and note queues cost RAM only. No new bitmap,
   animation-sheet or sampled-audio files are shipped. Cold setup helpers are
   compiled for size while frame rendering retains its faster optimization.
+
+
+## Small waterfront additions
+
+Three small Christmas boats cross the foreground with colored strings and short
+reflections. Road traffic has shared sedan/wagon silhouettes, separate windows,
+wheels, tail lamps and headlight pools on the pavement. A short double-deck
+Alaskan Way Viaduct section scrolls with the waterfront while preserving the
+fireworks gap. An occasional small airliner crosses the sky with navigation
+lights and a white strobe. These additions reuse the intro palette and require
+no additional bitmap or sampled sound assets. The 1.44 MB release retains all
+runtime files and one free 512-byte settings cluster.
