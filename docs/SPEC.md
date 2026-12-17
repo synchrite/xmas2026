@@ -101,6 +101,10 @@ sound has only been checked by meters and measurement, never by ear.
 - **City.** Nine landmark sprites (`ti_l0`-`ti_l8`, about 2 KB packed) on a 768-pixel loop. Their 26
   colours ship as `ti_pal` and go to entries 195-220; never copy a whole palette over 0-95. The far
   city is made at start-up from the same sprites at half size, a pixel or two apart, over a low town.
+- **Space Needle.** Stands back at the owner's word: the same sprite and colours at three quarters the
+  size, between the far city and the landmarks, at 0.6 of their speed on its own 520-pixel loop. Its
+  beacon is drawn, not painted, so it can die right down between pulses.
+- **Kingdome.** The gaps in its ramps are filled at load: no building may be seen through.
 - **Palette lights.** Offices come on and go off and the market's neon buzzes by DAC writes alone.
 - **Waterfront.** Pavement, road with traffic, lamps and sea wall between the city and the bay.
 - **Water.** Each row is a row of the finished picture above, read upside down, pushed sideways by a
@@ -163,7 +167,11 @@ else.  The whole title screen, music included, is about 6.6 KB on the disk.
 When the carol ends the screen does not leave: it holds for as long as you like, the fir still
 turning, and the tapes take over -- a side at a time, chosen at random from everything the
 program has, skipping the talking tape.  PRESS ENTER sits under the year as a plane of points
-turned and rippled in 3D, and the greet crawls along the foot, from D. Jacobs.  Any key or a
+turned and rippled in 3D, and the greet crawls along the foot, from D. Jacobs,
+with a section reading CHANGE SONG [M].  **M** swaps the two title songs (the SNES module and
+the MIDI on the FM chip), starting the new one from its beginning and leaving the picture
+alone; the next launch takes its turn from the song last heard.  **done: checked on a local
+copy of the page by recording the sound after each of three presses.**  Any other key or a
 click fades it down into the room, which starts quiet whatever the hold was playing.
 
 `/notitle` skips it; `/title` forces it; `/titleshots` has it photograph itself every 1.5s.
@@ -773,7 +781,10 @@ preview, the paper and the file.  On Print the page is drawn into the back buffe
 back as 440 x 292 pixels, and:
 
 - sent to LPT1 as **bit images**: `ESC *` in mode 1, eight rows of dots to a pass, each
-  pixel doubled both ways, with the line feed set to 24/216in so the passes meet.  Ink is
+  pixel doubled across only (mode 1's dots are twice as fine across as down; doubling both
+  ways printed the page twice its height), with the line feed set to 24/216in so the passes
+  meet.  The page is ejected (FF) before the printer is reset (ESC @): the other way round,
+  DOSBox-X's printer wipes the page first and hands out a blank sheet.  Ink is
   decided by brightness against a threshold worked out from the page itself, so it does
   not depend on where the palette happens to sit.  DOSBox-X's printer turns that into a
   PDF; a real dot-matrix prints it.
@@ -781,6 +792,11 @@ back as 440 x 292 pixels, and:
   for that file inside the emulator, turns it into a canvas by hand (bottom row first,
   its own colour table) and hands it to the browser's print window, so Save as PDF gives
   the same page.
+
+The file's spare header field counts the printouts, so each Print is new to the page, even the
+first of a visit or the same letter twice.  The page never focuses its print frame: that took
+the keyboard away from the demo.  **checked in DOSBox-X (PNG printer) and on a local copy of
+the page, with the browser's print call stubbed**
 
 LETTER.TXT is still written, as a plain-text copy of what was typed.
 
@@ -1587,3 +1603,23 @@ warble is closed.
 Worth keeping in mind if it ever comes back: none of the three faults was the one first
 guessed, and all three were found by measuring rather than by listening -- but only listening
 could say when it was over.
+
+## Dark landmark restyle - 16 December 2026
+
+Space Needle, Kingdome and ferry now use the dark foreground wall palette
+instead of bright snow/white fill. Their registered frame sizes, pivots and placement are
+unchanged. Saucer windows, roof-panel seams and deck-window grids supply
+detail with restrained highlights. Ferry wake/reflections are dimmed too.
+Review PNGs are in `assets/source/title/dark_landmarks/`, with the prior
+artwork archived. Needle and Kingdome replace the existing indexed ti_l0/ti_l1 sprites; the ferry
+remains procedural. Existing pivots, layout and 26-colour palette budget are retained.
+
+### Landmark shape and lighting refinement
+
+Needle now has a shallow lens-shaped top house, narrow high waist and separately
+shaded legs. Its red beacon has a compact pixel halo and observation windows use
+bright cream/cool office-window colours. Ferry deck/pilot-house windows use the
+bright end of the title window ramp. Kingdome roof seams are projected radial
+curves from the crown to the perimeter, without the previous rectangular grid.
+Indexed frames/pivots and foreground spacing are retained. Authoring script:
+`tools/refine_title_landmarks.py`; previous dark art is archived.

@@ -433,6 +433,13 @@ static unsigned char refl[256];                 /* what each colour looks like l
 
 static int luma(int c) { return (pal[c * 3] * 3 + pal[c * 3 + 1] * 6 + pal[c * 3 + 2]) / 10; }
 
+/* The Space Needle stands back from the waterfront: three quarters the size, in its own colours,
+   between the far city and the landmarks, and passing at a speed between theirs. */
+#define NDW 48
+#define NDH 96
+static unsigned char ndl[NDW * NDH];
+static int ndl_h, ndl_px;
+
 static void build_city(void)
 {
     static const unsigned char plan[] = {7, 3, 5, 4, 2, 6, 3, 7, 4, 5, 6, 3, 2, 7, 5, 4, 6, 3, 7, 5};
@@ -446,6 +453,24 @@ static void build_city(void)
         for (i = 0; i < NLM; i++)
             if (lm[i]) for (x = 0; x < lm[i]->w * lm[i]->h; x++) if (lm[i]->pix[x]) lm[i]->pix[x] += P_LM;
     }
+    memset(ndl, 0, sizeof ndl);
+    if (lm[0] && lm[0]->w * 3 / 4 < NDW && lm[0]->h * 3 / 4 < NDH) {
+        const Asset *a = lm[0];
+        ndl_h = a->h * 3 / 4 + 1; ndl_px = a->px * 3 / 4;
+        for (y = 4; y < a->h; y++)              /* the painted beacon is left out: draw_needle_back pulses one */
+            for (x = 0; x < a->w; x++) {        /* every pixel lands somewhere and the brighter wins, so no line thins to nothing */
+                unsigned char c = a->pix[y * a->w + x], *d = &ndl[y * 3 / 4 * NDW + x * 3 / 4];
+                if (c && (!*d || luma(c) > luma(*d))) *d = c;
+            }
+    }
+    if (lm[1])                                  /* the dome's ramps have the stadium behind them, not the far city */
+        for (y = 0; y < lm[1]->h; y++) {
+            unsigned char *q = lm[1]->pix + y * lm[1]->w;
+            int l = 0, r = lm[1]->w - 1;
+            while (l < r && !q[l]) l++;
+            while (r > l && !q[r]) r--;
+            for (x = l; x < r; x++) if (!q[x]) q[x] = C_ROAD;
+        }
     memset(farb, 0, sizeof farb);
     /* a low town first, shoulder to shoulder, so no gap shows bare hillside at street level */
     for (x = 0, n = 0; x < FARW; n++) {
@@ -515,23 +540,33 @@ static void city_lights(float t)
     }
 }
 
+static void draw_needle_back(float off, float t)
+{
+    int x = 170 - (int)(off * 0.6f) % 520, k, y = CITY_Y - 3 - ndl_h;
+    if (!ndl_h) return;
+    for (k = 0; k < 2; k++, x += 520) {
+        float w = 0.5f + 0.5f * sinf(t * 1.57f);            /* the aircraft lamp: swells, holds, dies right down */
+        int g = (int)(4.9f * w * w * w), mx = x + ndl_px;
+        if (x >= TW || x + NDW <= 0) continue;
+        fb_sprite(ndl, NDW, NDW, ndl_h, x, y);
+        vfill(mx, mx + 1, y + 1, y + 4, P_SNOW + 2);        /* the mast */
+        if (g > 1) { vfill(mx - 1, mx + 2, y + 1, y + 2, P_BAUBLE + g - 1); vfill(mx, mx + 1, y, y + 3, P_BAUBLE + g - 1); }
+        vfill(mx, mx + 1, y + 1, y + 2, P_BAUBLE + (w > 0.85f ? 5 : g));
+    }
+}
+
 static void draw_city(float off, float t)
 {
     int i, x = -((int)(off * 0.34f) % FARW), k;
     for (; x < TW; x += FARW) fb_sprite(farb, FARW, FARW, FARH, x, CITY_Y - 4 - FARH);
     vfill(0, TW, CITY_Y - 4, CITY_Y, P_CITY + 0);
-    for (i = 0; i < NLM; i++) {
+    draw_needle_back(off, t);
+    for (i = 1; i < NLM; i++) {             /* 0 is the Needle, drawn above */
         if (!lm[i]) continue;
         for (k = 0; k < 2; k++) {
             int sx = lm[i]->x - (int)off % LOOPW + k * LOOPW, sy = CITY_Y - lm[i]->py;
             if (sx >= TW || sx + lm[i]->w <= 0) continue;
             fb_sprite(lm[i]->pix, lm[i]->w, lm[i]->w, lm[i]->h, sx, sy);
-            if (i == 0) {                       /* the aircraft lamp on the Needle: swells, holds, dies right down */
-                float w = 0.5f + 0.5f * sinf(t * 1.57f);
-                int g = P_BAUBLE + (int)(4.9f * w * w * w), mx = sx + lm[0]->px;
-                vfill(mx - 1, mx + 2, sy, sy + 2, g);
-                if (w > 0.85f) { vfill(mx - 2, mx + 3, sy, sy + 1, P_BAUBLE + 2); vfill(mx, mx + 1, sy, sy + 1, P_BAUBLE + 5); }
-            }
         }
     }
 }
@@ -675,74 +710,41 @@ static void draw_moon(int cx, int cy)
    a light; it costs one pass over forty rows. */
 static void draw_ferry(int fx, int fy)
 {
-    /* A Washington State boat is symmetrical: she is double-ended, so she has a pilot house
-       at each end and no bow or stern to tell apart, and her profile steps inward as it goes
-       up -- long low hull, a shorter passenger deck with windows the whole way along, a
-       shorter top deck above that.  A funnel and one wheelhouse amidships is a ship, but it
-       is not one of these. */
-    const int L = 132;
-    const int lit = P_SNOW + 10, wht = P_SNOW + 8, shd = P_SNOW + 5, dim = P_SNOW + 2, ink = P_CITY + 0;
-    const int glow = P_WIN + 6, pane = P_WIN + 3, grn = P_BAUBLE + 2 * 6 + 2, red = P_BAUBLE + 4;
-    int x, k, y;
-#define F(x0, x1, y0, y1, c) vfill(fx + (x0), fx + (x1), fy + (y0), fy + (y1), c)
-    /* the hull: white topsides, the green line, dark below, drawn in a pixel at a time to each end */
-    for (k = 0; k < 8; k++) {
-        static const unsigned char in[8] = {0, 0, 1, 2, 4, 7, 11, 17};
-        int c = k == 0 ? lit : k == 1 ? wht : k == 2 ? grn : k == 3 ? shd : k < 6 ? dim : ink;
-        F(in[k], L - in[k], 7 + k, 8 + k, c);
+    /* Double-ended Puget Sound ferry: shadowed hull, green service stripe,
+       bright framed deck windows and two small pilot houses; the hull stays dark. */
+    const int L=132;
+    int x,k, dark=P_CITY, hull=P_CITY+1, deck=P_CITY+3, trim=P_CITY+4;
+    int red=P_BAUBLE+1, green=P_BAUBLE+13;
+    for(k=0;k<7;k++) {
+        int in=k<3?0:(k-2)*4;
+        vfill(fx+in,fx+L-in,fy+8+k,fy+9+k,k<4?hull:dark);
     }
-    for (x = 14; x < L - 14; x += 6) F(x, x + 1, 10, 11, pane);             /* portholes */
-    /* the car deck: open sides, a row of arches with the lit lanes behind them */
-    F(3, L - 3, 2, 7, wht);
-    F(3, L - 3, 6, 7, shd);
-    for (x = 8; x < L - 12; x += 7) {
-        F(x, x + 5, 3, 6, ink);
-        F(x + 1, x + 4, 3, 4, pane);
-        if (x % 3) F(x + 1, x + 4, 5, 6, x % 2 ? P_CITY + 4 : red - 2);     /* somebody's car */
+    vfill(fx,fx+L,fy+7,fy+8,trim);
+    vfill(fx+9,fx+L-9,fy+1,fy+7,deck);
+    vfill(fx+9,fx+L-9,fy+5,fy+6,P_TREE+2);
+    for(x=0;x<L-26;x+=6) {
+        vfill(fx+13+x,fx+17+x,fy+2,fy+5,dark);
+        if((x/6)%4!=1)vfill(fx+14+x,fx+16+x,fy+3,fy+4,P_WIN+6);
     }
-    F(3, 7, 2, 7, ink); F(L - 7, L - 3, 2, 7, ink);                         /* the doors at either end she loads through */
-    F(4, 6, 3, 4, glow); F(L - 6, L - 4, 3, 4, glow);
-    /* the passenger deck: a window every third pixel, most of them lit, under a shaded overhang */
-    F(8, L - 8, -5, 2, wht);
-    F(7, L - 7, -6, -5, lit);
-    F(8, L - 8, -4, -3, shd);
-    F(8, L - 8, 1, 2, shd);
-    for (x = 11; x < L - 12; x += 3) F(x, x + 2, -3, 0, (x * 7) % 5 ? glow : pane);
-    for (x = 32; x < L - 20; x += 33) F(x, x + 2, -5, 2, wht);              /* frames between the cabins */
-    /* the sun deck: rails, lifeboats in their davits, and the cabin set back behind them */
-    F(24, L - 24, -12, -6, wht);
-    F(23, L - 23, -13, -12, lit);
-    F(24, L - 24, -7, -6, shd);
-    for (x = 45; x < L - 45; x += 3) F(x, x + 2, -11, -9, (x * 5) % 7 > 1 ? glow : pane);
-    F(8, 24, -9, -8, shd); F(L - 24, L - 8, -9, -8, shd);
-    for (x = 8; x < 24; x += 3) { F(x, x + 1, -8, -6, shd); F(L - 1 - x, L - x, -8, -6, shd); }
-    for (k = 0; k < 4; k++) {
-        int b = k < 2 ? 27 + k * 9 : L - 43 + (k - 2) * 9;
-        F(b, b + 7, -10, -9, lit); F(b, b + 7, -9, -8, P_BAUBLE + 6 + 4); F(b + 1, b + 6, -8, -7, P_BAUBLE + 6 + 2);
+    vfill(fx+26,fx+L-26,fy-5,fy+1,deck);
+    vfill(fx+28,fx+L-27,fy-5,fy-4,trim);
+    for(x=0;x<L-60;x+=7) {
+        vfill(fx+30+x,fx+34+x,fy-3,fy-1,dark);
+        if((x/7)%3!=0)vfill(fx+31+x,fx+33+x,fy-3,fy-2,P_WIN+5);
     }
-    /* a wheelhouse at each end, its windows raked round the front, a mast and its lamp above */
-    for (k = 0; k < 2; k++) {
-        int a = k ? L - 43 : 27;
-        F(a, a + 16, -19, -13, wht);
-        F(a - 1, a + 17, -20, -19, lit);
-        F(a, a + 16, -14, -13, shd);
-        F(a + 1, a + 15, -18, -15, ink);
-        for (x = 1; x < 15; x += 3) F(a + x, a + x + 2, -18, -16, glow);
-        F(a + 8, a + 9, -27, -20, shd);
-        F(a + 5, a + 12, -24, -23, shd);                                    /* the radar's yard */
-        F(a + 8, a + 9, -28, -27, k ? P_BAUBLE + 2 * 6 + 4 : red);
+    for(k=0;k<2;k++) {
+        int px=k?fx+L-42:fx+26;
+        vfill(px,px+16,fy-11,fy-5,deck);
+        vfill(px+1,px+15,fy-12,fy-11,trim);
+        for(x=3;x<13;x+=3)vfill(px+x,px+x+2,fy-9,fy-7,P_WIN+6);
+        vfill(px+7,px+8,fy-15,fy-12,trim);
+        vfill(px+7,px+8,fy-16,fy-15,k?green:red);
     }
-    /* two funnels amidships, green with a white band and a black top */
-    for (k = 0; k < 2; k++) {
-        int a = L / 2 - 11 + k * 14;
-        for (y = -21; y < -13; y++) F(a, a + 8, y, y + 1, y < -19 ? ink : y == -17 ? lit : grn);
-        F(a + 6, a + 8, -19, -13, grn - 1);
-    }
-    F(0, 2, 4, 6, red); F(L - 2, L, 4, 6, P_BAUBLE + 2 * 6 + 4);            /* and her running lights */
-#undef F
-    for (k = 0; k < 4; k++) {               /* a wake trailing away behind her */
-        int wx = fx - 10 - k * 9;
-        vfill(wx, wx + 7 - k, fy + 13 + k, fy + 14 + k, P_SEA + 3);
+    vfill(fx+2,fx+3,fy+4,fy+5,red);
+    vfill(fx+L-3,fx+L-2,fy+4,fy+5,green);
+    for(k=0;k<4;k++) {
+        int wx=fx-10-k*9;
+        vfill(wx,wx+7-k,fy+13+k,fy+14+k,P_SEA+1);
     }
 }
 
@@ -809,7 +811,7 @@ static void draw_waterfront(float off, float t)
             for (x = 0; x < 100; x += 6) {
                 int px = fx + 13 + x + wob;
                 if (px < 0 || px >= TW || SEA_Y + 33 + y >= TH) continue;
-                fb[(SEA_Y + 33 + y) * TW + px] = (unsigned char)(P_WIN + (y < 4 ? 3 : 1));
+                fb[(SEA_Y + 33 + y) * TW + px] = (unsigned char)(P_SEA + (y < 4 ? 2 : 1));
             }
         }
     }
@@ -1047,6 +1049,7 @@ static double tune_seconds(const char *asset)
    silence.  Measured by the music session: 16.8 ms of jump per half-second that way, 1.4 ms
    with real elapsed time between the calls. */
 
+static int song_key = 0;                /* M was pressed: the other title song, please */
 static int skipped(double t)
 {
     /* In the browser you have to click the canvas to start js-dos and give it focus, and that
@@ -1056,17 +1059,30 @@ static int skipped(double t)
        seen up before a press counts, so a click that was already down cannot skip anything. */
     static int armed = 0;
     if (t < 1.2) { if (kbhit()) getch(); mouse_poll(); return 0; }
-    if (kbhit()) { getch(); return 1; }
+    if (kbhit()) {
+        int k = getch();
+        if (k != 'm' && k != 'M') return 1;
+        song_key = 1;                                   /* M changes the song and stays here */
+    }
     mouse_poll();
     if (!mouse.pressed) { armed = 1; return 0; }
     return armed;
 }
 
+/* The tune that is not the module: the MIDI on the chip, or the carol on the little
+   synthesiser where there is no chip.  Returns 1 when it is the chip that plays. */
+static int chip_tune_start(void)
+{
+    if (fm_ready() && dat_find("fm_title") != NULL) { fm_select("fm_title"); return 1; }
+    gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
+    return 0;
+}
+
 void title_run(int shots)
 {
-    double t0, t, tshot = 0, fade0 = -1, tprev = 0;
+    double t0, t, tshot = 0, fade0 = -1, tprev = 0, song0 = 0;      /* song0: when this song began */
     double tune_secs = 237.55, use_mod = 0;
-    int shot = 0, i, running = 1, handed = 0, was_mute, use_fm;
+    int shot = 0, i, running = 1, handed = 0, was_mute, use_fm, changed = 0;
     Rect full = {0, 0, SCR_W, SCR_H};
 
     build_palette();
@@ -1120,10 +1136,9 @@ void title_run(int shots)
         cfg.lasttune = use_mod ? 1 : 0;
         cfg_save();
     }
-    use_fm = !use_mod && fm_ready() && dat_find("fm_title") != NULL;
-    tune_secs = use_fm ? tune_seconds("fm_title") : 237.55;
-    if (use_fm) fm_select("fm_title");
-    else if (!use_mod) gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
+    tune_secs = tune_seconds("fm_title");
+    use_fm = use_mod ? 0 : chip_tune_start();
+    song_key = 0;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
@@ -1138,16 +1153,28 @@ void title_run(int shots)
         if (dt < 0 || dt > 0.25) dt = 0.016;        /* a hitch must not jump the flight */
         tprev = t;
         if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
+        if (song_key) {                  /* CHANGE SONG [M]: from its beginning, with the picture left alone */
+            song_key = 0;
+            if (use_mod) {
+                music_title_stop();
+                use_mod = 0; use_fm = chip_tune_start(); changed = 1;
+            } else if ((use_mod = music_title_start()) != 0) {
+                if (use_fm) fm_service(0, 0, 1.0);
+                gmus_stop();
+                use_fm = 0; changed = 1;
+            }                            /* no module on this disk: the song that is playing goes on */
+            if (changed) { handed = 0; song0 = t; cfg.lasttune = use_mod ? 1 : 0; }
+        }
         if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
-        if (use_fm) fm_service(1, fmod(t, tune_secs), 1.0);   /* once, to keep position honest */
+        if (use_fm) fm_service(1, fmod(t - song0, tune_secs), 1.0);   /* once, to keep position honest */
         /* The module loops itself inside music_render and wants no clock from us -- but it
            must also be said out loud that nothing else may be started.  Without this the
            branch below fell through on the module's turn, because use_fm is false then, and
            loaded a random tape about 35 seconds in; that tape's first module took the one
            module player away from the title and the tune changed mid-screen. */
         else if (use_mod) ;
-        else if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
+        else if (t - song0 > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
         else if (handed && music_ended()) title_music_next();
 
         /* ---- where we are in the piece ---- */
@@ -1385,7 +1412,7 @@ void title_run(int shots)
             }
             /* the greet, crawling along under it */
             {
-                static const char *g = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  ";
+                static const char *g = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  CHANGE SONG [M]  *  ";
                 int len = (int)strlen(g) * 8;
                 int x = TW - (int)((t - 16.0 * BAR) * 70);
                 while (x < -len) x += len;
@@ -1453,6 +1480,7 @@ void title_run(int shots)
     gmus_stop();
     if (use_fm) fm_service(0, 0, 1.0);
     if (use_mod) music_title_stop();
+    if (changed) cfg_save();        /* the next start takes its turn from the song last heard; saved here, not during the music */
     actl.mute = was_mute;
     music_play(0);
     music_load(-1);                 /* the room starts quiet, whatever the hold was playing */

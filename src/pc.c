@@ -608,11 +608,12 @@ static void bmp_put(FILE *f, unsigned long v, int n) { while (n--) { fputc((int)
 static int letter_bmp(const char *path)
 {
     FILE *f = fopen(path, "wb");
+    static unsigned long copy = 0;               /* in the header's spare field: the web page sees each Print as new */
     int x, y;
     unsigned long off = 14 + 40 + 1024, sz = off + (unsigned long)LPAGE_W * LPAGE_H;
     if (!f) return 0;
     fputc('B', f); fputc('M', f);
-    bmp_put(f, sz, 4); bmp_put(f, 0, 4); bmp_put(f, off, 4);
+    bmp_put(f, sz, 4); bmp_put(f, ++copy, 4); bmp_put(f, off, 4);
     bmp_put(f, 40, 4); bmp_put(f, LPAGE_W, 4); bmp_put(f, LPAGE_H, 4);
     bmp_put(f, 1, 2); bmp_put(f, 8, 2); bmp_put(f, 0, 4);
     bmp_put(f, (unsigned long)LPAGE_W * LPAGE_H, 4);
@@ -637,21 +638,23 @@ static int letter_graphics(void)                 /* the page, as dots, down the 
     static const char head[] = "\033@\0333\030";          /* reset, 24/216in line feed */
     int band, col, k, i;
     for (i = 0; head[i]; i++) if (!lpt_byte(head[i])) return 0;
-    for (band = 0; band * 8 < LPAGE_H * 2; band++) {
+    for (band = 0; band * 8 < LPAGE_H; band++) {
         int n = LPAGE_W * 2;
         if (!lpt_byte(27) || !lpt_byte('*') || !lpt_byte(1) ||
             !lpt_byte(n & 255) || !lpt_byte(n >> 8)) return 0;
         for (col = 0; col < n; col++) {
             int sx = col / 2, b = 0;
             for (k = 0; k < 8; k++) {
-                int sy = (band * 8 + k) / 2;
+                int sy = band * 8 + k;      /* dots are twice as fine across as down: double across only */
                 if (sy < LPAGE_H && is_ink(page_px[sy][sx])) b |= 0x80 >> k;
             }
             if (!lpt_byte(b)) return 0;
         }
         if (!lpt_byte(13) || !lpt_byte(10)) return 0;
     }
-    return lpt_byte(27) && lpt_byte('@') && lpt_byte(12);     /* reset, eject the page */
+    /* Eject first, reset second: a reset throws away a page not yet ejected, and DOSBox-X's
+       printer then hands out a blank sheet. */
+    return lpt_byte(12) && lpt_byte(27) && lpt_byte('@');
 }
 
 /* The same page on a colour ribbon.  A dot-matrix printer lays one colour at a time, so
@@ -869,7 +872,7 @@ static void show_menu(void)
     for (i = 0; i < NAPP; i++) { sprintf(b, " %d  %-24s %s", i + 1, app_name[i], app_note[i]); put(4 + i * 2, 1, b, PAL_GREEN); }
     put(4 + NAPP * 2, 1, " M  OWNER'S MANUAL          the booklet from the box", PAL_GREEN);
     hi_row = 4 + sel * 2;
-    center(ROWS - 3, "or click a floppy on the desk", PAL_CYAN);
+    center(ROWS - 2, "or click a floppy on the desk", PAL_CYAN);
     center(ROWS - 1, "Up/Down, Enter = boot the disk      Esc = switch off", PAL_AMBERDIM);
 }
 static void to_menu(void) { zak_stop(); st = ST_MENU; sel = app; show_menu(); dirty_addr(&R_CASE); }

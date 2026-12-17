@@ -20,7 +20,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-16.1217.8bdceb2+</span></p>
+<p class="build">build <span id="build">2026-12-16.1635.2b867a1+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Click the screen to start.</p>
 <div id="dos"></div>
@@ -48,7 +48,8 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.BAT.</p>
       const node = (tree.nodes || []).find((n) => n.name.toUpperCase() === "LETTER.BMP");
       if (!node) return null;
       const bytes = await ci.fsReadFile(node.name);
-      return bytes && bytes.length > 1078 ? bytes : null;
+      // half a file is a letter still being written: leave it for the next look
+      return bytes && bytes.length > 1078 && bytes.length >= (bytes[2] | bytes[3] << 8 | bytes[4] << 16) ? bytes : null;
     } catch (e) { return null; }
   }
   /* An 8-bit bitmap, bottom row first, with its own 256-colour table: small enough to turn
@@ -80,9 +81,12 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.BAT.</p>
       'img { width: 100%; image-rendering: pixelated; }' +
       '</style></head><body><img src="' + c.toDataURL("image/png") + '"></body></html>');
     doc.close();
-    setTimeout(() => { const w = document.getElementById("printframe").contentWindow; w.focus(); w.print(); }, 200);
+    // no focus() on the frame: it would keep the keyboard and the demo would stop hearing keys
+    setTimeout(() => { document.getElementById("printframe").contentWindow.print(); window.focus(); }, 200);
   }
-  const stamp = (b) => b ? b.length + ":" + b[1070] + "," + b[1500] + "," + b[b.length - 9] : null;
+  // every byte counts, or two letters that differ by a few words look the same;
+  // "none" is a real answer, so that the first letter of the evening prints too
+  const stamp = (b) => { if (!b) return "none"; let h = 5381; for (const c of b) h = (h * 33 + c) | 0; return b.length + ":" + h; };
   async function watch() {
     if (watching) return;
     watching = true;
@@ -184,7 +188,7 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.BAT.</p>
     pin();
   }
 
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=83ea86b9", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=05f9fb11", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {

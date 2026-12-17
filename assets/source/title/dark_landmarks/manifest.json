@@ -1,0 +1,27 @@
+{
+  "transparent_index": 0,
+  "source": "tools/refine_title_landmarks.py for indexed Needle/Dome; src/title.c for ferry",
+  "sprites": {
+    "space_needle": {
+      "png": "space_needle.png",
+      "size": [
+        41,
+        110
+      ]
+    },
+    "kingdome": {
+      "png": "kingdome.png",
+      "size": [
+        105,
+        34
+      ]
+    },
+    "ferry": {
+      "png": "ferry.png",
+      "size": [
+        169,
+        33
+      ]
+    }
+  }
+}
