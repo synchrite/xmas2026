@@ -79,6 +79,14 @@ double mod_length(const unsigned char *d, long len);
 static FmTune mdt_[MAXFM];
 static int title_on = 0;                /* the title screen has the module player: no tape may open it (see music_title_start) */
 static int nmdt = 0;
+static Asset *ram_music[MAXFM];
+static int source_slot[MAXFM];
+static const Asset *music_asset(const char *name)
+{
+    int i;
+    for(i=0;i<nmdt;i++)if(ram_music[i] && !strcmp(ram_music[i]->name,name))return ram_music[i];
+    return dat_find(name);
+}
 #ifdef __DJGPP__
 #include "fm.h"
 #else
@@ -95,6 +103,7 @@ static short tape_list[NUM_TAPES][2][5] = {
 static unsigned char tape_songs[NUM_TAPES];
 #define TALK_TAPE (NUM_SHELF1 - 1)      /* XMAS TALK: speech, the one tape that is not tracker modules */
 
+static int goemon_fanfare(int tune){return tune>=MODT && strstr(mdt_[tune-MODT].title,"Goemon") && strstr(mdt_[tune-MODT].title,"Fanfare");}
 /* a module ready to play: unpacked, and put back from the shape it is stored in (modpack.h) */
 static unsigned char *song_data(const Asset *a)
 {
@@ -133,7 +142,7 @@ static void read_table(const char *name, FmTune *tab, int *n, int is_mod)
             len = d ? mod_length(d, (long)m->w * m->h) : 0;
             if (len < x->secs || x->secs <= 1) x->secs = len;
         }
-        if (x->secs > 1 && m) (*n)++;
+        if (x->secs > 1 && m) {if(is_mod)source_slot[*n]=x->slot;(*n)++;}
     }
 }
 static void songs_init(void)
@@ -1122,9 +1131,10 @@ static void compute_tick_len(void)
 }
 
 /* ---- side playlist ---- */
-typedef struct { int tune, reps, bpm, transpose; double start, dur, one, extra; } Entry;
-static Entry ent_[5];
+typedef struct { int tune, reps, bpm, transpose; double start, dur, one, extra, gap, lead; } Entry;
+static Entry ent_[64];
 static int nent = 0, cur_ent = 0, in_gap = 0, ended = 0, cur_side = 0;
+static double entry_pcm_time;
 static long gap_left = 0;
 static double side_len = 1;
 static const double GAP = 3.0;
@@ -1275,9 +1285,9 @@ static void load_entry(const Entry *e)
     if (e->tune >= FMT) {                   /* an FM tune: this entry only keeps time */
         talk_cur = -1; melody = "R:32"; chords = "C:32";
         if (e->tune >= MODT) {              /* a gift tune: the module player takes over */
-            const Asset *ma = dat_find(mdt_[e->tune - MODT].asset);
+            const Asset *ma = music_asset(mdt_[e->tune - MODT].asset);
             const unsigned char *md = title_on ? NULL : song_data(ma);
-            if (md) { mod_open(md, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(mdt_[e->tune - MODT].secs); mod_gain(mdt_[e->tune - MODT].gain / 100.0f); }
+            if (md) { mod_open(md, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(goemon_fanfare(e->tune)?0:mdt_[e->tune - MODT].secs); mod_gain(mdt_[e->tune - MODT].gain / 100.0f);if(e->lead>0)mod_seek(e->lead); }
         }
     } else if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
         talk_cur = e->tune - 200; talk_live = 1; talk_idx = 0; talk_next = 1.0;
@@ -1360,6 +1370,7 @@ const char *music_fm_title(int tp, int side, int i)
     return k >= 0 ? fmt_[k].title : NULL;
 }
 
+static int import_queue[64],import_queue_n;
 static int single_tune = -1;        /* >= 0: the 'side' is just this one song (song-library preview) */
 static void build_side(int tp, int side)
 {
@@ -1367,26 +1378,29 @@ static void build_side(int tp, int side)
     songs_init();
     double t = 0;
     nent = 0;
-    for (i = 0; i < (single_tune >= 0 ? 1 : 5); i++) {
+    for (i = 0; i < (import_queue_n?import_queue_n:single_tune>=0?1:5); i++) {
         Entry *e = &ent_[nent];
-        int tune = single_tune >= 0 ? single_tune : tape_list[tp][side][i], total = 0, n = 0, k;
-        if (single_tune < 0 && fm_at(tp, side, i) >= 0) tune = FMT + fm_at(tp, side, i);
-        if (single_tune < 0 && mod_at(tp, side, i) >= 0) tune = MODT + mod_at(tp, side, i);
+        int tune = import_queue_n?import_queue[i]:single_tune>=0?single_tune:tape_list[tp][side][i], total = 0, n = 0, k;
+        if (!import_queue_n && single_tune < 0 && fm_at(tp, side, i) >= 0) tune = FMT + fm_at(tp, side, i);
+        if (!import_queue_n && single_tune < 0 && mod_at(tp, side, i) >= 0) tune = MODT + mod_at(tp, side, i);
         /* every music tape holds nothing but tracker modules: a place with none is not a
            silent song, it is simply not there.  (The song book and the FM tunes are still in
            the program for the song-library preview; no tape plays them.) */
-        if (single_tune < 0 && tp != TALK_TAPE && tune < MODT) continue;
+        if (!import_queue_n && single_tune < 0 && tp != TALK_TAPE && tune < MODT) continue;
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
-        e->tune = tune;
+        e->tune = tune;e->gap=goemon_fanfare(tune)?0:GAP;
         if (tune >= FMT) {
-            e->bpm = 120; e->reps = 1; one = (tune >= MODT ? mdt_[tune - MODT].secs : fmt_[tune - FMT].secs) + FM_TAIL;
+            double secs=tune>=MODT?mdt_[tune-MODT].secs:fmt_[tune-FMT].secs;
+            if(goemon_fanfare(tune) && fabs(secs-5.454545)<.05)secs=3.87; /* this SPC conversion has silent padding */
+            if(nent && goemon_fanfare(ent_[nent-1].tune) && tune>=MODT && strstr(mdt_[tune-MODT].title,"Theme of Goemon"))e->lead=.36;
+            e->bpm=120;e->reps=1;one=secs-e->lead+(goemon_fanfare(tune)?0:FM_TAIL);
         } else if (tune >= 200 && talker_available() && talk_nsent[tune - 200]) {
             e->bpm = 60; e->transpose = 0;
             one = talk_estimate(tune - 200);
             e->reps = 1000;                 /* the pad loops until the last sentence ends */
-            e->start = t; e->dur = one; t += one + GAP; nent++;
+            e->start = t; e->dur = one; t += one + e->gap; nent++;
             continue;
         } else if (tune >= 200) {
             e->bpm = 60; e->reps = 1; e->transpose = 0;
@@ -1427,7 +1441,7 @@ static void build_side(int tp, int side)
         e->start = t;
         e->one = one;
         e->dur = one * e->reps + e->extra;
-        t += e->dur + GAP;
+        t += e->dur + e->gap;
         nent++;
     }
     /* keep a side at five minutes or less (a live spoken side runs as long as its script) */
@@ -1446,7 +1460,7 @@ static void build_side(int tp, int side)
         ent_[longest].reps--;
         ent_[longest].dur = ent_[longest].one * ent_[longest].reps + ent_[longest].extra;
         t = 0;
-        for (i = 0; i < nent; i++) { ent_[i].start = t; t += ent_[i].dur + GAP; }
+        for (i = 0; i < nent; i++) { ent_[i].start = t; t += ent_[i].dur + ent_[i].gap; }
     }
     /* still over five minutes (long songs played once): take the tempo up a little.  Not on a
        side that carries tracker modules: they play at their own length (the owner wants them
@@ -1462,7 +1476,7 @@ static void build_side(int tp, int side)
             Entry *e = &ent_[i];
             int nb = (int)(e->bpm * f) + 1;
             if (e->tune < 200) { double k = (double)e->bpm / nb; e->one *= k; e->extra *= k; e->dur *= k; e->bpm = nb; }
-            e->start = t; t += e->dur + GAP;
+            e->start = t; t += e->dur + e->gap;
         }
     }
     side_len = t;
@@ -1484,7 +1498,7 @@ void music_fm_service(void)
 
 static void start_entry(int i)
 {
-    cur_ent = i; in_gap = 0;
+    cur_ent = i; in_gap = 0;entry_pcm_time=0;
     load_entry(&ent_[i]);
     tick = 0; sample_in_tick = 0; loop_count = 0;
 }
@@ -1508,6 +1522,12 @@ int music_side_empty(void) { return cur >= 0 && nent == 0; }
 
 void music_load(int tp) { music_load_side(tp, 0); }
 /* song library (used by the standalone player): any song in any tape's style */
+void music_load_imports(const int *queue,int n)
+{
+    int i;if(n<1)return;if(n>64)n=64;
+    for(i=0;i<n;i++)import_queue[i]=queue[i];
+    import_queue_n=n;music_load_side(0,0);import_queue_n=0;music_play(1);
+}
 void music_load_one(int tp, int tune) { single_tune = tune; music_load_side(tp, 0); single_tune = -1; }
 int music_tune_count(void) { songs_init(); return ntunes; }
 const char *music_tune_name(int i) { songs_init(); return i >= 0 && i < ntunes ? tunes[i].name : ""; }
@@ -1560,7 +1580,7 @@ double music_pos(void)
     if (cur < 0) return 0;
     if (ended) return side_len;
     e = &ent_[cur_ent];
-    if (in_gap) return e->start + e->dur + (GAP - (double)gap_left / rate_hz);
+    if (in_gap) return e->start + e->dur + (e->gap - (double)gap_left / rate_hz);
     return e->start + tick / 4.0 * 60.0 / e->bpm;
 }
 
@@ -1575,12 +1595,12 @@ void music_seek(double sec)
     for (i = nent - 1; i > 0; i--) if (sec >= ent_[i].start) break;
     start_entry(i);
     if (sec >= ent_[i].start + ent_[i].dur) {
-        in_gap = 1; gap_left = (long)((ent_[i].start + ent_[i].dur + GAP - sec) * rate_hz);
+        in_gap = 1; gap_left = (long)((ent_[i].start + ent_[i].dur + ent_[i].gap - sec) * rate_hz);
     } else {
         double beats = (sec - ent_[i].start) * ent_[i].bpm / 60.0;
         tick = (int)(beats * 4);
         loop_count = tick > intro_ticks ? (tick - intro_ticks) / song_ticks : 0;
-        if (ent_[i].tune >= MODT && !title_on) mod_seek(sec - ent_[i].start);
+        if (ent_[i].tune >= MODT && !title_on){entry_pcm_time=sec-ent_[i].start;mod_seek(entry_pcm_time+ent_[i].lead);}
         if (talk_live) {   /* jump to the matching sentence */
             talk_idx = (int)((sec - ent_[i].start) / ent_[i].dur * talk_nsent[talk_cur]);
             if (talk_idx >= talk_nsent[talk_cur]) talk_idx = talk_nsent[talk_cur] - 1;
@@ -1595,12 +1615,14 @@ void music_seek(double sec)
    instead of the tape until music_title_stop().  There is one module player, so while the title
    has it a tape that is loaded or started does not touch it. */
 static int title_rate = 0;
+static unsigned title_rounds=0;
+unsigned music_title_loops(void) {return title_rounds;}
 static double title_at = 0;             /* seconds into this round */
 static const FmTune *title_mod(void)
 {
     int k;
     songs_init();
-    for (k = 0; k < nmdt; k++) if (mdt_[k].tape < 0) return &mdt_[k];
+    for (k = 0; k < nmdt; k++) if (mdt_[k].tape == -1) return &mdt_[k];
     return NULL;
 }
 static int title_open(int rate)
@@ -1616,7 +1638,7 @@ static int title_open(int rate)
 }
 double music_title_start(void)
 {
-    title_at = 0;
+    title_rounds=0;title_at = 0;
     title_on = title_open(rate_hz > 0 ? rate_hz : 22050);
     return title_on ? title_mod()->secs : 0;
 }
@@ -1626,6 +1648,30 @@ void music_title_stop(void)
     title_on = 0;
     /* there is one module player: give it back to the tape if a tape was using it */
     if (cur >= 0 && nent > 0 && ent_[cur_ent].tune >= MODT) { double at = music_pos(); start_entry(cur_ent); music_seek(at); }
+}
+
+void music_import_place(int token,int tape,int side,int slot)
+{
+    int i,k,at=0,index=token-MODT;
+    if(index<0||index>=nmdt||!ram_music[index]||tape<0||tape>=NUM_TAPES||tape==8||side<0||side>1||slot<0||slot>4)return;
+    mdt_[index].tape=tape;mdt_[index].side=side;source_slot[index]=slot;
+    for(k=0;k<5;k++)for(i=0;i<nmdt;i++)if(mdt_[i].tape==tape&&mdt_[i].side==side&&source_slot[i]==k)mdt_[i].slot=at++;
+}
+
+int music_import_add(Asset *a,const char *title,const unsigned char *raw,unsigned size,int gain,double seconds)
+{
+    int was=playing,index;double secs,at=music_pos();
+    songs_init();if(nmdt>=MAXFM)return -1;
+    secs=seconds;
+    if(!(secs>0 && secs<=900)){
+        playing=0;secs=mod_length(raw,size);
+        if(cur>=0 && nent>0 && ent_[cur_ent].tune>=MODT && !title_on){start_entry(cur_ent);music_seek(at);}
+        playing=was;
+    }
+    if(!(secs>0 && secs<=900))return -1;
+    index=nmdt++;ram_music[index]=a;
+    mdt_[index]=(FmTune){a->name,title,secs,-2,0,0,gain>0 && gain<=800?gain:100};
+    return MODT+index;
 }
 
 void music_render(float *L, float *R, int frames, int rate)
@@ -1639,7 +1685,7 @@ void music_render(float *L, float *R, int frames, int rate)
         title_at += (double)frames / rate;
         for (i = 0, k = 0; i < frames && k < 4; k++) {
             i += mod_render(L + i, R + i, frames - i);
-            if (i < frames) { title_open(rate); title_at = (double)(frames - i) / rate; }       /* round again */
+            if (i < frames) { title_rounds++;title_open(rate); title_at = (double)(frames - i) / rate; }       /* round again */
         }
         return;
     }
@@ -1658,7 +1704,7 @@ void music_render(float *L, float *R, int frames, int rate)
                     /* the spoken track is over: its real length replaces the estimate */
                     int k2; double t2;
                     ent_[cur_ent].dur = tick / 4.0;
-                    for (t2 = ent_[0].start, k2 = 0; k2 < nent; k2++) { ent_[k2].start = t2; t2 += ent_[k2].dur + GAP; }
+                    for (t2 = ent_[0].start, k2 = 0; k2 < nent; k2++) { ent_[k2].start = t2; t2 += ent_[k2].dur + ent_[k2].gap; }
                     side_len = t2;
                     talk_live = 0;
                     tick = total_ticks;
@@ -1666,7 +1712,8 @@ void music_render(float *L, float *R, int frames, int rate)
                 if (sample_in_tick <= 0) {
                     if (tick >= total_ticks) {
                         int k2;
-                        in_gap = 1; gap_left = (long)(GAP * rate_hz);
+                        if(goemon_fanfare(ent_[cur_ent].tune) && !mod_ended())total_ticks++;
+                        else {in_gap = 1; gap_left = (long)(ent_[cur_ent].gap * rate_hz);}
                         for (k2 = 0; k2 < NV; k2++) v[k2].released = 1;
                     } else {
                         if (ent_[cur_ent].tune < FMT) on_tick(tick);
@@ -1680,7 +1727,16 @@ void music_render(float *L, float *R, int frames, int rate)
         if (playing && !in_gap && ent_[cur_ent].tune >= MODT) {            /* a gift tune: the module player's sample */
             int n = sample_in_tick + 1 < frames - i ? (int)sample_in_tick + 1 : frames - i;       /* up to the next tick in one go */
             if (n < 1) n = 1;
-            mod_render(L + i, R + i, n);
+            if(goemon_fanfare(ent_[cur_ent].tune)){
+                int left=(int)((ent_[cur_ent].dur-entry_pcm_time)*rate+.5);
+                if(left<=0){if(cur_ent+1<nent)start_entry(cur_ent+1);else{ended=1;playing=0;}i--;continue;}
+                if(n>left)n=left;
+            }
+            int made=mod_render(L + i,R + i,n);entry_pcm_time+=(double)made/rate;
+            if(made<n && goemon_fanfare(ent_[cur_ent].tune)){
+                if(cur_ent+1<nent)start_entry(cur_ent+1);else{ended=1;playing=0;}
+                i+=made-1;continue;         /* next track starts on the next audio sample */
+            }
             sample_in_tick -= n - 1; i += n - 1;
             continue;
         }

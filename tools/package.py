@@ -9,45 +9,39 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, 'dist')
 DOCS = os.path.join(ROOT, 'docs')
 
-README = b"""XMAS 2026 - an interactive Merry Christmas for DOS
-=================================================
-
-Requirements: a 486DX or better (Pentium recommended) with a maths
-coprocessor, about 4 MB of free memory, and a VESA card with mode 103h for the
-full 800x600 picture - without one it drops to VGA 320x200 by itself, and EGA
-is there in the menu too. A mouse driver if you have one; arrow keys work
-otherwise. Sound Blaster 16, Pro or 2.0 for sound, found from the BLASTER
-variable your sound driver sets - it plays silently without one.
-
-Run XMAS.EXE. The first run shows the setup screen; your
-choices are saved to XMAS.CFG. Run XMAS /SETUP to change them later, or press
-Esc in the demo for the menu.
-
-This is a data disk, not a boot disk: start DOS first, then run it from A:.
-The disk is nearly full - just room for XMAS.CFG, so leave it write-enabled.
-For screenshots (480 KB each) copy the files to a hard disk and run from
-there.
-
-(C) 2026 - made with love, DJGPP and CWSDPMI.
+README = b"""XMAS 2026 - Merry Christmas for DOS
+Boot DOS, then run XMAS.EXE. This is not a boot disk.
+Pentium recommended; 4 MB free RAM; VESA SVGA; SB-compatible sound.
+First run: setup. Later: XMAS /SETUP. Esc: menu. C: Dandy PC.
+On the PC, I opens disk-to-RAM import. A/B scans a content disk.
+Loaded content is lost on exit/reboot; original disk files remain.
+Return the card disk after importing. Leave it write-enabled for
+XMAS.CFG. Copy to a hard disk before saving screenshots.
 """
 
-README2 = b"""XMAS 2026 - DISK 2, MORE MUSIC
-==============================
+README2 = b"""XMAS 2026 - OPTIONAL DANDY CONTENT DISK
+======================================
 
-This disk is optional. Start the program from disk 1. When it asks for disk 2,
-put this one in and press a key, then put disk 1 back when it says so.
+Start XMAS.EXE from the card disk. Open the Dandy PC (C), then press I for
+IMPORT FROM DISK / RAM LIBRARY. Insert this disk and scan A or B.
+It includes extra music plus an original TV loop and a short adventure.
 
-On a hard disk there is nothing to swap: copy GIFT2.DAT into the same
-directory as XMAS.EXE. It needs about 1 MB more memory.
+Files are loaded from disk into RAM. The loaded copies do not survive
+program exit or reboot. The original files stay on this disk. After loading,
+eject this content disk and return the card disk. There is no startup swap.
+
+On a hard disk, copy the content into a folder and use F in the RAM library
+when that is the current folder. Compatible files: MOD, DTV, DGA, GIFT2.DAT.
 """
 
 BAT = b"@ECHO OFF\r\nXMAS.EXE %1 %2\r\n"
 
 
-def fat12_image(files, label=b'XMAS 2026  '):
+def fat12_image(files, label=b'XMAS 2026  ', nroot=32):
     """Build a 1.44 MB FAT12 floppy image containing files (name -> bytes)."""
-    # one FAT copy and a 32-entry root directory: valid FAT12, and 10 KB more room than the usual two FATs / 224 entries
-    bps, spc, res, nfat, nroot, total, media, spf, spt, heads = 512, 1, 1, 1, 32, 2880, 0xF0, 9, 18, 2
+    # One FAT copy and a compact, sector-aligned root directory: valid FAT12.
+    # Main card uses 16 entries; optional media uses 32.
+    bps, spc, res, nfat, total, media, spf, spt, heads = 512, 1, 1, 1, 2880, 0xF0, 9, 18, 2
     img = bytearray(total * bps)
     boot = bytearray(512)
     boot[0:3] = b'\xEB\x3C\x90'
@@ -55,7 +49,7 @@ def fat12_image(files, label=b'XMAS 2026  '):
     struct.pack_into('<HBHBHHBHHHIIBBBI11s8s', boot, 11, bps, spc, res, nfat, nroot, total, media, spf, spt, heads,
                      0, 0, 0, 0, 0x29, 0x20261225, label, b'FAT12   ')
     # tiny boot code: print a message and wait for a key, then reboot
-    msg = b'XMAS 2026 is not a boot disk. Boot DOS, then run XMAS.EXE from this disk.\r\nPress a key...\r\n\0'
+    msg = (b'Dandy content disk. Boot DOS and run XMAS.EXE from the card disk.\r\nPress a key...\r\n\0' if label.strip()==b'DANDY RAM' else b'XMAS 2026 is not a boot disk. Boot DOS, then run XMAS.EXE from this disk.\r\nPress a key...\r\n\0')
     code = bytes([0xFA, 0x31, 0xC0, 0x8E, 0xD8, 0x8E, 0xD0, 0xBC, 0x00, 0x7C, 0xFB,   # cli; xor ax,ax; ds=ss=0; sp=7C00; sti
                   0xBE, 0x00, 0x00,                                               # mov si, msg (patched)
                   0xAC, 0x08, 0xC0, 0x74, 0x06, 0xB4, 0x0E, 0xCD, 0x10, 0xEB, 0xF5,  # print loop
@@ -198,7 +192,7 @@ def talker_bytes(fp):
 def main():
     exe = open(os.path.join(DIST, 'XMAS.EXE'), 'rb').read()
     dat = open(os.path.join(DIST, 'XMAS.DAT'), 'rb').read()
-    files = [('XMAS.EXE', exe), ('XMAS.DAT', dat), ('XMAS.BAT', BAT), ('README.TXT', README.replace(b'\n', b'\r\n'))]
+    files = [('XMAS.EXE', exe), ('XMAS.DAT', dat), ('README.TXT', README.replace(b'\n', b'\r\n'))]
     extras = []
     for nm in ('PC.DAT', 'XMASCAP.DRV', 'SBTALKER.EXE', 'REMOVE.EXE', 'CTMOUSE.EXE'):
         fp = os.path.join(DIST, nm)
@@ -206,31 +200,36 @@ def main():
             extras.append((nm, talker_bytes(fp) if nm == 'SBTALKER.EXE' else open(fp, 'rb').read()))
     files += extras
     gifts = gift_files()
+    from compact_dat import compact
+    for nm in ('XMAS.DAT','PC.DAT')+tuple(n for n,_ in gifts):
+        path=os.path.join(DIST,nm)
+        if os.path.exists(path):
+            saved=compact(path)
+            if saved:print('lossless packing: %s saves %d bytes' % (nm,saved))
+    dat=open(os.path.join(DIST,'XMAS.DAT'),'rb').read()
+    extras=[(nm,open(os.path.join(DIST,nm),'rb').read() if nm.endswith('.DAT') else d) for nm,d in extras]
+    files=[(nm,open(os.path.join(DIST,nm),'rb').read() if nm.endswith('.DAT') else d) for nm,d in files]
+    gifts=[(nm,open(os.path.join(DIST,nm),'rb').read()) for nm,_ in gifts]
     disk2 = [g for g in gifts if g[0] == 'GIFT2.DAT']
     files += [g for g in gifts if g[0] != 'GIFT2.DAT']      # the first floppy stands on its own
-    while True:
-        try:
-            img, free = fat12_image(files)
-            break
-        except SystemExit as e:
-            dropped = files.pop()       # last optional file does not fit
-            # Loud on purpose.  This used to be one tidy line, and a build check that grepped
-            # for 'floppy image' would report a healthy free-space figure for a disk that was
-            # quietly missing a file.  It cost two sessions a day of wrong numbers.
-            print('')
-            print('  ' + '!' * 68)
-            print('  !!  FLOPPY FULL - %-44s !!' % ('LEAVING OUT ' + dropped[0]))
-            print('  !!  %-60s !!' % str(e)[:60])
-            print('  !!  %-60s !!' % 'The disk this builds is INCOMPLETE.')
-            print('  ' + '!' * 68)
-            print('')
+    # A new feature must not silently displace music, artwork or voice files.
+    img, free = fat12_image(files,nroot=16)
+    if free < 512:
+        raise SystemExit('floppy needs one free 512-byte cluster for XMAS.CFG; no files were dropped')
     open(os.path.join(DIST, 'XMAS2026.IMG'), 'wb').write(img)
     print('floppy image: dist/XMAS2026.IMG (%d bytes free on the disk, %d files)' % (free, len(files)))
 
-    if disk2:                           # the second floppy: songs only, and nothing needs it
-        img2, free2 = fat12_image(disk2 + [('README.TXT', README2.replace(b'\n', b'\r\n'))], b'XMAS DISK 2')
-        open(os.path.join(DIST, 'XMASDSK2.IMG'), 'wb').write(img2)
-        print('second floppy: dist/XMASDSK2.IMG (%d bytes free on the disk)' % free2)
+    content=[]
+    if disk2:
+        from content_disk import demo
+        from pathlib import Path
+        folder=Path(ROOT)/'build'/'content-demo'
+        demo(folder)
+        content=[(n,(folder/n).read_bytes()) for n in ('DISKTV.DTV','CATDISK.DGA','CHIME.MOD')]
+        img2,free2=fat12_image(disk2+content+[('README.TXT',README2.replace(b'\n',b'\r\n'))],b'DANDY RAM  ')
+        for name in ('XMASDSK2.IMG','DANDYADD.IMG'):
+            open(os.path.join(DIST,name),'wb').write(img2)
+        print('optional content disk: dist/DANDYADD.IMG (%d bytes free)' % free2)
 
     # js-dos bundle for the browser: preset config so it goes straight in (SVGA + SB16)
     cfg = b"graphics=svga\r\nsound=1\r\nport=220\r\nirq=7\r\ndma=1\r\nhdma=5\r\nmouse=0\r\n"
@@ -290,7 +289,7 @@ XMAS.EXE
         for nm, data in files:
             if nm.startswith('GIFT') and nm.endswith('.DAT'):
                 z.writestr(nm, data)
-        for nm, data in disk2: z.writestr(nm, data)     # no disks to swap in a browser: it gets both
+        for nm, data in disk2+content: z.writestr(nm, data)  # available on emulated disk; loaded only on request
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))
     # Building the bundle is not publishing it.  docs/ is what GitHub Pages serves, and a

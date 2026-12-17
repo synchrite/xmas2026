@@ -1712,3 +1712,40 @@ All five new scores rendered through real SBTALKER in DOSBox-X: 46, 30, 42,
 27 and 32 voiced events respectively. This verifies runtime rendering,
 not subjective sound quality; the owner's singing-quality complaint remains
 separate from this requested change to the selection.
+
+## Optional RAM content and procedural effects — 17 December 2026
+
+Dandy PC I opens disk-to-RAM import, scanning A/B or the current folder for
+MOD songs, existing GIFT2 packs, prepared DTV clips and DGA adventures. Loading
+and library screens explain that copies live only in RAM and disappear on exit
+or reboot. Imports survive closing/reopening the PC and source-disk ejection.
+There is no startup disk-2 prompt. Pack songs retain original gain/cassette
+placement and refresh the shelf/rack; repeated scans are deduplicated. The
+catalogue is bounded, malformed files are skipped, and the fixed room asset
+table is never reallocated. Full formats and usage: CONTENT_IMPORT.md.
+
+The optional DANDYADD.IMG includes the extra music and an original TV loop,
+cat adventure and tracker chime. The base card starts independently. The
+browser provides the optional files on its emulated disk for explicit F scans.
+
+Intro bulbs now vary gently on individual phases, including filament brightness.
+Individual window-pane groups switch at independent slow intervals; facade and
+cornice pixels are excluded. Columbia Center, Two Union Square and the Municipal
+Tower have red roof beacons. Space Needle fireworks are queued by actual MOD
+loop counters or FM loop boundaries and launched from the Needle's position;
+three salvos use a fixed 112-particle pool. No new title image assets are needed.
+
+The left cassette label has compact pen-stroke game doodles and four dancing
+poses. Shared bodies, heads, game props and deterministic per-track flourishes
+cover the current game families; only the small doodle area animates at 6 fps.
+Actual track changes refresh the title and subject. No bitmap frames are stored.
+
+Goemon fanfare transitions directly into the theme: no 1.5-second player tail
+or 3-second inter-track pause, trimmed silent ending for the supplied conversion,
+and skipped theme lead-in. An offline render measured the next track at 3.869977
+seconds and roughly 30 ms between audible tails/attacks. Original files stay
+unchanged; unrelated track spacing is retained.
+
+Space is recovered with linker GC and losslessly optimized LZMA streams. The
+redundant XMAS.BAT is omitted; launch XMAS.EXE. The image must include all runtime
+files and reserve at least 512 bytes for settings; incomplete images are rejected.

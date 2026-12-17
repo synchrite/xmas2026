@@ -889,8 +889,11 @@ static void speed_draw(void)
 static int hdd_lit(void)
 {
     float e = (float)(now_t - t0);
-    return ((st == ST_BOOT && e > 2.9f && e < 6.4f) || st == ST_LOAD) && ((int)(e * 11) & 1);
+    return ((st == ST_BOOT && e > 2.9f && e < 6.4f) || st == ST_LOAD || (st==ST_APP && app==NAPP && import_busy())) && ((int)(e * 11) & 1);
 }
+
+static void to_menu(void);
+#include "pcimport.h"
 
 static void show_menu(void)
 {
@@ -898,13 +901,14 @@ static void show_menu(void)
     char b[COLS + 1];
     cls();
     center(1, "DANDY PC  -  PUT A DISK IN DRIVE A:", PAL_YELLOW);
+    put(3,1," I  IMPORT FROM DISK / RAM LIBRARY",PAL_CYAN);
     for (i = 0; i < NAPP; i++) { sprintf(b, " %d  %-24s %s", i + 1, app_name[i], app_note[i]); put(4 + i * 2, 1, b, PAL_GREEN); }
     put(4 + NAPP * 2, 1, " M  OWNER'S MANUAL          the booklet from the box", PAL_GREEN);
     hi_row = 4 + sel * 2;
     center(ROWS - 2, "or click a floppy on the desk", PAL_CYAN);
     center(ROWS - 1, "Up/Down, Enter = boot the disk      Esc = switch off", PAL_AMBERDIM);
 }
-static void to_menu(void) { zak_stop(); st = ST_MENU; sel = app; show_menu(); dirty_addr(&R_CASE); }
+static void to_menu(void) { zak_stop(); st = ST_MENU; sel = app<NAPP?app:0; show_menu(); dirty_addr(&R_CASE); }
 static void boot_disk(int which)
 {
     app = which; st = ST_LOAD; t0 = now_t;
@@ -970,7 +974,7 @@ void pc_open(void)
     audio_sfx(SFX_CLUNK);
     dirty_all();
 }
-void pc_close(void) { if (!open_) return; open_ = 0; nar_stop(); sing_free(); zak_stop(); audio_sfx(SFX_CLICK); dirty_all(); }
+void pc_close(void) { if (!open_) return; open_ = 0; import_cancel();nar_stop(); sing_free(); zak_stop(); audio_sfx(SFX_CLICK); dirty_all(); }
 int pc_is_open(void) { return open_; }
 int pc_wants_pointer(void) { return open_ && st == ST_APP && (app == APP_PAINT || app == APP_ZAK); }   /* these two want a pointer */
 int pc_opaque(Rect *o) { if (open_) *o = R_SCR; return open_; }
@@ -1029,6 +1033,8 @@ void pc_update(double t, double dt)
         if (e > 2.0f) { last_k = -1; start_app(); dirty_addr(&R_CASE); }
         break; }
     case ST_APP:
+        if(app==APP_IMPORT){static int last=-1;int now=music_playing()?music_track():-1;if(now!=last){last=now;ram_show();}}
+        if(app==APP_IMPORT && import_busy() && real_t>=scan_due){import_step();scan_due=real_t+.05;ram_show();}
         if (app == APP_SING && sg_state == 1) {                  /* one syllable per frame keeps the screen alive */
             if (sg_i < nsyl) { sing_make(sg_i++); sing_show(); }
             else { sg_state = 2; sg_t0 = now_seconds() + 0.4; sg_i = 0; sing_show(); }
@@ -1069,10 +1075,12 @@ void pc_key(int k)
         else if (k == K_Down) { sel = (sel + 1) % NAPP; show_menu(); }
         else if (k == K_Return || k == ' ') boot_disk(sel);
         else if (k >= '1' && k <= '0' + NAPP) boot_disk(k - '1');
+        else if(k=='i'||k=='I')ram_open();
         else if (k == 'm' || k == 'M') manual_open();       /* the booklet that came in the box */
         return;
     }
     if (st != ST_APP) return;
+    if(app==APP_IMPORT){ram_key(k);return;}
     switch (app) {
     case APP_POEMS: case APP_STORIES:
         if (rd_item < 0) {
@@ -1138,7 +1146,8 @@ int pc_hover(int x, int y)
     if (rect_hit(&R_MOU, x, y) && y < R_MOU.y + R_MOU.h * 3 / 10) return 1;
     if (st == ST_APP && app == APP_LETTER && l_mode == 0 && rect_hit(&R_SCR, x, y) && (y - R_SCR.y) / 16 == ROWS - 1 && (x - R_SCR.x) / 8 < 33) return 1;
     for (i = 0; i < NAPP; i++) if (rect_hit(&r_disk[i], x, y)) return 1;
-    if (st == ST_MENU && rect_hit(&R_SCR, x, y)) { int r = (y - R_SCR.y) / 16; return r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1); }
+    if (st == ST_MENU && rect_hit(&R_SCR, x, y)) { int r = (y - R_SCR.y) / 16; return r==3 || (r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1)); }
+    if(st==ST_APP && app==APP_IMPORT && rect_hit(&R_SCR,x,y))return 1;
     return st == ST_APP && app == APP_PAINT && rect_hit(&R_SCR, x, y) && y >= R_SCR.y + CH;
 }
 
@@ -1160,7 +1169,15 @@ void pc_mouse(void)
     if (!rect_hit(&R_SCR, x, y)) return;
     if (st == ST_MENU) {
         int r = (y - R_SCR.y) / 16;
+        if(r==3){ram_open();return;}
         if (r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1)) boot_disk((r - 4) / 2);
+    } else if(st==ST_APP && app==APP_IMPORT){
+        int row=(y-R_SCR.y)/16,col=(x-R_SCR.x)/8;
+        if(ram_game>=0){if(row==12||row==14)ram_key(row==12?'1':'2');}
+        else if(row==3)ram_key(col<20?'a':col<39?'b':'f');
+        else if(row>=7 && row<15 && !import_busy()){
+            int item=sel/8*8+row-7;if(item<import_count()){sel=item;ram_key(K_Return);}
+        }
     } else if (st == ST_APP && app == APP_ZAK && rect_hit(&R_SCR, x, y)) {
         zak_click(x - R_SCR.x, y - R_SCR.y);
         scr_dirty = 1;
@@ -1310,7 +1327,7 @@ void pc_draw(const Rect *clip)
             if (a_disk[i]) gfx_blit(a_disk[i], d->x, d->y); else gfx_fill(d->x, d->y, d->w, d->h, c_disk[i]);
             gfx_text8(d->x + (46 - 8 * (int)strlen(disk_tag[i])) / 2, d->y + 25, disk_tag[i], PAL_BLACK);
         }
-        if (st >= ST_LOAD && a_slot) gfx_fill(a_slot->x + 6, a_slot->y, a_slot->w - 12, a_slot->h, c_disk[app]);
+        if (st >= ST_LOAD && a_slot) gfx_fill(a_slot->x + 6, a_slot->y, a_slot->w - 12, a_slot->h, c_disk[app<NAPP?app:2]);
         if (loading && a_led) gfx_fill(a_led->x, a_led->y, a_led->w, a_led->h, PAL_AMBER);
         if (turbo) gfx_fill(R_TLED.x, R_TLED.y, R_TLED.w, R_TLED.h, PAL_AMBER);
         if (hdd_lit()) gfx_fill(R_HDD.x, R_HDD.y, R_HDD.w, R_HDD.h, PAL_RED);
@@ -1358,7 +1375,7 @@ void pc_draw(const Rect *clip)
         gfx_fill(R_CASE.x, R_CASE.y + R_CASE.h - 6, R_CASE.w, 6, c_beige_d); gfx_fill(R_CASE.x + 4, R_CASE.y + 2, R_CASE.w - 8, 2, c_beige_l);
         gfx_fill(R_CASE.x + 300, R_CASE.y + 14, 150, 9, PAL_DGRAY);                    /* 3.5" drive A: */
         gfx_fill(R_CASE.x + 300, R_CASE.y + 26, 16, 5, loading ? PAL_AMBER : c_beige_d);
-        if (st >= ST_LOAD) gfx_fill(R_CASE.x + 316, R_CASE.y + 15, 118, 7, c_disk[app]);   /* the disk in the slot */
+        if (st >= ST_LOAD) gfx_fill(R_CASE.x + 316, R_CASE.y + 15, 118, 7, c_disk[app<NAPP?app:2]);   /* the disk in the slot */
         gfx_fill(R_CASE.x + 300, R_CASE.y + 38, 150, 12, c_beige_d);                   /* 5.25" bay */
         for (i = 0; i < 9; i++) gfx_fill(R_CASE.x + 26 + i * 10, R_CASE.y + 14, 4, 34, c_beige_d);   /* vents */
         gfx_text8(R_CASE.x + 136, R_CASE.y + 18, "DANDY PC", PAL_DGRAY);

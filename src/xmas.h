@@ -195,6 +195,7 @@ const char *music_song_title(void);
 int  music_track(void);
 const char *music_side_title(int tape, int side, int i);    /* liner notes */
 double music_entry_start(int i);       /* where track i of the loaded side starts, in seconds (-1 if none) */
+void liner_animate(double t,int playing);
 Rect liner_rect(void);
 int  liner_hit(int x, int y);
 int  liner_hover(int x, int y);
@@ -212,6 +213,7 @@ void music_seek(double seconds);
 double music_pos(void);
 double music_length(void);
 void music_render(float *l, float *r, int frames, int rate);
+unsigned music_title_loops(void);
 double music_title_start(void);         /* the title screen's module instead of the tape: seconds of one round, 0 if the disk has none */
 void music_title_stop(void);
 int  music_playing(void);
@@ -354,5 +356,31 @@ void rack_update(double t, double dt);
 void rack_draw(const Rect *clip);
 int  rack_mouse(void);
 int  rack_hover(int x, int y);
+
+
+/* Optional disk content: RAM only, discarded on program exit/reboot. */
+enum { IMPORT_SONG=1, IMPORT_TV, IMPORT_GAME };
+void import_begin(const char *path);
+void import_step(void);
+void import_cancel(void);
+int import_busy(void);
+int import_count(void);
+int import_kind(int i);
+const char *import_title(int i);
+const char *import_status(void);
+unsigned import_bytes(void);
+void import_play_song(int i);
+void music_import_place(int token,int tape,int side,int slot);
+void rack_refresh(void);
+void room_refresh_tapes(void);
+void import_tv_palette(int i,unsigned char *pal);
+void import_tv_render(int i,double t,unsigned char *dst,int w,int h);
+const char *import_game_text(int i,int node);
+const char *import_game_choice(int i,int node,int choice);
+int import_game_next(int i,int node,int choice);
+void music_load_imports(const int *queue,int n);
+void music_load_one(int tape,int tune);
+int music_import_add(Asset *a,const char *title,const unsigned char *raw,unsigned size,int gain,double seconds);
+void room_watch_import(int i);
 
 #endif

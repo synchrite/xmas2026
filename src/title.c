@@ -377,7 +377,7 @@ static void mask_text(unsigned char *m, int mp, int mw, int mh, const char *s)
 static void draw_bulb(int x, int y, int hue, int lvl)
 {
     int base = P_BAUBLE + hue * 6, glass = base + (lvl < 1 ? 1 : lvl > 4 ? 4 : lvl);
-    int fil = base + 5, glow = base + (lvl > 2 ? 1 : 0);
+    int fil = base + (lvl >= 4 ? 5 : lvl + 1), glow = base + (lvl > 2 ? 1 : 0);
     if (x < 2 || y < 3 || x > TW - 4 || y > TH - 4) return;
     if (lvl >= 3) {                                 /* the warm spill, only when it is up */
         fb[(y - 3) * TW + x] = (unsigned char)glow;
@@ -580,6 +580,8 @@ static int solid_foot(const unsigned char *buf, int bw, int bh)
 }
 static int town_foot;
 
+#include "titlelights.h"
+
 static void build_city(void)
 {
     static const unsigned char plan[] = {7, 3, 5, 4, 2, 6, 3, 7, 4, 5, 6, 3, 2, 7, 5, 4, 6, 3, 7, 5};
@@ -593,6 +595,7 @@ static void build_city(void)
         for (i = 0; i < NLM; i++)
             if (lm[i]) for (x = 0; x < lm[i]->w * lm[i]->h; x++) if (lm[i]->pix[x]) lm[i]->pix[x] += P_LM;
     }
+    noffice=0; memset(fireworks,0,sizeof fireworks); launch_left=0;
     memset(ndl, 0, sizeof ndl);
     if (lm[0] && lm[0]->w * 3 / 4 < NDW && lm[0]->h * 3 / 4 < NDH) {
         const Asset *a = lm[0];
@@ -645,6 +648,8 @@ static void build_city(void)
     }
     strip_make(&s_far, farb, FARW, FARH); strip_make(&s_mid, midb, MIDW, MIDH); strip_make(&s_town, town, LOOPW, TOWNH);
     if (ndl_h) strip_make(&s_ndl, ndl, NDW, ndl_h);
+    for(i=2;i<8;i++) if(lm[i]) office_register(lm[i]->pix,lm[i]->w,lm[i]->h);
+    office_register(town,LOOPW,TOWNH);office_register(midb,MIDW,MIDH);
     for (i = 0; i < NLM; i++) if (lm[i]) strip_make(&s_lm[i], lm[i]->pix, lm[i]->w, lm[i]->h);
     for (i = 0; i < 256; i++) {                 /* water keeps a light's warmth and drowns everything else */
         int lum = luma(i), warm = pal[i * 3] > pal[i * 3 + 2] + 30;
@@ -659,6 +664,7 @@ static void city_lights(float t)
     static unsigned char base[78];
     static int kept = 0;
     int i;
+    office_step(t);
     if (!kept) { kept = 1; memcpy(base, pal + (P_LM + 1) * 3, 78); }
     for (i = 0; i < 26; i++) {
         const unsigned char *b = base + i * 3;
@@ -666,8 +672,6 @@ static void city_lights(float t)
         float k = 1;
         int c;
         if (neon) k = sinf(t * 37.0f) * sinf(t * 5.3f) > 0.72f ? 0.45f : 0.92f + 0.08f * sinf(t * 60.0f);
-        else if (hot) k = 0.80f + 0.20f * sinf(t * (0.5f + i * 0.07f) + i * 1.9f);
-        else if (b[2] > 150) k = 0.90f + 0.10f * sinf(t * (0.31f + i * 0.05f) + i * 2.7f);
         else continue;
         for (c = 0; c < 3; c++) pal[(P_LM + 1 + i) * 3 + c] = (unsigned char)(b[c] * k > 255 ? 255 : b[c] * k);
     }
@@ -705,6 +709,16 @@ static void draw_city(float off, float t)
             int sx = lm[i]->x - (int)off % LOOPW + k * LOOPW, sy = CITY_Y - lm[i]->py;
             if (sx >= TW || sx + lm[i]->w <= 0) continue;
             strip_draw(&s_lm[i], lm[i]->h, sx, sy);
+            if(i==2 || i==6 || i==7) {
+                int ry,rx=lm[i]->w/2;
+                for(ry=0;ry<lm[i]->h;ry++) {
+                    int left=0,right=lm[i]->w-1;
+                    while(left<=right && !lm[i]->pix[ry*lm[i]->w+left])left++;
+                    while(right>=left && !lm[i]->pix[ry*lm[i]->w+right])right--;
+                    if(left<=right){rx=(left+right)/2;break;}
+                }
+                roof_beacon(sx+rx,sy+ry-1,t,i);
+            }
         }
     }
 }
@@ -1351,6 +1365,7 @@ void title_run(int shots)
     now_reset();
     t0 = now_seconds();
 
+    { unsigned last_loop=0; int fm_round=0;double loop_seen=-1;
     while (running) {
         float bright = 1, ang, formed, plasma_in, star_in, title_in;
         int np = 0, nb = 0, nbulb = 0, starx = -1, stary = -1;
@@ -1371,10 +1386,12 @@ void title_run(int shots)
                 gmus_stop();
                 use_fm = 0; changed = 1;
             }                            /* no module on this disk: the song that is playing goes on */
-            if (changed) { handed = 0; song0 = t; cfg.lasttune = use_mod ? 1 : 0; }
+            if (changed) { last_loop=0;fm_round=0;handed = 0; song0 = t; cfg.lasttune = use_mod ? 1 : 0; }
         }
-        if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
+        if (((shots==1 && t > TEND+3.0) || (shots>1 && loop_seen>=0 && t-loop_seen>8)) && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
+        if(use_mod) {unsigned loops=music_title_loops();if(loops!=last_loop){last_loop=loops;if(loop_seen<0)loop_seen=t;fireworks_queue((float)t);}}
+        if(use_fm && tune_secs>0) {int round=(int)((t-song0)/tune_secs);if(round>fm_round){fm_round=round;if(loop_seen<0)loop_seen=t;fireworks_queue((float)t);}}
         if (use_fm) fm_service(1, fmod(t - song0, tune_secs), 1.0);   /* once, to keep position honest */
         /* The module loops itself inside music_render and wants no clock from us -- but it
            must also be said out loud that nothing else may be started.  Without this the
@@ -1504,6 +1521,7 @@ void title_run(int shots)
         }
         draw_city(fly_z, (float)t);
         draw_street(fly_z, (float)t);
+        fireworks_draw((float)t,(float)dt,fly_z);
 
         fm_tick();
         /* ---- Santa, crossing the sky ---- */
@@ -1559,9 +1577,13 @@ void title_run(int shots)
                 case 1: {               /* a bulb: breathes slowly, on a phase of its own */
                     /* Each bulb on its own clock, and far enough apart that the eye reads
                        individual lights twinkling rather than the tree breathing. */
-                    float ph1 = (float)t * (1.1f + (i % 7) * 0.33f) + i * 2.3f;
-                    float br = 0.42f + 0.58f * sinf(ph1) * sinf(ph1);
-                    int b = (int)(br * 4.6f + (3.4f - rz) * 0.3f);
+                    float period=4.5f+(i%11)*.47f;
+                    float clock=(float)t/period+i*.618f, f=clock-floorf(clock);
+                    int slot=(int)floorf(clock);
+                    float low=.48f+(lattice(i,slot)%110)/255.0f;
+                    float high=.48f+(lattice(i,slot+1)%110)/255.0f;
+                    float smooth=f*f*(3-2*f), br=low+(high-low)*smooth;
+                    int b=(int)(br*4.6f+(3.4f-rz)*.15f);
                     if (b < 0) b = 0;
                     if (b > 4) b = 4;
                     c = b;              /* the level; draw_bulb turns it into glass and filament */
@@ -1703,7 +1725,7 @@ void title_run(int shots)
         }
         sb_update();
 
-        if (shots && t >= tshot) {
+        if (shots && (shots==1 || loop_seen>=0) && t >= tshot) {
             char nm[32];
             sprintf(nm, "TITL%03d.BMP", shot++);
             vid_screenshot(nm);
@@ -1713,6 +1735,7 @@ void title_run(int shots)
 
     gmus_stop();
     if (use_fm) fm_service(0, 0, 1.0);
+    }
     if (use_mod) music_title_stop();
     if (changed) cfg_save();        /* the next start takes its turn from the song last heard; saved here, not during the music */
     actl.mute = was_mute;

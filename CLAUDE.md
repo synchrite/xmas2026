@@ -58,3 +58,32 @@ Five replacements were added: Silent Night, O Christmas Tree, Twinkle Twinkle
 Little Star, Row Row Row Your Boat and Are You Sleeping. There are 11 active
 songs. Preserve the compact song-list layout and independent disk-menu layout.
 This changes selection; it does not establish that the singing quality is good.
+
+## Dandy RAM importer and current title/cassette effects
+
+Optional content is now loaded through C -> I on the Dandy PC, never by a
+startup disk-2 prompt. Supported MOD/GIFT2, DTV and DGA formats and authoring
+tools are described in docs/CONTENT_IMPORT.md. Loaded content and extra cassette
+availability are RAM only and must not be saved into XMAS.CFG. Preserve the
+separate stable asset ownership and duplicate/malformed-file handling.
+
+Title: src/titlelights.h switches individual office panes at slow randomized
+intervals, pulses red rooftop beacons and launches three Space Needle fireworks
+when the actual title music loops. Bulbs vary gently with individual phases.
+The aircraft beacons and fireworks are drawn at runtime, not baked into PNGs.
+/titleloopshots is a diagnostic capture of a real music loop.
+
+Cassette: src/linerart.h contains shared pen-stroke heads, bodies and props,
+with four bending/bobbing poses. Subjects follow music_song_title(), change
+with the actual track, and refresh only a small cassette-label rectangle.
+Do not replace these with per-song bitmap frame sheets.
+
+Goemon - Title Fanfare has no player tail or inter-track gap. For the supplied
+5.454545-second conversion, playback trims the silent ending at 3.87 seconds;
+the following Theme of Goemon skips its 0.36-second silent lead-in. Original
+module bytes remain untouched. Other track gaps retain their previous timing.
+
+Keep function/data section GC and lossless DAT packing. Every required file
+plus at least one settings cluster must fit the 1.44 MB card image; the packer
+now fails if it cannot, instead of dropping files. See tools/test_imports.c,
+tools/test_title_lights.c and tools/test_goemon_join.c for DOS checks.

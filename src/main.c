@@ -211,24 +211,6 @@ static void next_shot_name(char *out)
     }
 }
 
-/* The second disk holds more songs and nothing else.  Beside the program it is simply read.  Run
-   from a floppy, ask for it once; everything is in memory afterwards, and disk 1 goes back in
-   because the voice driver, the settings and the swap file all live there. */
-static void load_disk2(void)
-{
-    char p[300];
-    int k;
-    exe_file(p, "GIFT2.DAT");
-    if (dat_load_extra(p) || demo_on) return;
-    if (p[1] != ':' || !strchr("aAbB", p[0])) return;
-    printf("\nIf you have DISK 2 (more music), put it in and press a key.  Esc goes without it.\n");
-    k = getch(); if (!k) getch();
-    if (k == 27) return;
-    printf(dat_load_extra(p) ? "Loaded.  " : "No songs found on that disk.  ");
-    printf("Put DISK 1 back and press a key.\n");
-    if (!getch()) getch();
-}
-
 int main(int argc, char **argv)
 {
     int no_voice = 0, want_title = 1, title_shots = 0;
@@ -242,6 +224,7 @@ int main(int argc, char **argv)
         if (!stricmp(argv[i], "/notitle")) want_title = 0;
         if (!stricmp(argv[i], "/title")) want_title = 2;
         if (!stricmp(argv[i], "/nohalf")) title_half = 0;
+        if (!stricmp(argv[i], "/titleloopshots")) {want_title=2;title_shots=2;}
         if (!stricmp(argv[i], "/titleshots")) { want_title = 2; title_shots = 1; }
         if (!stricmp(argv[i], "/script") && i + 1 < argc) { script_load(argv[i + 1]); demo_on = scr_n > 0 ? 2 : 0; }
     }
@@ -280,7 +263,7 @@ int main(int argc, char **argv)
     { char p2[300]; exe_file(p2, "PC.DAT"); dat_load_extra(p2); }      /* optional: the painted Dandy PC */
     { char p2[300]; exe_file(p2, "GIFT.DAT"); dat_load_extra(p2); }    /* optional, private: the gift floppy's tracker tunes */
     quiet_critical_errors();            /* an empty drive is an answer, not "Abort, Retry, Fail" */
-    load_disk2();
+    /* Optional media is loaded by the Dandy PC importer, never prompted at boot. */
     music_tape_used(0);                 /* measure every module now, behind "loading", not in the first frame of the room */
     {   /* live voice for the XMAS TALK tape (SBTALKER + our capture driver), loaded in text mode */
         char p[300];

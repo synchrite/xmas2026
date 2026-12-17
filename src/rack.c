@@ -20,7 +20,8 @@
 #define SPINE_P  47
 #define COL_W   248             /* a column of spines, including its margins */
 
-static int is_open = 0, hover = -1;
+static int is_open = 0, hover = -1,layout_dirty=1;
+void rack_refresh(void){layout_dirty=1;hover=-1;}
 static Rect r_panel, r_tape[NUM_TAPES], r_caption;
 static int n_shown, shown[NUM_TAPES];           /* the tapes that have anything on them */
 static int ncols, percol;
@@ -42,10 +43,9 @@ static int tape_shown(int i)
    anything on it is a question for the song book, which is not read until later. */
 static void rack_setup(void)
 {
-    static int done = 0;
     int i, room, w, h;
-    if (done) return;
-    done = 1;
+    if(!layout_dirty)return;
+    layout_dirty=0;n_shown=0;memset(r_tape,0,sizeof r_tape);
     for (i = 0; i < NUM_TAPES; i++) if (music_tape_used(i)) shown[n_shown++] = i;
     if (!n_shown) { shown[n_shown++] = 0; }
     room = (SCR_H - 76) / SPINE_P;                      /* spines that fit in one column */

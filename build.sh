@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 DJ=${DJGPP_PREFIX:-/c/djgpp}
 CC="$DJ/bin/i586-pc-msdosdjgpp-gcc"
 EXE2COFF="$DJ/i586-pc-msdosdjgpp/bin/exe2coff.exe"
-CFLAGS="-Os -march=i586 -ffast-math -fomit-frame-pointer -Wall -Wno-unused-result"
+CFLAGS="-Os -ffunction-sections -fdata-sections -march=i586 -ffast-math -fomit-frame-pointer -Wall -Wno-unused-result"
 
 # The build stamp the program shows on its loading line, in the Esc menu and on the
 # goodbye screen, so it is always obvious which build is running: when it was built, the commit
@@ -30,7 +30,7 @@ $CC ${CFLAGS/-Os/-O2} -c -o build/modplay.o src/modplay.c
 $CC ${CFLAGS/-Os/-O2} -c -o build/title.o src/title.c
 $CC ${CFLAGS/-Os/-O2} -c -o build/lzma.o src/lzma.c
 OTHERS="$(ls src/*.c | grep -v -e src/music.c -e src/gfx.c -e src/modplay.c -e src/title.c -e src/lzma.c) src/titleasm.S tools/xm/dos/midiplay.c"
-$CC $CFLAGS -o build/xmas.exe $OTHERS build/music.o build/gfx.o build/modplay.o build/title.o build/lzma.o -lm
+$CC $CFLAGS -Wl,--gc-sections -o build/xmas.exe $OTHERS build/music.o build/gfx.o build/modplay.o build/title.o build/lzma.o -lm
 $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
 # replace the go32 stub with CWSDSTUB so no separate DPMI host is needed.
 # exe2coff writes its output beside its input with the .exe taken off, and a stale one

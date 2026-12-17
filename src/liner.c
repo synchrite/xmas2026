@@ -396,6 +396,8 @@ static void pen_fit(int x, int y, const char *t, int n, int w, int c, int heavy,
     pen_text(x, y, b, u * 1.4f > w ? w / (float)u : 1.4f, 1.45f, c, heavy, seed, 1);
 }
 
+#include "linerart.h"
+
 /* tape and side in the deck, the track at the tape head (0-4, or -1), and a short printed status */
 void liner_draw(const Rect *clip, int tape, const char *title, int side, int track, const char *status)
 {
@@ -413,15 +415,18 @@ void liner_draw(const Rect *clip, int tape, const char *title, int side, int tra
     if (clip->x < R.x + TW) {                                /* the cassette, the side that is in the deck uppermost */
         const char *t = track >= 0 ? music_side_title(tape, side, track) : NULL;
         int n = pen_units(title);
+        const char *playing_title=music_song_title();
+        if(playing_title && *playing_title)t=playing_title;
         a.pix = face[side]; a.w = TW; a.h = TH;
         gfx_blit(&a, R.x, R.y);
         pen_text(R.x + 58, R.y + LINE0 + PITCH, title, n * 2.6f > 280 ? 280 / (float)n : 2.6f, 2.9f, c_marker, 1, 7 + tape + side * 50, 0);
         if (t && *t) {
             const char *d = strstr(t, " - ");
             int m = d ? (int)(d - t) : (int)strlen(t);
-            pen_fit(R.x + 58, R.y + LINE0 + 3 * PITCH - 1, t, m, 270, c_ink, 0, 900 + tape * 7 + track);
-            if (d) pen_fit(R.x + 58, R.y + LINE0 + 4 * PITCH - 1, d + 3, (int)strlen(d + 3), 270, c_ink, 0, 950 + tape * 7 + track);
+            pen_fit(R.x + 58, R.y + LINE0 + 3 * PITCH - 1, t, m, 165, c_ink, 0, 900 + tape * 7 + track);
+            if (d) pen_fit(R.x + 58, R.y + LINE0 + 4 * PITCH - 1, d + 3, (int)strlen(d + 3), 165, c_ink, 0, 950 + tape * 7 + track);
         }
+        if(t && *t)cassette_doodle(R.x+TW-100,R.y+LINE0+23,t);
         gfx_fill(R.x + TW - 98, R.y + 20, 66, 11, c_red);
         gfx_text8(R.x + TW - 97 + (64 - 8 * (int)strlen(status)) / 2, R.y + 22, status, PAL_WHITE);
     }

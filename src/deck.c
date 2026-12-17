@@ -378,6 +378,7 @@ int deck_mouse(void)
 
 void deck_update(double t, double dt)
 {
+    if(is_open && tape>=0)liner_animate(t,music_playing());
     float speed = 0;
     int i;
     (void)t;

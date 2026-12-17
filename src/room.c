@@ -403,6 +403,9 @@ enum { CH_ART, CH_BARS, CH_PLASMA, CH_GAME, CH_MOV0, CH_OFF = CH_MOV0 + NMOV, CH
 #define IS_MOV(c) ((c) >= CH_MOV0 && (c) < CH_OFF)
 void tvmov_palette(int m, unsigned char *pal, float *level, float *col);
 void tvmov_render(int m, double t, unsigned char *buf, int w, int h);
+#define CH_RAM CH_COUNT
+static int ram_channel=-1;
+static double ram_tv_start;
 static int channel = CH_ART, next_channel = -1, nes_on = 0;
 /* What is on: our own plain descriptions, never the real titles -- the pictures are only
    affectionate doodles in the manner of those films, and nothing on screen names them. */
@@ -417,6 +420,9 @@ static const char *const ch_names[CH_COUNT] = {
     "A Christmas variety special", "Die Hard", "Road Runner and Wile E. Coyote",
     "The Price Is Right", "The parade down the avenue", "Tom and Jerry",
     "The games channel", "Nothing on"};
+static const char *tv_channel_name(int ch){return ch==CH_RAM?import_title(ram_channel):ch_names[ch];}
+static int shelf_baked;
+void room_refresh_tapes(void){shelf_baked=0;dirty_all();}
 static Rect r_cap;
 static int cap_on = 0, cap_ch = -1;
 static int pc_out = 0;              /* the PC has been unwrapped */
@@ -487,6 +493,7 @@ static void tv_palette(double t)
 {
     int i;
     int ch = static_t > 0 ? -1 : (channel == CH_GAME && !nes_on ? CH_ART : channel);
+    if(ch==CH_RAM){import_tv_palette(ram_channel,tvpal);tv_level=.65f;tv_col[0]=tv_col[1]=tv_col[2]=150;return;}
     if (IS_MOV(ch)) { tvmov_palette(ch - CH_MOV0, tvpal, &tv_level, tv_col); return; }
     switch (ch) {
     case -1:
@@ -606,6 +613,7 @@ static void tv_render(double t, int ch)      /* the whole flat picture for this 
     static float plasma_x[SCR_W], plasma_y[SCR_H];
     float step_s = sinf(0.049f), step_c = cosf(0.049f);
     int textx = W - (int)(t * 40) % (gfx_text_w(scroll_msg) + W);
+    if(ch==CH_RAM){if(ram_tv_start<0)ram_tv_start=t;import_tv_render(ram_channel,t-ram_tv_start,tv_buf,W,H);return;}
     if (IS_MOV(ch)) { tvmov_render(ch - CH_MOV0, t, tv_buf, W, H); return; }
     if (ch == CH_PLASMA) {
         for (x = 0; x < W; x++) plasma_x[x] = sinf(x * 0.07f + (float)t);
@@ -900,9 +908,15 @@ static void stock_draw(int k)
 }
 
 static void tv_switch(int ch);
+void room_watch_import(int i)
+{
+    if(import_kind(i)!=IMPORT_TV)return;
+    ram_channel=i;ram_tv_start=-1;channel=CH_RAM;next_channel=-1;static_t=0;tv_stale=1;cap_ch=-1;dirty_all();
+}
 void room_activity(void) { idle_next = now_seconds() + 40; surf_to = -1; }
 static void tv_idle(double t, double dt)
 {
+    if(channel==CH_RAM)return;
     if (surf_to < 0) {
         if (t < idle_next || games_is_open() || pc_is_open()) return;
         /* idle: the game console, then a film, then back to the snowy scene, round and round */
@@ -1010,7 +1024,7 @@ void room_update(double t, double dt)
             if (cap_on) dirty_addr(&r_cap);
             cap_on = want; cap_ch = ch;
             if (want) {
-                r_cap.w = gfx_text_w(ch_names[ch]) + 12; r_cap.h = 20;
+                r_cap.w = gfx_text_w(tv_channel_name(ch)) + 12; r_cap.h = 20;
                 r_cap.x = r_tv.x + r_tv.w / 2 - r_cap.w / 2;
                 r_cap.y = r_tv.y + r_tv.h + 6;
                 if (r_cap.x < 4) r_cap.x = 4;
@@ -1036,11 +1050,10 @@ void room_draw(const Rect *clip)
     gfx_clip(clip);
     {   /* The little shelf of tapes is drawn from the live list, but the list is fixed once the
            program is up: draw it into the room picture the first time and never again. */
-        static int baked = 0;
-        if (!baked) {
+        if (!shelf_baked) {
             Rect all = {0, 0, SCR_W, SCR_H};
             int y;
-            baked = 1;
+            shelf_baked = 1;
             gfx_clip(&all);
             gfx_blit_opaque(room, 0, 0);
             cass_shelf_draw();
@@ -1091,7 +1104,7 @@ void room_draw(const Rect *clip)
         gfx_fill(r_cap.x, r_cap.y, r_cap.w, r_cap.h, PAL_BLACK);
         gfx_fill(r_cap.x, r_cap.y, r_cap.w, 1, PAL_AMBER);
         gfx_fill(r_cap.x, r_cap.y + r_cap.h - 1, r_cap.w, 1, PAL_AMBER);
-        gfx_text(r_cap.x + 6, r_cap.y + 2, ch_names[cap_ch], PAL_WHITE);
+        gfx_text(r_cap.x + 6, r_cap.y + 2, tv_channel_name(cap_ch), PAL_WHITE);
     }
     if (toast_t > 0 && rect_overlap(clip, &r_toast)) {
         gfx_fill(r_toast.x, r_toast.y, r_toast.w, r_toast.h, PAL_BLACK);
