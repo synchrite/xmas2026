@@ -187,6 +187,7 @@ void cass_shelf_draw(void);         /* the little shelf of tapes beside the tele
 void music_load(int tape);              /* -1 = none */
 void music_load_side(int tape, int side);
 int  music_ended(void);
+int  music_side_empty(void);
 const char *music_song_title(void);
 int  music_track(void);
 const char *music_side_title(int tape, int side, int i);    /* liner notes */

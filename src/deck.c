@@ -149,6 +149,7 @@ void deck_init(void)
 static double wind_to = -1;               /* a click on the liner card: wind the tape to this position, then play */
 static float flip_t = -1;                 /* seconds into the automatic turn-over at the end of a side, or -1 */
 static int flip_done = 0;
+static int flip_blank = 0;                /* the turn-over found a blank side: stop instead of playing it */
 static Rect overlay_rect(void) { Rect l = liner_rect(), u = rect_union(&r_panel, &r_caption); return rect_union(&u, &l); }
 /* the track at the tape head (0-4) */
 static int head_track(void)
@@ -205,7 +206,7 @@ void deck_stop(void)
 
 void deck_insert(int t)
 {
-    tape = t; side = 0; wind_to = -1; flip_t = -1;
+    tape = t; side = 0; wind_to = -1; flip_t = -1; flip_blank = 0;
     music_load_side(t, 0);
     tpos = 0;
     transport = T_STOP; paused = 0;
@@ -232,7 +233,7 @@ static void press_key(int k)
 {
     int ready = power && tape >= 0 && !door_open;
     wind_to = -1;
-    if (flip_t >= 0) { flip_t = -1; if (!flip_done) { side = !side; tpos = 0; music_load_side(tape, side); } ready = 0; }   /* a key during the turn-over: it finishes at once */
+    if (flip_t >= 0) { flip_t = -1; flip_blank = 0; if (!flip_done) { side = !side; tpos = 0; music_load_side(tape, side); } ready = 0; }   /* a key during the turn-over: it finishes at once */
     audio_sfx(SFX_KEY);
     switch (k) {
     case K_EJECT:
@@ -405,11 +406,26 @@ void deck_update(double t, double dt)
         if (!power || tape < 0) flip_t = -1;
         else {
             if (was < 0.4f && flip_t >= 0.4f) { door_open = 1; auto_close = 0; audio_sfx(SFX_CLUNK); }
-            if (!flip_done && flip_t >= 1.0f) { flip_done = 1; side = !side; tpos = 0; music_load_side(tape, side); audio_sfx(SFX_WHOOSH); }
+            if (!flip_done && flip_t >= 1.0f) {
+                flip_done = 1; side = !side; tpos = 0; music_load_side(tape, side); audio_sfx(SFX_WHOOSH);
+                /* Nothing is recorded on the side we just turned to.  An auto-reverse deck keeps
+                   playing, so go back to the side that has the music and play that again.  Only a
+                   tape with nothing on either side has nowhere to go: that one stops. */
+                if (music_side_empty()) {
+                    side = !side; music_load_side(tape, side);
+                    flip_blank = music_side_empty();
+                }
+            }
             if (was < 1.7f && flip_t >= 1.7f) { door_open = 0; audio_sfx(SFX_CLUNK); }
             if (flip_t >= 2.1f) {
-                flip_t = -1; set_transport(T_PLAY);
-                if (!is_open) { Rect q = dat_hot("h_deck"); room_toast(q, side ? "The tape turns over: side B." : "The tape turns over: side A."); }
+                flip_t = -1;
+                if (flip_blank) {
+                    flip_blank = 0; tpos = 0; set_transport(T_STOP);
+                    if (!is_open) { Rect q = dat_hot("h_deck"); room_toast(q, "There is nothing recorded on this tape."); }
+                } else {
+                    set_transport(T_PLAY);
+                    if (!is_open) { Rect q = dat_hot("h_deck"); room_toast(q, side ? "The tape turns over: side B." : "The tape turns over: side A."); }
+                }
             }
         }
         if (is_open) dirty_all_parts();
