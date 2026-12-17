@@ -32,27 +32,38 @@ static int run(void)
     if(!changed)return 4;
     build_tree();
     {int filled=0,corners=0;for(i=0;i<NPT;i++){filled+=pt[i].kind==4;corners+=pt[i].kind==5;}
-     if(filled!=708 || corners!=48)return 7;}
+     if(filled!=6*(PDOT-8) || corners!=48)return 7;}
     build_sleigh();{int cat=0,nose=0;for(i=0;i<nvox;i++){cat+=vox[i].group==7;nose+=vox[i].group==6 && vox[i].c==P_BAUBLE+4;}if(cat<30 || nose!=2 || nvox>=NVOX)return 8;}
-    camera.phase=0;camera.zoom=1;camera_start(0,0);camera_step(6,3,1);
-    if(camera.scroll>.001 || camera.gap<.99)return 9;
-    camera_loop(9);camera_step(12,100,1);if(camera.up<31 || camera.zoom<1.5)return 10;
-    camera_step(15,100,0);camera_step(18,100,0);camera_step(18.1f,100,0);camera_step(24.2f,100,0);
-    if(camera.phase || camera.zoom!=1)return 11;
-    camera.gap=0;camera.phase=2;
+    {   /* a whole ending: the lot is opened out of sight, the stop is dead on, and nothing jumps */
+        float t,off=1000,was,v=0;int x,sx;
+        ndl_h=82;ndl_px=15;camera_reset();memset(town,0,sizeof town);
+        for(t=8;t<190;t+=.02f){
+            float remain=90-t;int plan=camera.plan;
+            was=off;if(remain<=0 && camera.phase==1)camera.due=1;
+            camera_step(t,.02f,remain>0?remain:200,&off,0);
+            if(off<was-.001f || off-was>1.3f || fabsf((off-was)/.02f-v)>6){log=fopen("CAM.LOG","w");fprintf(log,"t %.2f phase %d off %.2f was %.2f v %.2f speed %.2f target %.1f stop %.1f\n",t,camera.phase,off,was,v,camera.speed,camera.target,camera.stop_at);fclose(log);return 9;}
+            v=(off-was)/.02f;
+            if(camera.plan && !plan)for(x=(int)camera.cut;x<(int)camera.cut+700;x+=50)if(front_x(x,off)<TW)return 10;
+            if(camera.phase==2){sx=needle_x(off)+ndl_px;if(sx<TW/2-2 || sx>TW/2+2)return 11;
+                if(front_x((int)camera.cut-1,off)>=TW/2-GAP_W/2+1 || front_x((int)camera.cut,off)<TW/2+GAP_W/2-2)return 19;}
+            if(camera.restart>0)break;
+        }
+        if(t>125 || t<112)return 20;
+    }
+    camera_reset();pan_y=0;
     memset(fireworks,0,sizeof fireworks);ndl_h=82;ndl_px=15;pan_y=0;
-    fireworks_queue(0);
-    for(i=0;i<60;i++)fireworks_draw(i*.02f,.02f,0,0);
-    for(j=0;j<112;j++)if(fireworks[j].life>0 && !fireworks[j].rocket)return 12;
+    fireworks_add(3);
+    for(i=0;i<60;i++)fireworks_draw(i*.01f,.01f,0,0);
+    for(j=0;j<NFW;j++)if(fireworks[j].life>0 && !fireworks[j].rocket)return 12;
     fireworks_add(4);if(launch_left<4)return 13;
     for(i=0;i<500;i++){
         int active=0;fireworks_draw(i*.02f,.02f,0,i%10==0);
-        for(j=0;j<112;j++)if(fireworks[j].life>0 && !fireworks[j].rocket)active++;
-        if(active>=28)burst=1;
+        for(j=0;j<NFW;j++)if(fireworks[j].life>0 && !fireworks[j].rocket)active++;
+        if(active>=NBURST)burst=1;
     }
     if(!burst || launch_left)return 5;
-    for(j=0;j<112;j++)if(fireworks[j].life>0)return 6;
-    log=fopen("LITTEST.LOG","w");fprintf(log,"PASS two independent window groups; no change before 8s; facade unchanged; filled parcels and corners; cat leader and nose; smooth loop camera; rapid requests retained; bursts wait for notes and expire in bounded pool\n");fclose(log);return 0;
+    for(j=0;j<NFW;j++)if(fireworks[j].life>0)return 6;
+    log=fopen("LITTEST.LOG","w");fprintf(log,"PASS two independent window groups; no change before 8s; facade unchanged; filled parcels and corners; cat leader and nose; lot opened off screen, Needle centred in it, smooth stop; rapid requests retained; bursts wait for notes and expire in bounded pool\n");fclose(log);return 0;
 }
 
 int main(void){int code=run();FILE *f=fopen("LITCODE.LOG","w");fprintf(f,"%d\n",code);fclose(f);return code;}

@@ -1,43 +1,86 @@
-/* Loop choreography. Art remains indexed; camera scratch costs RAM only. */
-static struct {int phase,manual;float start,gap,zoom,up,scroll,restart;} camera;
+/* Loop choreography.  About a minute before the song ends the camera picks the place where it
+ * will stop: the next one that has the Needle in the middle of the picture.  An empty lot is put
+ * into the waterfront there while that stretch is still off the right of the screen, so it
+ * simply scrolls in with everything else.  Nothing on the ground ever moves sideways by itself.
+ * The zoom then travels: the front buildings grow faster than the city behind and go out of the
+ * frame on both sides, as they do when you move in between them.  Two scratch pictures of RAM. */
+#define GAP_W 190
+static struct {
+    int phase, plan, due;       /* 0 cruising, 1 stopping and closing in, 2 fireworks, 3 up to the stars; then 0, and the opening's own way down */
+    float start, restart, zoom, fore, up, speed, stop_at, target, back, v0, hush;
+    float cut, lost;            /* where the empty lot is, and how much of them has gone by */
+} camera;
 static float ease(float q){q=CLAMP01(q);return q*q*(3-2*q);}
-static void camera_start(float t,int manual)
-{if(!camera.phase){camera.phase=1;camera.start=t;camera.manual=manual;}}
-static void camera_loop(float t)
-{camera.phase=2;camera.start=t;camera.manual=0;}
-static void camera_step(float t,float remaining,int active)
-{
-    float age=t-camera.start,q;
-    camera.scroll=1;
-    if(!camera.phase && remaining>0 && remaining<9)camera_start(t,0);
-    age=t-camera.start;
-    if(camera.phase==1){camera.gap=ease(age/6);camera.zoom=1+.55f*ease((age-2)/7);camera.scroll=1-ease(age/6);}
-    if(camera.phase==2){camera.gap=1;camera.zoom=1.55f;camera.up=32*ease(age/3);camera.scroll=0;
-        if(age>5 && !active){camera.phase=3;camera.start=t;return;}}
-    if(camera.phase==3){q=ease(age/3);camera.zoom=1+.55f*(1-q);camera.up=32*(1-q);camera.scroll=0;pan_y=(int)(PAN_H*q);
-        if(age>=3){camera.phase=4;camera.start=t;camera.restart=t;return;}}
-    if(camera.phase==4){q=ease(age/6);pan_y=(int)(PAN_H*(1-q));camera.gap=1-q;camera.scroll=ease((age-3)/3);
-        if(age>=6){camera.phase=0;camera.gap=0;camera.up=0;camera.zoom=1;}}
-}
+static void camera_reset(void){memset(&camera,0,sizeof camera);camera.zoom=camera.fore=1;camera.cut=-1;}
 static int needle_x(float off)
 {
     int x=170-(int)(off*.6f)%520;
-    if(x<-48)x+=520;
-    return (int)(x+(TW/2-ndl_px-x)*camera.gap);
+    return x<-48?x+520:x;
 }
-static int camera_building(int x,int w)
+static int lot_split(int x);
+/* where this piece of the waterfront is on the screen */
+static int front_x(int world,float off)
 {
-    /* Move each half as a group: opening the gap never piles towers together. */
-    return x+(int)((x+w/2<TW/2?-110:110)*camera.gap);
+    return world-(int)(off-camera.lost)+(camera.cut>=0 && world>=(int)camera.cut?(int)(GAP_W+camera.back):0);
 }
-static void camera_apply(void)
+static void camera_step(float t,float dt,float remaining,float *off,int active)
 {
-    static unsigned char copy[TW*TH];short map[TW];int x,y,sy;float inv;
-    if(camera.zoom<1.001f)return;
-    memcpy(copy,fb,sizeof copy);inv=1/camera.zoom;
-    for(x=0;x<TW;x++)map[x]=(short)(TW/2+(x-TW/2)*inv);
+    float age=t-camera.start,want=0,q;
+    if(dt>.08f)dt=.08f;
+    if(camera.cut>=0 && camera.cut+GAP_W+camera.back-(*off-camera.lost)<-8){camera.lost+=GAP_W+camera.back;camera.cut=-1;}
+    if(!camera.phase){
+        if(t-camera.restart>=7.2f)want=26;
+        if(!camera.plan && camera.speed>20 && remaining>20 && remaining<75 && camera.cut<0){
+            float first=(170+ndl_px-TW/2)/.6f,step=520/.6f,far=26*(remaining-6),at=first;
+            int x,s;
+            while(at<*off+TW+220 || at+step/2<*off+far)at+=step;
+            x=(int)(at-camera.lost)+TW/2-GAP_W/2;
+            s=lot_split(x);
+            camera.target=at;camera.stop_at=t+remaining-3;camera.plan=1;
+            camera.cut=s;camera.back=x-s;         /* back: the lot reaches back to the end of the last building */
+        }
+        if(camera.plan){
+            float left=camera.stop_at-t,go=camera.target-*off;
+            want=left>3.5f?go/(left-3):60;
+            if(want>60)want=60;
+            if(go<=camera.speed*3){camera.phase=1;camera.plan=0;camera.start=t-dt;camera.v0=go;age=dt;}
+        }
+    }
+    if(camera.phase==1){                /* this covers exactly what was left, from the speed it had down to none */
+        q=CLAMP01(age/6);*off=camera.target-camera.v0*(1-q)*(1-q);camera.speed=0;
+        camera.hush=ease(age/3);
+        q=ease((age-2.5f)/7);camera.zoom=1+.5f*q;camera.fore=1+1.5f*q*q;
+        if(age>=9.5f || (camera.due && age>=8)){camera.phase=2;camera.start=t;age=0;}
+    }else{
+        camera.speed+=(want-camera.speed)*(1-expf(-dt));
+        if(!camera.phase)*off+=camera.speed*dt;
+    }
+    if(camera.phase==2){
+        camera.due=0;camera.up=30*ease(age/3);
+        if(age>20 && (!active || age>23)){camera.phase=3;camera.start=t;age=0;camera.v0=camera.zoom;camera.target=camera.fore;}
+    }
+    if(camera.phase==3){
+        q=ease(age/3.5f);camera.zoom=1+(camera.v0-1)*(1-q);camera.fore=1+(camera.target-1)*(1-q);
+        camera.up=30*(1-q);pan_y=(int)(PAN_H*q);
+        if(age>=3.5f){camera.phase=0;camera.restart=t;camera.hush=0;camera.zoom=camera.fore=1;camera.up=0;}
+    }
+}
+
+static unsigned char cam_back[TW*TH],cam_front[TW*TH];
+static void cam_scale(const unsigned char *src,float zoom,int solid)
+{
+    short map[TW];int x,y,sy,was=-1;float inv=1/zoom,up=camera.up*camera.zoom/zoom;
+    for(x=0;x<TW;x++)map[x]=(short)(TW/2+(int)floorf((x-TW/2)*inv));
     for(y=0;y<TH;y++){
-        sy=(int)(150-camera.up+(y-150)*inv);
-        for(x=0;x<TW;x++)fb[y*TW+x]=sy>=0 && sy<TH?copy[sy*TW+map[x]]:0;
+        unsigned char *d=fb+y*TW;const unsigned char *s;
+        sy=(int)floorf(150-up+(y-150)*inv);
+        if(sy<0)sy=0;
+        if(sy>=TH)sy=TH-1;
+        s=src+sy*TW;
+        if(solid){
+            if(sy==was)memcpy(d,d-TW,TW);
+            else for(x=0;x<TW;x++)d[x]=s[map[x]];
+            was=sy;
+        }else for(x=0;x<TW;x++){unsigned char c=s[map[x]];if(c)d[x]=c;}
     }
 }

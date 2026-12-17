@@ -80,6 +80,6 @@ for y in [22, 26, 30]:
 for x in [20,34,48,62,76,90]:
     d.point((x,25), fill=c((181,90,33)))
 d.line([(1,32), (103,32)], fill=dark)
-save(im, 1, 'kingdome')
+# superseded by tools/title_kingdome.py, the floodlit roof: not saved over it
 assert len(palette)-1 <= 26
 print('Registered sprites authored; palette budget:', len(palette)-1, '/26')

@@ -91,8 +91,10 @@ static unsigned char rowcol[64];
 static short sintab[1024];                      /* -1024..1024 */
 
 #define NPT  2380
+#define PDOT 78                 /* dots to a parcel */
+#define PRES (70 + 6 * PDOT)
 #define NSNOW 620               /* the stars */
-static struct { float tx, ty, tz, sx, sy, sz; unsigned char kind, hue; } pt[NPT];
+static struct { float tx, ty, tz, sx, sy, sz; unsigned char kind, hue; signed char lum; } pt[NPT];
 static struct { short x, y; unsigned char base, lo, hi, ph; } star[NSNOW];
 
 /* The winter sky over Washington, in December, looking south and up.  Offsets are in pixels
@@ -218,13 +220,13 @@ static void __attribute__((optimize("Os"))) build_palette(void)
 
 /* The DAC is shared with the room, so the intro fades by scaling its own palette rather
    than by touching anything the room will want back. */
-static void send_palette(float bright)
+static void send_palette(float bright, float hold)       /* hold: how far the northern lights are drawn down, for the fireworks */
 {
     unsigned char out[768];
     int i;
-    if (bright >= 0.999f) { vid_setpal(pal); return; }
+    if (bright >= 0.999f && hold <= 0) { vid_setpal(pal); return; }
     if (bright < 0) bright = 0;
-    for (i = 0; i < 768; i++) out[i] = (unsigned char)(pal[i] * bright);
+    for (i = 0; i < 768; i++) out[i] = (unsigned char)(pal[i] * (i >= P_PLASMA * 3 && i < P_TREE * 3 ? bright * (1 - hold) : bright));
     vid_setpal(out);
 }
 
@@ -248,34 +250,29 @@ static void __attribute__((optimize("Os"))) build_tree(void)
     for (i = 0; i < NPT; i++) {
         float t, a, r, sph, sr;
         pt[i].kind = 0; pt[i].hue = 0;
+        pt[i].lum = (signed char)((frnd() + frnd() - 1) * 100);     /* its own strength, for good */
         if (i < 70) {                                   /* a dark brown trunk */
             pt[i].tx = (frnd() - 0.5f) * 0.13f;
             pt[i].ty = 0.86f + frnd() * 0.30f;
             pt[i].tz = (frnd() - 0.5f) * 0.13f;
             pt[i].kind = 3;
-        } else if (i < 826) {
-            /* Six filled, stippled parcels: corners, edges, then face grids. */
-            int b=(i-70)/126,j=(i-70)%126;
-            float ba=b*1.047f+.35f,br=.46f+(b&1)*.16f;
-            float hx=.105f+(b%3)*.038f,hy=.085f+(b%2)*.032f;
-            float hz=.098f+((b+1)%3)*.032f;
-            float cx=cosf(ba)*br,cz=sinf(ba)*br,cy=1.26f-hy;
-            float x,y,z;
-            if(j<8) {x=(j&1)?hx:-hx;y=(j&2)?hy:-hy;z=(j&4)?hz:-hz;}
-            else if(j<44) {
-                int e=(j-8)/3;float u=((j-8)%3-1)*.5f;
-                x=(e&1)?hx:-hx;y=(e&2)?hy:-hy;z=(e&2)?hz:-hz;
-                if(e<4){x=u*hx;y=(e&1)?hy:-hy;}else if(e<8)y=u*hy;else z=u*hz;
-            } else {
-                int q=j-44,face=q/16;float u=((q%4)-1.5f)*.5f,v=(((q/4)%4)-1.5f)*.5f;
-                x=u*hx;y=v*hy;z=hz;
-                if(face==1)z=-hz;
-                if(face==2||face==3){x=face==2?hx:-hx;z=u*hz;}
-                if(face>=4){y=-hy;x=u*hx;z=v*hz;}
-            }
-            pt[i].tx=cx+x;pt[i].ty=cy+y;pt[i].tz=cz+z;
+        } else if (i < PRES) {
+            /* Six parcels, each a loose stipple: its corners, two dots to an edge, and a
+               scatter over the faces that show.  Every dot is knocked off its place, so no
+               two of them line up. */
+            int b=(i-70)/PDOT,j=(i-70)%PDOT,k,e;
+            float ba=b*1.047f+.35f,br=.46f+(b&1)*.16f,h[3],v[3];
+            h[0]=.105f+(b%3)*.038f;h[1]=.085f+(b%2)*.032f;h[2]=.098f+((b+1)%3)*.032f;
+            for(k=0;k<3;k++)v[k]=j<8?((j>>k&1)?1:-1):frnd()*2-1;
+            if(j>=8 && j<32){                   /* along one axis, at the ends of the other two */
+                e=(j-8)/2;k=e%3;
+                v[k]=((j&1)?.4f:-.4f)+(frnd()-.5f)*.6f;
+                v[(k+1)%3]=(e/3&1)?1:-1;v[(k+2)%3]=(e/6)?1:-1;
+            }else if(j>=32){e=j%5;if(e==4)v[1]=-1;else v[e&2]=(e&1)?1:-1;}
+            for(k=0;k<3;k++)v[k]=v[k]*h[k]+(j<8?0:(frnd()-.5f)*.022f);
+            pt[i].tx=cosf(ba)*br+v[0];pt[i].ty=1.26f-h[1]+v[1];pt[i].tz=sinf(ba)*br+v[2];
             pt[i].kind=j<8?5:4;pt[i].hue=b%NHUE;
-        } else if (i < 838) {
+        } else if (i < PRES + 12) {
             a = frnd() * 6.2832f; r = frnd() * 0.05f;
             pt[i].tx = cosf(a) * r; pt[i].ty = -1.06f + sinf(a) * r * 0.8f; pt[i].tz = 0;
             pt[i].kind = 2;
@@ -490,23 +487,26 @@ static inline void copy_run(unsigned char *d, const unsigned char *q, int n)
 }
 
 /* the first h lines of it, at x,y, clipped */
-static void strip_draw(const Strip *s, int h, int x, int y)
+static void strip_part(const Strip *s, int h, int x, int y, int from, int to)      /* only its columns from..to */
 {
     int r, k;
-    if (!s->at || x >= TW || x + s->w <= 0) return;
+    if (from < -x) from = -x;
+    if (to > TW - x) to = TW - x;
+    if (!s->at || from >= to) return;
     if (y + h > TH) h = TH - y;
     for (r = y < 0 ? -y : 0; r < h; r++) {
         const unsigned char *q = s->pix + r * s->w;
         unsigned char *d = fb + (y + r) * TW + x;
         for (k = s->at[r]; k < s->at[r + 1]; k++) {
             int a = s->run[k * 2], b = a + s->run[k * 2 + 1];
-            if (x + a < 0) a = -x;
-            if (x + b > TW) b = TW - x;
+            if (a >= to) break;
+            if (a < from) a = from;
+            if (b > to) b = to;
             if (b > a) copy_run(d + a, q + a, b - a);
-            else if (x + a >= TW) break;
         }
     }
 }
+static void strip_draw(const Strip *s, int h, int x, int y) { strip_part(s, h, x, y, 0, s->w); }
 static void strip_loop(const Strip *s, int h, int x, int y) { for (; x < TW; x += s->w) strip_draw(s, h, x, y); }
 
 /* the city's own colour nearest to this one */
@@ -688,22 +688,66 @@ static void draw_needle_back(float off, float t)
     }
 }
 
+/* The broadcasting mast on the hill, miles behind everything: a thread of steel that can hardly
+   be made out, and up it a line of red lamps, each swelling and sinking a little after the last. */
+static void draw_mast(float off, float t)
+{
+    int x = 318 - (int)(off * 0.12f) % (TW + 40), y = CITY_Y - 4 - pan_y + PAN(76), k;
+    if (x < -4) x += TW + 40;
+    if (x < 1 || x >= TW - 1) return;
+    vfill(x, x + 1, y - 132, y, P_CITY + 1);
+    for (k = 0; k < 7; k++) {
+        int yy = y - 133 + k * 11, g = (int)(4.2f + 1.3f * sinf(t * 1.5f - k * 0.5f));
+        if (yy < 1 || yy >= TH - 1) continue;
+        vfill(x - 1, x + 2, yy, yy + 1, P_BAUBLE + g - 2); vfill(x, x + 1, yy - 1, yy + 2, P_BAUBLE + g - 2);
+        fb[yy * TW + x] = (unsigned char)(P_BAUBLE + g);
+    }
+}
+
 static void draw_city(float off, float t)
 {
-    int i, k, base = CITY_Y - 4 - pan_y;
+    int open = pan_y || camera.phase || (camera.cut >= 0 && front_x((int)camera.cut - 1, off) < TW), base = CITY_Y - 4 - pan_y;
     /* at rest the feet of the far rows are behind the near ones: not drawn, since nobody sees them */
-    int hid = pan_y ? 0 : town_foot - 4, hid2 = pan_y ? 0 : town_foot - 2;
+    int hid = open ? 0 : town_foot - 4, hid2 = open ? 0 : town_foot - 2;
+    draw_mast(off, t);
     strip_loop(&s_far, FARH - hid, -((int)(off * 0.30f) % FARW), base + PAN(82) - FARH);
-    if (pan_y) vfill(0, TW, base + PAN(82), CITY_Y, P_CITY + 0);    /* while it pans, what is under a far row is dark ground */
+    if (open) vfill(0, TW, base + PAN(82), CITY_Y, P_CITY + 0);    /* while it pans, what is under a far row is dark ground */
     strip_loop(&s_mid, MIDH - hid2, -((int)(off * 0.50f) % MIDW), base + 2 + PAN(90) - MIDH);
-    if (pan_y) vfill(0, TW, base + 2 + PAN(90), CITY_Y, P_CITY + 0);
+    if (open) vfill(0, TW, base + 2 + PAN(90), camera.phase ? TH : CITY_Y, P_CITY + 0);
     draw_needle_back(off, t);
-    strip_loop(&s_town, TOWNH, -((int)off % LOOPW), CITY_Y - TOWNH);
+}
+
+/* A place to open the empty lot: at or before this spot on the waterfront, where no landmark
+   stands across it and a house of the town row ends. */
+static int __attribute__((optimize("Os"))) lot_split(int x)
+{
+    int i, y, best = x, most = -1, n;
+    for (n = 0; n < 130 && (n < 24 || most < 0); n++) {
+        int c = (x - n) % LOOPW, hit = 0, step = 0;
+        for (i = 1; i < NLM; i++)
+            if (lm[i]) { int d = (c - lm[i]->x + 2 * LOOPW) % LOOPW; if (d > 0 && d < lm[i]->w) hit = 1; }
+        if (hit) continue;
+        for (y = 0; y < TOWNH; y++) step += !town[y * LOOPW + c] != !town[y * LOOPW + (c + LOOPW - 1) % LOOPW];
+        if (step > most) { most = step; best = x - n; }
+    }
+    return best;
+}
+
+/* everything that stands on the waterfront, with the empty lot in it when there is one */
+static void draw_front(float off, float t)
+{
+    int i, k, cut = (int)camera.cut, first = ((int)(off - camera.lost) - (cut >= 0 ? (int)(GAP_W + camera.back) : 0)) / LOOPW - 1;
+    if (first < 0) first = 0;
+    for (k = first; k < first + 4; k++) {
+        int c = cut - k * LOOPW, x = k * LOOPW;
+        if (cut < 0 || c <= 0 || c >= LOOPW) c = LOOPW;
+        strip_part(&s_town, TOWNH, front_x(x, off), CITY_Y - TOWNH, 0, c);
+        if (c < LOOPW) strip_part(&s_town, TOWNH, front_x(x + c, off) - c, CITY_Y - TOWNH, c, LOOPW);
+    }
     for (i = 1; i < NLM; i++) {             /* 0 is the Needle, drawn above */
         if (!lm[i]) continue;
-        for (k = 0; k < 2; k++) {
-            int sx = lm[i]->x - (int)off % LOOPW + k * LOOPW, sy = CITY_Y - lm[i]->py;
-            sx=camera_building(sx,lm[i]->w);
+        for (k = first; k < first + 4; k++) {
+            int sx = front_x(lm[i]->x + k * LOOPW, off), sy = CITY_Y - lm[i]->py;
             if (sx >= TW || sx + lm[i]->w <= 0) continue;
             strip_draw(&s_lm[i], lm[i]->h, sx, sy);
             if(i==2 || i==6 || i==7) {
@@ -718,7 +762,6 @@ static void draw_city(float off, float t)
             }
         }
     }
-    if(camera.gap>.1f)draw_needle_back(off,t);
 }
 
 static void car(int x, int y, int right, int body)
@@ -1297,6 +1340,20 @@ static int skipped(double t)
 
 /* The tune that is not the module: the MIDI on the chip, or the carol on the little
    synthesiser where there is no chip.  Returns 1 when it is the chip that plays. */
+/* The fireworks have a tune of their own: a fanfare in eleven bars, twenty seconds to the last note. */
+static const char S_LEAD[] =
+    "C5 .. G4 C5 E5 -- G5 -- A5 -- G5 E5 F5 -- -- .. D5 .. A4 D5 f5 -- A5 -- B5 -- A5 f5 G5 -- -- .. "
+    "C6 -- B5 G5 A5 -- E5 -- F5 G5 A5 C6 B5 -- G5 -- E6 -- D6 C6 D6 -- B5 -- C6 -- A5 F5 a5 -- D6 -- "
+    "C6 E5 G5 C6 E6 C6 G5 E5 F5 A5 C6 F6 D6 B5 G5 B5 C6 -- -- -- C6 -- -- --",
+    S_HARM[] =
+    "E4 .. .. E4 C5 -- E5 -- F5 -- E5 C5 A4 -- -- .. f4 .. .. f4 D5 -- f5 -- G5 -- f5 D5 B4 -- -- .. "
+    "E5 -- D5 B4 C5 -- C5 -- A4 C5 F5 A5 G5 -- D5 -- G5 -- G5 E5 G5 -- G5 -- A5 -- F5 C5 F5 -- a5 -- "
+    "E5 G4 C5 E5 G5 E5 C5 G4 A4 C5 F5 A5 G5 D5 B4 D5 E5 -- -- -- E5 -- -- --",
+    S_BASS[] =
+    "C3 .. C3 C3 G2 .. C3 .. F2 .. F2 F2 C3 .. F2 .. D3 .. D3 D3 A2 .. D3 .. G2 .. G2 G2 D3 .. G2 .. "
+    "A2 .. A2 A2 E3 .. A2 .. F2 .. F2 F2 G2 .. G2 .. C3 .. C3 C3 G2 .. G2 .. F2 .. F2 F2 a2 .. a2 .. "
+    "C3 .. C3 C3 C3 .. C3 .. F2 .. F2 F2 G2 .. G2 G2 C3 -- -- -- C2 -- -- --";
+
 static int chip_tune_start(void)
 {
     if (fm_ready() && dat_find("fm_title") != NULL) { fm_select("fm_title"); return 1; }
@@ -1315,7 +1372,7 @@ void title_run(int shots)
     unsigned char *half;
     int half_p = TW;
 
-    memset(&camera,0,sizeof camera);camera.zoom=camera.scroll=1;fly_z=0;
+    camera_reset();fly_z=0;
     build_palette();
     build_tree();
     for (i = 0; i < 1024; i++) sintab[i] = (short)(sinf(i * 6.2831853f / 1024) * 1024);
@@ -1336,10 +1393,10 @@ void title_run(int shots)
 
     memset(fb, 0, sizeof fb);
     memset(back, 0, (size_t)SCR_W * SCR_H);
-    send_palette(0);
+    send_palette(0, 0);
     vid_present(&full);
     half = shots || !title_half ? NULL : vid_half(&half_p);    /* the card doubles the picture, if it knows how */
-    send_palette(0);
+    send_palette(0, 0);
     /* (both screens are black already) */
     /* The mixer starts muted: actl.mute follows the deck's power switch, and the deck has not
        been opened yet, so everything the title played went nowhere.  Turn it on for ourselves
@@ -1380,7 +1437,7 @@ void title_run(int shots)
     t0 = now_seconds();
     note_watch(1);mod_note_hook=note_emit;mid_note_hook=note_live;
 
-    { unsigned last_loop=0; int fm_round=0;double loop_seen=-1;
+    { unsigned last_loop=0; int fm_round=0,show=0;double loop_seen=-1;
     while (running) {
         float bright = 1, ang, formed, plasma_in, star_in, title_in;
         int np = 0, nb = 0, nbulb = 0, starx = -1, stary = -1;
@@ -1391,9 +1448,19 @@ void title_run(int shots)
         if (dt < 0 || dt > 0.25) dt = 0.016;        /* a hitch must not jump the flight */
         tprev = t;
         if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
-        if(fire_key)camera_start((float)t,1);
         while(fire_key>0){fireworks_add(1);fire_key--;}
-        if (song_key) {                  /* CHANGE SONG [M]: from its beginning, with the picture left alone */
+        if (camera.phase == 2 && !show) {               /* the song stands aside for the fireworks ... */
+            show = 1;
+            if (use_fm) fm_service(0, 0, 1.0);
+            gmus_play(S_LEAD, S_HARM, S_BASS, "k.hsk.hskkhsk.ss", 132, 0);
+        }
+        if (show && camera.phase != 2) {                /* ... and begins again as the camera goes up to the stars */
+            show = 0; gmus_stop();
+            if (use_mod) music_title_start();
+            else if (use_fm) chip_tune_start();
+            last_loop = 0; fm_round = 0; song0 = t;
+        }
+        if (song_key && !show) {         /* CHANGE SONG [M]: from its beginning, with the picture left alone */
             song_key = 0;
             if (use_mod) {
                 music_title_stop();
@@ -1403,13 +1470,14 @@ void title_run(int shots)
                 gmus_stop();
                 use_fm = 0; changed = 1;
             }                            /* no module on this disk: the song that is playing goes on */
-            if (changed) { note_watch(1);camera.phase=0;camera.gap=camera.up=0;camera.zoom=1;last_loop=0;fm_round=0;handed = 0; song0 = t; cfg.lasttune = use_mod ? 1 : 0; }
+            if (changed) { note_watch(1);camera.plan=0;last_loop=0;fm_round=0;handed = 0; song0 = t; cfg.lasttune = use_mod ? 1 : 0; }
         }
-        if (((shots==1 && t > TEND+3.0) || (shots>1 && loop_seen>=0 && t-loop_seen>21)) && fade0 < 0) fade0 = t;     /* the photo run does not wait */
+        if (((shots==1 && t > TEND+3.0) || (shots>1 && loop_seen>=0 && t-loop_seen>40)) && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
-        if(use_mod) {unsigned loops=music_title_loops();if(loops!=last_loop){camera_loop((float)t);last_loop=loops;if(loop_seen<0)loop_seen=t;fireworks_queue((float)t);}}
-        if(use_fm && tune_secs>0) {int round=(int)((t-song0)/tune_secs);if(round>fm_round){camera_loop((float)t);fm_round=round;if(loop_seen<0)loop_seen=t;fireworks_queue((float)t);}}
-        if (use_fm) fm_service(1, fmod(t - song0, tune_secs), 1.0);   /* once, to keep position honest */
+        if(use_mod && !show) {unsigned loops=music_title_loops();if(loops!=last_loop){camera.due=camera.phase || camera.plan;last_loop=loops;if(loop_seen<0)loop_seen=t;}}
+        if(use_fm && !show && tune_secs>0) {int round=(int)((t-song0)/tune_secs);if(round>fm_round){camera.due=camera.phase || camera.plan;fm_round=round;if(loop_seen<0)loop_seen=t;}}
+        if (show) fireworks_show((float)t-camera.start);
+        else if (use_fm) fm_service(1, fmod(t - song0, tune_secs), 1.0);   /* once, to keep position honest */
         /* The module loops itself inside music_render and wants no clock from us -- but it
            must also be said out loud that nothing else may be started.  Without this the
            branch below fell through on the module's turn, because use_fm is false then, and
@@ -1427,9 +1495,7 @@ void title_run(int shots)
         {
             int active=launch_left,j;for(j=0;j<112;j++)if(fireworks[j].life>0)active++;
             float remain=use_mod?(float)music_title_remaining():(float)(tune_secs-fmod(t-song0,tune_secs));
-            if(launch_left && !camera.phase)camera_start((float)t,1);
-            camera_step((float)t,remain,active);
-            if(camera.phase==1 && camera.manual && t-camera.start>=7)camera_loop((float)t);
+            camera_step((float)t,(float)dt,remain,&fly_z,active);
         }
         formed    = (float)((t-camera.restart - 4.0 * BAR) / (4.0 * BAR));         /* the fir gathers */
         plasma_in = (float)((t-camera.restart - 8.0 * BAR) / (2.0 * BAR));         /* the colour floods in */
@@ -1439,7 +1505,7 @@ void title_run(int shots)
         plasma_in = CLAMP01(plasma_in);
         star_in = CLAMP01(star_in);
         title_in = CLAMP01(title_in);
-        if(camera.phase>0 && camera.phase<4)title_in=star_in=0;
+        title_in*=1-camera.hush;star_in*=1-camera.hush;            /* they sink away before the fireworks */
         formed = formed * formed * (3 - 2 * formed);                /* ease, so it settles */
         if (t < 1.0) bright = (float)t;
         if (fade0 >= 0) bright = (float)(1 - (t - fade0) / 0.8);
@@ -1540,19 +1606,17 @@ void title_run(int shots)
         /* ---- the moon, then the mountains, then the city ---- */
         draw_moon(TW - 86 - (int)(fly_z * 0.012f) % (TW + 160), 54 + PAN(40));
         draw_mountains(fly_z * 0.025f);
-        {   /* still while it pans; then the city begins to pass, gathering way over three seconds */
-            float go = CLAMP01((float)(t - PAN_T1) / 3.0f);
-            fly_z += (float)dt * 26.0f * go * go * (3 - 2 * go)*camera.scroll;
-        }
         draw_city(fly_z, (float)t);
-        draw_street(fly_z, (float)t);
         fireworks_draw((float)t,(float)dt,fly_z,note_poll(now_seconds()));
+        if(camera.zoom>1.001f)memcpy(cam_back,fb,sizeof cam_back);
+        draw_front(fly_z, (float)t);
+        draw_street(fly_z, (float)t);
 
         fm_tick();
         /* ---- Santa, crossing the sky ---- */
         {
             float cyc = (float)fmod(t + 3.0, 15.0);
-            if (cyc < 11.0f && (camera.phase==0 || camera.phase==4)) {
+            if (cyc < 11.0f && !camera.phase) {
                 float f = cyc / 11.0f;
                 float sx0 = TW + 60 - f * (TW + 150);        /* right to left, with the city */
                 float sy0 = 46 + PAN(50) + sinf(f * 9.4f) * 7 - f * 10;
@@ -1585,6 +1649,15 @@ void title_run(int shots)
 
         fm_tick();
         draw_waterfront(fly_z, (float)t);
+        if(camera.zoom>1.001f){          /* the front by itself, then both, each at its own size */
+            int sea=SEA_Y<TH?SEA_Y*TW:TW*TH;
+            memcpy(cam_front+sea,fb+sea,TW*TH-sea);
+            memset(fb,0,sizeof fb);
+            draw_front(fly_z, (float)t);draw_street(fly_z, (float)t);
+            memcpy(cam_front,fb,sea);
+            cam_scale(cam_back,camera.zoom,1);
+            cam_scale(cam_front,camera.fore,0);
+        }
 
         /* ---- the fir, and the snow going past it ---- */
         ang = (float)t * 0.55f;
@@ -1597,7 +1670,7 @@ void title_run(int shots)
             for (i = 0; i < NPT; i++) {
                 float x, y, z, rx, rz, d;
                 int sx, sy, c;
-                if(camera.phase>0 && camera.phase<4 && (i&15)>=16*(1-camera.gap))continue;
+                if(camera.hush>0 && (i*37&63)>=64*(1-camera.hush))continue;
                 if (formed <= 0) break;                 /* the opening is snow alone */
                 x = pt[i].sx + (pt[i].tx - pt[i].sx) * formed;
                 y = pt[i].sy + (pt[i].ty - pt[i].sy) * formed;
@@ -1624,6 +1697,7 @@ void title_run(int shots)
                     break;
                 }
                 case 2:                 /* the star */
+                    if (star_in <= 0.35f) continue;     /* unlit it is nothing, not a brown knot */
                     c = P_STAR + 6 + (int)(star_in * 17);
                     if (starx < 0) { starx = sx; stary = sy; }
                     break;
@@ -1632,11 +1706,11 @@ void title_run(int shots)
                     break;
                 case 5:                 /* slightly larger corner dots */
                 case 4:                 /* a present, in its wrapping */
-                    c = P_BAUBLE + pt[i].hue * 6 + 2 + (int)((3.4f - rz) * 0.8f);
-                    if (c > P_BAUBLE + pt[i].hue * 6 + 4) c = P_BAUBLE + pt[i].hue * 6 + 4;
+                    c = (int)(2.7f - rz * 1.3f + pt[i].lum * 0.026f);
+                    c = P_BAUBLE + pt[i].hue * 6 + (c < 0 ? 0 : c > 4 ? 4 : c);
                     break;
                 default: {
-                    int b = 9 + (int)((3.4f - rz) * 7);     /* depth-shaded, but the far side still lit */
+                    int b = 21 + (int)(pt[i].lum * 0.19f - rz * 8);     /* its own strength, and deeper on the far side */
                     if (b < 0) b = 0;
                     if (b > 31) b = 31;
                     c = P_TREE + b;
@@ -1654,9 +1728,9 @@ void title_run(int shots)
                         projb[nb * 3] = sx + o[k][0]; projb[nb * 3 + 1] = sy + o[k][1];
                         projb[nb * 3 + 2] = c; nb++;
                     }
-                } else if (pt[i].kind == 5 || (pt[i].kind != 4 && (i & 7) == 0)) {              /* a few needles carry some weight ... */
+                } else if (pt[i].kind == 5) {       /* the corners of a parcel carry some weight ... */
                     projb[nb * 3] = sx; projb[nb * 3 + 1] = sy; projb[nb * 3 + 2] = c; nb++;
-                } else {                                /* ... most are a single pixel */
+                } else {                                /* ... all else is a single pixel */
                     proj[np * 3] = sx; proj[np * 3 + 1] = sy; proj[np * 3 + 2] = c; np++;
                 }
             }
@@ -1749,8 +1823,7 @@ void title_run(int shots)
 
         /* ---- out to the screen ---- */
         city_lights((float)t);
-        send_palette(bright);
-        camera_apply();
+        send_palette(bright, camera.up * 0.023f);
         {
             int vp;
             unsigned char *card = shots ? NULL : vid_direct(&vp);
@@ -1762,7 +1835,7 @@ void title_run(int shots)
         }
         sb_update();
 
-        if (shots && (shots==1 || loop_seen>=0 || camera.phase) && t >= tshot) {
+        if (shots && (shots==1 || loop_seen>=0 || camera.phase || (camera.plan && camera.stop_at-t<20)) && t >= tshot) {
             char nm[32];
             sprintf(nm, "TITL%03d.BMP", shot++);
             vid_screenshot(nm);

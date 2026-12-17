@@ -91,13 +91,24 @@ tools/test_title_lights.c and tools/test_goemon_join.c for DOS checks.
 
 ### Intro controls / camera update
 
-`src/titlecamera.h` owns the loop-ending ease-out, temporary foreground gap,
-Needle framing/zoom, upward fireworks view and sky/downward return. Automatic
-shows anticipate the remaining title-track time; manual F requests queue the
-same sequence. T toggles all intro overlay text, M still changes songs.
-`src/notetime.c` is a bounded note-event queue armed only while a rocket is
-ready. SB mixing supplies audible block time and note callbacks supply sample
-positions. A scheduled burst also queues its synthesized SFX at that offset.
-OPL dispatch calls the live-note hook. Disable hooks when leaving the intro.
-No new source artwork or audio files: tree/presents/team/cat remain procedural.
-The diagnostic `/titleloopshots` now captures the approach and full return.
+`src/titlecamera.h` owns the ending. Nothing on the ground may ever slide sideways
+by itself (owner's instruction). About 75 s before the song ends the camera picks
+the next stop that centres the Needle, trims its speed to arrive on time, and
+`lot_split()` opens an empty lot in the waterfront while that stretch is still off
+screen; `front_x()` places town and landmarks around it. The zoom scales the front
+layer faster than the back one (`cam_scale`, two 120 KB scratch pictures).
+The show lasts 20 s to its own tune (`S_LEAD` etc. in title.c, played by the games'
+synth while the title song waits); the song then starts again for the pan down.
+F fires at once from wherever the view is, without moving the camera. T toggles
+all overlay text, M changes songs (after the show, if one is on).
+`src/notetime.c` is a bounded note-event queue: rockets wait at their apex for a
+real note. `g_firework()` in audio.c is the FM boom. No sampled audio.
+`/titleloopshots` captures the approach, the show and the return.
+
+Kingdome: `tools/title_kingdome.py` authors `landmark1.png` (floodlit, after the
+owner's photo); `refine_title_landmarks.py` no longer writes it. The shared landmark
+palette is now full at 26. `draw_mast()` is the distant radio tower.
+
+XMAS.DAT, PC.DAT and GIFT.DAT entries may carry an LZMA literal setting in the top
+4 bits of the packed length (`lc ^ 3`; see `unpack()` in dat.c and compact_dat.py).
+GIFT2.DAT must stay plain: the importer reads it.

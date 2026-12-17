@@ -13,8 +13,8 @@ static Asset *assets;
 static int dat_ver = 1;
 static int unpack(const unsigned char *in, unsigned comp, unsigned char *out, unsigned raw, int ver)
 {
-    (void)ver;
-    return lzma_decode(in, comp, out, raw, 3, 0, 0);
+    (void)ver;          /* the top bits of the length say which literal setting packed it best; 0 is the usual 3 */
+    return lzma_decode(in, comp & 0xFFFFFFF, out, raw, (int)(comp >> 28) ^ 3, 0, 0);
 }
 static int nassets;
 
@@ -129,15 +129,15 @@ int dat_load_extra(const char *path)
             g.buf = malloc(raw);
             if (!g.buf || unpack(p, comp, g.buf, raw, ver) != (int)raw) fatal("%s: corrupt group", path);
             g.at = g.buf; g.end = g.buf + raw;
-            p += comp;
+            p += comp & 0xFFFFFFF;
         } else if (type == 0) {
             if (comp && !strncmp(a->name, "mod", 3) && a->name[3] >= '0' && a->name[3] <= '9') {
                 a->packed = p; a->ncomp = comp; keep = 1;       /* sixty-odd songs: unpacking them all was most of the wait at start-up */
-                p += comp;
+                p += comp & 0xFFFFFFF;
             } else if (comp) {
                 a->pix = malloc(raw);
                 if (!a->pix || unpack(p, comp, a->pix, raw, ver) != (int)raw) fatal("%s: corrupt %s", path, a->name);
-                p += comp;
+                p += comp & 0xFFFFFFF;
             } else a->pix = claim(&g, a, raw, path);
             if (nimg < n) img[nimg++] = a->pix;
         } else if (type == 3) {
@@ -206,14 +206,14 @@ int dat_load(const char *path)
             if (!g.buf) fatal("out of memory for a group");
             if (unpack(p, comp, g.buf, raw, dat_ver) != (int)raw) fatal("%s: corrupt group", path);
             g.at = g.buf; g.end = g.buf + raw;
-            p += comp;
+            p += comp & 0xFFFFFFF;
         } else if (type == 0) {
             if (comp) {
                 if (raw != (unsigned)(a->w * a->h)) fatal("asset %s: size mismatch", a->name);
                 a->pix = malloc(raw);
                 if (!a->pix) fatal("out of memory for %s", a->name);
                 if (unpack(p, comp, a->pix, raw, dat_ver) != (int)raw) fatal("asset %s: corrupt data", a->name);
-                p += comp;
+                p += comp & 0xFFFFFFF;
             } else {
                 if (raw != (unsigned)(a->w * a->h)) fatal("asset %s: size mismatch", a->name);
                 a->pix = claim(&g, a, raw, path);

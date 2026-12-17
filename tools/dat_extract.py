@@ -4,9 +4,9 @@ import struct, sys, lzma
 from PIL import Image
 HDR = struct.Struct('<16sHhhHHhhII')
 
-def unlzma(blob, raw):
+def unlzma(blob, raw, lc=3):
     d = lzma.LZMADecompressor(format=lzma.FORMAT_RAW,
-        filters=[{'id':lzma.FILTER_LZMA1,'lc':3,'lp':0,'pb':0,'dict_size':1<<23}])
+        filters=[{'id':lzma.FILTER_LZMA1,'lc':lc,'lp':0,'pb':0,'dict_size':1<<23}])
     return d.decompress(blob, raw)
 
 def load(path):
@@ -20,12 +20,13 @@ def load(path):
     out, imgs, grp = {}, [], (b'', 0)
     for _ in range(n):
         name,typ,x,y,w,h,px,py,raw,comp = HDR.unpack_from(data,p); p+=HDR.size
+        lc=3^(comp>>28); comp&=0xFFFFFFF          # see src/dat.c
         name = name.split(b'\0')[0].decode('latin-1')
         if typ==2:
-            grp = [unlzma(data[p:p+comp], raw), 0]; p+=comp
+            grp = [unlzma(data[p:p+comp], raw, lc), 0]; p+=comp
         elif typ==0:
             if comp:
-                pix = unlzma(data[p:p+comp], raw); p+=comp
+                pix = unlzma(data[p:p+comp], raw, lc); p+=comp
             else:
                 pix = grp[0][grp[1]:grp[1]+raw]; grp[1]+=raw
             imgs.append(pix); out[name] = (w,h,x,y,px,py,pix)

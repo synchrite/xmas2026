@@ -26,6 +26,7 @@ def walk(path):
     out = []
     for _ in range(n):
         name, typ, x, y, w, h, px, py, raw, comp = HDR.unpack_from(data, p)
+        comp &= 0xFFFFFFF                   # the top bits are the literal setting, see src/dat.c
         p += HDR.size
         name = name.split(b'\0')[0].decode('latin-1')
         if typ in (0, 2):

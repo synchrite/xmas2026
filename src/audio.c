@@ -60,12 +60,13 @@ static float g_line(float t, float d) { return (sq(t * 880) * 0.5f + frand() * 0
 static float g_chomp(float t, float d) { (void)d; return sq(t * (t < 0.04f ? 330 : 440)) * 0.25f; }
 static float g_shoot(float t, float d) { return (sq(t * (1400 - 1200 * t / d)) * 0.3f) * (1 - t / d); }
 static float g_boom(float t, float d) { lp_state += (frand() - lp_state) * 0.15f; return lp_state * 2.5f * (1 - t / d); }
+/* a shell going off a long way up: two FM operators falling together, a thump of air in front and embers after */
 static float g_firework(float t,float d)
 {
-    static unsigned lfsr=1;static int clock;
-    int tick=(int)(t*4200);
-    if(tick!=clock){clock=tick;lfsr=(lfsr>>1)^((0u-(lfsr&1))&0x6000);}
-    return ((lfsr&1)?1:-1)*.65f*(1-t/d)*(1-t/d);
+    float f=expf(-t*11),ph=6.2832f*(46*t+9*(1-f)),e=expf(-t*4.2f);
+    lp_state+=(frand()-lp_state)*(.05f+.35f*f);
+    return (sinf(ph+(7*f+1.2f*e)*sinf(ph*1.41f))*e*1.05f+lp_state*(1.6f*f+.5f*e)
+            +(t>.18f && frand()>.965f?frand()*.16f:0))*(1-t/d);
 }
 static float g_rattle(float t, float d) { (void)d; lp_state += (frand() - lp_state) * 0.5f; return lp_state * (sinf(t * 6.2832f * 9) > 0.3f ? 1.4f : 0.1f) * (1 - t / d); }
 static float g_ting(float t, float d) { (void)d; return (sinf(t * 6.2832f * 2350) * 0.5f + sinf(t * 6.2832f * 3920) * 0.25f) * expf(-t * 5); }
@@ -111,7 +112,7 @@ void audio_init(int r)
     sfx[SFX_TING] = render(900, g_ting);
     sfx[SFX_BUMP] = render(120, g_bump);
     sfx[SFX_JINGLE] = render(700, g_jingle);
-    sfx[SFX_FIREWORK] = render(260,g_firework);
+    sfx[SFX_FIREWORK] = render(1300,g_firework);
 }
 
 void audio_sfx(int which){audio_sfx_at(which,0);}
@@ -125,8 +126,8 @@ void audio_sfx_at(int which,int frames)
     }
     play[best].s = &sfx[which];
     play[best].pos = 0;play[best].delay=frames;
-    play[best].step = which == SFX_CHIME ? pent[rand() % 5] : 1.0f;
-    play[best].gain = which == SFX_CLICK ? 0.35f : which == SFX_STATIC ? 0.3f : which >= SFX_JUMP && which <= SFX_BUMP ? 0.4f : 0.55f;
+    play[best].step = which == SFX_CHIME ? pent[rand() % 5] : which == SFX_FIREWORK ? 0.8f + (rand() & 63) * 0.006f : 1.0f;
+    play[best].gain = which == SFX_FIREWORK ? 0.75f : which == SFX_CLICK ? 0.35f : which == SFX_STATIC ? 0.3f : which >= SFX_JUMP && which <= SFX_BUMP ? 0.4f : 0.55f;
 }
 
 static struct { const short *pcm; int len, pos; float gain; } onesh[3];

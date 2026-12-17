@@ -204,7 +204,7 @@ def main():
     for nm in ('XMAS.DAT','PC.DAT')+tuple(n for n,_ in gifts):
         path=os.path.join(DIST,nm)
         if os.path.exists(path):
-            saved=compact(path)
+            saved=compact(path,nm!='GIFT2.DAT')
             if saved:print('lossless packing: %s saves %d bytes' % (nm,saved))
     dat=open(os.path.join(DIST,'XMAS.DAT'),'rb').read()
     extras=[(nm,open(os.path.join(DIST,nm),'rb').read() if nm.endswith('.DAT') else d) for nm,d in extras]

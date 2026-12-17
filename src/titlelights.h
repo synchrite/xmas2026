@@ -57,35 +57,46 @@ static void office_step(float t)
 }
 
 typedef struct {float x,y,vx,vy,age,life;unsigned char hue,rocket;} NeedleSpark;
-static NeedleSpark fireworks[112];
+#define NFW 300                 /* sparks in the air at once */
+#define NBURST 44
+static NeedleSpark fireworks[NFW];
 static int launch_left;
 static float launch_at;
 static void fireworks_add(int n){launch_left+=n;if(launch_left>32)launch_left=32;}
-static void fireworks_queue(float t){(void)t;fireworks_add(3);}
+/* The closing show: nineteen seconds of it, one or two at a time, and then a handful together. */
+static void fireworks_show(float age)
+{
+    static float next;
+    if(age<.1f)next=.6f;
+    if(age<next || age>18)return;
+    fireworks_add(age>16.5f?2:1+(light_rand()%4==0));
+    next=age+(age>16.5f?.4f:.65f+(light_rand()%80)*.01f);
+}
 static void firework_burst(float x,float y,int hue)
 {
-    int j,slot=0;
-    for(j=0;j<28;j++) {
-        float a=j*6.2831853f/28,vel=13+(light_rand()%120)*0.1f;
-        while(slot<112 && fireworks[slot].life>0)slot++;
-        if(slot==112)break;
-        fireworks[slot++]=(NeedleSpark){x,y,cosf(a)*vel,sinf(a)*vel-3,0,1.7f+(light_rand()%90)*.01f,hue,0};
+    int j,slot=0,kind=light_rand()%3,two=light_rand()%5;       /* a double ring, a full ball, or a willow in two colours */
+    for(j=0;j<NBURST;j++) {
+        float a=j*6.2831853f/NBURST,vel=kind==1?8+light_rand()%40:(j%3?38:20)+(light_rand()%(kind?120:30))*.1f;
+        while(slot<NFW && fireworks[slot].life>0)slot++;
+        if(slot==NFW)break;
+        fireworks[slot++]=(NeedleSpark){x,y,cosf(a)*vel,sinf(a)*vel-(kind==2?14:3),0,1.5f+(light_rand()%90)*.01f,kind==2 && (j&1)?two:hue,0};
     }
 }
 static void fireworks_draw(float t,float dt,float off,int note)
 {
     int ready=0,i,x=needle_x(off)+ndl_px,y=CITY_Y-3-ndl_h-pan_y+PAN(95);
 
-    if(launch_left && t>=launch_at && pan_y<20 && camera.phase==2) {
-        for(i=0;i<112;i++)if(fireworks[i].life<=0) {
-            float target=x<60?60:x>TW-60?TW-60:x;
+    if(launch_left && t>=launch_at && pan_y<20) {
+        for(i=0;i<NFW;i++)if(fireworks[i].life<=0) {
+            /* each its own way: anywhere across the sky, and to its own height */
+            float target=90+light_rand()%(TW-180);
             if(x<0||x>=TW)x=(int)target;
-            fireworks[i]=(NeedleSpark){x,y,(target-x)*.8f,-62,0,.55f,(unsigned char)(light_rand()%5),1};
-            launch_left--;launch_at=t+.12f;break;
+            fireworks[i]=(NeedleSpark){x,y,(target-x)/.65f,-75-(int)(light_rand()%85),0,.65f,(unsigned char)(light_rand()%5),1};
+            launch_left--;launch_at=t+.1f;break;
         }
     }
     if(dt>.08f)dt=.08f;
-    for(i=0;i<112;i++) if(fireworks[i].life>0) {
+    for(i=0;i<NFW;i++) if(fireworks[i].life>0) {
         NeedleSpark *p=&fireworks[i];int px,py,c;
         p->age+=dt;p->x+=p->vx*dt;p->y+=p->vy*dt;
         if(p->age>=p->life) {
@@ -93,21 +104,26 @@ static void fireworks_draw(float t,float dt,float off,int note)
                 /* Hold the apex until an audible note; one burst per onset. */
                 p->vx=p->vy=0;
                 if(!note)continue;
-                {int free=0,k;for(k=0;k<112;k++)if(fireworks[k].life<=0)free++;if(free<27)continue;}
+                {int free=0,k;for(k=0;k<NFW;k++)if(fireworks[k].life<=0)free++;if(free<NBURST-1)continue;}
                 {float bx=p->x,by=p->y;int hue=p->hue;p->life=0;firework_burst(bx,by,hue);note--;}
             }else p->life=0;
             continue;
         }
         if(!p->rocket)p->vy+=13*dt;
         px=(int)p->x;py=(int)p->y;
-        c=P_BAUBLE+p->hue*6+(p->rocket?5:3+(int)(2*(1-p->age/p->life)));
+        {float q=p->age/p->life;c=P_BAUBLE+p->hue*6+(p->rocket||q<.12f?5:q<.6f?4:q<.8f?3:2);}
         if(px>0 && px<TW-1 && py>0 && py<TH-4) {
             fb[py*TW+px]=c;
+            if(!p->rocket){                     /* the streak behind it */
+                int bx=(int)(p->x-p->vx*.07f),by=(int)(p->y-p->vy*.07f);
+                if(p->age>.1f && bx>0 && bx<TW && by>0 && by<TH)fb[by*TW+bx]=c>P_BAUBLE+p->hue*6+2?P_BAUBLE+p->hue*6+2:c;
+            }
+            if(!p->rocket && p->age<p->life*.55f)fb[py*TW+px+1]=fb[(py+1)*TW+px]=c;
             if(p->rocket) {fb[(py+1)*TW+px]=P_STAR+9;fb[(py+2)*TW+px]=P_STAR+3;}
         }
     }
-    for(i=0;i<112;i++)if(fireworks[i].rocket && fireworks[i].life>0 && fireworks[i].age>=fireworks[i].life)ready++;
-    {int free=0;for(i=0;i<112;i++)if(fireworks[i].life<=0)free++;if(ready>free/27)ready=free/27;}
+    for(i=0;i<NFW;i++)if(fireworks[i].rocket && fireworks[i].life>0 && fireworks[i].age>=fireworks[i].life)ready++;
+    {int free=0;for(i=0;i<NFW;i++)if(fireworks[i].life<=0)free++;if(ready>free/(NBURST-1))ready=free/(NBURST-1);}
     note_arm(ready);
 }
 static void roof_beacon(int x,int y,float t,int phase)

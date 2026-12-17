@@ -1753,21 +1753,21 @@ files and reserve at least 512 bytes for settings; incomplete images are rejecte
 
 ## Intro controls and loop choreography (17 December 2026)
 
-- The fir uses saturated emerald/Christmas-green shades. Six parcels retain
-  registered cuboid faces, with 118 regular dots and eight larger corners each.
+- The fir is single pixels of Christmas green, each with a strength of its own. Six
+  parcels of 78 loosely scattered dots, the eight corners slightly larger.
 - `[T]` hides/restores the title, year, Enter prompt and bottom help text. `[F]`
-  queues a firework; rapid presses accumulate (bounded at 32 pending requests).
-  `[M]` still changes the music; Enter still enters the room.
-- During the last nine seconds of a title tune, lateral scrolling eases to a
-  stop, foreground towers move apart as two groups, and the Needle is framed in
-  the new gap. The view slowly zooms, then pans up for the loop's fireworks.
-  After the particles finish, the camera travels up to the stars and repeats
-  the opening downward pan without cutting or resetting the music.
-- Manual fireworks use the same camera sequence. Rockets wait at their apex
-  for actual note-on events. PCM events account for queued Sound Blaster blocks
-  and sample offset; the short console-style noise bursts are synthesized in
-  RAM and mixed at that offset. OPL note events follow hardware dispatch.
-  Frame presentation limits visible timing precision on slower machines.
+  fires at once; rapid presses accumulate (at most 32 waiting). `[M]` changes the
+  music; Enter enters the room.
+- The song's end: the view slows to a stop where a gap in the waterfront, opened
+  while still off screen, has the Needle in its middle. It zooms through the gap,
+  the front buildings passing out of the frame, then looks up. Twenty seconds of
+  fireworks follow, in all directions and three kinds of burst, each on a note of
+  a fanfare written for them, with the northern lights drawn down. Then up to the
+  stars, the title song from its beginning, and the opening's pan down.
+- The boom is two-operator FM rendered into RAM, varied in pitch. Frame
+  presentation limits visible timing precision on slower machines.
+- The Kingdome is floodlit from its eaves, after the owner's photograph. A radio
+  mast with seven red lamps stands far behind the city.
 - Reindeer have phased fore/hind leg gallops. The lead animal has a softly
   pulsing red nose, with the disconnected muzzle speck removed. A small grey
   cat with charcoal stripes, ears, tail and running legs leads the team.
