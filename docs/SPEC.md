@@ -1623,3 +1623,12 @@ bright end of the title window ramp. Kingdome roof seams are projected radial
 curves from the crown to the perimeter, without the previous rectangular grid.
 Indexed frames/pivots and foreground spacing are retained. Authoring script:
 `tools/refine_title_landmarks.py`; previous dark art is archived.
+
+## Downtown towers to scale - 16 December 2026
+
+Columbia Center, Smith Tower, Rainier Tower, 1201 Third, Two Union Square and the
+Municipal Tower were redrawn from photographs by `tools/title_towers.py`, at one scale
+(933 ft = 157 px), and stand in their real order from north to south. The Space Needle
+keeps its three-quarter size because it stands farther back. The old six are in
+`assets/source/archive/title_towers_v1/`. Drifting clouds, fog and a thinner aurora
+were tried the same day; the owner saw them and had the sky put back as it was.

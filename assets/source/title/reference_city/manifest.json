@@ -44,7 +44,7 @@
       "name": "columbia_center",
       "id": 2,
       "pivot": [
-        20,
+        24,
         157
       ],
       "size": [
@@ -56,60 +56,60 @@
       "name": "smith_tower",
       "id": 3,
       "pivot": [
-        15,
-        99
+        14,
+        81
       ],
       "size": [
-        27,
-        99
+        29,
+        81
       ]
     },
     {
       "name": "rainier_tower",
       "id": 4,
       "pivot": [
-        17,
-        94
+        15,
+        86
       ],
       "size": [
-        34,
-        94
+        31,
+        86
       ]
     },
     {
       "name": "1201_third_avenue",
       "id": 5,
       "pivot": [
-        26,
-        119
+        17,
+        130
       ],
       "size": [
-        53,
-        119
+        35,
+        130
       ]
     },
     {
       "name": "two_union_square",
       "id": 6,
       "pivot": [
-        20,
-        127
+        16,
+        125
       ],
       "size": [
-        35,
-        127
+        33,
+        125
       ]
     },
     {
       "name": "seattle_municipal_tower",
       "id": 7,
       "pivot": [
-        20,
-        123
+        15,
+        121
       ],
       "size": [
-        43,
-        123
+        31,
+        121
       ]
     },
     {

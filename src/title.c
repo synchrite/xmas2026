@@ -419,7 +419,8 @@ static void build_aurora(void)
 /* ------------------------------------------------- the city and the sleigh ---- */
 /* Seattle, in the manner of a 16-bit title screen: nine landmark sprites standing apart from one
    another along a 768-pixel loop (the Space Needle, the Kingdome, Pike Place Market, Columbia
-   Center, Smith Tower, Rainier Tower, 1201 Third, Two Union Square and the Municipal Tower), and
+   Center, Smith Tower, Rainier Tower, 1201 Third, Two Union Square and the Municipal Tower), in
+   the order they stand from north to south, the six towers all to one scale of height; and
    behind them a row of the same towers at half size, in two flat blues, creeping at a third of
    the speed.  The far row is made here from the near one, so it costs the disk nothing. */
 #define NLM   9
