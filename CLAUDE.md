@@ -113,6 +113,20 @@ XMAS.DAT, PC.DAT and GIFT.DAT entries may carry an LZMA literal setting in the t
 4 bits of the packed length (`lc ^ 3`; see `unpack()` in dat.c and compact_dat.py).
 GIFT2.DAT must stay plain: the importer reads it.
 
+
+### Small waterfront traffic details
+
+`src/titletraffic.h` draws three small Christmas boats (one with a mast), their
+colored light reflections, a periodic passing airliner with navigation/strobe
+lights, and a short double-deck Alaskan Way Viaduct section. All use existing
+palette entries and code; there are no new bitmap frames or audio samples.
+Cars in title.c share a small silhouette routine with roof/window variants,
+wheels/hubs, tail lamps and projected headlight pools. Viaduct spans use
+front_x(), and spans crossing the fireworks lot are omitted, keeping it clear.
+The end-of-show particle check now uses NFW rather than the obsolete 112.
+The full release still fits 1.44 MB, with 512 bytes free for XMAS.CFG. More
+large skyline art will require additional savings or moving optional content.
+
 ### Sky, toggles and phones (17 December 2026, later)
 
 `src/titlesky.h` draws the real eastern sky over Seattle (seen from the Sound, the city is east):

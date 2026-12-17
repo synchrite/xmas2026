@@ -690,14 +690,23 @@ static void draw_front(float off, float t)
     }
 }
 
+#include "titletraffic.h"
 static void __attribute__((noinline, optimize("Os"))) car(int x, int y, int right, int body)
 {
-    vfill(x + 2, x + 6, y, y + 1, P_CITY + 6);              /* glass, under a roof the body colour would lose */
-    vfill(x, x + 8, y + 1, y + 2, body);
-    vfill(x + 1, x + 3, y + 2, y + 3, 0); vfill(x + 5, x + 7, y + 2, y + 3, 0);
-    vfill(right ? x + 8 : x - 1, right ? x + 9 : x, y + 1, y + 2, P_WIN + 7);       /* lights: white ahead, red behind */
-    vfill(right ? x + 9 : x - 4, right ? x + 12 : x - 1, y + 2, y + 3, C_LANE);
-    vfill(right ? x - 1 : x + 8, right ? x : x + 9, y + 1, y + 2, P_BAUBLE + 4);
+    int j,front=right?x+12:x-1,dir=right?1:-1,roof=body%3;
+    /* A dim, widening pool of headlights across the road, behind the vehicle. */
+    for(j=0;j<12;j++){
+        int a=front+dir*j;
+        vfill(a,a+1,y+1,y+2+(j>5),j<4?P_WIN+3:C_LANE);
+    }
+    vfill(x+3-roof,x+8+roof,y-1,y,P_CITY+5);
+    vfill(x+2,x+11,y,y+1,body);vfill(x,x+12,y+1,y+3,body);
+    vfill(x+4-roof,x+6,y-1,y,P_SNOW+3);vfill(x+7,x+8+roof,y-1,y,P_CITY+2);
+    vfill(x+1,x+11,y+2,y+3,C_WALLD);
+    vfill(x+2,x+4,y+2,y+4,0);vfill(x+8,x+10,y+2,y+4,0);
+    vfill(x+2,x+3,y+3,y+4,C_KERB);vfill(x+8,x+9,y+3,y+4,C_KERB);
+    vfill(front,front+1,y+1,y+2,P_WIN+7);
+    vfill(right?x:x+11,right?x+1:x+12,y+1,y+2,P_BAUBLE+4);
 }
 
 /* The waterfront: pavement, Alaskan Way with its traffic, a kerb with lamps along it, and the sea
@@ -719,8 +728,8 @@ static void __attribute__((noinline, optimize("Os"))) draw_street(float off, flo
     }
     for (k = 0; k < 6; k++) {
         float a = fmodf(t * 21.0f + k * 97.0f + (k & 1) * 22, TW + 60.0f), b = fmodf(t * 47.0f + k * 83.0f, TW + 60.0f);
-        car((int)a - 30, y + 2, 1, paint[k]);
-        car(TW + 30 - (int)b, y + 6, 0, paint[5 - k]);
+        car((int)a - 30, y + 1, 1, paint[k]);
+        car(TW + 30 - (int)b, y + 5, 0, paint[5 - k]);
     }
     for (x = -(o % 48) + 20; x < TW; x += 48) {
         vfill(x, x + 1, y - 5, y + 9, C_KERB);
@@ -729,6 +738,7 @@ static void __attribute__((noinline, optimize("Os"))) draw_street(float off, flo
         vfill(x - 5, x + 6, y + 8, y + 9, C_WALL);          /* its pool of light on the road */
         vfill(x - 4, x + 5, y + 9, y + 10, P_WIN + 2);
     }
+    viaduct(off);
 }
 
 /* Rainier and Baker, away behind the city.  They barely move -- a mountain forty miles off
@@ -956,6 +966,7 @@ static void draw_waterfront(float off, float t)
             }
         }
     }
+    christmas_boats(off,t);
 }
 
 /* Santa, his sleigh and two of the team, as a cloud of voxels, built once. */
@@ -1509,7 +1520,7 @@ void title_run(int shots)
             pan_y = (int)((1 - q * q * q * (q * (q * 6 - 15) + 10)) * PAN_H + 0.5f);       /* leaves gently, arrives gently */
         }
         {
-            int active=launch_left,j;for(j=0;j<112;j++)if(fireworks[j].life>0)active++;
+            int active=launch_left,j;for(j=0;j<NFW;j++)if(fireworks[j].life>0)active++;
             float remain=disk?999:use_mod?(float)music_title_remaining():(float)(tune_secs-fmod(t-song0,tune_secs));
             camera_step((float)t,(float)dt,remain,&fly_z,active);
         }
@@ -1627,6 +1638,7 @@ void title_run(int shots)
             moon_at[1] = 150 + (int)((54 + PAN(40) - 150 + up) * camera.zoom);
         }
         draw_mountains(fly_z * 0.025f);
+        airplane((float)t);
         draw_city(fly_z, (float)t);
         fireworks_draw((float)t,(float)dt,fly_z,note_poll(now_seconds()));
         if(camera.zoom>1.001f)memcpy(cam_back,fb,sizeof cam_back);
