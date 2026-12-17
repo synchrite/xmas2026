@@ -1542,7 +1542,7 @@ void title_run(int shots)
             {
                 static const char *g = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  CHANGE SONG [M]  *  ";
                 int len = (int)strlen(g) * 8;
-                int x = TW - (int)((t - 16.0 * BAR) * 70);
+                int x = TW - (int)((t - 16.0 * BAR) * 40);
                 while (x < -len) x += len;
                 small_text(x, TH - 24, g, P_SNOW + 11);         /* inked all round, or it is lost on the ferry's white side */
                 small_text(x + len, TH - 24, g, P_SNOW + 11);
