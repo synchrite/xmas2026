@@ -1697,3 +1697,18 @@ Verification: real SBTALKER under DOSBox-X rendered Saved by the Bell (158
 events, 156 voiced), Mario (126 events, 110 voiced) and legacy Jingle Bells
 (51 voiced events). Saved by the Bell was checked in the PC screen as well.
 Review harness: `tools/render_singalong.c`; rendered audio stays out of Git.
+
+### Sing-along selection — 17 December 2026
+
+Removed the previous list's entries 4-6: The Plumber Elves' Rap, No School
+Snow Day, and Room at Our Table. Scores are archived, not packed at runtime.
+Added five short traditional melodies: Silent Night (first verse),
+O Christmas Tree (refrain), Twinkle Twinkle Little Star (first verse),
+Row Row Row Your Boat, and Are You Sleeping. Eleven active songs fit in the
+existing single-column menu. The six retained songs keep their scores.
+Fixed the disk menu so its spacing no longer depends on the song-list length.
+
+All five new scores rendered through real SBTALKER in DOSBox-X: 46, 30, 42,
+27 and 32 voiced events respectively. This verifies runtime rendering,
+not subjective sound quality; the owner's singing-quality complaint remains
+separate from this requested change to the selection.

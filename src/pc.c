@@ -898,9 +898,9 @@ static void show_menu(void)
     char b[COLS + 1];
     cls();
     center(1, "DANDY PC  -  PUT A DISK IN DRIVE A:", PAL_YELLOW);
-    for (i = 0; i < NAPP; i++) { sprintf(b, " %d  %-24s %s", i + 1, app_name[i], app_note[i]); put(sg_n > 7 ? 3 + i : 4 + i * 2, 1, b, PAL_GREEN); }
+    for (i = 0; i < NAPP; i++) { sprintf(b, " %d  %-24s %s", i + 1, app_name[i], app_note[i]); put(4 + i * 2, 1, b, PAL_GREEN); }
     put(4 + NAPP * 2, 1, " M  OWNER'S MANUAL          the booklet from the box", PAL_GREEN);
-    hi_row = sg_n > 7 ? 3 + sel : 4 + sel * 2;
+    hi_row = 4 + sel * 2;
     center(ROWS - 2, "or click a floppy on the desk", PAL_CYAN);
     center(ROWS - 1, "Up/Down, Enter = boot the disk      Esc = switch off", PAL_AMBERDIM);
 }

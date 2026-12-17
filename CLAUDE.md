@@ -48,3 +48,13 @@ Use the existing live SBTALKER path; do not bundle review WAVs or stream the
 source MP3. Mario's MIDI represents approximate vocals/rap, not a full
 instrumental arrangement. Keep the optional score timing units, rests and
 gates, and the pitch-preserving syllable time fit.
+
+### Song selection, 17 December 2026
+
+The owner removed previous entries 4-6: The Plumber Elves' Rap, No School
+Snow Day and Room at Our Table. Keep them out of the active list. They are
+archived in assets/source/archive/pc_singalongs_removed_2026-12-17.txt.
+Five replacements were added: Silent Night, O Christmas Tree, Twinkle Twinkle
+Little Star, Row Row Row Your Boat and Are You Sleeping. There are 11 active
+songs. Preserve the compact song-list layout and independent disk-menu layout.
+This changes selection; it does not establish that the singing quality is good.
