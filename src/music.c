@@ -149,6 +149,13 @@ static void songs_init(void)
     read_table("fmtunes", fmt_, &nfmt, 0);
     read_table("modtunes", mdt_, &nmdt, 1);
     read_table("modtunes2", mdt_, &nmdt, 1);      /* the second disk's modules (GIFT2.DAT), when it is there */
+    /* without the second disk a side has places with no song.  Close them up, so that line 3 of
+       the card is the third song the player has (music_entry_start counts songs, not places) */
+    { int tp, sd, at, want, j;
+      for (tp = 0; tp < NUM_TAPES; tp++) for (sd = 0; sd < 2; sd++)
+          for (at = want = 0; at < 5; at++)
+              for (j = 0; j < nmdt; j++)
+                  if (mdt_[j].tape == tp && mdt_[j].side == sd && mdt_[j].slot == at) { mdt_[j].slot = want++; break; } }
     buf = malloc(a->w * a->h + 1);
     memcpy(buf, a->pix, a->w * a->h);
     buf[a->w * a->h] = 0;
