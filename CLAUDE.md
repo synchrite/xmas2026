@@ -35,3 +35,16 @@ sprite registration and floppy budget. Publish the rebuilt `docs/xmas.jsdos`
 and its cache-busted `docs/index.html` together with the source changes.
 The live page uses branch `xmas-program`, directory `/docs`:
 https://synchrite.github.io/xmas2026/ . Leave the separate `xmas2026b` preview alone.
+
+## Current Dandy PC sing-alongs
+
+Keep Saved by the Bell and Super Mario Brothers Super Show in disk 4's song
+list. `assets/source/pc/pc.txt` holds the active text scores. MIDI source,
+editable Mario transcription JSON and limitations are in
+`assets/source/pc/midi/README.md`. `tools/import_sbaitso_midi.py` rebuilds
+Saved by the Bell; `tools/build_mario_singalong.py` rebuilds Mario.
+Each tool preserves the other song sections.
+Use the existing live SBTALKER path; do not bundle review WAVs or stream the
+source MP3. Mario's MIDI represents approximate vocals/rap, not a full
+instrumental arrangement. Keep the optional score timing units, rests and
+gates, and the pitch-preserving syllable time fit.

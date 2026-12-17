@@ -1672,3 +1672,28 @@ colours are in `assets/source/archive/title_towers_v2/`.
 - **Badge.** `deck_badge()`: black plate, tuning fork in a gold ring, an arrow under DANDY.
 - **Spines.** Each tape's spine in the rack has its own drawn pictures (`spine_art()` in `src/rack.c`).
 - **Sing-along.** Four more songs on the PC's singing disk, words and tunes original.
+
+## MIDI sing-alongs — 16 December 2026
+
+The Dandy PC's fourth disk now lists Saved by the Bell and Super Mario Brothers
+Super Show alongside the seven existing songs. Saved by the Bell uses the
+owner-supplied MIDI vocal track and lyrics, with near-simultaneous harmony
+attacks reduced for one voice. Its complete timeline is 55.5 seconds.
+Mario is an approximate vocal/rap transcription of the supplied MP3, not the
+full backing arrangement: 110 word notes, 59.136 seconds, with MIDI lyric
+events. Its editable note/word timing JSON and new MIDI are in
+`assets/source/pc/midi/`. Rap pitch and sampled interjections remain approximate.
+
+Scores retain the legacy eighth-note format; an optional third header field
+sets units per eighth for MIDI precision. `R` is a rest and an optional fourth
+token field sets note-off time. Underscores bind words on one attack. The
+singer holds 256 events, caches eight raw spoken syllables and fits pitched
+syllables to their duration with WSOLA. Existing songs keep their old timing.
+Only text scores enter the floppy; MIDI, source audio and review WAVs are not
+runtime assets. Open the PC with C, choose disk 4, then select a song with
+the arrows and Enter. Esc stops it; Enter after the end replays it.
+
+Verification: real SBTALKER under DOSBox-X rendered Saved by the Bell (158
+events, 156 voiced), Mario (126 events, 110 voiced) and legacy Jingle Bells
+(51 voiced events). Saved by the Bell was checked in the PC screen as well.
+Review harness: `tools/render_singalong.c`; rendered audio stays out of Git.

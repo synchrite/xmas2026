@@ -220,6 +220,7 @@ int  music_playing(void);
 int  talker_init(const char *exe_dir);
 int  talker_available(void);
 short *talker_say(const char *text, int out_rate, int *len);
+short *talker_fit_pcm(const short *pcm, int n, int target);
 void talker_shutdown(void);
 void talker_params(int *v, int set);
 void say_line(const char *text);          /* say one short line now (room hints) */

@@ -68,6 +68,25 @@ static float *wsola(const float *x, int n, float alpha, int *outn)
     return y;
 }
 
+/* Fit a sung syllable to its score duration without changing its pitch.
+   Caller owns both the original buffer and the returned buffer. */
+short *talker_fit_pcm(const short *pcm, int n, int target)
+{
+    float *x, *y; short *out; int i, yn;
+    if (n < 256 || target < 256) return NULL;
+    x = malloc(n * sizeof(float));
+    if (!x) return NULL;
+    for (i = 0; i < n; i++) x[i] = pcm[i];
+    y = wsola(x, n, target / (float)n, &yn); free(x);
+    if (!y) return NULL;
+    out = malloc(target * sizeof(short));
+    if (out) for (i = 0; i < target; i++) {
+        float v = i < yn ? y[i] : 0;
+        out[i] = (short)(v > 32767 ? 32767 : v < -32767 ? -32767 : v);
+    }
+    free(y); return out;
+}
+
 static int loaded = 0, ok = 0, buf_sel = 0, buf_seg = 0;
 static unsigned short blk_seg, blk_off, fn_seg, fn_off;
 static unsigned long old_6e;

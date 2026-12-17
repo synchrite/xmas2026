@@ -1,9 +1,10 @@
 # Dandy PC disk contents.  Packed into XMAS.DAT as 'pctext' by tools/build_assets.py
 # (lines are wrapped to the PC screen at build time).
 # #P title = a poem (line breaks kept)   #S title = a story (paragraphs re-flowed)
-# #G title | bpm = a sing-along song: NOTE:eighths:word[=how to say it] ...
+# #G title | bpm [| units per eighth] = NOTE:duration:word[=spoken][:gate] ...
+# R:duration:... is a rest. Underscores bind words sung on one note.
 # Poems are public domain (published before 1931); the stories are original, and so are the words
-# and tunes of the last four songs.
+# and tunes of the four original sing-alongs. New imports are documented in midi/README.md.
 
 #P A Visit from St. Nicholas (Clement C. Moore, 1823)
 'Twas the night before Christmas, when all through the house
@@ -227,3 +228,43 @@ G4:2:He's=heez C5:2:o-=oh B4:1:ver=vur A4:1:the G4:4:lake E4:2:he's=heez A4:2:o-
 D4:2:the F4:2:rein-=rain E4:1:deer D4:1:are G4:3:danc-=dan F4:1:ing=sing E4:2:and D4:2:won't=woant C4:4:hold D4:4:still
 G4:2:So=so C5:2:sweep B4:1:off A4:1:the G4:4:roof E4:2:and A4:2:turn G4:1:down F4:1:the E4:4:light
 F4:2:there's=thairz A4:2:bells G4:1:on E4:1:the G4:2:ra-=ray A4:1:dar=dar B4:1:to-=two C5:8:night
+
+#G Saved by the Bell | 160 | 192
+R:1152:... C5:192:When:152 C5:192:I:130 C5:196:wake:134 C5:184:up:110 C5:178:in:110 C5:178:the:106 C5:208:morn-=morn:122
+C5:200:ing=ing:164 B4:184:And:142 A4:208:the:128 C5:190:a-=uh:98 C5:194:larm=larm:100 C5:198:gives:114 C5:378:out:378 A4:230:a:144
+C5:170:warn-=worn:170 A4:176:ing=ing:142 C5:192:And_I:130 C5:192:don't:120 C5:192:think:124 C5:176:I'll:106 C5:208:ever:112 C5:172:make:172
+B4:132:it:110 A4:240:on:98 A4:1184:time:608 C5:192:By:128 C5:192:the:122 C5:178:time:114 C5:200:I:112 C5:194:grab:118
+C5:182:my:116 C5:198:books:122 C5:198:And:134 B4:170:I:142 A4:204:give:130 C5:200:my-=my:110 C5:190:self=self:100 C5:190:a:98
+C5:428:look:384 A4:188:I'm_at:122 C5:176:the:152 A4:188:cor-=kor:106 C5:204:ner=ner:116 C5:182:just_in:100 C5:182:time:108 C5:188:to_see:110
+C5:184:the:112 C5:188:bus:136 B4:138:fly:138 A4:238:by:178 E5:368:It's:270 E5:424:all-=all:322 E5:772:right:612 G4:774:'cause=coz:718
+A4:732:I'm:616 C5:426:saved:150 E5:198:by:148 E5:198:the:144 G5:176:bell-=bell:176 E5:182:-=ell:182 D5:178:-=ell:166 C5:200:-=ell:168
+A4:2688:-=ell:1248 C5:192:If:132 C5:192:the:126 C5:192:teach-=teech:120 C5:192:er=er:100 C5:192:pops:114 C5:192:a:118 C5:192:test-=test:108
+C5:192:-=est:142 B4:192:I:164 A4:192:know:116 C5:192:I'm:96 C5:190:in:114 C5:208:a:114 C5:396:mess-=mess:340 A4:186:-=ess:120
+C5:148:-=ess:148 A4:216:-=ess:112 C5:168:And_my:130 C5:216:dog:200 C5:174:ate:112 C5:198:all:112 C5:184:my:124 C5:200:home-=home:130
+B4:160:work=work:156 A4:206:last:84 A4:1182:night:222 C5:192:Ri-=ry:110 C5:192:ding=ding:136 C5:192:low:140 C5:192:in:122 C5:192:my:120
+C5:192:chair-=chair:110 C5:192:-=air:104 C5:192:She:112 B4:192:won't:144 A4:198:know:112 C5:186:that:120 C5:192:I'm:114 C5:206:there-=thair:104
+C5:380:-=air:322 A4:180:If_I:102 C5:184:can:166 A4:200:hand:106 C5:202:it_in:122 C5:192:to-=tuh:106 C5:190:mor-=more:110 C5:180:row=row:118
+C5:198:it_will:124 C5:178:be:130 B4:166:all-=all:162 A4:216:right:174 E5:404:It's:326 E5:390:all-=all:300 E5:736:right:530 G4:760:'cause=coz:670
+A4:776:I'm:566 C5:408:saved:126 E5:222:by:168 E5:194:the:128 G5:190:bell-=bell:190 E5:194:-=ell:194 D5:166:-=ell:150 C5:184:-=ell:120
+A4:9210:-=ell:1218 G4:802:'cause=coz:742 A4:692:I'm:534 C5:432:saved:144 E5:186:by:126 E5:198:the:124 G5:192:bell-=bell:192 E5:192:-=ell:192
+D5:184:-=ell:184 C5:200:-=ell:104 G4:786:'cause=coz:672 A4:726:I'm:474 C5:412:saved:128 E5:204:by:110 E5:204:the:134 G5:194:bell-=bell:194
+E5:194:-=ell:194 D5:182:-=ell:182 C5:170:-=ell:170 G4:784:'cause=coz:664 A4:700:I'm:458 C5:430:saved:114 E5:202:by:102 E5:192:the:126
+G5:184:bell-=bell:184 E5:196:-=ell:196 D5:190:-=ell:178 C5:195:-=ell:180 A4:1300:-=ell:1300 R:1771:...
+
+#G Super Mario Brothers Super Show | 132 | 240
+C4:465:Hey R:359:... G#4:528:Paisanos=pie-zah-nos R:169:... G#4:274:It's G#4:211:the A#4:317:Super G4:401:Mario=mahreeo
+E4:550:Brothers=bruthers B4:485:Super B4:465:Show R:2724:... D#4:338:We're C#4:106:the F4:401:Mario=mahreeo C4:402:Brothers=bruthers
+R:211:... B3:190:and D4:486:plumbing's D4:232:our C#4:380:game C#4:422:We're C#4:43:not C#4:295:like
+C#4:169:the C#4:275:others C#4:190:who C#4:211:get C#4:380:all C#4:190:the C#4:317:fame C#4:211:If
+C#4:169:your C#4:148:sink A#3:169:is B3:275:in B3:232:trouble R:127:... C4:127:you C4:168:can
+C4:169:call C4:169:us C#4:148:on C#4:169:the D#4:275:double E4:422:We're E4:190:faster D#4:233:than
+D#4:190:the F4:232:others R:42:... F4:211:you'll G#3:148:be G#3:211:hooked G#3:212:on G#3:190:the
+G#3:338:brothers=bruthers R:3675:... B4:464:Hooked D4:465:on G#4:274:the G#4:359:brothers=bruthers R:4414:... G#4:465:Yo
+R:296:... G#4:295:you're A#3:169:for G3:233:a G3:169:treat R:105:... C4:106:so C#4:211:hang
+C#4:275:on D4:190:to D4:253:your E4:296:seat D4:401:Get D4:254:ready C#4:232:for D4:380:adventure
+D4:296:and D4:443:remarkable D4:338:feats A#3:401:You'll A3:169:meet A#3:402:Koopas=koopas A#3:317:and A#3:274:troopers
+R:254:... B3:147:the C4:169:princess C4:275:and C4:211:the C4:254:others C4:570:Hanging C4:232:with
+C4:211:the C4:211:plumbers R:85:... C4:190:you'll C4:106:be G4:232:hooked D#4:253:on C4:148:the
+A4:275:brothers=bruthers A4:63:Brothers=bruthers G4:169:to G#4:275:the D#4:1732:bridge R:17381:... D#4:549:I D#4:550:say
+D#4:506:a D#4:465:hooked B3:486:hooked E4:148:hooked F4:211:on A#3:232:the D#3:380:brothers=bruthers R:148:...
+D#3:190:the D#3:296:brothers=bruthers R:127:... D#3:232:the D#3:253:brothers=bruthers R:250:...

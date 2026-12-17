@@ -55,7 +55,7 @@ static void put(int r, int c, const char *s, int col)
 static void center(int r, const char *s, int col) { int c = (COLS - (int)strlen(s)) / 2; put(r, c < 0 ? 0 : c, s, col); }
 
 /* ---- disk contents ---- */
-typedef struct { char kind; const char *title; int first, n, bpm; } Item;
+typedef struct { char kind; const char *title; int first, n, bpm, units; } Item;
 #define MAXLINES 520
 static char *lines[MAXLINES];
 static int nlines = 0, nitems = 0;
@@ -74,8 +74,9 @@ static void load_text(void)
         if (p[0] == '#' && nitems < 24) {
             Item *it = &items[nitems++];
             char *bar = strchr(p, '|');
-            it->kind = p[1]; it->title = p + 3; it->first = nlines; it->n = 0; it->bpm = 120;
-            if (bar) { *bar = 0; it->bpm = atoi(bar + 1); }
+            it->kind = p[1]; it->title = p + 3; it->first = nlines; it->n = 0; it->bpm = 120; it->units = 1;
+            if (bar) { char *u = strchr(bar + 1, '|'); *bar = 0; it->bpm = atoi(bar + 1);
+                if (u && atoi(u + 1) > 0) it->units = atoi(u + 1); }
         } else if (nitems) { lines[nlines++] = p; items[nitems - 1].n++; }
     }
 }
@@ -206,12 +207,13 @@ static void paint_line(int x0, int y0, int x1, int y1)
 }
 
 /* ---- sing-along: every syllable is spoken by SBTALKER, then re-pitched to its note ---- */
-#define MAXSYL 96
-static struct { short *pcm; int n, note, len8, line; const char *word; } syl[MAXSYL];
+#define MAXSYL 256
+static struct { short *pcm; int n, note, len8, gate8, line; const char *word; } syl[MAXSYL];
 static int nsyl = 0, sg_state = 0, sg_i = 0, sg_bpm = 120, sg_song = -1;   /* 0 list, 1 loading, 2 singing, 3 done */
-static double sg_t0 = 0;
-static int sg_list[8], sg_n = 0;
-static char sg_words[MAXSYL][20];
+static double sg_t0 = 0, sg_unit = 0.25;
+static struct { char text[32]; short *pcm; int n; } sg_cache[8];
+static int sg_list[12], sg_n = 0;
+static char sg_words[MAXSYL][32];
 static int sg_resume = 0;
 
 static void sing_free(void)
@@ -220,6 +222,7 @@ static void sing_free(void)
     audio_stop_pcm();                               /* nothing may still be playing from these buffers */
     for (i = 0; i < nsyl; i++) { free(syl[i].pcm); syl[i].pcm = NULL; }
     nsyl = 0;
+    for (i = 0; i < 8; i++) { free(sg_cache[i].pcm); memset(&sg_cache[i], 0, sizeof(sg_cache[i])); }
     if (sg_resume) { music_play(1); sg_resume = 0; }   /* the tape carries on */
 }
 static void sing_show(void)
@@ -234,8 +237,8 @@ static void sing_show(void)
         return;
     }
     if (sg_state == 0) {
-        for (i = 0; i < sg_n; i++) { char b[COLS + 1]; sprintf(b, " %d. %.50s", i + 1, items[sg_list[i]].title); put(4 + i * 2, 1, b, PAL_GREEN); }
-        hi_row = 4 + sel * 2;
+        for (i = 0; i < sg_n; i++) { char b[COLS + 1]; sprintf(b, " %d. %.50s", i + 1, items[sg_list[i]].title); put(sg_n > 7 ? 3 + i : 4 + i * 2, 1, b, PAL_GREEN); }
+        hi_row = sg_n > 7 ? 3 + sel : 4 + sel * 2;
         center(ROWS - 1, "Up/Down, Enter = sing      Esc = back to the disks", PAL_AMBERDIM);
     } else if (sg_state == 1) {
         char b[COLS + 1];
@@ -247,7 +250,7 @@ static void sing_show(void)
     } else {
         int cur = -1, ln, row = 5, k;
         double e = real_t - sg_t0, at = 0;
-        for (i = 0; i < nsyl; i++) { if (e >= at) cur = i; at += syl[i].len8 * 30.0 / sg_bpm; }
+        for (i = 0; i < nsyl; i++) { if (e >= at) cur = i; at += syl[i].len8 * sg_unit; }
         center(2, items[sg_song].title, PAL_CYAN);
         ln = cur >= 0 ? syl[cur].line : 0;
         for (k = ln - 1; k <= ln + 2; k++, row += 2) {            /* previous, current and coming lines */
@@ -269,7 +272,7 @@ static void sing_begin(int item)
     const Item *it = &items[item];
     int ln, lo = 127, hi = 0;
     sing_free();
-    sg_song = item; sg_bpm = it->bpm; sg_i = 0; sg_state = 1;
+    sg_song = item; sg_bpm = it->bpm; sg_unit = 30.0 / sg_bpm / it->units; sg_i = 0; sg_state = 1;
     for (ln = 0; ln < it->n; ln++) {
         const char *p = lines[it->first + ln];
         while (*p && nsyl < MAXSYL) {
@@ -277,53 +280,79 @@ static void sing_begin(int item)
             int note, k = 0;
             while (*p == ' ') p++;
             if (!*p) break;
-            if (*p < 'A' || *p > 'G') { while (*p && *p != ' ') p++; continue; }      /* not a note: skip the token */
-            note = pcs[*p - 'A']; p++;
-            if (*p == '#') { note++; p++; }
-            note += 12 * (*p++ - '0' + 1);
+            if ((*p < 'A' || *p > 'G') && *p != 'R') { while (*p && *p != ' ') p++; continue; }      /* not a note: skip the token */
+            note = -1000;                 /* R:duration:... is a silent rest */
+            if (*p == 'R') p++;
+            else {
+                note = pcs[*p - 'A']; p++;
+                if (*p == '#') { note++; p++; }
+                note += 12 * (*p++ - '0' + 1);
+            }
             if (*p == ':') p++;
             syl[nsyl].len8 = (int)strtol(p, (char **)&p, 10);
             if (*p == ':') p++;
-            while (*p && *p != ' ') { if (k < 19) sg_words[nsyl][k++] = *p; p++; }
+            while (*p && *p != ' ' && *p != ':') { if (k < 31) sg_words[nsyl][k++] = *p; p++; }
             sg_words[nsyl][k] = 0;
+            syl[nsyl].gate8 = syl[nsyl].len8;
+            if (*p == ':') { p++; syl[nsyl].gate8 = (int)strtol(p, (char **)&p, 10); }
+            if (syl[nsyl].len8 <= 0) syl[nsyl].len8 = 1;
+            if (syl[nsyl].gate8 < 1 || syl[nsyl].gate8 > syl[nsyl].len8) syl[nsyl].gate8 = syl[nsyl].len8;
+            { int q; for (q = 0; sg_words[nsyl][q]; q++) if (sg_words[nsyl][q] == '_') sg_words[nsyl][q] = ' '; }
             syl[nsyl].note = note; syl[nsyl].line = ln; syl[nsyl].word = sg_words[nsyl]; syl[nsyl].pcm = NULL; syl[nsyl].n = 0;
-            if (note < lo) lo = note;
+            if (note >= 0 && note < lo) lo = note;
             if (note > hi) hi = note;
             nsyl++;
         }
     }
-    for (ln = 0; ln < nsyl; ln++) syl[ln].note -= (lo + hi) / 2;      /* semitones from the middle of the tune */
+    for (ln = 0; ln < nsyl; ln++) if (syl[ln].note >= 0) syl[ln].note -= (lo + hi) / 2;      /* semitones from the middle of the tune */
     if (music_playing()) sg_resume = 1;
     music_play(0);                                                       /* the tape steps aside for the singer */
     sing_show();
 }
 static void sing_make(int i)      /* speak one syllable and bend it to its note */
 {
-    char say[20], *eq;
+    char say[32], *eq;
     short *pcm, *out;
-    int n = 0, a = 0, b, k, on, maxn;
+    int n = 0, a = 0, b, k, on, maxn, cache;
     float ratio = powf(2.0f, syl[i].note / 12.0f);
+    if (syl[i].note == -1000) return;
     strcpy(say, syl[i].word);
     eq = strchr(say, '=');
     if (eq) { memmove(say, eq + 1, strlen(eq)); eq = strchr(sg_words[i], '='); if (eq) *eq = 0; }   /* shown=spoken */
     sb_prefill();
-    pcm = talker_say(say, 22050, &n);
-    if (!pcm || n < 200) { free(pcm); return; }
+    for (cache = 0; cache < 8; cache++) if (sg_cache[cache].pcm && !strcmp(sg_cache[cache].text, say)) break;
+    if (cache == 8) {
+        cache = i % 8; free(sg_cache[cache].pcm); sg_cache[cache].pcm = NULL;
+        pcm = talker_say(say, 22050, &n);
+        if (!pcm || n < 200) { free(pcm); return; }
+        strcpy(sg_cache[cache].text, say); sg_cache[cache].pcm = pcm; sg_cache[cache].n = n;
+    }
+    pcm = sg_cache[cache].pcm; n = sg_cache[cache].n;
     b = n;
     while (a < n - 1 && abs(pcm[a]) < 500) a++;                  /* trim the silence around the word */
     while (b > a + 1 && abs(pcm[b - 1]) < 500) b--;
     on = (int)((b - a) / ratio);
-    maxn = (int)(syl[i].len8 * 30.0 / sg_bpm * 22050 * 1.15);
-    if (on > maxn) on = maxn;
+    maxn = (int)(syl[i].gate8 * sg_unit * 22050);
+    if (on > 22050 * 3) on = 22050 * 3;
     out = malloc((on + 1) * sizeof(short));
+    if (!out) return;
     for (k = 0; k < on; k++) {
         float sp = a + k * ratio;
         int s0 = (int)sp;
         float fr = sp - s0, v = pcm[s0] * (1 - fr) + pcm[s0 + 1 < n ? s0 + 1 : s0] * fr;
-        if (k > on - 300) v *= (on - k) / 300.0f;                 /* short fade so the cut does not click */
         out[k] = (short)v;
     }
-    free(pcm);
+    if (maxn > 0 && abs(maxn - on) > 220) {
+        short *fit;
+        int target = maxn > on * 4 ? on * 4 : maxn;
+        fit = talker_fit_pcm(out, on, target);
+        if (fit) { free(out); out = fit; on = target; }
+        else if (on > maxn) on = maxn;
+    }
+    for (k = 0; k < on; k++) {
+        if (k < 80) out[k] = (short)(out[k] * k / 80.0f);
+        if (k > on - 180) out[k] = (short)(out[k] * (on - k) / 180.0f);
+    }
     syl[i].pcm = out; syl[i].n = on;
 }
 
@@ -869,9 +898,9 @@ static void show_menu(void)
     char b[COLS + 1];
     cls();
     center(1, "DANDY PC  -  PUT A DISK IN DRIVE A:", PAL_YELLOW);
-    for (i = 0; i < NAPP; i++) { sprintf(b, " %d  %-24s %s", i + 1, app_name[i], app_note[i]); put(4 + i * 2, 1, b, PAL_GREEN); }
+    for (i = 0; i < NAPP; i++) { sprintf(b, " %d  %-24s %s", i + 1, app_name[i], app_note[i]); put(sg_n > 7 ? 3 + i : 4 + i * 2, 1, b, PAL_GREEN); }
     put(4 + NAPP * 2, 1, " M  OWNER'S MANUAL          the booklet from the box", PAL_GREEN);
-    hi_row = 4 + sel * 2;
+    hi_row = sg_n > 7 ? 3 + sel : 4 + sel * 2;
     center(ROWS - 2, "or click a floppy on the desk", PAL_CYAN);
     center(ROWS - 1, "Up/Down, Enter = boot the disk      Esc = switch off", PAL_AMBERDIM);
 }
@@ -894,7 +923,7 @@ static void start_app(void)
     case APP_PAINT: if (!canvas) { canvas = malloc(CW * CH); paint_clear(); } p_lx = -1; cls(); break;
     case APP_SING:
         sg_n = 0; sg_state = 0;
-        for (i = 0; i < nitems && sg_n < 8; i++) if (items[i].kind == 'G') sg_list[sg_n++] = i;
+        for (i = 0; i < nitems && sg_n < 12; i++) if (items[i].kind == 'G') sg_list[sg_n++] = i;
         sing_show(); break;
     case APP_LETTER: letter_start(); break;
     case APP_ZAK: zak_start(); cls(); break;
@@ -1005,7 +1034,7 @@ void pc_update(double t, double dt)
             else { sg_state = 2; sg_t0 = now_seconds() + 0.4; sg_i = 0; sing_show(); }
         } else if (app == APP_SING && sg_state == 2) {
             double at = 0; int i, cur = -1;
-            for (i = 0; i < nsyl; i++) { if (t - sg_t0 >= at) cur = i; at += syl[i].len8 * 30.0 / sg_bpm; }
+            for (i = 0; i < nsyl; i++) { if (t - sg_t0 >= at) cur = i; at += syl[i].len8 * sg_unit; }
             while (sg_i <= cur) { if (syl[sg_i].pcm) audio_play_pcm(syl[sg_i].pcm, syl[sg_i].n, 0.9f); sg_i++; sing_show(); }
             if (t - sg_t0 > at + 0.6) { sg_state = 3; sing_show(); }
         } else if (app == APP_POEMS || app == APP_STORIES) {
