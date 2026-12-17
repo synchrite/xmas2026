@@ -383,6 +383,7 @@ const char *import_game_choice(int i,int node,int choice);
 int import_game_next(int i,int node,int choice);
 void music_load_imports(const int *queue,int n);
 void music_load_one(int tape,int tune);
+int music_shuffle(unsigned seed);
 int music_import_add(Asset *a,const char *title,const unsigned char *raw,unsigned size,int gain,double seconds);
 void room_watch_import(int i);
 

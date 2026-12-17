@@ -1530,6 +1530,23 @@ void music_load_imports(const int *queue,int n)
     for(i=0;i<n;i++)import_queue[i]=queue[i];
     import_queue_n=n;music_load_side(0,0);import_queue_n=0;music_play(1);
 }
+/* Three tracker tunes of the tapes, for the title's screen saver: drawn from a bag that is only filled
+   again when every one has been heard.  Returns 0 when the disk has none. */
+int music_shuffle(unsigned seed)
+{
+    static unsigned char bag[MAXFM];
+    static int left = 0;
+    int q[3], n = 0, k, at;
+    songs_init();
+    while (n < 3) {
+        if (!left) for (k = 0; k < nmdt; k++) if (mdt_[k].tape >= 0 && !goemon_fanfare(MODT + k)) bag[left++] = (unsigned char)k;
+        if (!left) return 0;
+        at = (int)(seed % left); seed = seed * 1103515245u + 12345u; seed ^= seed >> 15;
+        q[n++] = MODT + bag[at]; bag[at] = bag[--left];
+    }
+    music_load_imports(q, n);
+    return 1;
+}
 void music_load_one(int tp, int tune) { single_tune = tune; music_load_side(tp, 0); single_tune = -1; }
 int music_tune_count(void) { songs_init(); return ntunes; }
 const char *music_tune_name(int i) { songs_init(); return i >= 0 && i < ntunes ? tunes[i].name : ""; }

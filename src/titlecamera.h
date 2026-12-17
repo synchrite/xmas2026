@@ -5,9 +5,10 @@
  * The zoom then travels: the front buildings grow faster than the city behind and go out of the
  * frame on both sides, as they do when you move in between them.  Two scratch pictures of RAM. */
 #define GAP_W 190
+static int show_fire=1;         /* [O] turns the fireworks off, and with them this whole ending */
 static struct {
     int phase, plan, due;       /* 0 cruising, 1 stopping and closing in, 2 fireworks, 3 up to the stars; then 0, and the opening's own way down */
-    float start, restart, zoom, fore, up, speed, stop_at, target, back, v0, hush;
+    float start, restart, zoom, fore, up, speed, stop_at, target, back, v0, hush, up0;
     float cut, lost;            /* where the empty lot is, and how much of them has gone by */
 } camera;
 static float ease(float q){q=CLAMP01(q);return q*q*(3-2*q);}
@@ -23,14 +24,15 @@ static int front_x(int world,float off)
 {
     return world-(int)(off-camera.lost)+(camera.cut>=0 && world>=(int)camera.cut?(int)(GAP_W+camera.back):0);
 }
-static void camera_step(float t,float dt,float remaining,float *off,int active)
+static void __attribute__((noinline, optimize("Os"))) camera_step(float t,float dt,float remaining,float *off,int active)
 {
     float age=t-camera.start,want=0,q;
     if(dt>.08f)dt=.08f;
     if(camera.cut>=0 && camera.cut+GAP_W+camera.back-(*off-camera.lost)<-8){camera.lost+=GAP_W+camera.back;camera.cut=-1;}
     if(!camera.phase){
         if(t-camera.restart>=7.2f)want=26;
-        if(!camera.plan && camera.speed>20 && remaining>20 && remaining<75 && camera.cut<0){
+        if(!show_fire)camera.plan=0;
+        else if(!camera.plan && camera.speed>20 && remaining>20 && remaining<75 && camera.cut<0){
             float first=(170+ndl_px-TW/2)/.6f,step=520/.6f,far=26*(remaining-6),at=first;
             int x,s;
             while(at<*off+TW+220 || at+step/2<*off+far)at+=step;
@@ -57,11 +59,11 @@ static void camera_step(float t,float dt,float remaining,float *off,int active)
     }
     if(camera.phase==2){
         camera.due=0;camera.up=30*ease(age/3);
-        if(age>20 && (!active || age>23)){camera.phase=3;camera.start=t;age=0;camera.v0=camera.zoom;camera.target=camera.fore;}
+        if(!show_fire || (age>20 && (!active || age>23))){camera.up0=camera.up;camera.phase=3;camera.start=t;age=0;camera.v0=camera.zoom;camera.target=camera.fore;}
     }
     if(camera.phase==3){
         q=ease(age/3.5f);camera.zoom=1+(camera.v0-1)*(1-q);camera.fore=1+(camera.target-1)*(1-q);
-        camera.up=30*(1-q);pan_y=(int)(PAN_H*q);
+        camera.up=camera.up0*(1-q);pan_y=(int)(PAN_H*q);
         if(age>=3.5f){camera.phase=0;camera.restart=t;camera.hush=0;camera.zoom=camera.fore=1;camera.up=0;}
     }
 }

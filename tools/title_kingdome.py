@@ -1,18 +1,19 @@
-"""The Kingdome at night, after the owner's photograph: floodlights along the rim throw warm
-light up the concrete shell, strongest at the eaves and spent before the crown; dark ribs run
+"""The Kingdome at night, after the owner's photograph: floodlights along the rim throw
+light up the shell, strongest at the eaves and spent before the crown; dark ribs run
 radially to the crown; below, lit columns stand in front of the dim ramps.
-Writes landmark1.png (105x34, pivot 52,32, index 0 transparent).  Two colours are new to the
-shared landmark palette; with them it is full at 26."""
+Writes landmark1.png (105x34, pivot 52,32, index 0 transparent).  Every colour is one the towers
+already use."""
 from pathlib import Path
 import math
 from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / 'assets/source/title/reference_city'
 REVIEW = ROOT / 'assets/source/title/dark_landmarks'
-BLACK, DARK, SHADE = (4, 7, 11), (16, 21, 26), (53, 61, 68)
-RED, BROWN, ORANGE, TAN, CREAM = (130, 36, 30), (98, 64, 54), (181, 90, 33), (194, 136, 98), (255, 237, 120)
+# the towers' own blues (landmarks 3-7), so that it belongs to the same city
+BLACK, DARK, SHADE = (4, 9, 35), (0, 14, 50), (4, 40, 84)
+BROWN, ORANGE, TAN, CREAM = (33, 78, 128), (181, 90, 33), (74, 118, 150), (255, 237, 120)      # mid blue, lamp glow, lit blue, lamp
 EDGE, WHITE = (107, 122, 132), (231, 247, 255)
-pal = [(0, 0, 0), BLACK, DARK, SHADE, RED, BROWN, ORANGE, TAN, CREAM, EDGE, WHITE]
+pal = [(0, 0, 0), BLACK, DARK, SHADE, BROWN, ORANGE, TAN, CREAM, EDGE, WHITE]
 W, H, CX, RX = 105, 34, 52, 51
 px = {}
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
@@ -26,7 +27,7 @@ for ai in range(-260, 2261):                        # the front of the shell, an
         x, y = shell(r, a)
         k = (int(round(x)), int(round(y)))
         hits.setdefault(k, []).append((r, a))
-ramp = [DARK, BROWN, TAN]
+ramp = [SHADE, BROWN, TAN]
 for (x, y), h in hits.items():
     if not (0 <= x < W and 0 <= y < H): continue
     r = sum(q[0] for q in h) / len(h); a = sum(q[1] for q in h) / len(h)
@@ -41,7 +42,7 @@ for (x, y), h in hits.items():
 for k in range(1, NRIB):                            # the ribs, every one of them to the crown
     for q in range(40, 401):
         x, y = shell(q / 400, math.pi * k / NRIB); x, y = int(round(x)), int(round(y))
-        if (x, y) in px: px[x, y] = BROWN if px[x, y] == TAN else BLACK if q > 130 else DARK
+        if (x, y) in px: px[x, y] = BROWN if px[x, y] == TAN else DARK
 for (x, y), c in list(px.items()):                  # the sky's edge of the roof catches a little light
     if (x, y - 1) not in px and y < 15: px[x, y] = BROWN
 rim = {}

@@ -93,40 +93,14 @@ static short sintab[1024];                      /* -1024..1024 */
 #define NPT  2380
 #define PDOT 78                 /* dots to a parcel */
 #define PRES (70 + 6 * PDOT)
-#define NSNOW 620               /* the stars */
 static struct { float tx, ty, tz, sx, sy, sz; unsigned char kind, hue; signed char lum; } pt[NPT];
-static struct { short x, y; unsigned char base, lo, hi, ph; } star[NSNOW];
 
-/* The winter sky over Washington, in December, looking south and up.  Offsets are in pixels
-   from each group's anchor and magnitudes are the real ones rounded to a brightness step;
-   only the few stars that genuinely look coloured get a colour.  h: 0 white, 1 blue-white,
-   2 amber, 3 orange-red. */
-static const struct { signed char dx, dy; unsigned char mag, h; } con_orion[] = {
-    { -14, -18, 5, 3 }, {  12, -16, 3, 1 },                   /* Betelgeuse, Bellatrix */
-    {  -5,   0, 4, 0 }, {   0,   2, 4, 0 }, {   5,   4, 4, 0 },  /* the Belt */
-    { -16,  20, 3, 0 }, {  14,  22, 6, 1 }                    /* Saiph, Rigel */
-};
-static const struct { signed char dx, dy; unsigned char mag, h; } con_cass[] = {
-    { -20,   4, 3, 0 }, { -10,  -4, 3, 0 }, {   0,   2, 4, 0 },
-    {  10,  -5, 3, 0 }, {  20,   1, 3, 0 }                    /* the W */
-};
-static const struct { signed char dx, dy; unsigned char mag, h; } con_dipper[] = {
-    { -24,   6, 3, 0 }, { -24,  -2, 3, 0 }, { -14,  -4, 3, 0 }, { -13,   5, 3, 0 },
-    {  -4,  -7, 3, 0 }, {   6, -10, 4, 0 }, {  16,  -6, 3, 0 }  /* bowl, then handle */
-};
-static const struct { signed char dx, dy; unsigned char mag, h; } con_taurus[] = {
-    {   0,   0, 5, 3 },                                        /* Aldebaran */
-    {  -8,  -4, 2, 0 }, {  -4,   3, 2, 0 }, {   5,   4, 2, 0 }, /* the Hyades V */
-    { -22, -12, 2, 1 }, { -25, -14, 2, 1 }, { -19, -15, 2, 1 }, /* the Pleiades */
-    { -23, -10, 2, 1 }, { -20, -11, 2, 1 }
-};
 static struct { signed char x, y, z; unsigned char c, group; } vox[NVOX];
-static int nvox = 0, n_star = 0;
+static int nvox = 0;
 static float fly_z = 0;         /* how far we have flown */
 /* Room for every point, plus the three extra plots a bulb or the star needs to come out as a
    4x4 block rather than a speck -- a bulb that cannot be seen is not a Christmas tree. */
-#define NPROJ (NPT + NSNOW)
-static int proj[NPROJ * 3];             /* needles and snow: one pixel each */
+static int proj[NPT * 3];               /* needles: one pixel each */
 static int projb[(NPT + 64) * 3];       /* lights and the star: 2x2, four plots to a 4x4 */
 static short bulbx[NPT / 8], bulby[NPT / 8];        /* the bulbs, drawn after the needles */
 static unsigned char bulbh[NPT / 8], bulbl[NPT / 8];
@@ -220,13 +194,14 @@ static void __attribute__((optimize("Os"))) build_palette(void)
 
 /* The DAC is shared with the room, so the intro fades by scaling its own palette rather
    than by touching anything the room will want back. */
-static void send_palette(float bright, float hold)       /* hold: how far the northern lights are drawn down, for the fireworks */
+static void send_palette(float bright, float hold, float text)       /* hold: how far the northern lights are drawn down, for the fireworks; text: the letters */
 {
     unsigned char out[768];
     int i;
-    if (bright >= 0.999f && hold <= 0) { vid_setpal(pal); return; }
+    if (bright >= 0.999f && hold <= 0 && text >= 0.999f) { vid_setpal(pal); return; }
     if (bright < 0) bright = 0;
-    for (i = 0; i < 768; i++) out[i] = (unsigned char)(pal[i] * (i >= P_PLASMA * 3 && i < P_TREE * 3 ? bright * (1 - hold) : bright));
+    for (i = 0; i < 768; i++) out[i] = (unsigned char)(pal[i] * (i >= P_PLASMA * 3 && i < P_TREE * 3 ? bright * (1 - hold) :
+        i >= P_BAR * 3 && i < (P_BAR + 32) * 3 ? bright * text : bright));
     vid_setpal(out);
 }
 
@@ -296,55 +271,6 @@ static void __attribute__((optimize("Os"))) build_tree(void)
         pt[i].sy = (frnd() - 0.5f) * 9.0f;
         pt[i].sz = sinf(sph) * sr - 1.0f;
     }
-    /* The field: faint, almost all of it white.  A real sky has very little colour in it --
-       the eye only picks it out on the brightest few -- so the coloured ones are rare and the
-       scintillation is gentle.  The named constellations are laid in over the top. */
-    n_star = 0;
-    for (i = 0; i < 270 && n_star < NSNOW; i++) {
-        int k = (int)(frnd() * 100);
-        float gx = frnd(), gy = frnd();
-        star[n_star].x = (short)(gx * TW);
-        star[n_star].y = (short)(i % 3 == 0 ? 26 + gx * 54 + (frnd() - 0.5f) * 30
-                                            : gy * (MTN_BASE - 16));
-        if (star[n_star].y < 2) star[n_star].y = 2;
-        if (star[n_star].y > MTN_BASE - 16) star[n_star].y = (short)(MTN_BASE - 16);
-        if (k < 3) { star[n_star].base = P_BAUBLE + 1 * 6; star[n_star].lo = 0; star[n_star].hi = 2; }
-        else if (k < 5) { star[n_star].base = P_BAUBLE + 3 * 6; star[n_star].lo = 0; star[n_star].hi = 2; }
-        else if (k < 82) { star[n_star].base = P_SNOW; star[n_star].lo = 1; star[n_star].hi = 2; }
-        else if (k < 96) { star[n_star].base = P_SNOW; star[n_star].lo = 2; star[n_star].hi = 4; }
-        else { star[n_star].base = P_SNOW; star[n_star].lo = 4; star[n_star].hi = 7; }
-        star[n_star].ph = (unsigned char)(frnd() * 255);
-        n_star++;
-    }
-    {   /* and the constellations, where they stand over Puget Sound in December */
-        static const struct { const void *t; unsigned char n; short ax, ay; } groups[] = {
-            { con_orion,  7, 196,  96 },        /* Orion, south and well up */
-            { con_taurus, 9, 128,  54 },        /* Taurus and the Pleiades, above and right */
-            { con_cass,   5, 310,  34 },        /* Cassiopeia, high in the north */
-            { con_dipper, 7,  66,  26 }         /* the Dipper, low and to the north-east */
-        };
-        int g, k;
-        for (g = 0; g < 4; g++) {
-            const struct { signed char dx, dy; unsigned char mag, h; } *c = groups[g].t;
-            for (k = 0; k < groups[g].n && n_star < NSNOW; k++) {
-                static const unsigned char hue[4] = {P_SNOW, P_BAUBLE + 3 * 6,
-                                                     P_BAUBLE + 1 * 6, P_BAUBLE + 0 * 6};
-                star[n_star].x = (short)(groups[g].ax + c[k].dx);
-                star[n_star].y = (short)(groups[g].ay + c[k].dy);
-                star[n_star].base = hue[c[k].h];
-                star[n_star].lo = (unsigned char)(c[k].h ? 1 : c[k].mag - 1);
-                star[n_star].hi = (unsigned char)(c[k].h ? 2 + c[k].mag / 3 : c[k].mag + 2);
-                star[n_star].ph = (unsigned char)(frnd() * 255);
-                n_star++;
-            }
-        }
-        /* Sirius, the brightest star in the sky, below and left of Orion's belt */
-        if (n_star < NSNOW) {
-            star[n_star].x = 170; star[n_star].y = 136;
-            star[n_star].base = P_SNOW; star[n_star].lo = 7; star[n_star].hi = 11;
-            star[n_star].ph = 90; n_star++;
-        }
-    }
 }
 
 /* ------------------------------------------------------------------ text ---- */
@@ -387,7 +313,7 @@ static void draw_bulb(int x, int y, int hue, int lvl)
 }
 
 /* a solid run into the working buffer, clipped: the towers are filled, not outlined */
-static void vfill(int x0, int x1, int y0, int y1, int c)
+static void __attribute__((noinline, optimize("Os"))) vfill(int x0, int x1, int y0, int y1, int c)
 {
     int x, y;
     if (x0 < 0) x0 = 0;
@@ -690,14 +616,14 @@ static void draw_needle_back(float off, float t)
 
 /* The broadcasting mast on the hill, miles behind everything: a thread of steel that can hardly
    be made out, and up it a line of red lamps, each swelling and sinking a little after the last. */
-static void draw_mast(float off, float t)
+static void __attribute__((noinline, optimize("Os"))) draw_mast(float off, float t)
 {
     int x = 318 - (int)(off * 0.12f) % (TW + 40), y = CITY_Y - 4 - pan_y + PAN(76), k;
     if (x < -4) x += TW + 40;
     if (x < 1 || x >= TW - 1) return;
-    vfill(x, x + 1, y - 132, y, P_CITY + 1);
+    vfill(x, x + 1, y - 106, y, P_CITY + 1);
     for (k = 0; k < 7; k++) {
-        int yy = y - 133 + k * 11, g = (int)(4.2f + 1.3f * sinf(t * 1.5f - k * 0.5f));
+        int yy = y - 107 + k * 9, g = (int)(4.2f + 1.3f * sinf(t * 1.5f - k * 0.5f));
         if (yy < 1 || yy >= TH - 1) continue;
         vfill(x - 1, x + 2, yy, yy + 1, P_BAUBLE + g - 2); vfill(x, x + 1, yy - 1, yy + 2, P_BAUBLE + g - 2);
         fb[yy * TW + x] = (unsigned char)(P_BAUBLE + g);
@@ -764,7 +690,7 @@ static void draw_front(float off, float t)
     }
 }
 
-static void car(int x, int y, int right, int body)
+static void __attribute__((noinline, optimize("Os"))) car(int x, int y, int right, int body)
 {
     vfill(x + 2, x + 6, y, y + 1, P_CITY + 6);              /* glass, under a roof the body colour would lose */
     vfill(x, x + 8, y + 1, y + 2, body);
@@ -776,7 +702,7 @@ static void car(int x, int y, int right, int body)
 
 /* The waterfront: pavement, Alaskan Way with its traffic, a kerb with lamps along it, and the sea
    wall going down into the bay.  It is fixed to the landmarks and passes at their speed. */
-static void draw_street(float off, float t)
+static void __attribute__((noinline, optimize("Os"))) draw_street(float off, float t)
 {
     static const unsigned char paint[6] = {P_SNTA + 1, P_SNOW + 8, P_CITY + 5, P_SNOW + 4, P_BAUBLE + 2 * 6 + 2, P_SNTA + 3};
     int o = (int)off, x, y = CITY_Y, k;
@@ -877,6 +803,8 @@ static void draw_mountains(float off)
     if (pan_y) vfill(0, TW, MTN_BASE + PAN(70), CITY_Y, C_FIRS);
 }
 
+#include "titlesky.h"
+
 /* The moon, showing through only where the curtains thin out. */
 static void draw_moon(int cx, int cy)
 {
@@ -902,7 +830,7 @@ static void draw_moon(int cx, int cy)
    Washington State ferry crossing, lit up.  The reflection is the skyline itself sampled back
    out of the buffer and smeared downward with a sideways wobble, which is what water does to
    a light; it costs one pass over forty rows. */
-static void draw_ferry(int fx, int fy)
+static void __attribute__((noinline, optimize("Os"))) draw_ferry(int fx, int fy)
 {
     /* Double-ended Puget Sound ferry: shadowed hull, green service stripe,
        bright framed deck windows and two small pilot houses; the hull stays dark. */
@@ -1184,8 +1112,27 @@ static void words_draw(const Words *w, int x, int y, const unsigned char *col)
     }
 }
 
+/* The same letters loose on the water, for the screen saver: every column rides one wave and every line
+   another, and they come and go a grain at a time.  Columns first and then lines, so no holes open. */
+static void __attribute__((noinline, optimize("Os"))) words_ripple(const Words *w, int cx, int cy, int y0, const unsigned char *col, float t, float rip, float lvl, float size)
+{
+    int r, k, i, gone = (int)((1 - lvl) * 64), sz = (int)(size * 256);
+    short up[256], along[TH];
+    for (i = 0; i < 256; i++) up[i] = (short)(rip * size * 7 * sinf(i * 0.045f + t * 1.9f));
+    for (i = 0; i < TH; i++) along[i] = (short)(rip * size * 6 * sinf(i * 0.11f / size - t * 1.5f));
+    for (r = 0; r < w->h; r++)
+        for (k = w->at[r]; k < w->at[r + 1]; k++)
+            if (w->run[k][2] || sz > 160)               /* small, they go without their black edge */
+            for (i = w->run[k][0]; i < w->run[k][0] + w->run[k][1]; i++) {
+                int py = cy + ((r + y0) * sz >> 8) + up[i], px;
+                if (py < 0 || py >= TH || (gone && (lattice(i, r) & 63) < gone)) continue;
+                px = cx + ((i - 128) * sz >> 8) + along[py];
+                if (px >= 0 && px < TW) fb[py * TW + px] = w->run[k][2] ? col[r] : 0;
+            }
+}
+
 /* the greet line, drawn small and straight into the buffer a character at a time */
-static void small_text(int x, int y, const char *s, int c)
+static void __attribute__((noinline, optimize("Os"))) small_text(int x, int y, const char *s, int c)
 {
     /* with a black edge all round, worked out on the font's own bits: one pass, not five */
     int r, b;
@@ -1235,7 +1182,7 @@ void gmus_stop(void);
 /* Once the carol has run its course the screen holds, and the tapes take over: a side at a
    time, chosen at random from everything the program has, until somebody presses a key.  The
    talking tape is left out of the draw -- it is a voice, not music. */
-static void title_music_next(void)
+static void __attribute__((noinline, optimize("Os"))) title_music_next(void)
 {
     int usable[NUM_TAPES], n = 0, i;
     for (i = 0; i < NUM_TAPES; i++)
@@ -1253,6 +1200,7 @@ static void title_music_next(void)
 /* PAN_H is shared with the loop camera above. */
 #define PAN_T0 1.2              /* seconds: it holds on the stars, then comes down, and is at rest by PAN_T1 */
 #define PAN_T1 7.2
+#define CIRCLE(a) ((unsigned)(long long)((double)(a) * 683565275.576))      /* radians to a 32-bit circle */
 #define TEND  (20 * BAR)                /* 22.5s of music */
 /* How long the title tune runs, read from the tune itself.
    This was a constant, and when the tune grew from 17 bars to 97 the constant stayed at the
@@ -1261,7 +1209,7 @@ static void title_music_next(void)
    number that has to be kept in step with a file by hand will drift from it again, so this
    walks the tune's own delta times and adds them up.  Measured against the 97-bar tune it
    gives 237.55 s, which is what the hand-computed constant was. */
-static double tune_seconds(const char *asset)
+static double __attribute__((noinline, optimize("Os"))) tune_seconds(const char *asset)
 {
     const Asset *a_ = dat_find(asset);
     const unsigned char *m;
@@ -1314,9 +1262,34 @@ static double tune_seconds(const char *asset)
    silence.  Measured by the music session: 16.8 ms of jump per half-second that way, 1.4 ms
    with real elapsed time between the calls. */
 
-static int show_text=1,fire_key;
+/* The way in: Enter, or a click on the moon or on Santa and his team.  Nothing else, so that a stray
+   tap on a phone leaves the picture alone.  Both are given a margin a finger can find. */
+static int moon_at[2] = {-999, -999}, santa_at[2] = {-999, -999};
+static int __attribute__((noinline, optimize("Os"))) on_start(int x, int y)
+{
+    int dx = x - moon_at[0], dy = y - moon_at[1];
+    if (dx * dx + dy * dy < 22 * 22) return 1;
+    dx = x - santa_at[0]; dy = y - santa_at[1];
+    return dx > -138 && dx < 32 && dy > -26 && dy < 22;
+}
+
+/* An arrow, while the mouse is moving and for a little after; gold over something that starts the room. */
+static void __attribute__((noinline, optimize("Os"))) draw_pointer(float t)
+{
+    static int wx = -1, wy;
+    static float until;
+    int x = mouse.x / 2, y = mouse.y / 2, r, c, ink = on_start(x, y) ? P_SNTA + 6 : P_SNOW + 11;
+    if (t < 1.3f) { wx = x; wy = y; until = 0; return; }
+    if (x != wx || y != wy) { wx = x; wy = y; until = t + 4; }
+    if (t > until) return;
+    for (r = 0; r < 11; r++)
+        for (c = 0; c <= (r < 8 ? r : 10 - r); c++)
+            if (y + r < TH && x + c < TW) fb[(y + r) * TW + x + c] = (unsigned char)(c && r < 9 && c < (r < 8 ? r : 10 - r) ? ink : 0);
+}
+
+static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver;
 static int song_key = 0;                /* M was pressed: the other title song, please */
-static int skipped(double t)
+static int __attribute__((noinline, optimize("Os"))) skipped(double t)
 {
     /* In the browser you have to click the canvas to start js-dos and give it focus, and that
        very click was still registered as "pressed" when the title came up -- so the intro was
@@ -1324,18 +1297,27 @@ static int skipped(double t)
        on the web.  Two guards: nothing counts for the first moment, and the button has to be
        seen up before a press counts, so a click that was already down cannot skip anything. */
     static int armed = 0;
-    if (t < 1.2) { if (kbhit()) getch(); mouse_poll(); return 0; }
+    static double idle = 0;             /* left alone for a minute and a half it becomes a screen saver by itself; a key or the mouse ends that */
+    static int mx, my;
+    if (t < 1.2) { if (kbhit()) getch(); mouse_poll(); idle = t; mx = mouse.x; my = mouse.y; return 0; }
+    if (t - idle > 90 && !saver) saver = 2;
     if (kbhit()) {
         int k = getch();
+        idle = t; if (saver == 2) saver = 0;
         if(k=='t'||k=='T')show_text=!show_text;
-        else if(k=='f'||k=='F')fire_key++;
+        else if(k=='f'||k=='F')fire_key+=show_fire;
+        else if(k=='c'||k=='C')show_tree=!show_tree;
+        else if(k=='a'||k=='A')show_aurora=!show_aurora;
+        else if(k=='o'||k=='O')show_fire=!show_fire;
+        else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
         else if(k=='m'||k=='M')song_key=1;
-        else return 1;
-        /* Control keys stay on the intro; other keys enter the room. */
+        else if(k==13)return 1;
+        else if(!k||k==0xE0)getch();            /* an arrow or a function key: its second half is not a letter */
     }
     mouse_poll();
+    if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; }
     if (!mouse.pressed) { armed = 1; return 0; }
-    return armed;
+    return armed && on_start(mouse.x/2,mouse.y/2);
 }
 
 /* The tune that is not the module: the MIDI on the chip, or the carol on the little
@@ -1354,7 +1336,7 @@ static const char S_LEAD[] =
     "A2 .. A2 A2 E3 .. A2 .. F2 .. F2 F2 G2 .. G2 .. C3 .. C3 C3 G2 .. G2 .. F2 .. F2 F2 a2 .. a2 .. "
     "C3 .. C3 C3 C3 .. C3 .. F2 .. F2 F2 G2 .. G2 G2 C3 -- -- -- C2 -- -- --";
 
-static int chip_tune_start(void)
+static int __attribute__((noinline, optimize("Os"))) chip_tune_start(void)
 {
     if (fm_ready() && dat_find("fm_title") != NULL) { fm_select("fm_title"); return 1; }
     gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
@@ -1375,6 +1357,7 @@ void title_run(int shots)
     camera_reset();fly_z=0;
     build_palette();
     build_tree();
+    build_sky();
     for (i = 0; i < 1024; i++) sintab[i] = (short)(sinf(i * 6.2831853f / 1024) * 1024);
     mask_text(msk, 128, 128, 16, "MERRY CHRISTMAS");
     ta_zoom2(msk2, 256, msk, 128, 16);                  /* 256x32 of chunky 2x pixels */
@@ -1393,10 +1376,10 @@ void title_run(int shots)
 
     memset(fb, 0, sizeof fb);
     memset(back, 0, (size_t)SCR_W * SCR_H);
-    send_palette(0, 0);
+    send_palette(0, 0, 1);
     vid_present(&full);
     half = shots || !title_half ? NULL : vid_half(&half_p);    /* the card doubles the picture, if it knows how */
-    send_palette(0, 0);
+    send_palette(0, 0, 1);
     /* (both screens are black already) */
     /* The mixer starts muted: actl.mute follows the deck's power switch, and the deck has not
        been opened yet, so everything the title played went nowhere.  Turn it on for ourselves
@@ -1431,16 +1414,17 @@ void title_run(int shots)
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
-    song_key=fire_key=0;show_text=1;
+    song_key=fire_key=saver=0;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
     note_watch(1);mod_note_hook=note_emit;mid_note_hook=note_live;
 
-    { unsigned last_loop=0; int fm_round=0,show=0;double loop_seen=-1;
+    { unsigned last_loop=0; int fm_round=0,show=0,next=0;double loop_seen=-1;
+      float tree_on=1,aur_on=1,rip=0,lvl=1,size=1,saver_at=0;int disk=0;     /* disk: the tapes' tunes are on, between two rounds of the title songs */
     while (running) {
         float bright = 1, ang, formed, plasma_in, star_in, title_in;
-        int np = 0, nb = 0, nbulb = 0, starx = -1, stary = -1;
+        int ox, oy, np = 0, nb = 0, nbulb = 0, starx = -1, stary = -1;
         double dt;
 
         t = now_seconds() - t0;
@@ -1449,6 +1433,21 @@ void title_run(int shots)
         tprev = t;
         if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
         while(fire_key>0){fireworks_add(1);fire_key--;}
+        if(!show_fire){launch_left=0;for(i=0;i<NFW;i++)if(fireworks[i].rocket)fireworks[i].life=0;}
+        {   /* what the keys turn on and off comes and goes gently */
+            float d=(float)dt;
+            tree_on=CLAMP01(tree_on+(show_tree?d:-d));
+            aur_on=CLAMP01(aur_on+(show_aurora?d:-d)*.6f);
+            if(saver){              /* in, about, out, and then nothing but the picture for a while */
+                float c;                /* a minute: in, about, shrink away, and then nothing but the picture */
+                if(!saver_at)saver_at=(float)t-3;
+                c=fmodf((float)t-saver_at,60);
+                size=c<20||c>26?1:1-.72f*ease((c-20)/5);
+                c=c<3?c/3:c<23.5f?1:c<25.5f?(25.5f-c)/2:0;
+                lvl+=c<lvl-d?-d:c>lvl+d?d:c-lvl;
+                rip+=(1-rip)*d*.8f;
+            }else{saver_at=0;size+=(1-size)*d*3;if(size>.98f)size=1;lvl=CLAMP01(lvl+d);rip-=rip*d*1.5f;if(rip<.02f)rip=0;}
+        }
         if (camera.phase == 2 && !show) {               /* the song stands aside for the fireworks ... */
             show = 1;
             if (use_fm) fm_service(0, 0, 1.0);
@@ -1456,9 +1455,25 @@ void title_run(int shots)
         }
         if (show && camera.phase != 2) {                /* ... and begins again as the camera goes up to the stars */
             show = 0; gmus_stop();
-            if (use_mod) music_title_start();
+            if (saver) next = 1;
+            else if (use_mod) music_title_start();
             else if (use_fm) chip_tune_start();
             last_loop = 0; fm_round = 0; song0 = t;
+        }
+        if (song_key && !show && (saver || disk)) { song_key = 0; next = 1; }       /* [M] there: on to the next tunes of the disk */
+        if (next) {                     /* the screen saver's round: a title song, its fireworks, three tunes off the disk, the other title song */
+            next = 0;
+            if (use_mod) music_title_stop();
+            if (use_fm) fm_service(0, 0, 1.0);
+            gmus_stop();
+            disk = music_shuffle(light_rand()); camera.plan = 0;
+            if (!disk) disk = -1;
+        }
+        if (disk && (disk < 0 || music_ended())) {
+            disk = 0; music_load(-1);
+            use_mod = use_mod ? 0 : music_title_start();
+            use_fm = use_mod ? 0 : chip_tune_start();
+            last_loop = 0; fm_round = 0; handed = 0; song0 = t;
         }
         if (song_key && !show) {         /* CHANGE SONG [M]: from its beginning, with the picture left alone */
             song_key = 0;
@@ -1474,9 +1489,10 @@ void title_run(int shots)
         }
         if (((shots==1 && t > TEND+3.0) || (shots>1 && loop_seen>=0 && t-loop_seen>40)) && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
-        if(use_mod && !show) {unsigned loops=music_title_loops();if(loops!=last_loop){camera.due=camera.phase || camera.plan;last_loop=loops;if(loop_seen<0)loop_seen=t;}}
-        if(use_fm && !show && tune_secs>0) {int round=(int)((t-song0)/tune_secs);if(round>fm_round){camera.due=camera.phase || camera.plan;fm_round=round;if(loop_seen<0)loop_seen=t;}}
+        if(use_mod && !show && !disk) {unsigned loops=music_title_loops();if(loops!=last_loop){camera.due=camera.phase || camera.plan;last_loop=loops;next=saver && !camera.due;if(loop_seen<0)loop_seen=t;}}
+        if(use_fm && !show && !disk && tune_secs>0) {int round=(int)((t-song0)/tune_secs);if(round>fm_round){camera.due=camera.phase || camera.plan;fm_round=round;next=saver && !camera.due;if(loop_seen<0)loop_seen=t;}}
         if (show) fireworks_show((float)t-camera.start);
+        else if (disk) ;
         else if (use_fm) fm_service(1, fmod(t - song0, tune_secs), 1.0);   /* once, to keep position honest */
         /* The module loops itself inside music_render and wants no clock from us -- but it
            must also be said out loud that nothing else may be started.  Without this the
@@ -1494,7 +1510,7 @@ void title_run(int shots)
         }
         {
             int active=launch_left,j;for(j=0;j<112;j++)if(fireworks[j].life>0)active++;
-            float remain=use_mod?(float)music_title_remaining():(float)(tune_secs-fmod(t-song0,tune_secs));
+            float remain=disk?999:use_mod?(float)music_title_remaining():(float)(tune_secs-fmod(t-song0,tune_secs));
             camera_step((float)t,(float)dt,remain,&fly_z,active);
         }
         formed    = (float)((t-camera.restart - 4.0 * BAR) / (4.0 * BAR));         /* the fir gathers */
@@ -1505,7 +1521,7 @@ void title_run(int shots)
         plasma_in = CLAMP01(plasma_in);
         star_in = CLAMP01(star_in);
         title_in = CLAMP01(title_in);
-        title_in*=1-camera.hush;star_in*=1-camera.hush;            /* they sink away before the fireworks */
+        title_in*=1-camera.hush;star_in*=(1-camera.hush)*tree_on;            /* they sink away before the fireworks */
         formed = formed * formed * (3 - 2 * formed);                /* ease, so it settles */
         if (t < 1.0) bright = (float)t;
         if (fade0 >= 0) bright = (float)(1 - (t - fade0) / 0.8);
@@ -1535,15 +1551,28 @@ void title_run(int shots)
             static const short b0[5] = {126, 104, 138, 92, 118};
             static unsigned char top[TW], end[TW];      /* what each column holds now, to be wiped */
             unsigned env[5], envs[5], ray[5], rays[5], edge, edges;
-            int c;
-#define CIRCLE(a) ((unsigned)(long long)((double)(a) * 683565275.576))      /* radians to a 32-bit circle */
+            int c, vis[5], mx = moon_x(fly_z);
+            unsigned sw[5], sws[5], lean[5];
+            /* Each curtain keeps its own time: on for about a quarter of it, so one or two hang there as a
+               rule and now and then none.  And each has a slow swell running along it at its own pace,
+               so that no two folds of it brighten, shimmer or sway together. */
             for (c = 0; c < 5; c++) {
-                env[c] = CIRCLE(ph * f[c] + ph * sp[c] * 6.0f + odd * 0.055f * f[c]); envs[c] = CIRCLE(0.11f * f[c]);
+                float q = (float)t / (17 + c * 5.3f) + c * 0.37f, w = ease((q - floorf(q) - 0.5f) * 2);
+                int s0 = (int)q, a0 = lattice(c * 31 + 7, s0), a1 = lattice(c * 31 + 7, s0 + 1);
+                a0 = a0 < 64 ? 150 + a0 * 106 / 64 : 0; a1 = a1 < 64 ? 150 + a1 * 106 / 64 : 0;
+                vis[c] = (int)((a0 + (a1 - a0) * w) * aur_on);
+                sws[c] = CIRCLE(0.031f + c * 0.007f);
+                sw[c] = CIRCLE((float)t * (0.21f + c * 0.06f) + c * 1.9f) + (odd ? sws[c] / 2 : 0);
+                lean[c] = CIRCLE((float)t * (0.17f + c * 0.05f) + c * 2.3f);
+            }
+            for (c = 0; c < 5; c++) {
+                env[c] = CIRCLE(ph * f[c] + ph * sp[c] * 6.0f + odd * 0.025f * f[c]); envs[c] = CIRCLE(0.05f * f[c]);
                 ray[c] = CIRCLE(ph * g[c] * 3.1f + ph * 2.0f + odd * 0.055f * g[c] * 3.1f); rays[c] = CIRCLE(0.11f * g[c] * 3.1f);
             }
             edge = CIRCLE(ph * 0.9f + ph * 1.3f + odd * 0.055f * 0.9f); edges = CIRCLE(0.11f * 0.9f);
             for (x = odd; x < TW; x += 2) {
-                int bestc = 0, besta = 0;
+                int bestc = 0, besta = 0, far = abs(x - mx) - 45;       /* and the moon is left a clear piece of sky */
+                far = far < 0 ? 0 : far > 50 ? 256 : far * 5;
                 /* The notes cannot wait for the end of the sky. */
                 if ((x & 62) == 0) fm_tick();
                 {   /* only what was there is wiped, not the whole height of the sky */
@@ -1554,19 +1583,21 @@ void title_run(int shots)
                 for (c = 0; c < 5; c++) {
                     /* where this curtain exists at all: a broad hump, zero between humps */
                     int e = sintab[env[c] >> 22], a;
-                    if (e > 61) {
-                        e = (e - 61) * 1089 >> 10;
-                        e = e * e >> 10;
+                    if (e > 120 && vis[c] && far) {
+                        e = (e - 120) * 1160 >> 10;
+                        e = e * e >> 9; if (e > 1024) e = 1024;        /* a full green body, not only its violet edge */
+                        e = e * (sintab[sw[c] >> 22] + 1100) >> 11;
+                        e = (e * vis[c] >> 8) * far >> 8;
                         if (e > besta) {
-                            a = e * (532 + (sintab[ray[c] >> 22] * 491 >> 10)) >> 10;       /* its striations */
+                            a = e * (532 + (sintab[(ray[c] + ((unsigned)sintab[sw[c] >> 22] << 21)) >> 22] * 491 >> 10)) >> 10;       /* its striations */
                             if (a > besta) { besta = a; bestc = c; }
                         }
                     }
-                    env[c] += envs[c]; ray[c] += rays[c];
+                    env[c] += envs[c]; ray[c] += rays[c]; sw[c] += sws[c];
                 }
                 if (besta > 20) {
                     const unsigned char *lev = aur_lev[bestc][(besta + 8) >> 4];
-                    int foot = b0[bestc] + sintab[edge >> 22] * 13 / 1024, n = aur_len[bestc][(besta + 8) >> 4];    /* the lower edge waves */
+                    int foot = b0[bestc] + sintab[(edge + lean[bestc]) >> 22] * 13 / 1024, n = aur_len[bestc][(besta + 8) >> 4];    /* the lower edge waves */
                     unsigned char *d;
                     y = foot >= AUR_H ? foot - AUR_H + 1 : 0;
                     if (n > foot + 1) n = foot + 1;
@@ -1584,27 +1615,17 @@ void title_run(int shots)
                 memcpy(fb + (size_t)sh * TW, skyb, (size_t)rows * TW);
                 memset(fb + (size_t)(sh + rows) * TW, 0, (size_t)(TH - sh - rows) * TW);
             }
-            /* the stars, scintillating, each on its own phase and through its own range */
-            for (i = 0; i < n_star; i++) {
-                int sy = (star[i].y + PAN(28)) % (MTN_BASE - 14);       /* a star that leaves by the top comes round at the foot, behind the city */
-                /* gentler than it was: a real star shimmers, it does not blink */
-                float a2 = (float)t * 0.9f + star[i].ph * 0.0246f;
-                float tw2 = 0.86f + 0.14f * sinf(a2) * sinf(a2 * 2.3f);
-                int lv = star[i].lo + (int)((star[i].hi - star[i].lo) * tw2);
-                {   /* A curtain only hides a star once it is bright enough to: a faint one
-                       is seen straight through, which is what it looks like from the ground. */
-                    unsigned char was = fb[sy * TW + star[i].x];
-                    if (was >= P_PLASMA + 10 && was < P_PLASMA + 64) continue;
-                    if (was && (was < P_PLASMA || was >= P_PLASMA + 64)) continue;
-                    if (was) lv = lv > 1 ? lv - 1 : 0;      /* dimmed, not erased */
-                }
-                fb[sy * TW + star[i].x] = (unsigned char)(star[i].base + lv);
-            }
+            draw_sky((float)t, fly_z);
         }
 
         fm_tick();                              /* a step between each heavy pass */
         /* ---- the moon, then the mountains, then the city ---- */
-        draw_moon(TW - 86 - (int)(fly_z * 0.012f) % (TW + 160), 54 + PAN(40));
+        draw_moon(moon_x(fly_z), 54 + PAN(40));
+        {   /* where it is on the screen, when the camera has closed in */
+            float up = camera.up;
+            moon_at[0] = TW / 2 + (int)((moon_x(fly_z) - TW / 2) * camera.zoom);
+            moon_at[1] = 150 + (int)((54 + PAN(40) - 150 + up) * camera.zoom);
+        }
         draw_mountains(fly_z * 0.025f);
         draw_city(fly_z, (float)t);
         fireworks_draw((float)t,(float)dt,fly_z,note_poll(now_seconds()));
@@ -1616,11 +1637,13 @@ void title_run(int shots)
         /* ---- Santa, crossing the sky ---- */
         {
             float cyc = (float)fmod(t + 3.0, 15.0);
+            santa_at[0] = -999;
             if (cyc < 11.0f && !camera.phase) {
                 float f = cyc / 11.0f;
                 float sx0 = TW + 60 - f * (TW + 150);        /* right to left, with the city */
                 float sy0 = 46 + PAN(50) + sinf(f * 9.4f) * 7 - f * 10;
                 float tilt = sinf(f * 6.2832f) * 0.13f;
+                santa_at[0] = (int)sx0; santa_at[1] = (int)sy0;
                 /* One pixel a voxel, not a 2x2 block: the rig carries real detail now -- six
                    reindeer, antlers, a face -- and blocks turned all of it to porridge.  The
                    scale is 1.0 so neighbouring voxels land on neighbouring pixels and the
@@ -1670,7 +1693,7 @@ void title_run(int shots)
             for (i = 0; i < NPT; i++) {
                 float x, y, z, rx, rz, d;
                 int sx, sy, c;
-                if(camera.hush>0 && (i*37&63)>=64*(1-camera.hush))continue;
+                if((i*37&63)>=64*(1-camera.hush)*tree_on)continue;
                 if (formed <= 0) break;                 /* the opening is snow alone */
                 x = pt[i].sx + (pt[i].tx - pt[i].sx) * formed;
                 y = pt[i].sy + (pt[i].ty - pt[i].sy) * formed;
@@ -1757,8 +1780,9 @@ void title_run(int shots)
             }
         }
 
+        ox = (int)(rip * 62 * sinf((float)t * 0.23f)); oy = (int)(rip * (45 * sinf((float)t * 0.31f) - 62));
         /* ---- the title, filled with bars that slide up it ---- */
-        if (show_text && title_in > 0) {
+        if (show_text && title_in > 0 && lvl > 0.02f) {
             int tx = (TW - 256) / 2;
             int ty = (int)(140 + (1 - title_in) * 160);
             int yy = (int)(176 + (1 - title_in) * 220);
@@ -1766,26 +1790,32 @@ void title_run(int shots)
                 int v = ((int)(t * 110) + i * 5) & 63;
                 rowcol[i] = (unsigned char)BARC(v);
             }
+            if (rip > 0 || lvl < 1 || size < 1) {
+                words_ripple(&w_merry, TW / 2 + ox, 190 + oy, ty - 190, rowcol, (float)t, rip, lvl, size);
+                words_ripple(&w_year, TW / 2 + ox, 190 + oy, yy - 190, rowcol, (float)t + 0.6f, rip, lvl, size);
+            } else {
             if (ty > 0 && ty + 32 < TH) {
                 words_draw(&w_merry, tx, ty, rowcol);
             }
             if (yy > 0 && yy + 64 < TH) {
                 words_draw(&w_year, tx, yy, rowcol);
             }
+            }
             /* the greet, crawling along under it */
             {
-                static const char *g = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  CHANGE SONG [M]  *  ";
-                int len = (int)strlen(g) * 8;
-                int x = TW - (int)((t-camera.restart - 16.0 * BAR) * 40);
-                while (x < -len) x += len;
-                small_text(x, TH - 24, g, P_SNOW + 11);         /* inked all round, or it is lost on the ferry's white side */
-                small_text(x + len, TH - 24, g, P_SNOW + 11);
-                small_text(68,TH-12,"TEXT OFF [T]  FIREWORKS [F]",P_SNOW+10);
+                static const char g[] = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  PRESS ENTER, OR CLICK SANTA OR THE MOON, TO COME IN  *  CHANGE SONG [M]  *  TEXT OFF [T]  *  "
+                    "FIREWORKS [F]  *  FIREWORKS OFF [O]  *  TREE [C]  *  AURORA [A]  *  SCREEN SAVER [S]  *  ";
+                int len = (int)sizeof g - 1;
+                int x = (int)((t-camera.restart - 16.0 * BAR) * 40) - TW;
+                for (i = x < 0 ? 0 : x / 8; i * 8 - x < TW; i++) {
+                    char one[2] = {g[i % len], 0};
+                    small_text(i * 8 - x, TH - 18 + (int)(rip * 5 * sinf(i * 0.35f + (float)t * 2.2f) - rip * 4), one, P_SNOW + (int)(lvl * 11));        /* inked all round, or it is lost on the ferry's white side */
+                }
             }
         }
 
         /* ---- PRESS ENTER, a plane of points turned and rippled the old way ---- */
-        if (show_text && title_in >= 1) {
+        if (show_text && title_in >= 1 && lvl > 0.02f) {
             float a = sinf((float)t * 0.85f) * 0.32f, ca = cosf(a), sa = sinf(a);
             int k, n2 = 0;
             /* everything but a point's height depends on its column alone, so work it out by column */
@@ -1801,14 +1831,14 @@ void title_run(int shots)
                     float rx = wx * ca - wz * sa, rz = wx * sa + wz * ca, d = 3.40f + rz;
                     cset[c] = d < 0.40f ? 2 : 1;
                     if (cset[c] == 2) continue;
-                    csx[c] = (short)(TW / 2 + (int)(rx * 440 / d));
+                    csx[c] = (short)(TW / 2 + (int)(rx * 440 / d * size));
                     cscale[c] = 0.0145f * 440 / d;
                     /* lit by how near it leans: the face turning towards you catches the bar */
                     ccol[c] = (short)BARC((int)(t * 70) + (int)((0.12f - rz) * 260));
                 }
-                if (cset[c] == 2) continue;
-                projb[n2 * 3] = csx[c];
-                projb[n2 * 3 + 1] = 252 + (int)(pe[k].y * cscale[c]);
+                if (cset[c] == 2 || (k * 37 & 63) >= lvl * 64) continue;
+                projb[n2 * 3] = csx[c] + ox;
+                projb[n2 * 3 + 1] = 190 + oy + (int)((62 + pe[k].y * cscale[c]) * size);
                 projb[n2 * 3 + 2] = ccol[c];
                 n2++;
             }
@@ -1821,9 +1851,10 @@ void title_run(int shots)
             ta_points(fb, TW, TW - 1, TH - 1, projb, n2);
         }
 
+        if (!shots) draw_pointer((float)t);
         /* ---- out to the screen ---- */
         city_lights((float)t);
-        send_palette(bright, camera.up * 0.023f);
+        send_palette(bright, camera.up * 0.023f, lvl);
         {
             int vp;
             unsigned char *card = shots ? NULL : vid_direct(&vp);

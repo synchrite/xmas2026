@@ -16,7 +16,18 @@ static int run(void)
     show_text=1;pressed='t';if(skipped(2)||show_text)return 14;
     pressed='T';if(skipped(2)||!show_text)return 15;
     fire_key=0;for(i=0;i<4;i++){pressed='f';if(skipped(2))return 16;}if(fire_key!=4)return 17;
+    for(i=0;i<8;i++){pressed="cCaAoOsS"[i];if(skipped(2))return 21;if(show_tree!=(i!=0)||show_aurora!=(i!=2)||show_fire!=(i!=4)||saver!=(i==6))return 22;}
+    show_fire=0;fire_key=0;pressed='f';if(skipped(2)||fire_key)return 23;show_fire=1;
+    if(skipped(3)||saver||skipped(95)||saver!=2)return 30;
+    mouse.x=9;if(skipped(96)||saver)return 31;
     pressed=13;if(!skipped(2))return 18;
+    for(i=0;i<4;i++){pressed=" x\33q"[i];if(skipped(2))return 26;}
+    moon_at[0]=314;moon_at[1]=54;santa_at[0]=150;santa_at[1]=40;
+    skipped(2);mouse.pressed=1;
+    mouse.x=400;mouse.y=500;if(skipped(2))return 27;
+    mouse.x=640;mouse.y=110;if(!skipped(2))return 28;
+    mouse.x=200;mouse.y=80;if(!skipped(2))return 29;
+    mouse.pressed=0;
     build_palette();memset(image,P_CITY+1,sizeof image);
     image[9]=image[10]=image[17]=image[18]=P_WIN+5;
     image[44]=image[45]=P_WIN+3;memcpy(original,image,64);
@@ -31,6 +42,10 @@ static int run(void)
     }
     if(!changed)return 4;
     build_tree();
+    /* Betelgeuse at 8 pm on Christmas Eve, and an hour later: up, and to the right */
+    build_sky();i=star[0].sx;j=star[0].sy;log=fopen("SKY.LOG","w");fprintf(log,"%d %d",i,j);
+    sky_turn(0,1,SKY_LST+1);fprintf(log," %d %d\n",star[0].sx,star[0].sy);fclose(log);
+    if(star[0].sx<=i || star[0].sy>=j)return 24;
     {int filled=0,corners=0;for(i=0;i<NPT;i++){filled+=pt[i].kind==4;corners+=pt[i].kind==5;}
      if(filled!=6*(PDOT-8) || corners!=48)return 7;}
     build_sleigh();{int cat=0,nose=0;for(i=0;i<nvox;i++){cat+=vox[i].group==7;nose+=vox[i].group==6 && vox[i].c==P_BAUBLE+4;}if(cat<30 || nose!=2 || nvox>=NVOX)return 8;}
@@ -49,6 +64,11 @@ static int run(void)
             if(camera.restart>0)break;
         }
         if(t>125 || t<112)return 20;
+    }
+    {   /* fireworks off: no stop, no lot, whatever was planned */
+        float t,off=1000;camera_reset();show_fire=0;
+        for(t=8;t<100;t+=.02f){camera_step(t,.02f,90-t>0?90-t:200,&off,0);if(camera.phase||camera.plan)return 25;}
+        show_fire=1;
     }
     camera_reset();pan_y=0;
     memset(fireworks,0,sizeof fireworks);ndl_h=82;ndl_px=15;pan_y=0;

@@ -112,3 +112,23 @@ palette is now full at 26. `draw_mast()` is the distant radio tower.
 XMAS.DAT, PC.DAT and GIFT.DAT entries may carry an LZMA literal setting in the top
 4 bits of the packed length (`lc ^ 3`; see `unpack()` in dat.c and compact_dat.py).
 GIFT2.DAT must stay plain: the importer reads it.
+
+### Sky, toggles and phones (17 December 2026, later)
+
+`src/titlesky.h` draws the real eastern sky over Seattle (seen from the Sound, the city is east):
+`tools/title_stars.py` writes `src/starmap.h` and checks each star against its constellation. It
+turns an hour of the night per 100 s. Aurora: usually one curtain, sometimes two or none, never
+near the moon. Keys: C tree, A aurora, O fireworks off (also skips the closing camera move), S
+screen saver text; all key help is in the one scrolling line. The Kingdome now uses the towers' blues
+(`title_kingdome.py`); the floodlit tan version is in `assets/source/archive/kingdome_floodlit_v3/`.
+
+`docs/index.html`: nothing starts until TAP TO START. That finished tap creates and wakes the
+AudioContext that js-dos is later given; do not go back to autostart on load, phones stay silent.
+Finger taps are turned into pointer move, then press, in `followMouse()`.
+
+The intro is left only by Enter, or a click or tap on the moon or Santa's team (`on_start()`), at the
+owner's request; no other key or tap does it. The page maps the pointer to 800x600 in every mode.
+
+Screen saver ([S], or by itself after 90 s untouched; then any key or the mouse ends it): a 60 s cycle, text
+about for 20 s, shrinks for 5 while fading, then 34 s of picture alone. Music goes title song, fireworks, three
+shuffled tracker tunes from the disk (`music_shuffle()`), the other title song, and round. [M] skips on.

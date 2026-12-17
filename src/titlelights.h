@@ -46,7 +46,7 @@ static void office_register(unsigned char *image,int w,int h)
     }
     free(seen);free(queue);
 }
-static void office_step(float t)
+static void __attribute__((noinline, optimize("Os"))) office_step(float t)
 {
     int i,k;
     for(i=0;i<noffice;i++) if(t>=office[i].next) {
@@ -64,7 +64,7 @@ static int launch_left;
 static float launch_at;
 static void fireworks_add(int n){launch_left+=n;if(launch_left>32)launch_left=32;}
 /* The closing show: nineteen seconds of it, one or two at a time, and then a handful together. */
-static void fireworks_show(float age)
+static void __attribute__((noinline, optimize("Os"))) fireworks_show(float age)
 {
     static float next;
     if(age<.1f)next=.6f;
@@ -72,7 +72,7 @@ static void fireworks_show(float age)
     fireworks_add(age>16.5f?2:1+(light_rand()%4==0));
     next=age+(age>16.5f?.4f:.65f+(light_rand()%80)*.01f);
 }
-static void firework_burst(float x,float y,int hue)
+static void __attribute__((noinline, optimize("Os"))) firework_burst(float x,float y,int hue)
 {
     int j,slot=0,kind=light_rand()%3,two=light_rand()%5;       /* a double ring, a full ball, or a willow in two colours */
     for(j=0;j<NBURST;j++) {
@@ -82,7 +82,7 @@ static void firework_burst(float x,float y,int hue)
         fireworks[slot++]=(NeedleSpark){x,y,cosf(a)*vel,sinf(a)*vel-(kind==2?14:3),0,1.5f+(light_rand()%90)*.01f,kind==2 && (j&1)?two:hue,0};
     }
 }
-static void fireworks_draw(float t,float dt,float off,int note)
+static void __attribute__((noinline, optimize("Os"))) fireworks_draw(float t,float dt,float off,int note)
 {
     int ready=0,i,x=needle_x(off)+ndl_px,y=CITY_Y-3-ndl_h-pan_y+PAN(95);
 

@@ -122,7 +122,7 @@ sound has only been checked by meters and measurement, never by ear.
 A demo intro before the room: twenty-two and a half seconds, no artwork at all, every pixel
 arithmetic.  It works in a 400x300 buffer that assembly doubles onto the 800x600 screen, the
 way this was done when a full-screen fill was still dear, and it keeps all 256 palette entries
-to itself until the room takes over.  Any key or a click cuts it short.
+to itself until the room takes over.  Enter, or a click on the moon or Santa, cuts it short.
 
 Five loops in `src/titleasm.S` do the per-pixel work, because at 800x600 a frame is 480,000
 pixels and there is no room for a compiler's idea of a loop:
@@ -171,8 +171,8 @@ turned and rippled in 3D, and the greet crawls along the foot, from D. Jacobs,
 with a section reading CHANGE SONG [M].  **M** swaps the two title songs (the SNES module and
 the MIDI on the FM chip), starting the new one from its beginning and leaving the picture
 alone; the next launch takes its turn from the song last heard.  **done: checked on a local
-copy of the page by recording the sound after each of three presses.**  Any other key or a
-click fades it down into the room, which starts quiet whatever the hold was playing.
+copy of the page by recording the sound after each of three presses.**  Enter, or a
+click on the moon or Santa, fades it down into the room, which starts quiet whatever the hold was playing.
 
 `/notitle` skips it; `/title` forces it; `/titleshots` has it photograph itself every 1.5s.
 Scripted runs (`/script`) skip it by default so the test scripts still start their clocks on
@@ -1774,3 +1774,23 @@ files and reserve at least 512 bytes for settings; incomplete images are rejecte
 - Camera scratch, particles and note queues cost RAM only. No new bitmap,
   animation-sheet or sampled-audio files are shipped. Cold setup helpers are
   compiled for size while frame rendering retains its faster optimization.
+
+## Sky, toggles and phones (17 December 2026, later)
+
+`src/titlesky.h` draws the real eastern sky over Seattle (seen from the Sound, the city is east):
+`tools/title_stars.py` writes `src/starmap.h` and checks each star against its constellation. It
+turns an hour of the night per 100 s. Aurora: usually one curtain, sometimes two or none, never
+near the moon. Keys: C tree, A aurora, O fireworks off (also skips the closing camera move), S
+screen saver text; all key help is in the one scrolling line. The Kingdome now uses the towers' blues
+(`title_kingdome.py`); the floodlit tan version is in `assets/source/archive/kingdome_floodlit_v3/`.
+
+`docs/index.html`: nothing starts until TAP TO START. That finished tap creates and wakes the
+AudioContext that js-dos is later given; do not go back to autostart on load, phones stay silent.
+Finger taps are turned into pointer move, then press, in `followMouse()`.
+
+The intro is left only by Enter, or a click or tap on the moon or Santa's team (`on_start()`), at the
+owner's request; no other key or tap does it. The page maps the pointer to 800x600 in every mode.
+
+Screen saver ([S], or by itself after 90 s untouched; then any key or the mouse ends it): a 60 s cycle, text
+about for 20 s, shrinks for 5 while fading, then 34 s of picture alone. Music goes title song, fireworks, three
+shuffled tracker tunes from the disk (`music_shuffle()`), the other title song, and round. [M] skips on.
