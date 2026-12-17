@@ -19,7 +19,7 @@ is there in the menu too. A mouse driver if you have one; arrow keys work
 otherwise. Sound Blaster 16, Pro or 2.0 for sound, found from the BLASTER
 variable your sound driver sets - it plays silently without one.
 
-Run XMAS.BAT (or XMAS.EXE). The first run shows the setup screen; your
+Run XMAS.EXE. The first run shows the setup screen; your
 choices are saved to XMAS.CFG. Run XMAS /SETUP to change them later, or press
 Esc in the demo for the menu.
 
@@ -55,7 +55,7 @@ def fat12_image(files, label=b'XMAS 2026  '):
     struct.pack_into('<HBHBHHBHHHIIBBBI11s8s', boot, 11, bps, spc, res, nfat, nroot, total, media, spf, spt, heads,
                      0, 0, 0, 0, 0x29, 0x20261225, label, b'FAT12   ')
     # tiny boot code: print a message and wait for a key, then reboot
-    msg = b'XMAS 2026 is not a boot disk. Boot DOS, then run XMAS.BAT from this disk.\r\nPress a key...\r\n\0'
+    msg = b'XMAS 2026 is not a boot disk. Boot DOS, then run XMAS.EXE from this disk.\r\nPress a key...\r\n\0'
     code = bytes([0xFA, 0x31, 0xC0, 0x8E, 0xD8, 0x8E, 0xD0, 0xBC, 0x00, 0x7C, 0xFB,   # cli; xor ax,ax; ds=ss=0; sp=7C00; sti
                   0xBE, 0x00, 0x00,                                               # mov si, msg (patched)
                   0xAC, 0x08, 0xC0, 0x74, 0x06, 0xB4, 0x0E, 0xCD, 0x10, 0xEB, 0xF5,  # print loop
