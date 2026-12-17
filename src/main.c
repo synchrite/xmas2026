@@ -241,6 +241,7 @@ int main(int argc, char **argv)
         if (!stricmp(argv[i], "/novoice")) no_voice = 1;
         if (!stricmp(argv[i], "/notitle")) want_title = 0;
         if (!stricmp(argv[i], "/title")) want_title = 2;
+        if (!stricmp(argv[i], "/nohalf")) title_half = 0;
         if (!stricmp(argv[i], "/titleshots")) { want_title = 2; title_shots = 1; }
         if (!stricmp(argv[i], "/script") && i + 1 < argc) { script_load(argv[i + 1]); demo_on = scr_n > 0 ? 2 : 0; }
     }

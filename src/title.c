@@ -18,6 +18,7 @@
  * (so they cost the floppy nothing, only memory), and the room resets the palette on entry.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include <conio.h>
@@ -83,7 +84,6 @@ static unsigned char fb[TW * TH];
 static unsigned char pal[768];
 static unsigned char msk[128 * 16], msk2[256 * 32], pemsk[96 * 16];
 static unsigned char msk2o[256 * 32], mskb3o[256 * 64];     /* the same, grown by a pixel */
-static unsigned char blackrow[64];                          /* a rowcol that is all ink */
 static struct { float x, y; } pe[NPE];
 static int npe = 0;
 static unsigned char mskb[64 * 16], mskb2[128 * 32], mskb3[256 * 64];
@@ -410,15 +410,20 @@ static void vfill(int x0, int x1, int y0, int y1, int c)
 }
 
 static const short hh[5] = {96, 118, 74, 128, 88};      /* how tall each curtain of the aurora hangs */
-static unsigned short aur_fall[5][128];
+/* how bright a curtain is, so many pixels above its foot: for each of the five, at each of 65
+   strengths.  aur_len is where it has faded out, so nothing above that is even looked at. */
+static unsigned char aur_lev[5][65][128], aur_len[5][65];
 static void build_aurora(void)
 {
-    int c, y;
+    int c, y, b;
     for (c = 0; c < 5; c++)
-        for (y = 0; y < hh[c]; y++) {
-            float u = 1.0f - y / (float)hh[c];
-            aur_fall[c][y] = (unsigned short)(u * u * (y < 3 ? 0.45f + 0.18f * y : 1.0f) * 62 * 256);       /* crisp at the foot */
-        }
+        for (b = 0; b <= 64; b++)
+            for (y = 0; y < hh[c]; y++) {
+                float u = 1.0f - y / (float)hh[c];
+                int v = (int)(u * u * (y < 3 ? 0.45f + 0.18f * y : 1.0f) * 62 * b / 64);       /* crisp at the foot */
+                aur_lev[c][b][y] = (unsigned char)(v < 2 ? 0 : P_PLASMA + (v > 62 ? 62 : v));
+                if (v >= 2) aur_len[c][b] = (unsigned char)(y + 1);
+            }
 }
 
 /* ------------------------------------------------- the city and the sleigh ---- */
@@ -451,6 +456,64 @@ static int luma(int c) { return (pal[c * 3] * 3 + pal[c * 3 + 1] * 6 + pal[c * 3
 #define NDH 96
 static unsigned char ndl[NDW * NDH];
 static int ndl_h, ndl_px;
+
+/* A picture with see-through parts, worked out beforehand: for each line, where its solid runs
+   begin and how long they are.  Drawing it is then nothing but copying; not one pixel is tested. */
+typedef struct { const unsigned char *pix; int w, h; unsigned short *at; short *run; } Strip;
+static Strip s_far, s_mid, s_town, s_mtn, s_ndl, s_lm[NLM];
+
+static void strip_make(Strip *s, const unsigned char *pix, int w, int h)
+{
+    int pass, x, y, n = 0;
+    s->pix = pix; s->w = w; s->h = h;
+    if (!s->at) s->at = malloc((h + 1) * sizeof *s->at);
+    for (pass = 0; pass < 2; pass++) {                  /* count them, then keep them */
+        if (pass) { free(s->run); s->run = malloc((n + 1) * 2 * sizeof *s->run); }
+        for (y = n = 0; y < h; y++) {
+            const unsigned char *q = pix + y * w;
+            s->at[y] = (unsigned short)n;
+            for (x = 0; x < w; ) {
+                int x0;
+                while (x < w && !q[x]) x++;
+                if (x == w) break;
+                for (x0 = x; x < w && q[x]; x++) ;
+                if (pass) { s->run[n * 2] = (short)x0; s->run[n * 2 + 1] = (short)(x - x0); }
+                n++;
+            }
+        }
+        s->at[h] = (unsigned short)n;
+    }
+}
+
+static inline void copy_run(unsigned char *d, const unsigned char *q, int n)
+{
+    int a, b, c;
+    while (n > 0 && ((unsigned long)d & 3)) { *d++ = *q++; n--; }       /* a write across two dwords costs three more clocks */
+    c = n >> 2;
+    __asm__ __volatile__("cld; rep movsl" : "=&c"(c), "=&D"(a), "=&S"(b) : "0"(c), "1"(d), "2"(q) : "memory");
+    d = (unsigned char *)a; q = (const unsigned char *)b;
+    for (n &= 3; n > 0; n--) *d++ = *q++;
+}
+
+/* the first h lines of it, at x,y, clipped */
+static void strip_draw(const Strip *s, int h, int x, int y)
+{
+    int r, k;
+    if (!s->at || x >= TW || x + s->w <= 0) return;
+    if (y + h > TH) h = TH - y;
+    for (r = y < 0 ? -y : 0; r < h; r++) {
+        const unsigned char *q = s->pix + r * s->w;
+        unsigned char *d = fb + (y + r) * TW + x;
+        for (k = s->at[r]; k < s->at[r + 1]; k++) {
+            int a = s->run[k * 2], b = a + s->run[k * 2 + 1];
+            if (x + a < 0) a = -x;
+            if (x + b > TW) b = TW - x;
+            if (b > a) copy_run(d + a, q + a, b - a);
+            else if (x + a >= TW) break;
+        }
+    }
+}
+static void strip_loop(const Strip *s, int h, int x, int y) { for (; x < TW; x += s->w) strip_draw(s, h, x, y); }
 
 /* the city's own colour nearest to this one */
 static int tint(int r, int g, int b)
@@ -515,7 +578,7 @@ static int solid_foot(const unsigned char *buf, int bw, int bh)
     while (y > 0 && !memchr(buf + (y - 1) * bw, 0, bw)) y--;
     return bh - y;
 }
-static int mid_foot, town_foot;
+static int town_foot;
 
 static void build_city(void)
 {
@@ -568,7 +631,7 @@ static void build_city(void)
     }
     build_row(midb, MIDW, MIDH, 0);
     build_row(town, LOOPW, TOWNH, 1);
-    mid_foot = solid_foot(midb, MIDW, MIDH); town_foot = solid_foot(town, LOOPW, TOWNH);
+    town_foot = solid_foot(town, LOOPW, TOWNH);
     for (n = 0; n < (int)sizeof plan && lm[plan[n]] && used + lm[plan[n]]->w / 2 <= FARW - n; n++) used += lm[plan[n]]->w / 2;
     for (i = 0, at = 0; i < n; i++) {
         const Asset *a = lm[plan[i]];
@@ -580,29 +643,12 @@ static void build_city(void)
             }
         at += a->w / 2;
     }
+    strip_make(&s_far, farb, FARW, FARH); strip_make(&s_mid, midb, MIDW, MIDH); strip_make(&s_town, town, LOOPW, TOWNH);
+    if (ndl_h) strip_make(&s_ndl, ndl, NDW, ndl_h);
+    for (i = 0; i < NLM; i++) if (lm[i]) strip_make(&s_lm[i], lm[i]->pix, lm[i]->w, lm[i]->h);
     for (i = 0; i < 256; i++) {                 /* water keeps a light's warmth and drowns everything else */
         int lum = luma(i), warm = pal[i * 3] > pal[i * 3 + 2] + 30;
         refl[i] = (unsigned char)(warm && lum > 110 ? P_WIN + 2 : lum > 170 ? P_SEA + 4 : lum > 110 ? P_SEA + 3 : lum > 60 ? P_SEA + 2 : lum > 34 ? P_SEA + 1 : P_SEA);
-    }
-}
-
-/* a sprite into the working buffer, clipped left and right, four empty pixels at a time */
-static void fb_sprite(const unsigned char *pix, int stride, int w, int h, int x, int y)
-{
-    int r, c, c0 = x < 0 ? -x : 0, c1 = x + w > TW ? TW - x : w;
-    if (c1 <= c0) return;
-    for (r = y < 0 ? -y : 0; r < h && y + r < TH; r++) {
-        const unsigned char *q = pix + r * stride;
-        unsigned char *d = fb + (y + r) * TW + x;
-        for (c = c0; c < c1; c++) {
-            if (c + 4 <= c1) {
-                unsigned long v;
-                memcpy(&v, q + c, 4);
-                if (!v) { c += 3; continue; }
-                if (!((v - 0x01010101UL) & ~v & 0x80808080UL)) { memcpy(d + c, &v, 4); c += 3; continue; }
-            }
-            if (q[c]) d[c] = q[c];
-        }
     }
 }
 
@@ -635,22 +681,10 @@ static void draw_needle_back(float off, float t)
         float w = 0.5f + 0.5f * sinf(t * 1.57f);            /* the aircraft lamp: swells, holds, dies right down */
         int g = (int)(4.9f * w * w * w), mx = x + ndl_px;
         if (x >= TW || x + NDW <= 0) continue;
-        fb_sprite(ndl, NDW, NDW, ndl_h, x, y);
+        strip_draw(&s_ndl, ndl_h, x, y);
         vfill(mx, mx + 1, y + 1, y + 4, P_SNOW + 2);        /* the mast */
         if (g > 1) { vfill(mx - 1, mx + 2, y + 1, y + 2, P_BAUBLE + g - 1); vfill(mx, mx + 1, y, y + 3, P_BAUBLE + g - 1); }
         vfill(mx, mx + 1, y + 1, y + 2, P_BAUBLE + (w > 0.85f ? 5 : g));
-    }
-}
-
-/* A row of city on its loop.  The last `solid` lines of it have no gap in them and are copied whole. */
-static void draw_row(const unsigned char *buf, int bw, int h, int solid, int x, int y)
-{
-    int r;
-    for (; x < TW; x += bw) {
-        int c0 = x < 0 ? -x : 0, n = (x + bw > TW ? TW - x : bw) - c0;
-        if (n <= 0) continue;
-        fb_sprite(buf, bw, bw, h - solid, x, y);
-        for (r = h - solid; r < h && y + r < TH; r++) if (y + r >= 0) memcpy(fb + (y + r) * TW + x + c0, buf + r * bw + c0, n);
     }
 }
 
@@ -659,18 +693,18 @@ static void draw_city(float off, float t)
     int i, k, base = CITY_Y - 4 - pan_y;
     /* at rest the feet of the far rows are behind the near ones: not drawn, since nobody sees them */
     int hid = pan_y ? 0 : town_foot - 4, hid2 = pan_y ? 0 : town_foot - 2;
-    draw_row(farb, FARW, FARH - hid, 0, -((int)(off * 0.30f) % FARW), base + PAN(82) - FARH);
+    strip_loop(&s_far, FARH - hid, -((int)(off * 0.30f) % FARW), base + PAN(82) - FARH);
     if (pan_y) vfill(0, TW, base + PAN(82), CITY_Y, P_CITY + 0);    /* while it pans, what is under a far row is dark ground */
-    draw_row(midb, MIDW, MIDH - hid2, mid_foot > hid2 ? mid_foot - hid2 : 0, -((int)(off * 0.50f) % MIDW), base + 2 + PAN(90) - MIDH);
+    strip_loop(&s_mid, MIDH - hid2, -((int)(off * 0.50f) % MIDW), base + 2 + PAN(90) - MIDH);
     if (pan_y) vfill(0, TW, base + 2 + PAN(90), CITY_Y, P_CITY + 0);
     draw_needle_back(off, t);
-    draw_row(town, LOOPW, TOWNH, town_foot, -((int)off % LOOPW), CITY_Y - TOWNH);
+    strip_loop(&s_town, TOWNH, -((int)off % LOOPW), CITY_Y - TOWNH);
     for (i = 1; i < NLM; i++) {             /* 0 is the Needle, drawn above */
         if (!lm[i]) continue;
         for (k = 0; k < 2; k++) {
             int sx = lm[i]->x - (int)off % LOOPW + k * LOOPW, sy = CITY_Y - lm[i]->py;
             if (sx >= TW || sx + lm[i]->w <= 0) continue;
-            fb_sprite(lm[i]->pix, lm[i]->w, lm[i]->w, lm[i]->h, sx, sy);
+            strip_draw(&s_lm[i], lm[i]->h, sx, sy);
         }
     }
 }
@@ -780,11 +814,11 @@ static void build_mountains(void)
         firs += tooth[x % 7] + tooth[(x * 3 + x / 11) % 7] / 2;     /* and the near ridge, every fir on it */
         for (y = 1; y <= firs; y++) mtn[(MTNH - y) * MTNW + x] = C_FIRS;
     }
+    strip_make(&s_mtn, mtn, MTNW, MTNH);
 }
 static void draw_mountains(float off)
 {
-    int x = -((int)off % MTNW);
-    for (; x < TW; x += MTNW) fb_sprite(mtn, MTNW, MTNW, pan_y ? MTNH : MTNH - 18, x, MTN_BASE + PAN(70) - MTNH);
+    strip_loop(&s_mtn, pan_y ? MTNH : MTNH - 18, -((int)off % MTNW), MTN_BASE + PAN(70) - MTNH);
     if (pan_y) vfill(0, TW, MTN_BASE + PAN(70), CITY_Y, C_FIRS);
 }
 
@@ -861,16 +895,27 @@ static void draw_waterfront(float off, float t)
        sideways by a swell that grows towards you, and put through a table that keeps a light's
        warmth and drowns everything else.  The towers, the aurora and Santa all lie in it, and it
        costs forty-odd row copies. */
-    for (y = SEA_Y; y < TH; y++) {
-        int d = y - SEA_Y, from = SEA_Y - 2 - d * 4;
-        float a = d * 0.95f - t * 2.6f;
-        int sh = (int)((0.8f + d * 0.10f) * (sinf(a) + 0.5f * sinf(a * 0.41f + t * 1.9f))), fade = sinf(a) < -0.45f;
-        const unsigned char *src = fb + (from < 0 ? 0 : from) * TW;
-        unsigned char *dst = fb + y * TW;
-        for (x = 0; x < TW; x++) {
-            int sx = x + sh;
-            int c = refl[src[sx < 0 ? 0 : sx >= TW ? TW - 1 : sx]];
-            dst[x] = (unsigned char)(fade && c > P_SEA ? (c >= P_SEA ? c - 1 : c) : c);
+    {
+        /* Every other line of it is worked out afresh each frame and the rest are kept: it is water,
+           and nobody can say which line of a ripple is a fifteenth of a second old. */
+        static unsigned char wat[TH - 256][TW], low[256];
+        static int odd, was_pan = -1;
+        int all = pan_y != was_pan;
+        was_pan = pan_y; odd ^= 1;
+        if (!low[P_SEA + 1]) for (x = 0; x < 256; x++) low[x] = (unsigned char)(refl[x] > P_SEA ? refl[x] - 1 : refl[x]);
+        for (y = SEA_Y; y < TH; y++) {
+            int d = y - SEA_Y, from = SEA_Y - 2 - d * 4;
+            unsigned char *dst = wat[d];
+            if (all || (d & 1) == odd) {
+                float a = d * 0.95f - t * 2.6f;
+                int sh = (int)((0.8f + d * 0.10f) * (sinf(a) + 0.5f * sinf(a * 0.41f + t * 1.9f)));
+                const unsigned char *src = fb + (from < 0 ? 0 : from) * TW, *map = sinf(a) < -0.45f ? low : refl;
+                int x0 = sh < 0 ? -sh : 0, x1 = sh > 0 ? TW - sh : TW;
+                memset(dst, map[src[0]], x0);
+                for (x = x0; x < x1; x++) dst[x] = map[src[x + sh]];
+                if (x1 < TW) memset(dst + x1, map[src[TW - 1]], TW - x1);
+            }
+            copy_run(fb + y * TW, dst, TW);
         }
     }
 
@@ -1035,6 +1080,44 @@ static void build_press(void)
             }
 }
 
+/* The big letters, the same way: the runs of ink and of letter on each line, once, and then filled. */
+typedef struct { unsigned short at[65]; unsigned char (*run)[3]; int h; } Words;      /* x, length, is it letter */
+static Words w_merry, w_year;
+static void words_make(Words *w, const unsigned char *in, const unsigned char *edge, int h)
+{
+    int pass, x, y, n = 0;
+    w->h = h;
+    for (pass = 0; pass < 2; pass++) {
+        if (pass) { free(w->run); w->run = malloc((n + 1) * 3); }
+        for (y = n = 0; y < h; y++) {
+            w->at[y] = (unsigned short)n;
+            for (x = 0; x < 256; ) {
+                int k = in[y * 256 + x] ? 2 : edge[y * 256 + x] ? 1 : 0, x0 = x;
+                while (x < 256 && x - x0 < 255 && (in[y * 256 + x] ? 2 : edge[y * 256 + x] ? 1 : 0) == k) x++;
+                if (!k) continue;
+                if (pass) { w->run[n][0] = (unsigned char)x0; w->run[n][1] = (unsigned char)(x - x0); w->run[n][2] = (unsigned char)(k == 2); }
+                n++;
+            }
+        }
+        w->at[h] = (unsigned short)n;
+    }
+}
+static void words_draw(const Words *w, int x, int y, const unsigned char *col)
+{
+    int r, k;
+    for (r = 0; r < w->h; r++) {
+        unsigned char *row = fb + (y + r) * TW + x;
+        unsigned long ink = col[r] * 0x01010101UL;
+        for (k = w->at[r]; k < w->at[r + 1]; k++) {
+            unsigned char *d = row + w->run[k][0];
+            int n = w->run[k][1];
+            unsigned long c = w->run[k][2] ? ink : 0;
+            for (; n >= 4; n -= 4, d += 4) memcpy(d, &c, 4);
+            for (; n > 0; n--) *d++ = (unsigned char)c;
+        }
+    }
+}
+
 /* the greet line, drawn small and straight into the buffer a character at a time */
 static void small_text(int x, int y, const char *s, int c)
 {
@@ -1194,12 +1277,16 @@ static int chip_tune_start(void)
     return 0;
 }
 
+int title_half = 1;             /* /nohalf on the command line turns it off, for a card or a monitor that will not have it */
+
 void title_run(int shots)
 {
     double t0, t, tshot = 0, fade0 = -1, tprev = 0, song0 = 0;      /* song0: when this song began */
     double tune_secs = 237.55, use_mod = 0;
     int shot = 0, i, running = 1, handed = 0, was_mute, use_fm, changed = 0;
     Rect full = {0, 0, SCR_W, SCR_H};
+    unsigned char *half;
+    int half_p = TW;
 
     build_palette();
     build_tree();
@@ -1216,11 +1303,16 @@ void title_run(int shots)
     ta_zoom2(mskb3, 256, mskb2, 128, 32);               /* 256x64, the glyphs 4x */
     dilate(msk2o, msk2, 256, 32);                       /* a black edge round both */
     dilate(mskb3o, mskb3, 256, 64);
+    words_make(&w_merry, msk2, msk2o, 32);
+    words_make(&w_year, mskb3, mskb3o, 64);
 
     memset(fb, 0, sizeof fb);
     memset(back, 0, (size_t)SCR_W * SCR_H);
     send_palette(0);
     vid_present(&full);
+    half = shots || !title_half ? NULL : vid_half(&half_p);    /* the card doubles the picture, if it knows how */
+    send_palette(0);
+    /* (both screens are black already) */
     /* The mixer starts muted: actl.mute follows the deck's power switch, and the deck has not
        been opened yet, so everything the title played went nowhere.  Turn it on for ourselves
        and put it back as it was, so the room still begins with the deck off. */
@@ -1326,44 +1418,57 @@ void title_run(int shots)
             static unsigned char skyb[TW * AUR_H];
             static int odd = 0;
             odd ^= 1;
+            /* Where each wave stands at the left edge and how far it turns from one column to the next,
+               as 32-bit circles that wrap by themselves.  It was three or four sinf() for each of five
+               curtains in each column, and a Pentium takes a hundred clocks over every one. */
+            static const float f[5] = {0.47f, 0.79f, 1.21f, 1.7f, 2.4f};
+            static const float g[5] = {4.1f, 6.7f, 3.3f, 9.1f, 5.9f};
+            static const float sp[5] = {0.31f, -0.23f, 0.17f, -0.37f, 0.11f};
+            static const short b0[5] = {126, 104, 138, 92, 118};
+            static unsigned char top[TW], end[TW];      /* what each column holds now, to be wiped */
+            unsigned env[5], envs[5], ray[5], rays[5], edge, edges;
+            int c;
+#define CIRCLE(a) ((unsigned)(long long)((double)(a) * 683565275.576))      /* radians to a 32-bit circle */
+            for (c = 0; c < 5; c++) {
+                env[c] = CIRCLE(ph * f[c] + ph * sp[c] * 6.0f + odd * 0.055f * f[c]); envs[c] = CIRCLE(0.11f * f[c]);
+                ray[c] = CIRCLE(ph * g[c] * 3.1f + ph * 2.0f + odd * 0.055f * g[c] * 3.1f); rays[c] = CIRCLE(0.11f * g[c] * 3.1f);
+            }
+            edge = CIRCLE(ph * 0.9f + ph * 1.3f + odd * 0.055f * 0.9f); edges = CIRCLE(0.11f * 0.9f);
             for (x = odd; x < TW; x += 2) {
-                float wx = x * 0.055f + ph;
-                /* The aurora is 27 ms of a 58 ms frame, so the notes cannot wait for the end
-                   of it.  Every 32 columns measured 1.4 ms of jump against 5.6 without. */
-                if ((x & 30) == 0) fm_tick();
-                int c, bestb = 0, besth = 0, bestc = 0;
-                float besta = 0;
-                for (c = 0; c < 5; c++) {
-                    static const float f[5] = {0.47f, 0.79f, 1.21f, 1.7f, 2.4f};
-                    static const float g[5] = {4.1f, 6.7f, 3.3f, 9.1f, 5.9f};
-                    static const float sp[5] = {0.31f, -0.23f, 0.17f, -0.37f, 0.11f};
-                    static const short b0[5] = {126, 104, 138, 92, 118};
-                    /* where this curtain exists at all: a broad hump, zero between humps */
-                    float env = sinf(wx * f[c] + ph * sp[c] * 6.0f);
-                    float ray, amp;
-                    if (env <= 0.06f) continue;         /* wider bands: they start sooner */
-                    env = (env - 0.06f) / 0.94f;
-                    ray = 0.52f + 0.48f * sinf(wx * g[c] * 3.1f + ph * 2.0f);   /* its striations */
-                    amp = env * env * ray;
-                    if (amp <= besta) continue;
-                    besta = amp;
-                    bestb = b0[c] + (int)(13.0f * sinf(wx * 0.9f + ph * 1.3f));  /* the lower edge waves */
-                    besth = hh[c]; bestc = c;
+                int bestc = 0, besta = 0;
+                /* The notes cannot wait for the end of the sky. */
+                if ((x & 62) == 0) fm_tick();
+                {   /* only what was there is wiped, not the whole height of the sky */
+                    unsigned char *d = skyb + top[x] * TW + x;
+                    for (y = top[x]; y < end[x]; y++, d += TW) *d = 0;
+                    top[x] = end[x] = 0;
                 }
-                for (y = 0; y < AUR_H; y++) skyb[y * TW + x] = 0;
-                if (besta <= 0.02f) continue;
-                {   /* the fall-off up a curtain is the same for every column: look it up, and stop
-                       where it stops being visible instead of climbing on to its top */
-                    const unsigned short *fall = aur_fall[bestc];
-                    unsigned ba = (unsigned)(besta * 256);
-                    unsigned char *d = skyb + bestb * TW + x;
-                    for (y = 0; y < besth && y <= bestb; y++, d -= TW) {
-                        unsigned v = (ba * fall[y]) >> 16;                  /* (int)(v * 62), as it always was */
-                        if (bestb - y >= AUR_H) continue;
-                        if (v < 2) { if (y >= 3) break; continue; }
-                        *d = (unsigned char)(P_PLASMA + (v > 62 ? 62 : v));
+                for (c = 0; c < 5; c++) {
+                    /* where this curtain exists at all: a broad hump, zero between humps */
+                    int e = sintab[env[c] >> 22], a;
+                    if (e > 61) {
+                        e = (e - 61) * 1089 >> 10;
+                        e = e * e >> 10;
+                        if (e > besta) {
+                            a = e * (532 + (sintab[ray[c] >> 22] * 491 >> 10)) >> 10;       /* its striations */
+                            if (a > besta) { besta = a; bestc = c; }
+                        }
+                    }
+                    env[c] += envs[c]; ray[c] += rays[c];
+                }
+                if (besta > 20) {
+                    const unsigned char *lev = aur_lev[bestc][(besta + 8) >> 4];
+                    int foot = b0[bestc] + sintab[edge >> 22] * 13 / 1024, n = aur_len[bestc][(besta + 8) >> 4];    /* the lower edge waves */
+                    unsigned char *d;
+                    y = foot >= AUR_H ? foot - AUR_H + 1 : 0;
+                    if (n > foot + 1) n = foot + 1;
+                    d = skyb + (foot - y) * TW + x;
+                    if (n > y) {
+                        top[x] = (unsigned char)(foot - n + 1); end[x] = (unsigned char)(foot - y + 1);
+                        for (; y < n; y++, d -= TW) *d = lev[y];
                     }
                 }
+                edge += edges;
             }
             {   /* the lights hang lower while we look up past them */
                 int sh = PAN(55), rows = sh + AUR_H > TH ? TH - sh : AUR_H;
@@ -1531,12 +1636,10 @@ void title_run(int shots)
                 rowcol[i] = (unsigned char)BARC(v);
             }
             if (ty > 0 && ty + 32 < TH) {
-                ta_stencil(fb + ty * TW + tx, TW, msk2o, 256, 256, 32, blackrow);
-                ta_stencil(fb + ty * TW + tx, TW, msk2, 256, 256, 32, rowcol);
+                words_draw(&w_merry, tx, ty, rowcol);
             }
             if (yy > 0 && yy + 64 < TH) {
-                ta_stencil(fb + yy * TW + tx, TW, mskb3o, 256, 256, 64, blackrow);
-                ta_stencil(fb + yy * TW + tx, TW, mskb3, 256, 256, 64, rowcol);
+                words_draw(&w_year, tx, yy, rowcol);
             }
             /* the greet, crawling along under it */
             {
@@ -1592,7 +1695,10 @@ void title_run(int shots)
         {
             int vp;
             unsigned char *card = shots ? NULL : vid_direct(&vp);
-            if (card) ta_zoom2(card, vp, fb, TW, TH);       /* doubled straight onto the screen: one pass, not two */
+            if (half) {
+                if (half_p == TW) copy_run(half, fb, TW * TH);
+                else for (i = 0; i < TH; i++) copy_run(half + i * half_p, fb + i * TW, TW);
+            } else if (card) ta_zoom2(card, vp, fb, TW, TH);       /* doubled straight onto the screen: one pass, not two */
             else { ta_zoom2(back, SCR_W, fb, TW, TH); vid_present(&full); }
         }
         sb_update();
@@ -1613,6 +1719,6 @@ void title_run(int shots)
     music_play(0);
     music_load(-1);                 /* the room starts quiet, whatever the hold was playing */
     memset(back, 0, (size_t)SCR_W * SCR_H);
+    { static unsigned char black[768]; vid_setpal(black); vid_half_end(); vid_setpal(black); }
     vid_present(&full);
-    { static unsigned char black[768]; vid_setpal(black); }
 }

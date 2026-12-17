@@ -127,7 +127,7 @@ const Asset *cass_art(int tape, int lit)
     art.pix = buf;
     art.w = CW; art.h = CH;
     art.px = art.py = 0;
-    art.x = 171; art.y = 225;       /* where the painted shell used to sit in the bay */
+    art.x = 171; art.y = dat_get("deck")->y + 75;       /* where the painted shell used to sit in the bay */
     strcpy(art.name, "cass");
     return &art;
 }

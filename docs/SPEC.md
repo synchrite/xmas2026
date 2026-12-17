@@ -1653,3 +1653,22 @@ colours are in `assets/source/archive/title_towers_v2/`.
   60 000 cycles (40 and 49 before all this).
 - **Piers.** Two timber piers fixed to the sea wall, moving with it. They were still before, at the
   owner's word; with the shore passing behind them they looked wrong.
+
+### The intro made fast, and the cassette deck redone - 16 December 2026
+
+- **Intro speed.** 56 ms a frame at 60 000 cycles with the lettering up, now 21. Every building row,
+  the mountains and the landmarks are drawn from runs worked out beforehand (`Strip`), and so are the
+  big letters (`Words`); those are pixel for pixel what they were. The aurora is done in whole
+  numbers off the sine table; half the bay's lines are worked out each frame and the rest kept.
+- **The card doubles the picture.** `vid_half()` looks for a 400x300x256 VESA mode with a linear
+  framebuffer and the intro uses it; a card without one gets the old way. `/nohalf` turns it off.
+  **untested on a real card**
+- **See-through black.** `quantize()` let the darkest pixels pick the palette's padding, which came
+  round to index 0, the transparent one. That was the speckle in the deck's lettering. They are
+  PAL_BLACK now, in every picture.
+- **Deck view.** The deck is at the top of the screen. Below it lie the cassette and its case, with
+  the track list written on the card: nine kinds of cassette and of card after the owner's own
+  photographs and scans, drawn in `src/liner.c`, with house brands.
+- **Badge.** `deck_badge()`: black plate, tuning fork in a gold ring, an arrow under DANDY.
+- **Spines.** Each tape's spine in the rack has its own drawn pictures (`spine_art()` in `src/rack.c`).
+- **Sing-along.** Four more songs on the PC's singing disk, words and tunes original.

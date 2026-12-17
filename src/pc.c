@@ -210,7 +210,7 @@ static void paint_line(int x0, int y0, int x1, int y1)
 static struct { short *pcm; int n, note, len8, line; const char *word; } syl[MAXSYL];
 static int nsyl = 0, sg_state = 0, sg_i = 0, sg_bpm = 120, sg_song = -1;   /* 0 list, 1 loading, 2 singing, 3 done */
 static double sg_t0 = 0;
-static int sg_list[6], sg_n = 0;
+static int sg_list[8], sg_n = 0;
 static char sg_words[MAXSYL][20];
 static int sg_resume = 0;
 
@@ -894,7 +894,7 @@ static void start_app(void)
     case APP_PAINT: if (!canvas) { canvas = malloc(CW * CH); paint_clear(); } p_lx = -1; cls(); break;
     case APP_SING:
         sg_n = 0; sg_state = 0;
-        for (i = 0; i < nitems && sg_n < 6; i++) if (items[i].kind == 'G') sg_list[sg_n++] = i;
+        for (i = 0; i < nitems && sg_n < 8; i++) if (items[i].kind == 'G') sg_list[sg_n++] = i;
         sing_show(); break;
     case APP_LETTER: letter_start(); break;
     case APP_ZAK: zak_start(); cls(); break;

@@ -59,6 +59,8 @@ extern unsigned char *back;                   /* SCR_W*SCR_H back buffer */
 enum { MODE_EGA, MODE_VGA, MODE_SVGA, MODE_COUNT };
 int  vid_init(int mode);
 int  vid_mode(void);
+unsigned char *vid_half(int *pitch);       /* 400x300 doubled by the card, or NULL */
+void vid_half_end(void);
 void vid_zoom(int on);
 void vid_leave(void);
 int  vid_screenshot(const char *path);
@@ -132,6 +134,7 @@ void sb_shutdown(void);
 void sb_update(void);
 void sb_prefill(void);                   /* call often: mixes finished halves */
 void end_screen(void);               /* text-mode goodbye page shown at exit */
+extern int title_half;
 void title_run(int shots);           /* the demo intro, before the room appears */
 
 /* ---- the Dandy PC's owner's manual (src/manual.c) ---- */

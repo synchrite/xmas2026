@@ -58,39 +58,60 @@ static const Asset *knob_face(int i)
 
 static const Asset *a_deck, *a_meters_off, *a_lamp_off, *a_open, *a_lev_up, *a_lev_dn;
 
-extern unsigned char rom_font8[256 * 8];
-/* The maker's badge on the brushed panel, drawn rather than painted.  The printed one was
-   fourteen pixels tall and the dither left its italic strokes speckled, so build_assets.py
-   wipes it and this puts it back: a chevron of three slanted bars, then the name leaned to
-   the right, cut dark into the metal with a light edge below. */
+extern unsigned char rom_font8[256 * 8], rom_font[256 * 16];
+/* The maker's badge: a black plate let into the brushed panel, in the manner of the hi-fi badges
+   of the fifties and sixties.  A tuning fork stands in a gold ring, ringing; an arrow flies out
+   of it under the name.  Drawn, not painted, so no dither ever touches it. */
+#define BADGE_W 176
+#define BADGE_H 32
 static void deck_badge(int x, int y)
 {
-    static const char *const name = "DANDY RADIO CORP";
-    int i, r, b, pass;
-    /* The chevron: three bars leaning right, each a parallelogram, stepping in as they go
-       down.  The printed mark was a solid block with two slashes cut out of it. */
-    for (pass = 0; pass < 2; pass++) {
-        int c = pass ? PAL_BLACK : PAL_LGRAY, o = pass ? 0 : 1;
-        for (i = 0; i < 3; i++)
-            for (r = 0; r < 3; r++)
-                gfx_fill(x + 2 - i * 3 + (2 - r) + o, y + 1 + i * 4 + r + o, 18 - i * 3, 1, c);
+    static int gold, pale, deep;
+    static const char *const big = "DANDY", *const small = "RADIO CORP";
+    int i, r, b, px, cx = x + 17, cy = y + 16;
+    if (!gold) { gold = pal_nearest(222, 176, 84); pale = pal_nearest(252, 236, 196); deep = pal_nearest(132, 84, 30); }
+    for (r = 0; r < BADGE_H; r++) {                     /* the plate, its ends rounded, edged in gold */
+        int in = r < 4 ? 4 - r : r > BADGE_H - 5 ? r - (BADGE_H - 5) : 0;
+        gfx_fill(x + in, y + r, BADGE_W - 2 * in, 1, r < 1 ? pale : r > BADGE_H - 2 ? deep : gold);
+        if (r > 0 && r < BADGE_H - 1) gfx_fill(x + in + 1, y + r, BADGE_W - 2 * in - 2, 1, PAL_BLACK);
     }
-    /* The name: seven pixels to a letter rather than eight so it reads condensed, each stroke
-       struck twice across so it reads bold, and leaned half a pixel a row -- which is what the
-       printed badge was, and what the dither was destroying.  Light edge first, ink over it. */
-    for (pass = 0; pass < 2; pass++)
-        for (i = 0; name[i]; i++) {
-            const unsigned char *g = rom_font8 + (unsigned char)name[i] * 8;
-            for (r = 0; r < 8; r++) {
-                int sh = (7 - r) / 2;
-                for (b = 0; b < 8; b++)
-                    if (g[r] & (0x80 >> b)) {
-                        int px = x + 28 + i * 7 + b + sh + (pass ? 0 : 1), py = y + r + (pass ? 0 : 1);
-                        gfx_pixel(px, py, pass ? PAL_BLACK : PAL_LGRAY);
-                        gfx_pixel(px + 1, py, pass ? PAL_BLACK : PAL_LGRAY);
-                    }
+    for (r = -13; r <= 13; r++) for (b = -13; b <= 13; b++) {       /* the ring */
+        int d = r * r + b * b;
+        if (d <= 176 && d >= 128) gfx_pixel(cx + b, cy + r, r + b < -4 ? pale : r + b > 8 ? deep : gold);
+    }
+    /* the fork: two tines, the bend, the stem and its foot */
+    gfx_fill(cx - 4, cy - 9, 2, 10, pale); gfx_fill(cx + 3, cy - 9, 2, 10, pale);
+    gfx_fill(cx - 3, cy + 1, 2, 1, pale); gfx_fill(cx + 2, cy + 1, 2, 1, pale); gfx_fill(cx - 2, cy + 2, 5, 1, pale);
+    gfx_fill(cx, cy + 3, 1, 6, pale); gfx_fill(cx - 1, cy + 8, 3, 2, pale);
+    for (i = 0; i < 2; i++) for (r = -3; r <= 3; r++) {             /* and the note coming off it */
+        int out = r * r > 4 ? 0 : 1;
+        gfx_pixel(cx - 7 - i * 2 - out + (i && r * r > 8), cy - 5 + r, gold);
+        gfx_pixel(cx + 8 + i * 2 + out - (i && r * r > 8), cy - 5 + r, gold);
+    }
+    /* DANDY: letters built for it, wide, leaning and joined by nothing but their slope.  Each is
+       strokes on a 12 x 11 grid, four numbers apiece, drawn with a broad pen. */
+    for (i = 0; big[i]; i++) {
+        static const signed char D[] = {1,0,1,10, 1,0,8,0, 8,0,11,3, 11,3,11,7, 11,7,8,10, 8,10,1,10, -1};
+        static const signed char A[] = {0,10,5,0, 5,0,7,0, 7,0,11,10, 3,6,9,6, -1};
+        static const signed char N[] = {1,10,1,0, 1,0,11,10, 11,10,11,0, -1};
+        static const signed char Y[] = {0,0,6,5, 12,0,6,5, 6,5,6,10, -1};
+        const signed char *q = big[i] == 'D' ? D : big[i] == 'A' ? A : big[i] == 'N' ? N : Y;
+        for (; *q >= 0; q += 4) {
+            int n = abs(q[2] - q[0]) > abs(q[3] - q[1]) ? abs(q[2] - q[0]) : abs(q[3] - q[1]), k;
+            for (k = 0; k <= 2 * n; k++) {
+                r = q[1] + (q[3] - q[1]) * k / (2 * n);
+                px = x + 40 + i * 24 + (q[0] * 4 + (q[2] - q[0]) * 4 * k / (2 * n)) * 5 / 16 + (10 - r) / 2;
+                gfx_fill(px, y + 4 + r, 3, 1, r < 6 ? pale : gold);
+                if (q[1] == q[3]) gfx_fill(px, y + 5 + r - 2 * (r == 10), 3, 1, r < 6 ? pale : gold);
             }
         }
+    }
+    /* the arrow, from the ring to the far end */
+    gfx_fill(x + 33, y + 18, BADGE_W - 46, 1, gold);
+    for (i = 0; i < 4; i++) gfx_fill(x + BADGE_W - 14 - i * 2, y + 18 - i, 2, 1 + 2 * i, gold);
+    for (i = 0; i < 3; i++) gfx_fill(x + 34 + i * 4, y + 20 + i % 2, 3, 1, deep);      /* its feathers */
+    for (i = 0; small[i]; i++) for (r = 0; r < 8; r++) for (b = 0; b < 8; b++)
+        if (rom_font8[(unsigned char)small[i] * 8 + r] & (0x80 >> b)) gfx_pixel(x + 45 + i * 11 + b, y + 22 + r, pale);
 }
 static const Asset *a_doorwin, *a_bayview;
 static const Asset *a_key[NKEYS][2], *a_reel[8], *a_dig[10][2];
@@ -484,8 +505,8 @@ void deck_draw(const Rect *clip)
     gfx_clip(clip);
     gfx_blit(a_deck, a_deck->x, a_deck->y);
     {   /* small pieces redraw sixty times a second; lettering they do not touch is skipped */
-        Rect q; q.x = a_deck->x + 530; q.y = a_deck->y + 20; q.w = 190; q.h = 24;
-        if (rect_overlap(clip, &q)) deck_badge(a_deck->x + 546, a_deck->y + 24);
+        Rect q; q.x = a_deck->x + 530; q.y = a_deck->y + 15; q.w = BADGE_W; q.h = BADGE_H;
+        if (rect_overlap(clip, &q)) deck_badge(q.x, q.y);
     }
     if (!power) {
         gfx_blit_opaque(a_meters_off, a_meters_off->x, a_meters_off->y);
@@ -544,13 +565,14 @@ void deck_draw(const Rect *clip)
         }
     }
     for (i = 0; i < 2; i++) draw_needle(i, clip);
-    if (rect_overlap(clip, &r_caption) || clip->y < r_caption.y) {
+    {   /* what the deck is doing is written on the cassettes too, and anything that moves in the room behind redraws through them */
         char cap[80];
+        Rect l = liner_rect();
         const char *state = !power ? "POWER OFF" : door_open ? "DOOR OPEN" : paused ? "PAUSED" : wind_to >= 0 ? "WINDING" :
                             transport == T_PLAY ? "PLAYING" : transport == T_REW ? "REWIND" : transport == T_FFWD ? "FAST FWD" : "STOPPED";
         if (tape >= 0) {
-            /* the liner card names the track; the caption only says which tape and what the deck is doing */
-            liner_draw(clip, tape, tape_titles[tape], side, head_track(), state);
+            /* the cassette names the track; the caption only says which tape and what the deck is doing */
+            if (rect_overlap(clip, &l)) liner_draw(clip, tape, tape_titles[tape], side, head_track(), state);
             gfx_clip(clip);
             sprintf(cap, "%s  SIDE %c  -  %s  (click a title on the card)", tape_titles[tape], side ? 'B' : 'A', state);
         }

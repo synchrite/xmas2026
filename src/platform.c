@@ -159,6 +159,63 @@ int vid_using_lfb(void) { return use_lfb; }
    mode or the card needs the ordinary route through the back buffer */
 unsigned char *vid_direct(int *p) { if (cur_mode != MODE_SVGA || !use_lfb) return NULL; *p = pitch; return lfb; }
 
+/* A 400x300 picture filling the screen, doubled by the card instead of by us: a quarter of the bytes
+   over the bus.  Many VBE cards list such a mode and many do not, so it is looked for and never
+   counted on; NULL means carry on as before.  Only with a linear framebuffer, and only while the
+   screen is 800x600 to begin with.  vid_half_end() puts that back. */
+static unsigned long half_linear = 0;
+unsigned char *vid_half(int *p)
+{
+    __dpmi_regs r;
+    __dpmi_meminfo mem;
+    VbeInfo vi;
+    ModeInfo mi;
+    unsigned long list;
+    int k;
+    if (cur_mode != MODE_SVGA || !use_lfb) return NULL;
+    memset(&vi, 0, sizeof vi);
+    memcpy(vi.sig, "VBE2", 4);
+    dosmemput(&vi, sizeof vi, __tb);
+    memset(&r, 0, sizeof r);
+    r.x.ax = 0x4F00; r.x.es = __tb >> 4; r.x.di = __tb & 15;
+    if (!vbe_call(&r)) return NULL;
+    dosmemget(__tb, sizeof vi, &vi);
+    list = (vi.modes >> 16) * 16 + (vi.modes & 0xFFFF);
+    {   /* the list may be in the very buffer the next call writes to: take a copy */
+        unsigned short mode[256];
+        dosmemget(list, sizeof mode, mode);
+        for (k = 0; k < 256 && mode[k] != 0xFFFF; k++) {
+            if (mode[k] < 0x100) continue;
+            memset(&r, 0, sizeof r);
+            r.x.ax = 0x4F01; r.x.cx = mode[k]; r.x.es = __tb >> 4; r.x.di = __tb & 15;
+            if (!vbe_call(&r)) continue;
+            dosmemget(__tb, sizeof mi, &mi);
+            if ((mi.attr & 0x99) != 0x99 || mi.xres != 400 || mi.yres != 300 || mi.bpp != 8 || mi.planes != 1 || mi.model != 4 || !mi.phys) continue;
+            mem.address = mi.phys;
+            mem.size = (unsigned long)mi.pitch * 300 + 4096;
+            if (__dpmi_physical_address_mapping(&mem) != 0) return NULL;
+            half_linear = mem.address;
+            memset(&r, 0, sizeof r);
+            r.x.ax = 0x4F02; r.x.bx = mode[k] | 0x4000;
+            if (!vbe_call(&r)) { __dpmi_free_physical_address_mapping(&mem); half_linear = 0; return NULL; }
+            dac_valid = 0;
+            *p = mi.pitch;
+            return (unsigned char *)(half_linear + __djgpp_conventional_base);
+        }
+    }
+    return NULL;
+}
+void vid_half_end(void)
+{
+    __dpmi_regs r;
+    if (!half_linear) return;
+    {   __dpmi_meminfo mem; mem.address = half_linear; __dpmi_free_physical_address_mapping(&mem); half_linear = 0; }
+    memset(&r, 0, sizeof r);
+    r.x.ax = 0x4F02; r.x.bx = 0x103 | 0x4000;
+    __dpmi_int(0x10, &r);
+    dac_valid = 0;
+}
+
 /* target size per mode */
 static void mode_size(int *w, int *h)
 {

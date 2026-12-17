@@ -243,7 +243,7 @@ DECK_CROP = (26, 238, 1424, 842)           # src coords of whole unit
 DECK_W = 774
 DSCALE = DECK_W / (DECK_CROP[2] - DECK_CROP[0])
 DECK_H = int(round((DECK_CROP[3] - DECK_CROP[1]) * DSCALE))
-DECK_X, DECK_Y = (SCREEN_W - DECK_W) // 2, 150
+DECK_X, DECK_Y = (SCREEN_W - DECK_W) // 2, 26      # at the top: the two sides of the cassette lie below it
 
 def dpt(x, y):
     return (DECK_X + int(round((x - DECK_CROP[0]) * DSCALE)),
@@ -413,6 +413,8 @@ def despeckle(idx, near, src, cols):
     idx[bad] = near[bad]
     return int(bad.sum())
 
+PAL_BLACK_IDX = 1
+HOLES = [0]
 def quantize(img, pal_img, alpha=None, dither=True):
     """Map RGB image to general palette indices 112..255 (0 where transparent)."""
     dmode = Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE
@@ -434,7 +436,13 @@ def quantize(img, pal_img, alpha=None, dither=True):
             cols = np.asarray(pal_img.getpalette()[:768], np.float32).reshape(256, 3)
             near = np.asarray(rgb.quantize(palette=pal_img, dither=Image.Dither.NONE)).astype(np.int32)
             SPECKS[0] += despeckle(idx, near, np.asarray(rgb, np.float32), cols)
+        # The palette image is padded out to 256 entries with black, and the darkest pixels picked
+        # the padding: GEN0 on top of that ran past 255 and came round to 0, which is the
+        # see-through index.  That is what ate holes in the black lettering on the deck.
+        padding = idx >= 256 - GEN0
         idx += GEN0
+        idx[padding] = PAL_BLACK_IDX
+        HOLES[0] += int(padding.sum())
     if alpha is not None:
         idx[alpha < 128] = 0
     return idx.astype(np.uint8)
