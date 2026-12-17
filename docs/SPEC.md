@@ -1632,3 +1632,8 @@ Municipal Tower were redrawn from photographs by `tools/title_towers.py`, at one
 keeps its three-quarter size because it stands farther back. The old six are in
 `assets/source/archive/title_towers_v1/`. Drifting clouds, fog and a thinner aurora
 were tried the same day; the owner saw them and had the sky put back as it was.
+
+Later the same day: Columbia Center redrawn from the owner's model as one black building (a
+single shaft, the top drawn in, one lower piece joined to its flank), and the other five put in
+one set of evening blues with lilac, pale blue and amber windows, from `near.png`. The earlier
+colours are in `assets/source/archive/title_towers_v2/`.

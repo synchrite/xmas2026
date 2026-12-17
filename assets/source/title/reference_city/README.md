@@ -28,7 +28,8 @@ Reproduce from the local VRAM/CGRAM captures with
 The six downtown towers (landmarks 2-7) were redrawn on 16 December 2026 from
 photographs by `tools/title_towers.py`, all to one scale: Columbia Center's 933 ft
 is 157 pixels. The previous six, with their layout, are in
-`assets/source/archive/title_towers_v1/`. Do not run the import tool over them.
+`assets/source/archive/title_towers_v1/`. Columbia Center is black; the other five
+share one set of evening blues taken from `near.png`. Do not run the import tool over them.
 The independent original-drawing draft is retained in `../seattle/`, with its
 earlier neon-edged draft archived under `assets/source/archive/`.
 
