@@ -167,7 +167,11 @@ else.  The whole title screen, music included, is about 6.6 KB on the disk.
 When the carol ends the screen does not leave: it holds for as long as you like, the fir still
 turning, and the tapes take over -- a side at a time, chosen at random from everything the
 program has, skipping the talking tape.  PRESS ENTER sits under the year as a plane of points
-turned and rippled in 3D, and the greet crawls along the foot, from D. Jacobs.  Any key or a
+turned and rippled in 3D, and the greet crawls along the foot, from D. Jacobs,
+with a section reading CHANGE SONG [M].  **M** swaps the two title songs (the SNES module and
+the MIDI on the FM chip), starting the new one from its beginning and leaving the picture
+alone; the next launch takes its turn from the song last heard.  **done: checked on a local
+copy of the page by recording the sound after each of three presses.**  Any other key or a
 click fades it down into the room, which starts quiet whatever the hold was playing.
 
 `/notitle` skips it; `/title` forces it; `/titleshots` has it photograph itself every 1.5s.

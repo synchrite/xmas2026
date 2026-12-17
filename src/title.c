@@ -1049,6 +1049,7 @@ static double tune_seconds(const char *asset)
    silence.  Measured by the music session: 16.8 ms of jump per half-second that way, 1.4 ms
    with real elapsed time between the calls. */
 
+static int song_key = 0;                /* M was pressed: the other title song, please */
 static int skipped(double t)
 {
     /* In the browser you have to click the canvas to start js-dos and give it focus, and that
@@ -1058,17 +1059,30 @@ static int skipped(double t)
        seen up before a press counts, so a click that was already down cannot skip anything. */
     static int armed = 0;
     if (t < 1.2) { if (kbhit()) getch(); mouse_poll(); return 0; }
-    if (kbhit()) { getch(); return 1; }
+    if (kbhit()) {
+        int k = getch();
+        if (k != 'm' && k != 'M') return 1;
+        song_key = 1;                                   /* M changes the song and stays here */
+    }
     mouse_poll();
     if (!mouse.pressed) { armed = 1; return 0; }
     return armed;
 }
 
+/* The tune that is not the module: the MIDI on the chip, or the carol on the little
+   synthesiser where there is no chip.  Returns 1 when it is the chip that plays. */
+static int chip_tune_start(void)
+{
+    if (fm_ready() && dat_find("fm_title") != NULL) { fm_select("fm_title"); return 1; }
+    gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
+    return 0;
+}
+
 void title_run(int shots)
 {
-    double t0, t, tshot = 0, fade0 = -1, tprev = 0;
+    double t0, t, tshot = 0, fade0 = -1, tprev = 0, song0 = 0;      /* song0: when this song began */
     double tune_secs = 237.55, use_mod = 0;
-    int shot = 0, i, running = 1, handed = 0, was_mute, use_fm;
+    int shot = 0, i, running = 1, handed = 0, was_mute, use_fm, changed = 0;
     Rect full = {0, 0, SCR_W, SCR_H};
 
     build_palette();
@@ -1122,10 +1136,9 @@ void title_run(int shots)
         cfg.lasttune = use_mod ? 1 : 0;
         cfg_save();
     }
-    use_fm = !use_mod && fm_ready() && dat_find("fm_title") != NULL;
-    tune_secs = use_fm ? tune_seconds("fm_title") : 237.55;
-    if (use_fm) fm_select("fm_title");
-    else if (!use_mod) gmus_play(T_LEAD, T_HARM, T_BASS, T_DRUM, BPM, 0);
+    tune_secs = tune_seconds("fm_title");
+    use_fm = use_mod ? 0 : chip_tune_start();
+    song_key = 0;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
@@ -1140,16 +1153,28 @@ void title_run(int shots)
         if (dt < 0 || dt > 0.25) dt = 0.016;        /* a hitch must not jump the flight */
         tprev = t;
         if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
+        if (song_key) {                  /* CHANGE SONG [M]: from its beginning, with the picture left alone */
+            song_key = 0;
+            if (use_mod) {
+                music_title_stop();
+                use_mod = 0; use_fm = chip_tune_start(); changed = 1;
+            } else if ((use_mod = music_title_start()) != 0) {
+                if (use_fm) fm_service(0, 0, 1.0);
+                gmus_stop();
+                use_fm = 0; changed = 1;
+            }                            /* no module on this disk: the song that is playing goes on */
+            if (changed) { handed = 0; song0 = t; cfg.lasttune = use_mod ? 1 : 0; }
+        }
         if (shots && t > TEND + 3.0 && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
-        if (use_fm) fm_service(1, fmod(t, tune_secs), 1.0);   /* once, to keep position honest */
+        if (use_fm) fm_service(1, fmod(t - song0, tune_secs), 1.0);   /* once, to keep position honest */
         /* The module loops itself inside music_render and wants no clock from us -- but it
            must also be said out loud that nothing else may be started.  Without this the
            branch below fell through on the module's turn, because use_fm is false then, and
            loaded a random tape about 35 seconds in; that tape's first module took the one
            module player away from the title and the tune changed mid-screen. */
         else if (use_mod) ;
-        else if (t > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
+        else if (t - song0 > TEND && !handed) { handed = 1; gmus_stop(); title_music_next(); }
         else if (handed && music_ended()) title_music_next();
 
         /* ---- where we are in the piece ---- */
@@ -1387,7 +1412,7 @@ void title_run(int shots)
             }
             /* the greet, crawling along under it */
             {
-                static const char *g = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  ";
+                static const char *g = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  CHANGE SONG [M]  *  ";
                 int len = (int)strlen(g) * 8;
                 int x = TW - (int)((t - 16.0 * BAR) * 70);
                 while (x < -len) x += len;
@@ -1455,6 +1480,7 @@ void title_run(int shots)
     gmus_stop();
     if (use_fm) fm_service(0, 0, 1.0);
     if (use_mod) music_title_stop();
+    if (changed) cfg_save();        /* the next start takes its turn from the song last heard; saved here, not during the music */
     actl.mute = was_mute;
     music_play(0);
     music_load(-1);                 /* the room starts quiet, whatever the hold was playing */
