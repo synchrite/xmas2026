@@ -1637,3 +1637,19 @@ Later the same day: Columbia Center redrawn from the owner's model as one black 
 single shaft, the top drawn in, one lower piece joined to its flank), and the other five put in
 one set of evening blues with lilac, pale blue and amber windows, from `near.png`. The earlier
 colours are in `assets/source/archive/title_towers_v2/`.
+
+### The opening pan, and a packed city - 16 December 2026
+
+- **Pan.** The title opens on the stars, holds, and comes down to the waterfront between 1.2 and
+  7.2 seconds. `pan_y` is how far the shore still has to rise; each layer moves by its own share
+  (`PAN(k)`). The sideways scroll is still until then and gathers way over three seconds, as the
+  original's does.
+- **Layers.** Mountains, far city (0.30) with a second rank of silhouettes, a packed middle row
+  (`midb`, 0.50), the Space Needle (0.60), a packed row close behind the landmarks (`town`, 1.0) and
+  the landmarks themselves, still not overlapping, on a 640-pixel loop (was 768). The two packed rows
+  are made at start-up by `build_row()` and cost the disk no art.
+- **Speed.** At rest the feet of the far rows are not drawn, since the near ones cover them, and
+  gapless lines are copied whole: 33 ms a frame through the pan and 50 ms with the lettering up at
+  60 000 cycles (40 and 49 before all this).
+- **Piers.** Two timber piers fixed to the sea wall, moving with it. They were still before, at the
+  owner's word; with the shore passing behind them they looked wrong.

@@ -36,7 +36,7 @@ earlier neon-edged draft archived under `assets/source/archive/`.
 ## Foreground spacing
 
 `foreground_layout.json` is the active placement plan. The nine primary
-landmarks occupy a separate 768-pixel loop, in their real order from north to south, with at least 14 pixels between
+landmarks occupy a separate 640-pixel loop, in their real order from north to south, with at least 14 pixels between
 trimmed sprite bounds, including across the wrap seam. Pike Place Market
 remains in the opening foreground group. No primary building overlaps another primary
 building. The two dense original background layers retain their 512/256-pixel

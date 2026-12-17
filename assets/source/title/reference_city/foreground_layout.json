@@ -1,17 +1,17 @@
 {
-  "loop_width": 768,
+  "loop_width": 640,
   "speed_px_per_second": 30,
   "baseline_y": 276,
   "minimum_gap": 14,
   "landmarks": [
     {"id": 0, "name": "space_needle", "left": 24},
-    {"id": 8, "name": "pike_place_market", "left": 20},
-    {"id": 6, "name": "two_union_square", "left": 222},
-    {"id": 4, "name": "rainier_tower", "left": 279},
-    {"id": 5, "name": "1201_third_avenue", "left": 334},
-    {"id": 7, "name": "seattle_municipal_tower", "left": 405},
-    {"id": 2, "name": "columbia_center", "left": 467},
-    {"id": 3, "name": "smith_tower", "left": 536},
-    {"id": 1, "name": "kingdome", "left": 612}
+    {"id": 8, "name": "pike_place_market", "left": 14},
+    {"id": 6, "name": "two_union_square", "left": 138},
+    {"id": 4, "name": "rainier_tower", "left": 193},
+    {"id": 5, "name": "1201_third_avenue", "left": 246},
+    {"id": 7, "name": "seattle_municipal_tower", "left": 303},
+    {"id": 2, "name": "columbia_center", "left": 358},
+    {"id": 3, "name": "smith_tower", "left": 418},
+    {"id": 1, "name": "kingdome", "left": 480}
   ]
 }
