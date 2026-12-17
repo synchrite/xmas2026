@@ -28,6 +28,7 @@
 Tap or click the screen to start, with sound.
 Then tap Santa or the moon, or press Enter, to come in.</p>
 <div id="dos"><button id="start">TAP TO START<small>turn your sound up</small></button></div>
+<p class="keys" id="status"></p>
 <p class="keys">The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.<br>Click everything: the pointer follows your mouse. Esc or F10 opens the menu (graphics modes, sound, screenshot).
 C = the Dandy PC, D = stereo, T = tapes. On the NES: arrows, Z, X, Enter.</p>
 <p><a href="player.html">Song player</a>: preview every tape in your browser.</p>
@@ -220,10 +221,10 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
     if (!RealAC) return;
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}    /* iPhone: heard with the ring switch on silent */
     try {
-      ready = new RealAC({ sampleRate: 48000, latencyHint: "interactive" });        /* the rate in the bundle's DOSBox settings */
+      ready = new RealAC({ latencyHint: "interactive" });        /* at the phone's own rate, as js-dos asks: an iPhone can go silent at a forced one */
       acs.push(ready);
       const b = ready.createBufferSource();
-      b.buffer = ready.createBuffer(1, 1, 48000); b.connect(ready.destination); b.start(0);
+      b.buffer = ready.createBuffer(1, 1, ready.sampleRate); b.connect(ready.destination); b.start(0);
     } catch (e) { ready = null; }
     const Given = function (o) {
       let a = ready;
@@ -234,23 +235,44 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
     };
     Given.prototype = RealAC.prototype;
     window.AudioContext = Given;
+    if (!navigator.audioSession) {        /* older iPhones: a silent looping clip is what lifts the ring switch's mute */
+      try {
+        const n = 8000, w = new Uint8Array(44 + n).fill(128), v = new DataView(w.buffer);
+        [[0, 0x52494646], [8, 0x57415645], [12, 0x666d7420], [36, 0x64617461]].forEach(([o, x]) => v.setUint32(o, x));
+        v.setUint32(4, 36 + n, true); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); v.setUint32(40, n, true);
+        const q = new Audio(URL.createObjectURL(new Blob([w], { type: "audio/wav" })));
+        q.loop = true; q.setAttribute("playsinline", ""); q.play().catch(() => {});
+      } catch (e) {}
+    }
     wake();
   }
+  /* One plain line under the picture, so that when a phone will not play it, it says what it is stuck on. */
+  let stage = "", trouble = "";
+  const fail = (m) => { trouble = " - problem: " + String(m || "unknown").slice(0, 160); };
+  addEventListener("error", (e) => { if (stage) fail(e.message); });
+  addEventListener("unhandledrejection", (e) => { if (stage) fail(e.reason && e.reason.message || e.reason); });
+  setInterval(() => {
+    if (!stage) return;
+    const on = acs.some((a) => a.state === "running"), any = acs.length > 0;
+    document.getElementById("status").textContent = stage + " - sound " + (on ? "on (" + acs[0].sampleRate + " Hz)" : any ? "off: tap the picture once" : "not available") + trouble;
+  }, 500);
   ["touchend", "pointerup", "click", "keydown"].forEach((n) => addEventListener(n, wake, true));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
 
   function start() {
   Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=77b74129", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
+      if (event === "error") fail(arg && arg.message || arg);
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
-        ci = arg;
+        ci = arg; stage = "Running";
         followMouse(arg);
         readLetter().then((b) => { lastLetter = stamp(b); if (b) btn.disabled = false; setInterval(watch, 2000); });
       }
     } });
   }
-  document.getElementById("start").onclick = function () { unlockSound(); this.remove(); start(); };
+  document.getElementById("start").onclick = function () { unlockSound(); this.remove(); stage = "Loading (about 10 MB the first time)"; start(); };
 })();
 </script>
 </body>
