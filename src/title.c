@@ -1311,7 +1311,9 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     static double idle = 0;             /* left alone for a minute and a half it becomes a screen saver by itself; a key or the mouse ends that */
     static int mx, my;
     if (t < 1.2) { if (kbhit()) getch(); mouse_poll(); idle = t; mx = mouse.x; my = mouse.y; return 0; }
-    if (t - idle > 90 && !saver) saver = 2;
+    { static unsigned at_idle; unsigned l = music_title_loops();      /* a whole song gone by untouched */
+      if (t - idle < .1) at_idle = l;
+      if (!saver && t - idle > 60 && (l - at_idle >= 2 || t - idle > 300)) saver = 2; }
     if (kbhit()) {
         int k = getch();
         idle = t; if (saver == 2) saver = 0;
@@ -1457,7 +1459,11 @@ void title_run(int shots)
                 c=c<3?c/3:c<23.5f?1:c<25.5f?(25.5f-c)/2:0;
                 lvl+=c<lvl-d?-d:c>lvl+d?d:c-lvl;
                 rip+=(1-rip)*d*.8f;
-            }else{saver_at=0;size+=(1-size)*d*3;if(size>.98f)size=1;lvl=CLAMP01(lvl+d);rip-=rip*d*1.5f;if(rip<.02f)rip=0;}
+            }else{  /* the big letters stay ten seconds, shrink away, and come back small now and then */
+                float c=(float)(t-camera.restart)-17.5f*BAR,ts=1,tl=1,k;
+                if(c>=10&&c<13){ts=1-.58f*ease((c-10)/3);tl=c<12?1:13-c;}
+                else if(c>=13){k=fmodf(c-13,45);ts=.42f;tl=k<30?0:k<31.5f?(k-30)/1.5f:k<43.5f?1:(45-k)/1.5f;}
+                saver_at=0;size+=(ts-size)*d*3;lvl+=tl<lvl-d?-d:tl>lvl+d?d:tl-lvl;rip-=rip*d*1.5f;if(rip<.02f)rip=0;}
         }
         if (camera.phase == 2 && !show) {               /* the song stands aside for the fireworks ... */
             show = 1;
@@ -1465,7 +1471,7 @@ void title_run(int shots)
             gmus_play(S_LEAD, S_HARM, S_BASS, "k.hsk.hskkhsk.ss", 132, 0);
         }
         if (show && camera.phase != 2) {                /* ... and begins again as the camera goes up to the stars */
-            show = 0; gmus_stop();
+            show = 0; gmus_stop(); note_quiet(1);      /* the bangs only the first time */
             if (saver) next = 1;
             else if (use_mod) music_title_start();
             else if (use_fm) chip_tune_start();
@@ -1770,6 +1776,18 @@ void title_run(int shots)
                 }
             }
             fm_tick();
+            {   /* the fir is solid and in front: no aurora or tower shows between its needles */
+                int k;
+                for (k = 0; k < np; k++) {
+                    int x = proj[k * 3] - 1, y = proj[k * 3 + 1] - 1, a, b;
+                    for (b = 0; b < 3; b++) for (a = 0; a < 3; a++) {
+                        unsigned px = (unsigned)(x + a), py = (unsigned)(y + b);
+                        if (px < TW && py < TH) {
+                            fb[py * TW + px] = P_TREE;
+                        }
+                    }
+                }
+            }
             ta_points1(fb, TW, TW, TH, proj, np);
             ta_points(fb, TW, TW - 1, TH - 1, projb, nb);
             for (i = 0; i < nbulb; i++) draw_bulb(bulbx[i], bulby[i], bulbh[i], bulbl[i]);

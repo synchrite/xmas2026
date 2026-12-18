@@ -146,3 +146,8 @@ owner's request; no other key or tap does it. The page maps the pointer to 800x6
 Screen saver ([S], or by itself after 90 s untouched; then any key or the mouse ends it): a 60 s cycle, text
 about for 20 s, shrinks for 5 while fading, then 34 s of picture alone. Music goes title song, fireworks, three
 shuffled tracker tunes from the disk (`music_shuffle()`), the other title song, and round. [M] skips on.
+
+Later on 17 December: the tree is drawn solid (a dark backing under its needles), so the aurora and buildings
+stay behind it. MERRY CHRISTMAS stays ten seconds, shrinks away, then returns small (0.42) for 15 s out of
+every 45. The screen saver starts after a full title song untouched (two loops), or 5 minutes. Firework
+booms play during the first show only (`note_quiet()` in notetime.c).

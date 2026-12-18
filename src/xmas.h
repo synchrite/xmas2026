@@ -214,6 +214,7 @@ void music_play(int on);
 void music_seek(double seconds);
 double music_pos(void);
 double music_length(void);
+void note_quiet(int q);
 void music_render(float *l, float *r, int frames, int rate);
 unsigned music_title_loops(void);
 double music_title_remaining(void);

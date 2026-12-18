@@ -10,6 +10,8 @@ Mouse mouse;
 void mouse_poll(void){}
 double now_seconds(void){return 0;}
 void note_arm(int n){(void)n;}
+unsigned music_title_loops(void){return 0;}
+void note_quiet(int q){(void)q;}
 static int run(void)
 {
     unsigned char image[64],original[64];int i,j,changed=0,burst=0;FILE *log;
@@ -18,8 +20,8 @@ static int run(void)
     fire_key=0;for(i=0;i<4;i++){pressed='f';if(skipped(2))return 16;}if(fire_key!=4)return 17;
     for(i=0;i<8;i++){pressed="cCaAoOsS"[i];if(skipped(2))return 21;if(show_tree!=(i!=0)||show_aurora!=(i!=2)||show_fire!=(i!=4)||saver!=(i==6))return 22;}
     show_fire=0;fire_key=0;pressed='f';if(skipped(2)||fire_key)return 23;show_fire=1;
-    if(skipped(3)||saver||skipped(95)||saver!=2)return 30;
-    mouse.x=9;if(skipped(96)||saver)return 31;
+    if(skipped(3)||saver||skipped(95)||saver||skipped(304)||saver!=2)return 30;   /* no longer after 90 s: a whole song, or five minutes */
+    mouse.x=9;if(skipped(305)||saver)return 31;
     pressed=13;if(!skipped(2))return 18;
     for(i=0;i<4;i++){pressed=" x\33q"[i];if(skipped(2))return 26;}
     moon_at[0]=314;moon_at[1]=54;santa_at[0]=150;santa_at[1]=40;
