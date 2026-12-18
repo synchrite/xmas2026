@@ -633,7 +633,7 @@ static void __attribute__((noinline, optimize("Os"))) draw_mast(float off, float
     }
 }
 
-static void draw_city(float off, float t)
+static void __attribute__((noinline, optimize("Os"))) draw_city(float off, float t)
 {
     int open = pan_y || camera.phase || (camera.cut >= 0 && front_x((int)camera.cut - 1, off) < TW), base = CITY_Y - 4 - pan_y;
     /* at rest the feet of the far rows are behind the near ones: not drawn, since nobody sees them */
@@ -663,7 +663,7 @@ static int __attribute__((optimize("Os"))) lot_split(int x)
 }
 
 /* everything that stands on the waterfront, with the empty lot in it when there is one */
-static void draw_front(float off, float t)
+static void __attribute__((noinline, optimize("Os"))) draw_front(float off, float t)
 {
     int i, k, cut = (int)camera.cut, first = ((int)(off - camera.lost) - (cut >= 0 ? (int)(GAP_W + camera.back) : 0)) / LOOPW - 1;
     if (first < 0) first = 0;
@@ -819,7 +819,7 @@ static void draw_mountains(float off)
 #include "titlesky.h"
 
 /* The moon, showing through only where the curtains thin out. */
-static void draw_moon(int cx, int cy)
+static void __attribute__((noinline, optimize("Os"))) draw_moon(int cx, int cy)
 {
     int x, y;
     for (y = -9; y <= 9; y++)
@@ -845,42 +845,34 @@ static void draw_moon(int cx, int cy)
    a light; it costs one pass over forty rows. */
 static void __attribute__((noinline, optimize("Os"))) draw_ferry(int fx, int fy)
 {
-    /* Double-ended Puget Sound ferry: shadowed hull, green service stripe,
-       bright framed deck windows and two small pilot houses; the hull stays dark. */
+    /* A Washington State ferry of the Bremerton run: double-ended, a white house over a dark green
+       hull, open car deck at each end, a pilot house at each end of the top deck and one stack
+       amidships with its green band.  White is a night grey here; the windows are what is bright. */
     const int L=132;
-    int x,k, dark=P_CITY, hull=P_CITY+1, deck=P_CITY+3, trim=P_CITY+4;
-    int red=P_BAUBLE+1, green=P_BAUBLE+13;
+    int x,k, dark=P_CITY, white=P_SNOW+5, shade=P_SNOW+3, green=P_TREE+6;
     for(k=0;k<7;k++) {
         int in=k<3?0:(k-2)*4;
-        vfill(fx+in,fx+L-in,fy+8+k,fy+9+k,k<4?hull:dark);
+        vfill(fx+in,fx+L-in,fy+8+k,fy+9+k,k<2?P_TREE+2:dark);
     }
-    vfill(fx,fx+L,fy+7,fy+8,trim);
-    vfill(fx+9,fx+L-9,fy+1,fy+7,deck);
-    vfill(fx+9,fx+L-9,fy+5,fy+6,P_TREE+2);
-    for(x=0;x<L-26;x+=6) {
-        vfill(fx+13+x,fx+17+x,fy+2,fy+5,dark);
-        if((x/6)%4!=1)vfill(fx+14+x,fx+16+x,fy+3,fy+4,P_WIN+6);
-    }
-    vfill(fx+26,fx+L-26,fy-5,fy+1,deck);
-    vfill(fx+28,fx+L-27,fy-5,fy-4,trim);
-    for(x=0;x<L-60;x+=7) {
-        vfill(fx+30+x,fx+34+x,fy-3,fy-1,dark);
-        if((x/7)%3!=0)vfill(fx+31+x,fx+33+x,fy-3,fy-2,P_WIN+5);
-    }
+    vfill(fx,fx+L,fy+7,fy+8,white);                         /* the rubbing strake */
+    vfill(fx+4,fx+L-4,fy+1,fy+7,white);                     /* car deck */
+    vfill(fx+4,fx+L-4,fy+5,fy+6,green);
+    vfill(fx+4,fx+14,fy+2,fy+7,dark);vfill(fx+L-14,fx+L-4,fy+2,fy+7,dark);    /* its open ends */
+    for(x=0;x<L-40;x+=6) vfill(fx+20+x,fx+23+x,fy+2,fy+4,(x/6)%4==1?dark:P_WIN+6);
+    vfill(fx+16,fx+L-16,fy-5,fy+1,white);                   /* passenger cabin */
+    vfill(fx+16,fx+L-16,fy-5,fy-4,shade);
+    for(x=0;x<L-40;x+=4) vfill(fx+20+x,fx+22+x,fy-3,fy-1,(x/4)%7==3?shade:P_WIN+5);
+    vfill(fx+30,fx+L-30,fy-6,fy-5,shade);                   /* sun deck rail */
     for(k=0;k<2;k++) {
-        int px=k?fx+L-42:fx+26;
-        vfill(px,px+16,fy-11,fy-5,deck);
-        vfill(px+1,px+15,fy-12,fy-11,trim);
-        for(x=3;x<13;x+=3)vfill(px+x,px+x+2,fy-9,fy-7,P_WIN+6);
-        vfill(px+7,px+8,fy-15,fy-12,trim);
-        vfill(px+7,px+8,fy-16,fy-15,k?green:red);
+        int px=k?fx+L-36:fx+22;
+        vfill(px,px+14,fy-10,fy-5,white);
+        vfill(px-1,px+15,fy-11,fy-10,shade);
+        for(x=2;x<12;x+=3)vfill(px+x,px+x+2,fy-9,fy-7,P_WIN+6);
+        vfill(px+7,px+8,fy-14,fy-11,shade);
+        vfill(px+7,px+8,fy-15,fy-14,P_BAUBLE+(k?13:1));
     }
-    vfill(fx+2,fx+3,fy+4,fy+5,red);
-    vfill(fx+L-3,fx+L-2,fy+4,fy+5,green);
-    for(k=0;k<4;k++) {
-        int wx=fx-10-k*9;
-        vfill(wx,wx+7-k,fy+13+k,fy+14+k,P_SEA+1);
-    }
+    vfill(fx+61,fx+71,fy-13,fy-5,white);                    /* the stack */
+    vfill(fx+61,fx+71,fy-11,fy-9,green);vfill(fx+61,fx+71,fy-14,fy-13,dark);
 }
 
 static void draw_waterfront(float off, float t)
@@ -950,6 +942,10 @@ static void draw_waterfront(float off, float t)
             vfill(px, px + w, SEA_Y, SEA_Y + 4, C_WALL);                            /* planks, with a pale front edge */
             for (x = 4; x < w; x += 5) vfill(px + x, px + x + 1, SEA_Y, SEA_Y + 4, C_WALLD);
             vfill(px, px + w, SEA_Y + 4, SEA_Y + 5, C_KERB);
+            if (k & 1) {                        /* the ferry terminal: a long shed with a lit front */
+                vfill(px + 8, px + 62, SEA_Y - 9, SEA_Y, C_WALLD); vfill(px + 6, px + 64, SEA_Y - 10, SEA_Y - 9, C_KERB);
+                for (x = 12; x < 58; x += 6) vfill(px + x, px + x + 3, SEA_Y - 6, SEA_Y - 3, P_WIN + 4);
+            }
             for (x = 8; x < w; x += 19) {                                           /* lamps, and their light on the bay */
                 vfill(px + x, px + x + 1, SEA_Y - 3, SEA_Y + 2, C_KERB);
                 vfill(px + x - 1, px + x + 2, SEA_Y - 4, SEA_Y - 3, P_WIN + 6);
@@ -957,16 +953,28 @@ static void draw_waterfront(float off, float t)
             }
         }
     }
-    {   /* the ferry, crossing in the foreground */
-        int fx = (int)(TW + 130 - fmodf(off * 0.30f, TW + 280.0f));
-        draw_ferry(fx, SEA_Y + 18);
+    {   /* The ferry comes in to the terminal on the second pier, lies there, and leaves again.  It is
+           placed by how far that pier has come across the picture, so it docks whatever the camera does. */
+        int px = 318 - (int)off % LOOPW, d, fx, fy;
+        float e;
+        if (px < -130) px += LOOPW;
+        d = TW - px;
+        e = d < 150 ? (150 - d) * (150 - d) * 0.012f : d < 310 ? 0 : -(d - 310) * (d - 310) * 0.02f;
+        fx = px + 76 + (int)e; fy = SEA_Y + 6 + (fabsf(e) > 96 ? 12 : (int)fabsf(e) / 8);
+        draw_ferry(fx, fy);
+        if (e) for (k = 0; k < 4; k++) vfill(fx + 136 + k * 9, fx + 143 + k * 8, fy + 13 + k, fy + 14 + k, P_SEA + 1);    /* under way */
         for (y = 0; y < 10; y++) {                          /* its lights, running in the water */
             int wob = (int)(sinf(y * 0.5f + t * 3.1f) * 2.4f);
-            for (x = 0; x < 100; x += 6) {
-                int px = fx + 13 + x + wob;
-                if (px < 0 || px >= TW || SEA_Y + 33 + y >= TH) continue;
-                fb[(SEA_Y + 33 + y) * TW + px] = (unsigned char)(P_SEA + (y < 4 ? 2 : 1));
-            }
+            for (x = 0; x < 100; x += 6) vfill(fx + 13 + x + wob, fx + 14 + x + wob, fy + 15 + y, fy + 16 + y, P_SEA + (y < 4 ? 2 : 1));
+        }
+    }
+    {   /* and now and then a fish */
+        float q = fmodf(t, 6.5f);
+        int n = (int)(t / 6.5f);
+        if (q < 0.9f) {
+            x = 30 + lattice(n, 8) * 4 / 3 + (int)(q * 14); k = SEA_Y + 22 + (lattice(n, 9) & 15); y = k - (int)(q * (0.9f - q) * 70);
+            vfill(x, x + 3, y, y + 1, P_SNOW + 7); vfill(x - 1, x, y + (q < 0.45f ? 1 : -1), y + (q < 0.45f ? 2 : 0), P_SNOW + 4);
+            if (q < 0.15f || q > 0.75f) vfill(x - 2, x + 5, k + 1, k + 2, P_SEA + 3);
         }
     }
     christmas_boats(off,t);
@@ -1128,19 +1136,14 @@ static void words_draw(const Words *w, int x, int y, const unsigned char *col)
 
 /* The same letters loose on the water, for the screen saver: every column rides one wave and every line
    another, and they come and go a grain at a time.  Columns first and then lines, so no holes open. */
-static void __attribute__((noinline, optimize("Os"))) words_ripple(const Words *w, int cx, int cy, int y0, const unsigned char *col, float t, float rip, float lvl, float size)
+static void __attribute__((noinline, optimize("Os"))) words_ripple(const Words *w, int cx, int cy, int y0, const unsigned char *col, float lvl)
 {
-    int r, k, i, gone = (int)((1 - lvl) * 64), sz = (int)(size * 256);
-    short up[256], along[TH];
-    for (i = 0; i < 256; i++) up[i] = (short)(rip * size * 7 * sinf(i * 0.045f + t * 1.9f));
-    for (i = 0; i < TH; i++) along[i] = (short)(rip * size * 6 * sinf(i * 0.11f / size - t * 1.5f));
+    int r, k, i, gone = (int)((1 - lvl) * 64);
     for (r = 0; r < w->h; r++)
         for (k = w->at[r]; k < w->at[r + 1]; k++)
-            if (w->run[k][2] || sz > 160)               /* small, they go without their black edge */
             for (i = w->run[k][0]; i < w->run[k][0] + w->run[k][1]; i++) {
-                int py = cy + ((r + y0) * sz >> 8) + up[i], px;
-                if (py < 0 || py >= TH || (gone && (lattice(i, r) & 63) < gone)) continue;
-                px = cx + ((i - 128) * sz >> 8) + along[py];
+                int py = cy + r + y0, px = cx + i - 128;
+                if (py < 0 || py >= TH || (lattice(i, r) & 63) < gone) continue;
                 if (px >= 0 && px < TW) fb[py * TW + px] = w->run[k][2] ? col[r] : 0;
             }
 }
@@ -1308,7 +1311,7 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 #else
 #define PT(k)
 #endif
-static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver;
+static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
 static int song_key = 0;                /* M was pressed: the other title song, please */
 static int __attribute__((noinline, optimize("Os"))) skipped(double t)
 {
@@ -1327,18 +1330,20 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     if (kbhit()) {
         int k = getch();
         idle = t; if (saver == 2) saver = 0;
+        text_gone = 1;
         if(k=='t'||k=='T')show_text=!show_text;
         else if(k=='f'||k=='F')fire_key+=show_fire;
         else if(k=='c'||k=='C')show_tree=!show_tree;
         else if(k=='a'||k=='A')show_aurora=!show_aurora;
-        else if(k=='o'||k=='O')show_fire=!show_fire;
+        else if(k=='x'||k=='X')show_fire=!show_fire;
+        else if(k=='o'||k=='O')opts=!opts;
         else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
         else if(k=='m'||k=='M')song_key=1;
         else if(k==13)return 1;
         else if(!k||k==0xE0)getch();            /* an arrow or a function key: its second half is not a letter */
     }
     mouse_poll();
-    if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; }
+    if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; text_gone = 1; }
     if (!mouse.pressed) { armed = 1; return 0; }
     return armed && on_start(mouse.x/2,mouse.y/2);
 }
@@ -1438,14 +1443,14 @@ void title_run(int shots)
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
-    song_key=fire_key=saver=0;show_text=show_tree=show_aurora=show_fire=1;
+    song_key=fire_key=saver=text_gone=opts=0;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
     note_watch(1);mod_note_hook=note_emit;mid_note_hook=note_live;
 
     { unsigned last_loop=0; int fm_round=0,show=0,next=0;double loop_seen=-1;
-      float tree_on=1,aur_on=1,rip=0,lvl=1,size=1,saver_at=0;int disk=0;     /* disk: the tapes' tunes are on, between two rounds of the title songs */
+      float tree_on=1,aur_on=1,lvl=1;const float size=1;int disk=0,fired=0;     /* disk: the tapes' tunes are on, between two rounds of the title songs */
     while (running) {
         float bright = 1, ang, formed, plasma_in, star_in, title_in;
         int ox, oy, np = 0, nb = 0, nbulb = 0, starx = -1, stary = -1;
@@ -1473,35 +1478,27 @@ PT(0)
         if(!show_fire){launch_left=0;for(i=0;i<NFW;i++)if(fireworks[i].rocket)fireworks[i].life=0;}
         {   /* what the keys turn on and off comes and goes gently */
             float d=(float)dt;
-            tree_on=CLAMP01(tree_on+(show_tree?d:-d));
+            tree_on=CLAMP01(tree_on+(show_tree&&!saver?d:-d));
             aur_on=CLAMP01(aur_on+(show_aurora?d:-d)*.6f);
-            if(saver){              /* in, about, out, and then nothing but the picture for a while */
-                float c;                /* a minute: in, about, shrink away, and then nothing but the picture */
-                if(!saver_at)saver_at=(float)t-3;
-                c=fmodf((float)t-saver_at,60);
-                size=c<20||c>26?1:1-.72f*ease((c-20)/5);
-                c=c<3?c/3:c<23.5f?1:c<25.5f?(25.5f-c)/2:0;
-                lvl+=c<lvl-d?-d:c>lvl+d?d:c-lvl;
-                rip+=(1-rip)*d*.8f;
-            }else{  /* the big letters stay ten seconds, shrink away, and come back small now and then */
-                float c=(float)(t-camera.restart)-17.5f*BAR,ts=1,tl=1,k;
-                if(c>=10&&c<13){ts=1-.58f*ease((c-10)/3);tl=c<12?1:13-c;}
-                else if(c>=13){k=fmodf(c-13,45);ts=.42f;tl=k<30?0:k<31.5f?(k-30)/1.5f:k<43.5f?1:(45-k)/1.5f;}
-                saver_at=0;size+=(ts-size)*d*3;lvl+=tl<lvl-d?-d:tl>lvl+d?d:tl-lvl;rip-=rip*d*1.5f;if(rip<.02f)rip=0;}
+            {   /* The big letters are the title: there for twenty seconds, gone at the first touch, gone for
+                   good once the fireworks have been.  After that the picture is left clean. */
+                float tl=saver||text_gone||fired||(float)(t-camera.restart)-17.5f*BAR>20?0:1;
+                lvl+=tl<lvl-d?-d:tl>lvl+d?d:tl-lvl;
+            }
         }
         if (camera.phase == 2 && !show) {               /* the song stands aside for the fireworks ... */
-            show = 1;
+            show = 1; fired = 1;
             if (use_fm) fm_service(0, 0, 1.0);
             gmus_play(S_LEAD, S_HARM, S_BASS, "k.hsk.hskkhsk.ss", 132, 0);
         }
         if (show && camera.phase != 2) {                /* ... and begins again as the camera goes up to the stars */
-            show = 0; gmus_stop(); note_quiet(1);      /* the bangs only the first time */
-            if (saver) next = 1;
+            show = 0; gmus_stop(); fw_gain = 0.12f;    /* the bangs are loud only the first time */
+            if (saver || fired) next = 1;
             else if (use_mod) music_title_start();
             else if (use_fm) chip_tune_start();
             last_loop = 0; fm_round = 0; song0 = t;
         }
-        if (song_key && !show && (saver || disk)) { song_key = 0; next = 1; }       /* [M] there: on to the next tunes of the disk */
+        if (song_key && !show && (saver || fired || disk)) { song_key = 0; next = 1; }       /* [M] there: on to the next tunes of the disk */
         if (next) {                     /* the screen saver's round: a title song, its fireworks, three tunes off the disk, the other title song */
             next = 0;
             if (use_mod) music_title_stop();
@@ -1533,8 +1530,8 @@ PT(0)
 #endif
         if (((shots==1 && t > TEND+3.0) || (shots>1 && loop_seen>=0 && t-loop_seen>40)) && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
-        if(use_mod && !show && !disk) {unsigned loops=music_title_loops();if(loops!=last_loop){camera.due=camera.phase || camera.plan;last_loop=loops;next=saver && !camera.due;if(loop_seen<0)loop_seen=t;}}
-        if(use_fm && !show && !disk && tune_secs>0) {int round=(int)((t-song0)/tune_secs);if(round>fm_round){camera.due=camera.phase || camera.plan;fm_round=round;next=saver && !camera.due;if(loop_seen<0)loop_seen=t;}}
+        if(use_mod && !show && !disk) {unsigned loops=music_title_loops();if(loops!=last_loop){camera.due=camera.phase || camera.plan;last_loop=loops;next=(saver || fired) && !camera.due;if(loop_seen<0)loop_seen=t;}}
+        if(use_fm && !show && !disk && tune_secs>0) {int round=(int)((t-song0)/tune_secs);if(round>fm_round){camera.due=camera.phase || camera.plan;fm_round=round;next=(saver || fired) && !camera.due;if(loop_seen<0)loop_seen=t;}}
         if (show) fireworks_show((float)t-camera.start);
         else if (disk) ;
         else if (use_fm) fm_service(1, fmod(t - song0, tune_secs), 1.0);   /* once, to keep position honest */
@@ -1694,6 +1691,10 @@ PT(5)
                 float sx0 = TW + 60 - f * (TW + 150);        /* right to left, with the city */
                 float sy0 = 46 + PAN(50) + sinf(f * 9.4f) * 7 - f * 10;
                 float tilt = sinf(f * 6.2832f) * 0.13f;
+                int pass = (int)((t + 3.0) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
+                static int shot = -1; static float shot_at;
+                if (burst_new && fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30) { shot = pass; shot_at = (float)t; }   /* a rocket found him */
+                if (shot == pass) { float q = (float)t - shot_at; sy0 += q * q * 70; tilt += q * 4; }
                 santa_at[0] = (int)sx0; santa_at[1] = (int)sy0;
                 /* One pixel a voxel, not a 2x2 block: the rig carries real detail now -- six
                    reindeer, antlers, a face -- and blocks turned all of it to porridge.  The
@@ -1709,6 +1710,7 @@ PT(5)
                 for (v = 0; v < nvox; v++) {
                     int mx = vox[v].x << 10, my = -(vox[v].y << 10);
                     int color=vox[v].c,g=vox[v].group;
+                    if(g==7 && !cat)continue;
                     if(g){
                         int joint=(g==7?3:2)-vox[v].y;
                         my-=bob[g&7];
@@ -1727,6 +1729,7 @@ PT(5)
             }
         }
 
+        burst_new = 0;
         fm_tick();
 PT(6)
                 draw_waterfront(fly_z, (float)t);
@@ -1877,7 +1880,7 @@ PT(8)
             }
         }
 
-        ox = (int)(rip * 62 * sinf((float)t * 0.23f)); oy = (int)(rip * (45 * sinf((float)t * 0.31f) - 62));
+        ox = oy = 0;
         /* ---- the title, filled with bars that slide up it ---- */
         if (show_text && title_in > 0 && lvl > 0.02f) {
             int tx = (TW - 256) / 2;
@@ -1887,9 +1890,9 @@ PT(8)
                 int v = ((int)(t * 110) + i * 5) & 63;
                 rowcol[i] = (unsigned char)BARC(v);
             }
-            if (rip > 0 || lvl < 1 || size < 1) {
-                words_ripple(&w_merry, TW / 2 + ox, 190 + oy, ty - 190, rowcol, (float)t, rip, lvl, size);
-                words_ripple(&w_year, TW / 2 + ox, 190 + oy, yy - 190, rowcol, (float)t + 0.6f, rip, lvl, size);
+            if (lvl < 1) {
+                words_ripple(&w_merry, TW / 2, 190, ty - 190, rowcol, lvl);
+                words_ripple(&w_year, TW / 2, 190, yy - 190, rowcol, lvl);
             } else {
             if (ty > 0 && ty + 32 < TH) {
                 words_draw(&w_merry, tx, ty, rowcol);
@@ -1898,17 +1901,13 @@ PT(8)
                 words_draw(&w_year, tx, yy, rowcol);
             }
             }
-            /* the greet, crawling along under it */
-            {
-                static const char g[] = "     A MERRY CHRISTMAS TO YOU  *  FROM D. JACOBS  *  PRESS ENTER, OR CLICK SANTA OR THE MOON, TO COME IN  *  CHANGE SONG [M]  *  TEXT OFF [T]  *  "
-                    "FIREWORKS [F]  *  FIREWORKS OFF [O]  *  TREE [C]  *  AURORA [A]  *  SCREEN SAVER [S]  *  ";
-                int len = (int)sizeof g - 1;
-                int x = (int)((t-camera.restart - 16.0 * BAR) * 40) - TW;
-                for (i = x < 0 ? 0 : x / 8; i * 8 - x < TW; i++) {
-                    char one[2] = {g[i % len], 0};
-                    small_text(i * 8 - x, TH - 18 + (int)(rip * 5 * sinf(i * 0.35f + (float)t * 2.2f) - rip * 4), one, P_SNOW + (int)(lvl * 11));        /* inked all round, or it is lost on the ferry's white side */
-                }
-            }
+        }
+
+        if (show_text && !saver) {      /* a clean picture, but for a word now and then about where the keys are */
+            static const char *const key[8] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "F  FIREWORK", "X  FIREWORKS OFF",
+                                               "C  TREE", "A  AURORA", "T  NO TEXT"};
+            if (opts) for (i = 0; i < 8; i++) small_text(12, 150 + i * 12, key[i], P_SNOW + 11);
+            else if (fmodf((float)t, 40) > 33) small_text(TW / 2 - 60, TH - 18, "[O] FOR OPTIONS", P_SNOW + 11);
         }
 
         /* ---- PRESS ENTER, a plane of points turned and rippled the old way ---- */

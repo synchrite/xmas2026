@@ -2,8 +2,7 @@
  * OPL notes are emitted when the hardware is keyed. Chords share one event. */
 #include "xmas.h"
 static double due[64],base,last;
-static int head,tail,watch,ready,reserved,hz=22050,quiet;
-void note_quiet(int q){quiet=q;}
+static int head,tail,watch,ready,reserved,hz=22050;
 void note_arm(int n){ready=n;}
 void note_watch(int on){watch=on;head=tail=ready=reserved=0;last=-1;}
 void note_block(double at,int rate){base=at;hz=rate;}
@@ -11,8 +10,7 @@ static void emit(double at,int frame)
 {
     int next=(tail+1)&63;
     if(!watch || ready<=reserved || at-last<.09 || next==head)return;
-    if(!quiet)audio_sfx_at(SFX_FIREWORK,frame);
-    reserved++;
+    audio_sfx_at(SFX_FIREWORK,frame);reserved++;
     due[tail]=last=at;tail=next;
 }
 void note_emit(int frame){emit(base+(double)frame/hz,frame);}

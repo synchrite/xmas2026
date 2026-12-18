@@ -147,10 +147,17 @@ Screen saver ([S], or by itself after 90 s untouched; then any key or the mouse 
 about for 20 s, shrinks for 5 while fading, then 34 s of picture alone. Music goes title song, fireworks, three
 shuffled tracker tunes from the disk (`music_shuffle()`), the other title song, and round. [M] skips on.
 
-Later on 17 December: the tree stays see-through (the owner rejected a fill under its needles); it is drawn
-after the sky and city, so the aurora is behind it. MERRY CHRISTMAS stays ten seconds, shrinks away, then returns small (0.42) for 15 s out of
-every 45. The screen saver starts after a full title song untouched (two loops), or 5 minutes. Firework
-booms play during the first show only (`note_quiet()` in notetime.c).
+Later on 17-18 December: the tree stays see-through (the owner rejected a fill under its needles); it is drawn
+after the sky and city, so the aurora is behind it. MERRY CHRISTMAS / PRESS ENTER show at full size only: 20 s,
+gone at the first key or mouse movement, and never back once the first fireworks show has started (`fired`).
+The owner rejected the small returning text and the rippling saver text. The scrolling key line is gone:
+"[O] FOR OPTIONS" shows 7 s in every 40 and [O] lists the keys; fireworks off moved to [X]. Screen saver
+([S], or a whole title song untouched, or 5 minutes) hides the tree and all text. After the first show the
+music goes round the disk's tunes as in the saver, and firework booms drop to `fw_gain` 0.12.
+Easter eggs: the cat leads one sleigh crossing in five; a firework burst near Santa sends him tumbling down;
+the airliner rolls one crossing in three; a fish jumps every 6.5 s. `draw_ferry()` is now a white and green
+Bremerton-run ferry with one stack; it comes in to the terminal shed on the second pier, lies there and leaves,
+placed by that pier's position. Single-pixel office panes no longer switch (a guess at the tapered-base tower's flicker).
 
 ### Title speed (18 December 2026)
 

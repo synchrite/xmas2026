@@ -27,12 +27,14 @@ static void __attribute__((optimize("Os"))) christmas_boats(float off,float t)
 static void __attribute__((optimize("Os"))) airplane(float t)
 {
     float q=fmodf(t+1,57);
-    int x=TW+25-(int)(q*(TW+50)/22),y=58+PAN(35),j;
+    int x=TW+25-(int)(q*(TW+50)/22),y=58+PAN(35),j,c=1024,h;
     if(q>22)return;
+    /* one crossing in three it rolls right over, wings through the vertical and back */
+    if(q>8 && q<10 && lattice((int)((t+1)/57),3)<85)c=sintab[((int)((q-8)*512)+256)&1023];
     vfill(x,x+18,y,y+1,P_SNOW+5);vfill(x+2,x+15,y-1,y,P_SNOW+3);
-    vfill(x+15,x+17,y-4,y,P_SNOW+4);
-    for(j=0;j<4;j++){vfill(x+7+j,x+9+j,y-j-1,y-j,P_SNOW+4);vfill(x+7+j,x+9+j,y+j+1,y+j+2,P_SNOW+3);}
-    vfill(x+10,x+11,y-5,y-4,P_BAUBLE+4);vfill(x+10,x+11,y+4,y+5,P_BAUBLE+16);
+    h=4*c>>10;vfill(x+15,x+17,h>0?y-h:y,h>0?y:y-h+1,P_SNOW+4);
+    for(j=0;j<4;j++){h=(j+1)*c>>10;vfill(x+7+j,x+9+j,y-h,y-h+1,P_SNOW+4);vfill(x+7+j,x+9+j,y+h,y+h+1,P_SNOW+3);}
+    h=5*c>>10;vfill(x+10,x+11,y-h,y-h+1,P_BAUBLE+4);vfill(x+10,x+11,y+h,y+h+1,P_BAUBLE+16);
     if(fmodf(t,1.3f)<.1f)vfill(x+17,x+18,y-1,y+1,P_SNOW+11);
 }
 static void __attribute__((optimize("Os"))) viaduct(float off)

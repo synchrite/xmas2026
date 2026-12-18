@@ -38,7 +38,7 @@ static void office_register(unsigned char *image,int w,int h)
             }
         }
         /* Reject connected cornices/edges: only small, separate window panes. */
-        if(tail<=16 && maxx-minx<=5 && maxy-miny<=4) {
+        if(tail>1 && tail<=16 && maxx-minx<=5 && maxy-miny<=4) {     /* and not single dots: a wall of those all switching reads as flicker */
             RoomLight *a=&office[noffice++];a->image=image;a->n=tail;a->dark=dark;
             for(k=0;k<tail;k++){a->pos[k]=queue[k];a->on[k]=image[queue[k]];}
             a->next=8+(light_rand()%3200)*0.01f;
@@ -72,8 +72,10 @@ static void __attribute__((noinline, optimize("Os"))) fireworks_show(float age)
     fireworks_add(age>16.5f?2:1+(light_rand()%4==0));
     next=age+(age>16.5f?.4f:.65f+(light_rand()%80)*.01f);
 }
+static float burst_x,burst_y;static int burst_new;      /* the last one to go off, for whoever was flying by */
 static void __attribute__((noinline, optimize("Os"))) firework_burst(float x,float y,int hue)
 {
+    burst_x=x;burst_y=y;burst_new=1;
     int j,slot=0,kind=light_rand()%3,two=light_rand()%5;       /* a double ring, a full ball, or a willow in two colours */
     for(j=0;j<NBURST;j++) {
         float a=j*6.2831853f/NBURST,vel=kind==1?8+light_rand()%40:(j%3?38:20)+(light_rand()%(kind?120:30))*.1f;

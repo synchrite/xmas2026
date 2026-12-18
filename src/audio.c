@@ -115,6 +115,7 @@ void audio_init(int r)
     sfx[SFX_FIREWORK] = render(1300,g_firework);
 }
 
+float fw_gain=0.75f;
 void audio_sfx(int which){audio_sfx_at(which,0);}
 void audio_sfx_at(int which,int frames)
 {
@@ -127,7 +128,7 @@ void audio_sfx_at(int which,int frames)
     play[best].s = &sfx[which];
     play[best].pos = 0;play[best].delay=frames;
     play[best].step = which == SFX_CHIME ? pent[rand() % 5] : which == SFX_FIREWORK ? 0.8f + (rand() & 63) * 0.006f : 1.0f;
-    play[best].gain = which == SFX_FIREWORK ? 0.75f : which == SFX_CLICK ? 0.35f : which == SFX_STATIC ? 0.3f : which >= SFX_JUMP && which <= SFX_BUMP ? 0.4f : 0.55f;
+    play[best].gain = which == SFX_FIREWORK ? fw_gain : which == SFX_CLICK ? 0.35f : which == SFX_STATIC ? 0.3f : which >= SFX_JUMP && which <= SFX_BUMP ? 0.4f : 0.55f;
 }
 
 static struct { const short *pcm; int len, pos; float gain; } onesh[3];
