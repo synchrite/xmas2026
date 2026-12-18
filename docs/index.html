@@ -23,7 +23,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-17.2257.f5f2b25+</span></p>
+<p class="build">build <span id="build">2026-12-18.1136.f74cd89+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 Then tap Santa or the moon, or press Enter, to come in.</p>
@@ -261,7 +261,7 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
   document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
 
   function start() {
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=e273753c", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
+  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=c0cf6388", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "error") fail(arg && arg.message || arg);
       if (event === "emu-quit" || event === "error") crashPanel();

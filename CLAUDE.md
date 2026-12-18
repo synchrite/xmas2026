@@ -147,7 +147,14 @@ Screen saver ([S], or by itself after 90 s untouched; then any key or the mouse 
 about for 20 s, shrinks for 5 while fading, then 34 s of picture alone. Music goes title song, fireworks, three
 shuffled tracker tunes from the disk (`music_shuffle()`), the other title song, and round. [M] skips on.
 
-Later on 17 December: the tree is drawn solid (a dark backing under its needles), so the aurora and buildings
-stay behind it. MERRY CHRISTMAS stays ten seconds, shrinks away, then returns small (0.42) for 15 s out of
+Later on 17 December: the tree stays see-through (the owner rejected a fill under its needles); it is drawn
+after the sky and city, so the aurora is behind it. MERRY CHRISTMAS stays ten seconds, shrinks away, then returns small (0.42) for 15 s out of
 every 45. The screen saver starts after a full title song untouched (two loops), or 5 minutes. Firework
 booms play during the first show only (`note_quiet()` in notetime.c).
+
+### Title speed (18 December 2026)
+
+Compile title.c with `-DTPERF=45` for a PERF.LOG of milliseconds per pass (`PT(n)` marks; empty otherwise).
+The fir's points and Santa's voxels are projected in whole numbers with table lookups; bulb glow is refreshed
+one bulb in eight per frame. Below about 30 frames a second (`slow`) the sky, mountains and far city are drawn
+every other frame from `far_pic`, and half the needles are turned each frame. Not during the camera show.

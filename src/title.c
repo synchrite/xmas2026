@@ -88,7 +88,9 @@ static struct { float x, y; } pe[NPE];
 static int npe = 0;
 static unsigned char mskb[64 * 16], mskb2[128 * 32], mskb3[256 * 64];
 static unsigned char rowcol[64];
-static short sintab[1024];                      /* -1024..1024 */
+static unsigned char far_pic[400 * 300];        /* sky, mountains and far city, for a slow machine */
+static short sintab[1024];
+static float bulb_rate[11];                     /* one over each bulb's period */                      /* -1024..1024 */
 
 #define NPT  2380
 #define PDOT 78                 /* dots to a parcel */
@@ -320,6 +322,7 @@ static void __attribute__((noinline, optimize("Os"))) vfill(int x0, int x1, int 
     if (y0 < 0) y0 = 0;
     if (x1 > TW) x1 = TW;
     if (y1 > TH) y1 = TH;
+    if (x1 - x0 >= 8) { for (y = y0; y < y1; y++) memset(fb + y * TW + x0, c, (size_t)(x1 - x0)); return; }
     for (y = y0; y < y1; y++) {
         unsigned char *row = fb + y * TW;
         for (x = x0; x < x1; x++) row[x] = (unsigned char)c;
@@ -1298,6 +1301,13 @@ static void __attribute__((noinline, optimize("Os"))) draw_pointer(float t)
             if (y + r < TH && x + c < TW) fb[(y + r) * TW + x + c] = (unsigned char)(c && r < 9 && c < (r < 8 ? r : 10 - r) ? ink : 0);
 }
 
+#ifdef TPERF
+static double pt_acc[16],pt_last,pt_fm;static long pt_n;
+#define fm_tick() {double a_=now_seconds();(fm_tick)();pt_fm+=now_seconds()-a_;}
+#define PT(k) {double n_=now_seconds();pt_acc[k]+=n_-pt_last;pt_last=n_;if(!(k))pt_n++;}
+#else
+#define PT(k)
+#endif
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver;
 static int song_key = 0;                /* M was pressed: the other title song, please */
 static int __attribute__((noinline, optimize("Os"))) skipped(double t)
@@ -1371,6 +1381,7 @@ void title_run(int shots)
     build_palette();
     build_tree();
     build_sky();
+    for (i = 0; i < 11; i++) bulb_rate[i] = 1 / (4.5f + i * .47f);
     for (i = 0; i < 1024; i++) sintab[i] = (short)(sinf(i * 6.2831853f / 1024) * 1024);
     mask_text(msk, 128, 128, 16, "MERRY CHRISTMAS");
     ta_zoom2(msk2, 256, msk, 128, 16);                  /* 256x32 of chunky 2x pixels */
@@ -1438,11 +1449,24 @@ void title_run(int shots)
     while (running) {
         float bright = 1, ang, formed, plasma_in, star_in, title_in;
         int ox, oy, np = 0, nb = 0, nbulb = 0, starx = -1, stary = -1;
+        static int slow, far_turn; int redo;
         double dt;
 
         t = now_seconds() - t0;
         dt = t - tprev;
-        if (dt < 0 || dt > 0.25) dt = 0.016;        /* a hitch must not jump the flight */
+PT(0)
+                if (dt < 0 || dt > 0.25) dt = 0.016;        /* a hitch must not jump the flight */
+        {   /* A machine that cannot keep thirty frames a second gets the cheap tricks below: the far
+               picture every other frame, and half the fir's needles turned each frame. */
+            static float pace = 0.02f;
+            pace += ((float)dt - pace) * 0.05f;
+            if (pace > 0.030f) slow = 1; else if (pace < 0.022f) slow = 0;
+#ifdef TSLOW
+            slow = 1;
+#endif
+            far_turn ^= 1;
+            redo = !slow || camera.phase || camera.zoom > 1.001f || far_turn;
+        }
         tprev = t;
         if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
         while(fire_key>0){fireworks_add(1);fire_key--;}
@@ -1504,6 +1528,9 @@ void title_run(int shots)
             }                            /* no module on this disk: the song that is playing goes on */
             if (changed) { note_watch(1);camera.plan=0;last_loop=0;fm_round=0;handed = 0; song0 = t; cfg.lasttune = use_mod ? 1 : 0; }
         }
+#ifdef TPERF
+        if (t > TPERF && fade0 < 0) fade0 = t;
+#endif
         if (((shots==1 && t > TEND+3.0) || (shots>1 && loop_seen>=0 && t-loop_seen>40)) && fade0 < 0) fade0 = t;     /* the photo run does not wait */
         if (fade0 >= 0 && t - fade0 > 0.8) break;
         if(use_mod && !show && !disk) {unsigned loops=music_title_loops();if(loops!=last_loop){camera.due=camera.phase || camera.plan;last_loop=loops;next=saver && !camera.due;if(loop_seen<0)loop_seen=t;}}
@@ -1550,7 +1577,8 @@ void title_run(int shots)
            aurora actually is, is a sheet seen edge on: each column of sky has a curtain base
            and a brightness, the light is hardest along that lower edge and dies away upward.
            So the sky is drawn a column at a time, which is no dearer and is the right shape. */
-        {
+PT(1)
+                if (redo) {
             float ph = (float)t * 0.42f;
             int x, y;
             /* Half the columns each frame, even then odd.  The curtains move less than half a
@@ -1632,10 +1660,11 @@ void title_run(int shots)
                 memcpy(fb + (size_t)sh * TW, skyb, (size_t)rows * TW);
                 memset(fb + (size_t)(sh + rows) * TW, 0, (size_t)(TH - sh - rows) * TW);
             }
-            draw_sky((float)t, fly_z);
-        }
+PT(2)
+                    draw_sky((float)t, fly_z);
 
-        fm_tick();                              /* a step between each heavy pass */
+PT(3)
+                fm_tick();                              /* a step between each heavy pass */
         /* ---- the moon, then the mountains, then the city ---- */
         draw_moon(moon_x(fly_z), 54 + PAN(40));
         {   /* where it is on the screen, when the camera has closed in */
@@ -1646,13 +1675,17 @@ void title_run(int shots)
         draw_mountains(fly_z * 0.025f);
         airplane((float)t);
         draw_city(fly_z, (float)t);
+        if (slow) memcpy(far_pic, fb, sizeof far_pic);     /* kept for the frame that does not draw it */
+        } else memcpy(fb, far_pic, sizeof far_pic);
         fireworks_draw((float)t,(float)dt,fly_z,note_poll(now_seconds()));
-        if(camera.zoom>1.001f)memcpy(cam_back,fb,sizeof cam_back);
+PT(4)
+                if(camera.zoom>1.001f)memcpy(cam_back,fb,sizeof cam_back);
         draw_front(fly_z, (float)t);
         draw_street(fly_z, (float)t);
 
         fm_tick();
-        /* ---- Santa, crossing the sky ---- */
+PT(5)
+                /* ---- Santa, crossing the sky ---- */
         {
             float cyc = (float)fmod(t + 3.0, 15.0);
             santa_at[0] = -999;
@@ -1666,22 +1699,28 @@ void title_run(int shots)
                    reindeer, antlers, a face -- and blocks turned all of it to porridge.  The
                    scale is 1.0 so neighbouring voxels land on neighbouring pixels and the
                    model stays solid rather than going to stipple. */
-                float ca2 = cosf(tilt), sa2 = sinf(tilt), k = 1.0f;
-                int v, nb2 = 0;
+                /* In whole numbers, ten bits below the point, with the gallop out of the sine table:
+                   2400 voxels a frame, and it was two sinf() and a handful of float turns for each. */
+                int ca2 = (int)(cosf(tilt) * 1024), sa2 = (int)(sinf(tilt) * 1024);
+                int bx = (int)(sx0 * 1024), by = (int)(sy0 * 1024);
+                int v, nb2 = 0, gph = (int)(t * 11 * 162.97);
+                int bob[8], nose = P_BAUBLE+3+(sinf((float)t*2.5f)>.25f);
+                for (v = 0; v < 8; v++) bob[v] = sintab[(gph+v*130)&1023]*614>>10;
                 for (v = 0; v < nvox; v++) {
-                    float mx = vox[v].x * k, my = -vox[v].y * k;
+                    int mx = vox[v].x << 10, my = -(vox[v].y << 10);
                     int color=vox[v].c,g=vox[v].group;
                     if(g){
-                        float gallop=sinf((float)t*11+g*.8f+vox[v].z*.08f+((vox[v].x&1)?0:2.4f));
-                        int joint=g==7?3:2;
-                        my-=sinf((float)t*11+g*.8f)*.6f;
-                        if(vox[v].y<joint){mx+=gallop*(joint-vox[v].y)*.7f;my-=fabsf(gallop)*(joint-vox[v].y)*.25f;}
-                        if(g==6 && color==P_BAUBLE+4)color=P_BAUBLE+3+(sinf((float)t*2.5f)>.25f);
+                        int joint=(g==7?3:2)-vox[v].y;
+                        my-=bob[g&7];
+                        if(joint>0){            /* only the legs gallop */
+                            int gallop=sintab[(gph+g*130+vox[v].z*13+((vox[v].x&1)?0:391))&1023];
+                            mx+=gallop*joint*717>>10;my-=abs(gallop)*joint>>2;
+                        }
+                        if(g==6 && color==P_BAUBLE+4)color=nose;
                     }
-                    int px = (int)(sx0 + mx * ca2 - my * sa2);
-                    int py = (int)(sy0 + mx * sa2 + my * ca2 + vox[v].z * k * 0.35f);
                     if (nb2 >= NPT + 60) break;
-                    projb[nb2 * 3] = px; projb[nb2 * 3 + 1] = py;
+                    projb[nb2 * 3] = (bx + ((mx * ca2 - my * sa2) >> 10)) >> 10;
+                    projb[nb2 * 3 + 1] = (by + ((mx * sa2 + my * ca2) >> 10) + vox[v].z * 358) >> 10;
                     projb[nb2 * 3 + 2] = color; nb2++;
                 }
                 ta_points1(fb, TW, TW - 1, TH - 1, projb, nb2);
@@ -1689,7 +1728,8 @@ void title_run(int shots)
         }
 
         fm_tick();
-        draw_waterfront(fly_z, (float)t);
+PT(6)
+                draw_waterfront(fly_z, (float)t);
         if(camera.zoom>1.001f){          /* the front by itself, then both, each at its own size */
             int sea=SEA_Y<TH?SEA_Y*TW:TW*TH;
             memcpy(cam_front+sea,fb+sea,TW*TH-sea);
@@ -1700,7 +1740,8 @@ void title_run(int shots)
             cam_scale(cam_front,camera.fore,0);
         }
 
-        /* ---- the fir, and the snow going past it ---- */
+PT(7)
+                /* ---- the fir, and the snow going past it ---- */
         ang = (float)t * 0.55f;
         {
             float ca = cosf(ang), sa = sinf(ang);
@@ -1708,30 +1749,69 @@ void title_run(int shots)
                which is the order that puts them in front. */
             float foc = 300;
 
+            /* All of this in whole numbers, twelve bits below the point, and the divide looked up: it
+               was nine float multiplies, a divide and three float-to-int turns for each of 2380 points,
+               and the turns alone cost a Pentium more than the arithmetic. */
+            static int ipt[NPT][3], stood, rec[2048];
+            static short kx[NPT], ky[NPT]; static unsigned char kc[NPT]; static int stood2;
+            int lazy = slow && stood2 > 2;
+            int ica = (int)(ca * 4096), isa = (int)(sa * 4096), thr = (int)(64 * (1 - camera.hush) * tree_on + 0.999f);
+            if (!rec[2047]) for (i = 90; i < 2048; i++) rec[i] = (int)(foc * 256 * 256 / i);   /* foc/d, 8 bits */
+            if (formed < 1) stood = 0;
+            stood2 = stood && thr >= 64 ? stood2 + 1 : 0;
+PT(13)
             for (i = 0; i < NPT; i++) {
-                float x, y, z, rx, rz, d;
+                int X, Y, Z, RX, d;
+                float rz;
                 int sx, sy, c;
-                if((i*37&63)>=64*(1-camera.hush)*tree_on)continue;
                 if (formed <= 0) break;                 /* the opening is snow alone */
-                x = pt[i].sx + (pt[i].tx - pt[i].sx) * formed;
-                y = pt[i].sy + (pt[i].ty - pt[i].sy) * formed;
-                z = pt[i].sz + (pt[i].tz - pt[i].sz) * formed;
-                rx = x * ca - z * sa; rz = x * sa + z * ca;
-                d = 3.3f + rz;
-                if (d < 0.35f) continue;
-                sx = TW / 2 + (int)(rx * foc / d);
-                sy = 150 + (int)(y * foc / d);         /* its top stays on the screen */
+                if (!stood) {                           /* gathering, or the first frame it stands */
+                    ipt[i][0] = (int)((pt[i].sx + (pt[i].tx - pt[i].sx) * formed) * 4096);
+                    ipt[i][1] = (int)((pt[i].sy + (pt[i].ty - pt[i].sy) * formed) * 4096);
+                    ipt[i][2] = (int)((pt[i].sz + (pt[i].tz - pt[i].sz) * formed) * 4096);
+                }
+                if ((i * 37 & 63) >= thr) continue;
+                if (lazy && ((i ^ far_turn) & 1) && pt[i].kind == 0) {      /* this needle's turn is the next frame */
+                    sx = kx[i]; sy = ky[i];
+                    if (sy < 0) continue;
+                    proj[np * 3] = sx; proj[np * 3 + 1] = sy; proj[np * 3 + 2] = kc[i]; np++;
+                    continue;
+                }
+                ky[i] = -1;
+                X = ipt[i][0]; Y = ipt[i][1]; Z = ipt[i][2];
+                if ((unsigned)(X + 60000) > 120000 || (unsigned)(Z + 60000) > 120000 || (unsigned)(Y + 120000) > 240000) continue;   /* still far out in the snow */
+                RX = (X * ica - Z * isa) >> 12; Z = (X * isa + Z * ica) >> 12;
+                d = (13517 + Z) >> 4;                   /* 3.3 away */
+                if (d < 90 || d > 2047) continue;
+                d = rec[d];
+                sx = TW / 2 + (((RX >> 4) * d + (1 << 15)) >> 16);
+                sy = 150 + (((Y >> 4) * d + (1 << 15)) >> 16);          /* its top stays on the screen */
+                if (pt[i].kind == 0) {                  /* a needle, as nearly all of them are */
+                    c = 21 + ((pt[i].lum * 778 - Z * 8) >> 12);     /* its own strength, and deeper on the far side */
+                    c = P_TREE + (c < 0 ? 0 : c > 31 ? 31 : c);
+                    proj[np * 3] = sx; proj[np * 3 + 1] = sy; proj[np * 3 + 2] = c; np++;
+                    kx[i] = (short)sx; ky[i] = (short)((unsigned)sy < TH ? sy : -1); kc[i] = (unsigned char)c;
+                    continue;
+                }
+                rz = Z * (1 / 4096.0f);
                 switch (pt[i].kind) {
                 case 1: {               /* a bulb: breathes slowly, on a phase of its own */
                     /* Each bulb on its own clock, and far enough apart that the eye reads
                        individual lights twinkling rather than the tree breathing. */
-                    float period=4.5f+(i%11)*.47f;
-                    float clock=(float)t/period+i*.618f, f=clock-floorf(clock);
-                    int slot=(int)floorf(clock);
-                    float low=.48f+(lattice(i,slot)%110)/255.0f;
-                    float high=.48f+(lattice(i,slot+1)%110)/255.0f;
-                    float smooth=f*f*(3-2*f), br=low+(high-low)*smooth;
-                    int b=(int)(br*4.6f+(3.4f-rz)*.15f);
+                    /* A bulb takes seconds over a breath, so its glow is worked out afresh only every
+                       eighth frame, each bulb in its own turn; it was the dearest thing in the tree. */
+                    static unsigned char glow[NPT];
+                    static unsigned turn;
+                    int b;
+                    if (i == 0) turn++;
+                    if (((i + turn) & 7) == 0 || !glow[i]) {
+                        float clock=(float)t*bulb_rate[i%11]+i*.618f;
+                        int slot=(int)clock;
+                        float f=clock-slot;
+                        int low=lattice(i,slot)%110, high=lattice(i,slot+1)%110;
+                        glow[i]=(unsigned char)(1+122+low+(int)((high-low)*f*f*(3-2*f)));    /* 255 is full */
+                    }
+                    b=(glow[i]*1182+((13926-Z)*77>>5))>>16;      /* glow*4.6/255 + (3.4-rz)*.15 */
                     if (b < 0) b = 0;
                     if (b > 4) b = 4;
                     c = b;              /* the level; draw_bulb turns it into glass and filament */
@@ -1750,13 +1830,7 @@ void title_run(int shots)
                     c = (int)(2.7f - rz * 1.3f + pt[i].lum * 0.026f);
                     c = P_BAUBLE + pt[i].hue * 6 + (c < 0 ? 0 : c > 4 ? 4 : c);
                     break;
-                default: {
-                    int b = 21 + (int)(pt[i].lum * 0.19f - rz * 8);     /* its own strength, and deeper on the far side */
-                    if (b < 0) b = 0;
-                    if (b > 31) b = 31;
-                    c = P_TREE + b;
-                    break;
-                }
+                default: c = P_TREE; break;
                 }
                 if (pt[i].kind == 1) {                  /* a bulb: drawn, not plotted */
                     bulbx[nbulb] = sx; bulby[nbulb] = sy;
@@ -1775,26 +1849,19 @@ void title_run(int shots)
                     proj[np * 3] = sx; proj[np * 3 + 1] = sy; proj[np * 3 + 2] = c; np++;
                 }
             }
+PT(15)
             fm_tick();
-            {   /* the fir is solid and in front: no aurora or tower shows between its needles */
-                int k;
-                for (k = 0; k < np; k++) {
-                    int x = proj[k * 3] - 1, y = proj[k * 3 + 1] - 1, a, b;
-                    for (b = 0; b < 3; b++) for (a = 0; a < 3; a++) {
-                        unsigned px = (unsigned)(x + a), py = (unsigned)(y + b);
-                        if (px < TW && py < TH) {
-                            fb[py * TW + px] = P_TREE;
-                        }
-                    }
-                }
-            }
+PT(1)
             ta_points1(fb, TW, TW, TH, proj, np);
             ta_points(fb, TW, TW - 1, TH - 1, projb, nb);
+PT(14)
+            if (formed >= 1) stood = 1;
             for (i = 0; i < nbulb; i++) draw_bulb(bulbx[i], bulby[i], bulbh[i], bulbl[i]);
         }
 
         fm_tick();
-        /* ---- the star's rays, once it has caught ---- */
+PT(8)
+                /* ---- the star's rays, once it has caught ---- */
         if (star_in > 0 && starx >= 0) {
             int cx = starx, cy = stary;
             int rays = 8, k;
@@ -1881,11 +1948,13 @@ void title_run(int shots)
             ta_points(fb, TW, TW - 1, TH - 1, projb, n2);
         }
 
-        if (!shots) draw_pointer((float)t);
+PT(9)
+                if (!shots) draw_pointer((float)t);
         /* ---- out to the screen ---- */
         city_lights((float)t);
         send_palette(bright, camera.up * 0.023f, lvl);
-        {
+PT(10)
+                {
             int vp;
             unsigned char *card = shots ? NULL : vid_direct(&vp);
             if (half) {
@@ -1894,8 +1963,10 @@ void title_run(int shots)
             } else if (card) ta_zoom2(card, vp, fb, TW, TH);       /* doubled straight onto the screen: one pass, not two */
             else { ta_zoom2(back, SCR_W, fb, TW, TH); vid_present(&full); }
         }
-        sb_update();
+PT(11)
+                sb_update();
 
+        PT(12)
         if (shots && (shots==1 || loop_seen>=0 || camera.phase || (camera.plan && camera.stop_at-t<20)) && t >= tshot) {
             char nm[32];
             sprintf(nm, "TITL%03d.BMP", shot++);
@@ -1904,6 +1975,11 @@ void title_run(int shots)
         }
     }
 
+#ifdef TPERF
+    {FILE *f=fopen("PERF.LOG","w");int k;double all=0;for(k=0;k<16;k++)all+=pt_acc[k];
+     fprintf(f,"frames %ld fps %.1f ms %.2f fm %.2f\n",pt_n,pt_n/all,all*1000/pt_n,pt_fm*1000/pt_n);
+     for(k=0;k<16;k++)fprintf(f,"%d %.2f\n",k,pt_acc[k]*1000/pt_n);fclose(f);}
+#endif
     note_watch(0);mod_note_hook=NULL;mid_note_hook=NULL;
     gmus_stop();
     if (use_fm) fm_service(0, 0, 1.0);
