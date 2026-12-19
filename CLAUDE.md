@@ -184,3 +184,13 @@ leaves its rows out of the Needle), flown with the arrow keys through `key_state
 Ice rocks split, invaders drop snowballs, the town scrolls on near the right edge (`game_want` in titlecamera.h; the
 closing camera show is held off while it runs). Hovering over somebody beams them up; five saved wins, three knocks loses.
 The tree is hidden while it is on. All drawn in code from the title palette; no keyboard on phones, so not playable there.
+
+### Screen saver for Windows 95/98 (18 December 2026, night)
+
+`XMAS /S` runs the intro as a screen saver only (`title_saver_only`): tree and text hidden, the first key, click or
+mouse move of more than 12 pixels ends the program. Before it starts, the importer reads the program's own folder, so
+any .MOD there (and GIFT2.DAT) joins `music_shuffle()`'s round; RAM only as ever. MIDI files from the folder: not yet.
+`tools/win95/xmasscr.c` is XMAS.SCR, a 3.5 KB doorway with no C library (KERNEL32 and USER32 only, subsystem 4.0) that
+starts `XMAS.EXE /S` from `[XMAS2026] Dir=` in WIN.INI (default C:\XMAS2026) and waits. `tools/win95/build.sh` builds
+it with zig; the built file is kept in Git so the main build needs no zig. `tools/package.py` puts XMAS.SCR and
+INSTALL.BAT on the floppy. Never run on a real Windows 95: only its PE header and imports were checked.

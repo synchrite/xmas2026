@@ -1539,7 +1539,7 @@ int music_shuffle(unsigned seed)
     int q[3], n = 0, k, at;
     songs_init();
     while (n < 3) {
-        if (!left) for (k = 0; k < nmdt; k++) if (mdt_[k].tape >= 0 && !goemon_fanfare(MODT + k)) bag[left++] = (unsigned char)k;
+        if (!left) for (k = 0; k < nmdt; k++) if (mdt_[k].tape != -1 && !goemon_fanfare(MODT + k))      /* -2: a module read from the folder */ bag[left++] = (unsigned char)k;
         if (!left) return 0;
         at = (int)(seed % left); seed = seed * 1103515245u + 12345u; seed ^= seed >> 15;
         q[n++] = MODT + bag[at]; bag[at] = bag[--left];

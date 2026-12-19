@@ -222,6 +222,7 @@ int main(int argc, char **argv)
         if (!stricmp(argv[i], "/setup") || !stricmp(argv[i], "-setup")) force_setup = 1;
         if (!stricmp(argv[i], "/novoice")) no_voice = 1;
         if (!stricmp(argv[i], "/notitle")) want_title = 0;
+        if (!stricmp(argv[i], "/s")) title_saver_only = 1;
         if (!stricmp(argv[i], "/title")) want_title = 2;
         if (!stricmp(argv[i], "/nohalf")) title_half = 0;
         if (!stricmp(argv[i], "/titleloopshots")) {want_title=2;title_shots=2;}
@@ -301,6 +302,14 @@ int main(int argc, char **argv)
     /* The title screen: a procedural intro over Carol of the Bells, skipped by any key.  It
        is left out of scripted runs unless /title asks for it, so the test scripts still start
        their clocks on the room; /titleshots has it photograph itself as it goes. */
+    if (title_saver_only) {             /* the screen saver: with whatever modules lie in its own folder, and then out */
+        import_begin(exe_dir[0] ? exe_dir : ".");
+        while (import_busy()) import_step();
+        title_run(title_shots);
+        kb_shutdown(); sb_shutdown(); vid_shutdown(); talker_shutdown();
+        if (ctmouse_loaded) { char p[300]; exe_file(p, "CTMOUSE.EXE"); spawnl(P_WAIT, p, p, "/U", NULL); }
+        return 0;
+    }
     if (want_title) title_run(title_shots);
 
     dirty_all();

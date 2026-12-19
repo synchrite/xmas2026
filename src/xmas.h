@@ -135,6 +135,7 @@ void sb_update(void);
 void sb_prefill(void);                   /* call often: mixes finished halves */
 void end_screen(void);               /* text-mode goodbye page shown at exit */
 extern int title_half;
+extern int title_saver_only;      /* XMAS /S: the intro as a screen saver and nothing else; any key or the mouse ends the program */
 void title_run(int shots);           /* the demo intro, before the room appears */
 
 /* ---- the Dandy PC's owner's manual (src/manual.c) ---- */

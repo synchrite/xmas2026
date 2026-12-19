@@ -1343,6 +1343,11 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     { static unsigned at_idle; unsigned l = music_title_loops();      /* a whole song gone by untouched */
       if (t - idle < .1) at_idle = l;
       if (!saver && t - idle > 60 && (l - at_idle >= 2 || t - idle > 300)) saver = 2; }
+    if (title_saver_only) {             /* as a Windows screen saver is: the first key, click or real move of the mouse ends it */
+        if (kbhit()) { getch(); return 1; }
+        mouse_poll();
+        return mouse.pressed || abs(mouse.x - mx) + abs(mouse.y - my) > 12;
+    }
     if (kbhit()) {
         int k = getch();
         idle = t; if (saver == 2) saver = 0;
@@ -1393,6 +1398,7 @@ static int __attribute__((noinline, optimize("Os"))) chip_tune_start(void)
     return 0;
 }
 
+int title_saver_only;
 int title_half = 1;             /* /nohalf on the command line turns it off, for a card or a monitor that will not have it */
 
 void title_run(int shots)
@@ -1465,7 +1471,7 @@ void title_run(int shots)
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
-    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=0;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;show_text=show_tree=show_aurora=show_fire=1;
+    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=0;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();

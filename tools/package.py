@@ -17,6 +17,28 @@ On the PC, I opens disk-to-RAM import. A/B scans a content disk.
 Loaded content is lost on exit/reboot; original disk files remain.
 Return the card disk after importing. Leave it write-enabled for
 XMAS.CFG. Copy to a hard disk before saving screenshots.
+INSTALL copies it to C:\\XMAS2026 and, under Windows 95/98, adds
+the XMAS screen saver. XMAS /S is the screen saver from DOS.
+"""
+
+INSTALL = b"""@echo off
+echo XMAS 2026 - installing to C:\\XMAS2026
+if not exist XMAS.EXE goto where
+if not exist C:\\XMAS2026\\NUL md C:\\XMAS2026
+copy *.* C:\\XMAS2026 >nul
+if not exist C:\\XMAS2026\\XMAS.EXE goto failed
+if exist C:\\WINDOWS\\NUL copy XMAS.SCR C:\\WINDOWS >nul
+echo Done.  C:\\XMAS2026\\XMAS starts it;  XMAS /S is the screen saver alone.
+if exist C:\\WINDOWS\\XMAS.SCR echo Windows 95/98: choose XMAS under Display, Screen Saver.
+echo Any .MOD tunes copied into C:\\XMAS2026 play in the screen saver.
+echo Second disk: copy its GIFT2.DAT into C:\\XMAS2026 as well.
+goto end
+:where
+echo Change to the XMAS 2026 disk first (A: and then INSTALL).
+goto end
+:failed
+echo Could not copy to C:\\XMAS2026.
+:end
 """
 
 README2 = b"""XMAS 2026 - OPTIONAL DANDY CONTENT DISK
@@ -199,6 +221,9 @@ def main():
         if os.path.exists(fp):
             extras.append((nm, talker_bytes(fp) if nm == 'SBTALKER.EXE' else open(fp, 'rb').read()))
     files += extras
+    scr = os.path.join(ROOT, 'tools', 'win95', 'XMAS.SCR')      # the Windows 95 screen saver and its installer
+    if os.path.exists(scr):
+        files += [('XMAS.SCR', open(scr, 'rb').read()), ('INSTALL.BAT', INSTALL.replace(b'\n', b'\r\n'))]
     gifts = gift_files()
     from compact_dat import compact
     for nm in ('XMAS.DAT','PC.DAT')+tuple(n for n,_ in gifts):
