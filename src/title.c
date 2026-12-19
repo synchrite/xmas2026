@@ -1297,6 +1297,13 @@ static void __attribute__((noinline, optimize("Os"))) draw_pointer(float t)
     static float until;
     int x = mouse.x / 2, y = mouse.y / 2, r, c, ink = on_start(x, y) ? P_SNTA + 6 : P_SNOW + 11;
     if (t < 1.3f) { wx = x; wy = y; until = 0; return; }
+    if (aim_on) {                       /* a gun sight instead, always shown */
+        for (r = -6; r <= 6; r++) if (r < -1 || r > 1) {
+            if (x + r > 0 && x + r < TW && y > 0 && y < TH) fb[y * TW + x + r] = P_SNTA + 6;
+            if (y + r > 0 && y + r < TH && x > 0 && x < TW) fb[(y + r) * TW + x] = P_SNTA + 6;
+        }
+        return;
+    }
     if (x != wx || y != wy) { wx = x; wy = y; until = t + 4; }
     if (t > until) return;
     for (r = 0; r < 11; r++)
@@ -1312,6 +1319,7 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 #define PT(k)
 #endif
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
+static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
 static int song_key = 0;                /* M was pressed: the other title song, please */
 static int __attribute__((noinline, optimize("Os"))) skipped(double t)
 {
@@ -1337,6 +1345,8 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
         else if(k=='a'||k=='A')show_aurora=!show_aurora;
         else if(k=='x'||k=='X')show_fire=!show_fire;
         else if(k=='o'||k=='O')opts=!opts;
+        else if(k=='g'||k=='G'){aim_on=!aim_on;aim_hits=0;}
+        else if(k==' '&&aim_on)aim_fire=1;
         else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
         else if(k=='m'||k=='M')song_key=1;
         else if(k==13)return 1;
@@ -1344,7 +1354,9 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     }
     mouse_poll();
     if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; text_gone = 1; }
+    aim_x = mouse.x / 2; aim_y = mouse.y / 2;
     if (!mouse.pressed) { armed = 1; return 0; }
+    if (aim_on) { if (armed) aim_fire = 1; armed = 0; return 0; }     /* in the aiming game a click is a rocket, and only Enter goes in */
     return armed && on_start(mouse.x/2,mouse.y/2);
 }
 
@@ -1443,7 +1455,7 @@ void title_run(int shots)
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
-    song_key=fire_key=saver=text_gone=opts=0;show_text=show_tree=show_aurora=show_fire=1;
+    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=0;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
@@ -1663,7 +1675,7 @@ PT(2)
 PT(3)
                 fm_tick();                              /* a step between each heavy pass */
         /* ---- the moon, then the mountains, then the city ---- */
-        draw_moon(moon_x(fly_z), 54 + PAN(40));
+        draw_moon(moon_x(fly_z) + (t - moon_hit < 1 ? (int)(sinf((float)t * 40) * 3) : 0), 54 + PAN(40));
         {   /* where it is on the screen, when the camera has closed in */
             float up = camera.up;
             moon_at[0] = TW / 2 + (int)((moon_x(fly_z) - TW / 2) * camera.zoom);
@@ -1693,7 +1705,10 @@ PT(5)
                 float tilt = sinf(f * 6.2832f) * 0.13f;
                 int pass = (int)((t + 3.0) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
                 static int shot = -1; static float shot_at;
-                if (burst_new && fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30) { shot = pass; shot_at = (float)t; }   /* a rocket found him */
+                if (burst_new && shot != pass && fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30) {     /* a rocket found him */
+                    shot = pass; shot_at = (float)t;
+                    if (burst_new & 2) { aim_hits++; aim_what = "SANTA!"; aim_said = (float)t; }
+                }
                 if (shot == pass) { float q = (float)t - shot_at; sy0 += q * q * 70; tilt += q * 4; }
                 santa_at[0] = (int)sx0; santa_at[1] = (int)sy0;
                 /* One pixel a voxel, not a 2x2 block: the rig carries real detail now -- six
@@ -1729,6 +1744,11 @@ PT(5)
             }
         }
 
+        if (burst_new & 2) {            /* the aiming game's other two marks */
+            float mx = burst_x - moon_x(fly_z), my = burst_y - 54 - PAN(40);
+            if (fabsf(burst_x - plane_at[0]) < 16 && fabsf(burst_y - plane_at[1]) < 11) { plane_hit = (float)t; aim_hits++; aim_what = "THE PLANE!"; aim_said = (float)t; }
+            else if (mx * mx + my * my < 18 * 18) { moon_hit = (float)t; aim_hits++; aim_what = "THE MOON!"; aim_said = (float)t; }
+        }
         burst_new = 0;
         fm_tick();
 PT(6)
@@ -1904,9 +1924,15 @@ PT(8)
         }
 
         if (show_text && !saver) {      /* a clean picture, but for a word now and then about where the keys are */
-            static const char *const key[8] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "F  FIREWORK", "X  FIREWORKS OFF",
+            static const char *const key[9] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "F  FIREWORK", "X  FIREWORKS OFF",
                                                "C  TREE", "A  AURORA", "T  NO TEXT"};
-            if (opts) for (i = 0; i < 8; i++) small_text(12, 150 + i * 12, key[i], P_SNOW + 11);
+            if (opts) for (i = 0; i < 9; i++) small_text(12, 150 + i * 12, key[i], P_SNOW + 11);
+            else if (aim_on) {
+                char line[40];
+                sprintf(line, "HITS %d   CLICK TO FIRE   [G] STOP", aim_hits);
+                small_text(12, TH - 18, line, P_SNOW + 11);
+                if (t - aim_said < 1.5) small_text(TW / 2 - 40, 120, aim_what, P_SNTA + 6);
+            }
             else if (fmodf((float)t, 40) > 33) small_text(TW / 2 - 60, TH - 18, "[O] FOR OPTIONS", P_SNOW + 11);
         }
 

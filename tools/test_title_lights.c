@@ -12,6 +12,7 @@ double now_seconds(void){return 0;}
 void note_arm(int n){(void)n;}
 unsigned music_title_loops(void){return 0;}
 float fw_gain;
+void audio_sfx(int w){(void)w;}
 static int run(void)
 {
     unsigned char image[64],original[64];int i,j,changed=0,burst=0;FILE *log;

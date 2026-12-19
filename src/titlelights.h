@@ -62,6 +62,7 @@ typedef struct {float x,y,vx,vy,age,life;unsigned char hue,rocket;} NeedleSpark;
 static NeedleSpark fireworks[NFW];
 static int launch_left;
 static float launch_at;
+static int aim_on,aim_fire,aim_x,aim_y;     /* [G]: the player's own rockets, sent where the mouse points */
 static void fireworks_add(int n){launch_left+=n;if(launch_left>32)launch_left=32;}
 /* The closing show: nineteen seconds of it, one or two at a time, and then a handful together. */
 static void __attribute__((noinline, optimize("Os"))) fireworks_show(float age)
@@ -75,7 +76,7 @@ static void __attribute__((noinline, optimize("Os"))) fireworks_show(float age)
 static float burst_x,burst_y;static int burst_new;      /* the last one to go off, for whoever was flying by */
 static void __attribute__((noinline, optimize("Os"))) firework_burst(float x,float y,int hue)
 {
-    burst_x=x;burst_y=y;burst_new=1;
+    burst_x=x;burst_y=y;burst_new|=1;
     int j,slot=0,kind=light_rand()%3,two=light_rand()%5;       /* a double ring, a full ball, or a willow in two colours */
     for(j=0;j<NBURST;j++) {
         float a=j*6.2831853f/NBURST,vel=kind==1?8+light_rand()%40:(j%3?38:20)+(light_rand()%(kind?120:30))*.1f;
@@ -97,6 +98,13 @@ static void __attribute__((noinline, optimize("Os"))) fireworks_draw(float t,flo
             launch_left--;launch_at=t+.1f;break;
         }
     }
+    if(aim_fire && pan_y<20) {
+        for(i=0;i<NFW;i++)if(fireworks[i].life<=0) {
+            if(x<0||x>=TW)x=aim_x;
+            fireworks[i]=(NeedleSpark){x,y,(aim_x-x)/.5f,(aim_y-y)/.5f,0,.5f,(unsigned char)(light_rand()%5),2};break;
+        }
+        aim_fire=0;
+    }
     if(dt>.08f)dt=.08f;
     for(i=0;i<NFW;i++) if(fireworks[i].life>0) {
         NeedleSpark *p=&fireworks[i];int px,py,c;
@@ -105,9 +113,9 @@ static void __attribute__((noinline, optimize("Os"))) fireworks_draw(float t,flo
             if(p->rocket){
                 /* Hold the apex until an audible note; one burst per onset. */
                 p->vx=p->vy=0;
-                if(!note)continue;
+                if(!note && p->rocket!=2)continue;      /* an aimed one goes off where it was sent, at once */
                 {int free=0,k;for(k=0;k<NFW;k++)if(fireworks[k].life<=0)free++;if(free<NBURST-1)continue;}
-                {float bx=p->x,by=p->y;int hue=p->hue;p->life=0;firework_burst(bx,by,hue);note--;}
+                {float bx=p->x,by=p->y;int hue=p->hue;p->life=0;if(p->rocket==2){audio_sfx(SFX_FIREWORK);burst_new=2;}else note--;firework_burst(bx,by,hue);}
             }else p->life=0;
             continue;
         }
@@ -124,7 +132,7 @@ static void __attribute__((noinline, optimize("Os"))) fireworks_draw(float t,flo
             if(p->rocket) {fb[(py+1)*TW+px]=P_STAR+9;fb[(py+2)*TW+px]=P_STAR+3;}
         }
     }
-    for(i=0;i<NFW;i++)if(fireworks[i].rocket && fireworks[i].life>0 && fireworks[i].age>=fireworks[i].life)ready++;
+    for(i=0;i<NFW;i++)if(fireworks[i].rocket==1 && fireworks[i].life>0 && fireworks[i].age>=fireworks[i].life)ready++;
     {int free=0;for(i=0;i<NFW;i++)if(fireworks[i].life<=0)free++;if(ready>free/(NBURST-1))ready=free/(NBURST-1);}
     note_arm(ready);
 }

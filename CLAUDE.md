@@ -165,3 +165,13 @@ Compile title.c with `-DTPERF=45` for a PERF.LOG of milliseconds per pass (`PT(n
 The fir's points and Santa's voxels are projected in whole numbers with table lookups; bulb glow is refreshed
 one bulb in eight per frame. Below about 30 frames a second (`slow`) the sky, mountains and far city are drawn
 every other frame from `far_pic`, and half the needles are turned each frame. Not during the camera show.
+
+### Aiming game and floppy room (18 December 2026, later)
+
+[G] on the intro turns on the fireworks aiming game: a gun sight follows the mouse, a click or Space sends a rocket
+from the Needle to that spot (`aim_fire`, rocket kind 2 in `fireworks_draw`: it goes off on arrival, not on a note).
+Marks are the moon (shakes), Santa (tumbles) and the airliner (`plane_hit`: spins down). While it is on, a click never
+leaves the intro; Enter still does. The owner moved Castlevania II - Town and both Daze Before Christmas tunes to disk 2
+(`#DISK2` in gift/tunes.txt) to make room for the games; the floppy then had 63,488 bytes free.
+Branch `lossless-pictures` (local, not for release) holds an exact neighbour-predicting picture packer: it frees 79 KB
+but takes about 8 s to unpack the room at Pentium 200 speed.

@@ -24,13 +24,18 @@ static void __attribute__((optimize("Os"))) christmas_boats(float off,float t)
         vfill(x-6,x-1,y+3,y+4,P_SEA+2);
     }
 }
+static int plane_at[2]={-999,0};static float plane_hit=-99;
 static void __attribute__((optimize("Os"))) airplane(float t)
 {
-    float q=fmodf(t+1,57);
+    float q=fmodf(t+1,57),d=t-plane_hit;
     int x=TW+25-(int)(q*(TW+50)/22),y=58+PAN(35),j,c=1024,h;
+    plane_at[0]=-999;
     if(q>22)return;
+    if(d<q){y+=(int)(d*d*45);if(y>CITY_Y)return;}        /* hit in the aiming game: down it goes, turning over and over */
+    else {plane_at[0]=x+9;plane_at[1]=y;}
     /* one crossing in three it rolls right over, wings through the vertical and back */
     if(q>8 && q<10 && lattice((int)((t+1)/57),3)<85)c=sintab[((int)((q-8)*512)+256)&1023];
+    if(d<q)c=sintab[((int)(d*900)+256)&1023];
     vfill(x,x+18,y,y+1,P_SNOW+5);vfill(x+2,x+15,y-1,y,P_SNOW+3);
     h=4*c>>10;vfill(x+15,x+17,h>0?y-h:y,h>0?y:y-h+1,P_SNOW+4);
     for(j=0;j<4;j++){h=(j+1)*c>>10;vfill(x+7+j,x+9+j,y-h,y-h+1,P_SNOW+4);vfill(x+7+j,x+9+j,y+h,y+h+1,P_SNOW+3);}
