@@ -23,7 +23,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-19.0112.941bd3f+</span></p>
+<p class="build">build <span id="build">2026-12-19.1103.f78957e+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 Then tap Santa or the moon, or press Enter, to come in.</p>
@@ -260,17 +260,48 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
   ["touchend", "pointerup", "click", "keydown"].forEach((n) => addEventListener(n, wake, true));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
 
+  /* A phone cannot run the emulated PC at the desktop's speed, and when it falls behind both picture and
+     sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
+     frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
+     rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
+  const src = { url: "xmas.jsdos?v=6cefc2e5" };
+  const asked = /[?&]speed=(\d+)/.exec(location.search);
+  const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
+  let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
+  async function bundle() {
+    if (!speed) return src.url;
+    try {
+      const u = new Uint8Array(await (await fetch(src.url)).arrayBuffer()), v = new DataView(u.buffer);
+      const u16 = (o) => v.getUint16(o, true), u32 = (o) => v.getUint32(o, true);
+      let e = u.length - 22;
+      while (e >= 0 && u32(e) !== 0x06054b50) e--;
+      let c = u32(e + 16), n = u16(e + 10);
+      for (; n-- > 0; c += 46 + u16(c + 28) + u16(c + 30) + u16(c + 32)) {
+        if (String.fromCharCode.apply(null, u.subarray(c + 46, c + 46 + u16(c + 28))) !== ".jsdos/dosbox.conf" || u16(c + 10)) continue;
+        const l = u32(c + 42), d = l + 30 + u16(l + 26) + u16(l + 28), len = u32(c + 20);
+        const at = String.fromCharCode.apply(null, u.subarray(d, d + len)).indexOf("cycles=fixed 60000");
+        if (at < 0) break;
+        for (let i = 0; i < 5; i++) u[d + at + 13 + i] = String(speed).charCodeAt(i);
+        let crc = -1;
+        for (let i = d; i < d + len; i++) { crc ^= u[i]; for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1)); }
+        v.setUint32(c + 16, ~crc >>> 0, true); v.setUint32(l + 14, ~crc >>> 0, true);
+        return URL.createObjectURL(new Blob([u], { type: "application/zip" }));
+      }
+    } catch (e) {}
+    speed = 0;
+    return src.url;
+  }
   function start() {
-  Dos(document.getElementById("dos"), { url: "xmas.jsdos?v=fab2bfc5", backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
+  bundle().then((url) => Dos(document.getElementById("dos"), { url: url, backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "error") fail(arg && arg.message || arg);
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
-        ci = arg; stage = "Running";
+        ci = arg; stage = "Running" + (speed ? " at phone speed " + speed : "");
         followMouse(arg);
         readLetter().then((b) => { lastLetter = stamp(b); if (b) btn.disabled = false; setInterval(watch, 2000); });
       }
-    } });
+    } }));
   }
   document.getElementById("start").onclick = function () { unlockSound(); this.remove(); stage = "Loading (about 10 MB the first time)"; start(); };
 })();

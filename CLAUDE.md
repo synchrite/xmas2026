@@ -205,3 +205,9 @@ The program is linked with `-DMID_FULL_GM` (all General MIDI FM instruments, a s
 checked, one track out) and become RAM entries in `fmt_` (`music_midi_add`); `music_shuffle()` draws them with the modules
 and the title calls `music_fm_service()` while a disk tune plays. Tracker modules still play through the Sound Blaster on
 every setting. Checked in DOSBox-X only (FM and its emulated MPU-401): no real MT-32, SC-55 or XG synth has been heard.
+
+### Phone speed (19 December 2026)
+
+`docs/index.html` `bundle()`: on a phone (or with `?speed=N` on any device) the page fetches the one bundle, rewrites
+`cycles=fixed 60000` in its dosbox.conf to 30000 (or N) and fixes that zip entry's checksum. For this, package.py stores
+dosbox.conf uncompressed and the figure must stay five digits. The status line then says "Running at phone speed N".

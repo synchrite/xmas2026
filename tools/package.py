@@ -301,7 +301,8 @@ XMAS.EXE
     os.makedirs(DOCS, exist_ok=True)
     bundle = os.path.join(DOCS, 'xmas.jsdos')
     with zipfile.ZipFile(bundle, 'w', zipfile.ZIP_DEFLATED) as z:
-        z.writestr('.jsdos/dosbox.conf', conf)
+        # stored, not deflated: on a phone the page rewrites the cycles line in place (docs/index.html, bundle())
+        z.writestr('.jsdos/dosbox.conf', conf, compress_type=zipfile.ZIP_STORED)
         z.writestr('XMAS.EXE', exe)
         z.writestr('XMAS.DAT', dat)
         z.writestr('XMAS.CFG', cfg)
