@@ -62,7 +62,7 @@ typedef struct {float x,y,vx,vy,age,life;unsigned char hue,rocket;} NeedleSpark;
 static NeedleSpark fireworks[NFW];
 static int launch_left;
 static float launch_at;
-static int aim_on,aim_fire,aim_x,aim_y;     /* [G]: the player's own rockets, sent where the mouse points */
+static int aim_on,aim_fire,aim_x,aim_y,aim_hold;     /* [G]: the player's own rockets, sent where the mouse points */
 static void fireworks_add(int n){launch_left+=n;if(launch_left>32)launch_left=32;}
 /* The closing show: nineteen seconds of it, one or two at a time, and then a handful together. */
 static void __attribute__((noinline, optimize("Os"))) fireworks_show(float age)
@@ -103,7 +103,7 @@ static void __attribute__((noinline, optimize("Os"))) fireworks_draw(float t,flo
             if(x<0||x>=TW)x=aim_x;
             fireworks[i]=(NeedleSpark){x,y,(aim_x-x)/.5f,(aim_y-y)/.5f,0,.5f,(unsigned char)(light_rand()%5),2};break;
         }
-        aim_fire=0;
+        aim_fire=aim_hold=0;
     }
     if(dt>.08f)dt=.08f;
     for(i=0;i<NFW;i++) if(fireworks[i].life>0) {

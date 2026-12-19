@@ -175,3 +175,12 @@ leaves the intro; Enter still does. The owner moved Castlevania II - Town and bo
 (`#DISK2` in gift/tunes.txt) to make room for the games; the floppy then had 63,488 bytes free.
 Branch `lossless-pictures` (local, not for release) holds an exact neighbour-predicting picture packer: it frees 79 KB
 but takes about 8 s to unpack the room at Pentium 200 speed.
+
+### Saucer rescue (18 December 2026, night)
+
+[R] on the intro: `src/titlerescue.h`. A rocket is sent at Santa (`santa_ph` brings his crossing on screen); whenever he is
+shot down he and four elves parachute onto rooftops (`rescue_drop`, `roof_y`). The Needle's saucer lifts off (`ndl_gone`
+leaves its rows out of the Needle), flown with the arrow keys through `key_state`, Space fires the way it last headed.
+Ice rocks split, invaders drop snowballs, the town scrolls on near the right edge (`game_want` in titlecamera.h; the
+closing camera show is held off while it runs). Hovering over somebody beams them up; five saved wins, three knocks loses.
+The tree is hidden while it is on. All drawn in code from the title palette; no keyboard on phones, so not playable there.

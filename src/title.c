@@ -375,7 +375,8 @@ static int luma(int c) { return (pal[c * 3] * 3 + pal[c * 3 + 1] * 6 + pal[c * 3
 #define NDW 48
 #define NDH 96
 static unsigned char ndl[NDW * NDH];
-static int ndl_h, ndl_px;
+static int ndl_h, ndl_px, ndl_cut, ndl_gone;      /* ndl_cut: the rows of its saucer, left out when that has flown off */
+static int strip_from;
 
 /* A picture with see-through parts, worked out beforehand: for each line, where its solid runs
    begin and how long they are.  Drawing it is then nothing but copying; not one pixel is tested. */
@@ -423,7 +424,7 @@ static void strip_part(const Strip *s, int h, int x, int y, int from, int to)   
     if (to > TW - x) to = TW - x;
     if (!s->at || from >= to) return;
     if (y + h > TH) h = TH - y;
-    for (r = y < 0 ? -y : 0; r < h; r++) {
+    for (r = y < -strip_from ? -y : strip_from; r < h; r++) {
         const unsigned char *q = s->pix + r * s->w;
         unsigned char *d = fb + (y + r) * TW + x;
         for (k = s->at[r]; k < s->at[r + 1]; k++) {
@@ -531,6 +532,11 @@ static void __attribute__((optimize("Os"))) build_city(void)
                 if (c && (!*d || luma(c) > luma(*d))) *d = c;
             }
     }
+    {   /* the saucer is everything down to where the tower narrows again under its widest line */
+        int wide = 0, wr = 0;
+        for (y = 0; y < ndl_h; y++) { int n = 0; for (x = 0; x < NDW; x++) n += !!ndl[y * NDW + x]; if (n > wide) { wide = n; wr = y; } if (y > wr && n < wide / 3 && y < ndl_h / 2) break; }
+        ndl_cut = y < ndl_h / 2 ? y : 0;
+    }
     if (lm[1])                                  /* the dome's ramps have the stadium behind them, not the far city */
         for (y = 0; y < lm[1]->h; y++) {
             unsigned char *q = lm[1]->pix + y * lm[1]->w;
@@ -610,6 +616,7 @@ static void draw_needle_back(float off, float t)
         float w = 0.5f + 0.5f * sinf(t * 1.57f);            /* the aircraft lamp: swells, holds, dies right down */
         int g = (int)(4.9f * w * w * w), mx = x + ndl_px;
         if (x >= TW || x + NDW <= 0) continue;
+        if (ndl_gone) { strip_from = ndl_cut; strip_draw(&s_ndl, ndl_h, x, y); strip_from = 0; continue; }
         strip_draw(&s_ndl, ndl_h, x, y);
         vfill(mx, mx + 1, y + 1, y + 4, P_SNOW + 2);        /* the mast */
         if (g > 1) { vfill(mx - 1, mx + 2, y + 1, y + 2, P_BAUBLE + g - 1); vfill(mx, mx + 1, y, y + 3, P_BAUBLE + g - 1); }
@@ -1319,6 +1326,7 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 #define PT(k)
 #endif
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
+#include "titlerescue.h"
 static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
 static int song_key = 0;                /* M was pressed: the other title song, please */
 static int __attribute__((noinline, optimize("Os"))) skipped(double t)
@@ -1345,7 +1353,8 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
         else if(k=='a'||k=='A')show_aurora=!show_aurora;
         else if(k=='x'||k=='X')show_fire=!show_fire;
         else if(k=='o'||k=='O')opts=!opts;
-        else if(k=='g'||k=='G'){aim_on=!aim_on;aim_hits=0;}
+        else if(k=='g'||k=='G'){if(!resc.game){aim_on=!aim_on;aim_hits=0;}}
+        else if(k=='r'||k=='R')resc_key=1;
         else if(k==' '&&aim_on)aim_fire=1;
         else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
         else if(k=='m'||k=='M')song_key=1;
@@ -1354,7 +1363,8 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     }
     mouse_poll();
     if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; text_gone = 1; }
-    aim_x = mouse.x / 2; aim_y = mouse.y / 2;
+    if (!aim_hold) { aim_x = mouse.x / 2; aim_y = mouse.y / 2; }
+    if (resc.game) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
     if (!mouse.pressed) { armed = 1; return 0; }
     if (aim_on) { if (armed) aim_fire = 1; armed = 0; return 0; }     /* in the aiming game a click is a rocket, and only Enter goes in */
     return armed && on_start(mouse.x/2,mouse.y/2);
@@ -1455,7 +1465,7 @@ void title_run(int shots)
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
-    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=0;show_text=show_tree=show_aurora=show_fire=1;
+    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=0;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
@@ -1490,7 +1500,7 @@ PT(0)
         if(!show_fire){launch_left=0;for(i=0;i<NFW;i++)if(fireworks[i].rocket)fireworks[i].life=0;}
         {   /* what the keys turn on and off comes and goes gently */
             float d=(float)dt;
-            tree_on=CLAMP01(tree_on+(show_tree&&!saver?d:-d));
+            tree_on=CLAMP01(tree_on+(show_tree&&!saver&&!resc.game?d:-d));
             aur_on=CLAMP01(aur_on+(show_aurora?d:-d)*.6f);
             {   /* The big letters are the title: there for twenty seconds, gone at the first touch, gone for
                    good once the fireworks have been.  After that the picture is left clean. */
@@ -1696,20 +1706,28 @@ PT(4)
 PT(5)
                 /* ---- Santa, crossing the sky ---- */
         {
-            float cyc = (float)fmod(t + 3.0, 15.0);
+            float cyc;
+            if (resc.need) {                    /* the rescue wants him over the town now */
+                double c = fmod(t + 3.0 + santa_ph, 15.0);
+                if (c > 7 || c < 1.5) santa_ph += 16.8 - c;
+                resc.need = 0;
+            }
+            cyc = (float)fmod(t + 3.0 + santa_ph, 15.0);
             santa_at[0] = -999;
             if (cyc < 11.0f && !camera.phase) {
                 float f = cyc / 11.0f;
                 float sx0 = TW + 60 - f * (TW + 150);        /* right to left, with the city */
                 float sy0 = 46 + PAN(50) + sinf(f * 9.4f) * 7 - f * 10;
                 float tilt = sinf(f * 6.2832f) * 0.13f;
-                int pass = (int)((t + 3.0) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
+                int pass = (int)((t + 3.0 + santa_ph) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
                 static int shot = -1; static float shot_at;
                 if (burst_new && shot != pass && fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30) {     /* a rocket found him */
                     shot = pass; shot_at = (float)t;
+                    if (!pan_y) rescue_drop(sx0, sy0, (float)t, fly_z);
                     if (burst_new & 2) { aim_hits++; aim_what = "SANTA!"; aim_said = (float)t; }
                 }
                 if (shot == pass) { float q = (float)t - shot_at; sy0 += q * q * 70; tilt += q * 4; }
+                else if (resc.out) goto no_santa;         /* he is on a roof */
                 santa_at[0] = (int)sx0; santa_at[1] = (int)sy0;
                 /* One pixel a voxel, not a 2x2 block: the rig carries real detail now -- six
                    reindeer, antlers, a face -- and blocks turned all of it to porridge.  The
@@ -1742,7 +1760,9 @@ PT(5)
                 }
                 ta_points1(fb, TW, TW - 1, TH - 1, projb, nb2);
             }
+            no_santa:;
         }
+        if (!camera.phase) rescue_step((float)t, (float)dt, fly_z);
 
         if (burst_new & 2) {            /* the aiming game's other two marks */
             float mx = burst_x - moon_x(fly_z), my = burst_y - 54 - PAN(40);
@@ -1924,9 +1944,10 @@ PT(8)
         }
 
         if (show_text && !saver) {      /* a clean picture, but for a word now and then about where the keys are */
-            static const char *const key[9] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "F  FIREWORK", "X  FIREWORKS OFF",
+            static const char *const key[10] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "F  FIREWORK", "X  FIREWORKS OFF",
                                                "C  TREE", "A  AURORA", "T  NO TEXT"};
-            if (opts) for (i = 0; i < 9; i++) small_text(12, 150 + i * 12, key[i], P_SNOW + 11);
+            if (opts) for (i = 0; i < 10; i++) small_text(12, 150 + i * 12, key[i], P_SNOW + 11);
+            else if (resc.game || resc.out) rescue_text((float)t);
             else if (aim_on) {
                 char line[40];
                 sprintf(line, "HITS %d   CLICK TO FIRE   [G] STOP", aim_hits);

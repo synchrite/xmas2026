@@ -5,6 +5,7 @@
  * The zoom then travels: the front buildings grow faster than the city behind and go out of the
  * frame on both sides, as they do when you move in between them.  Two scratch pictures of RAM. */
 #define GAP_W 190
+static float game_want=-1;       /* the rescue game sets the pace while it is on */
 static int show_fire=1;         /* [O] turns the fireworks off, and with them this whole ending */
 static struct {
     int phase, plan, due;       /* 0 cruising, 1 stopping and closing in, 2 fireworks, 3 up to the stars; then 0, and the opening's own way down */
@@ -31,7 +32,8 @@ static void __attribute__((noinline, optimize("Os"))) camera_step(float t,float 
     if(camera.cut>=0 && camera.cut+GAP_W+camera.back-(*off-camera.lost)<-8){camera.lost+=GAP_W+camera.back;camera.cut=-1;}
     if(!camera.phase){
         if(t-camera.restart>=7.2f)want=26;
-        if(!show_fire)camera.plan=0;
+        if(game_want>=0)want=game_want;
+        if(!show_fire || game_want>=0)camera.plan=0;
         else if(!camera.plan && camera.speed>20 && remaining>20 && remaining<75 && camera.cut<0){
             float first=(170+ndl_px-TW/2)/.6f,step=520/.6f,far=26*(remaining-6),at=first;
             int x,s;
