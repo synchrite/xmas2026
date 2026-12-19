@@ -59,14 +59,14 @@ METROID.MOD|Metroid|90|1|1|4|71
 # --- 0: CHRISTMAS MIX, tracker Christmas tunes of several kinds -----------
 #DISK2 XMASORGY.MOD|Xmas (two guitars)|62|0|0|0|41
 SANTABLU.MOD|Santa's Blues - Flower/Iris|74|0|0|1|66
-#DISK2 XMAS97.MOD|Christmas '97 - Roger/Victims|85|0|0|2|49
+XMAS97.MOD|Christmas '97 - Roger/Victims|85|0|0|2|49
 JBREMIX.MOD|Jingle Bells Remix - 4-Mat|215|0|0|3|67
 CAROLBEL.MOD|Carol of the Bells - B. Jordan|31|0|1|4|79
 #DISK2 XMASSCRB.MOD|Xmass - Scott Cribbs|62|0|1|0|91
 #DISK2 XMASDEMO.MOD|Xmas Demo|81|0|1|1|54
 #DISK2 SANTACPR.MOD|Santa's Xmas Caper - Title|116|0|1|2|122
 #DISK2 PARGALS.MOD|Parodius - Beautiful Gals|87|0|1|3|221
-#DISK2 XMASJOFF.MOD|Xmas 1 - Nuke|90|0|0|4|63
+XMASJOFF.MOD|Xmas 1 - Nuke|90|0|0|4|63
 #
 # --- 10: PLAYER TWO, more from the SNES ------------------------------------
 #DISK2 SF2WORLD.MOD|Street Fighter II - World Warrior|30|10|0|0|146
@@ -105,8 +105,8 @@ CAROLBEL.MOD|Carol of the Bells - B. Jordan|31|0|1|4|79
 #
 # --- 12: SLEIGH BELLS, older Christmas modules -----------------------------
 #DISK2 SNOWFALL.MOD|Snowfall - unknown|90|12|0|0|58
-#DISK2 GOTO80.MOD|Xmas - Goto80|90|12|1|0|74
-#DISK2 CHRISTMA.MOD|Christmas Tune - unknown|90|12|1|1|230
+GOTO80.MOD|Xmas - Goto80|90|12|1|0|74
+CHRISTMA.MOD|Christmas Tune - unknown|90|12|1|1|230
 #
 # --- no tape: the title screen's SNES tune --------------------------------
 # Tape -1 is the title screen (music_title_start in src/music.c), not a place in the rack.  Made
