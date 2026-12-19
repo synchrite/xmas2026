@@ -19,6 +19,7 @@ Supported content:
 | File | Use |
 | --- | --- |
 | `.MOD` | 31-sample ProTracker modules, 4–32 channels supported by the existing mixer. |
+| `.MID` | Standard MIDI files, format 0 or 1 (checked and merged to one track in RAM). They play on the MIDI device chosen in setup: the FM chip with a full General MIDI instrument table, or an SC-55 / General MIDI synth, a Roland MT-32 or a Yamaha XG synth on the MPU-401 port. Up to 15 minutes each. |
 | `GIFT2.DAT` | The existing optional music pack. Preserves names, gain settings and cassette placement. |
 | `.DTV` | Prepared 16-colour TV animation loops, displayed on the living-room TV. |
 | `.DGA` | Branching adventure games played inside the Dandy PC. |

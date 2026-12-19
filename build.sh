@@ -30,7 +30,7 @@ $CC ${CFLAGS/-Os/-O2} -c -o build/modplay.o src/modplay.c
 $CC ${CFLAGS/-Os/-O2} -c -o build/title.o src/title.c
 $CC ${CFLAGS/-Os/-O2} -c -o build/lzma.o src/lzma.c
 OTHERS="$(ls src/*.c | grep -v -e src/music.c -e src/gfx.c -e src/modplay.c -e src/title.c -e src/lzma.c) src/titleasm.S tools/xm/dos/midiplay.c"
-$CC $CFLAGS -Wl,--gc-sections -o build/xmas.exe $OTHERS build/music.o build/gfx.o build/modplay.o build/title.o build/lzma.o -lm
+$CC $CFLAGS -DMID_FULL_GM -Wl,--gc-sections -o build/xmas.exe $OTHERS build/music.o build/gfx.o build/modplay.o build/title.o build/lzma.o -lm
 $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
 # replace the go32 stub with CWSDSTUB so no separate DPMI host is needed.
 # exe2coff writes its output beside its input with the .exe taken off, and a stale one

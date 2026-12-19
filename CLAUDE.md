@@ -194,3 +194,14 @@ any .MOD there (and GIFT2.DAT) joins `music_shuffle()`'s round; RAM only as ever
 starts `XMAS.EXE /S` from `[XMAS2026] Dir=` in WIN.INI (default C:\XMAS2026) and waits. `tools/win95/build.sh` builds
 it with zig; the built file is kept in Git so the main build needs no zig. `tools/package.py` puts XMAS.SCR and
 INSTALL.BAT on the floppy. Never run on a real Windows 95: only its PE header and imports were checked.
+
+### MIDI devices and MIDI files (19 December 2026)
+
+Setup's "Tape music" (`music=` in XMAS.CFG) is now fm, synth, gm (SC-55 / General MIDI), mt32 or xg; the last three play on
+the MPU-401 port (`mpu=`, default 330) and `fm_init()` falls back to the FM chip when nothing answers there. `MID_XG` in
+midiplay.c is the General MIDI path plus XG System On, Hall 2 and Chorus 3; the SC-55 gets a GS reset and a longer reverb.
+The program is linked with `-DMID_FULL_GM` (all General MIDI FM instruments, a superset of the project's own table).
+`.MID` files from the folder (C -> I, or `XMAS /S`) go through `smf_flatten()` in src/midfile.c (formats 0 and 1, every byte
+checked, one track out) and become RAM entries in `fmt_` (`music_midi_add`); `music_shuffle()` draws them with the modules
+and the title calls `music_fm_service()` while a disk tune plays. Tracker modules still play through the Sound Blaster on
+every setting. Checked in DOSBox-X only (FM and its emulated MPU-401): no real MT-32, SC-55 or XG synth has been heard.

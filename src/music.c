@@ -81,6 +81,13 @@ static int title_on = 0;                /* the title screen has the module playe
 static int nmdt = 0;
 static Asset *ram_music[MAXFM];
 static int source_slot[MAXFM];
+static Asset *ram_fm[MAXFM];
+const Asset *music_find(const char *name)
+{
+    int i;
+    for(i=0;i<nfmt;i++)if(ram_fm[i] && !strcmp(ram_fm[i]->name,name))return ram_fm[i];
+    return dat_find(name);
+}
 static const Asset *music_asset(const char *name)
 {
     int i;
@@ -1534,15 +1541,18 @@ void music_load_imports(const int *queue,int n)
    again when every one has been heard.  Returns 0 when the disk has none. */
 int music_shuffle(unsigned seed)
 {
-    static unsigned char bag[MAXFM];
+    static unsigned char bag[2 * MAXFM];
     static int left = 0;
     int q[3], n = 0, k, at;
     songs_init();
     while (n < 3) {
-        if (!left) for (k = 0; k < nmdt; k++) if (mdt_[k].tape != -1 && !goemon_fanfare(MODT + k))      /* -2: a module read from the folder */ bag[left++] = (unsigned char)k;
+        if (!left) {
+            for (k = 0; k < nmdt; k++) if (mdt_[k].tape != -1 && !goemon_fanfare(MODT + k)) bag[left++] = (unsigned char)k;      /* -2: a module read from the folder */
+            if (fm_ready()) for (k = 0; k < nfmt; k++) if (ram_fm[k]) bag[left++] = (unsigned char)(128 + k);       /* MIDI files from the folder */
+        }
         if (!left) return 0;
         at = (int)(seed % left); seed = seed * 1103515245u + 12345u; seed ^= seed >> 15;
-        q[n++] = MODT + bag[at]; bag[at] = bag[--left];
+        q[n++] = bag[at] >= 128 ? FMT + bag[at] - 128 : MODT + bag[at]; bag[at] = bag[--left];
     }
     music_load_imports(q, n);
     return 1;
@@ -1677,6 +1687,15 @@ void music_import_place(int token,int tape,int side,int slot)
     if(index<0||index>=nmdt||!ram_music[index]||tape<0||tape>=NUM_TAPES||tape==8||side<0||side>1||slot<0||slot>4)return;
     mdt_[index].tape=tape;mdt_[index].side=side;source_slot[index]=slot;
     for(k=0;k<5;k++)for(i=0;i<nmdt;i++)if(mdt_[i].tape==tape&&mdt_[i].side==side&&source_slot[i]==k)mdt_[i].slot=at++;
+}
+
+int music_midi_add(Asset *a,const char *title,double seconds)
+{
+    songs_init();
+    if(!fm_ready() || nfmt>=MAXFM || !(seconds>0 && seconds<=900))return -1;
+    ram_fm[nfmt]=a;
+    fmt_[nfmt]=(FmTune){a->name,title,seconds,-2,0,0,100};
+    return FMT+nfmt++;
 }
 
 int music_import_add(Asset *a,const char *title,const unsigned char *raw,unsigned size,int gain,double seconds)

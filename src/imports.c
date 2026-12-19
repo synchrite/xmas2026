@@ -18,7 +18,7 @@ typedef struct {
     int kind,token;
 } Imported;
 static Imported items[MAXIMPORT];
-static int count,busy,added,dupes,bad,song_gain=100,song_tape=-2,song_side,song_slot;
+static int count,busy,added,dupes,bad,song_midi,song_gain=100,song_tape=-2,song_side,song_slot;
 static unsigned used;
 static double song_seconds;
 static DIR *directory;
@@ -73,7 +73,7 @@ static int accept(unsigned char *data,unsigned size,int kind,const char *title,
             if(!copy){bad++;return 0;}
             memcpy(copy,compressed,comp);a->song.packed=copy;
         }
-        token=music_import_add(&a->song,a->title,data,size,song_gain,song_seconds);
+        token=song_midi?music_midi_add(&a->song,a->title,song_seconds):music_import_add(&a->song,a->title,data,size,song_gain,song_seconds);
         if(token<0){free((void *)a->song.packed);bad++;return 0;}
         a->token=token;music_import_place(token,song_tape,song_side,song_slot);
     } else if(kind==IMPORT_GAME) {
@@ -165,6 +165,18 @@ finish_pack:
 static void process_file(unsigned char *data,unsigned size,int kind,const char *filename)
 {
     if(!kind){if(open_pack(data,size))return;free(data);bad++;return;}
+    if(kind==IMPORT_SONG && size>4 && !memcmp(data,"MThd",4)){     /* a MIDI file: one checked track, for the MIDI device */
+        unsigned length=0;unsigned char *flat=smf_flatten(data,size,&length,&song_seconds);
+        char title[40];
+        free(data);
+        if(flat){
+            title_copy(title,(const unsigned char *)filename,39);if(strrchr(title,'.'))*strrchr(title,'.')=0;
+            song_midi=1;kind=accept(flat,length,IMPORT_SONG,title,NULL,0,0);song_midi=0;
+            if(kind)return;
+            free(flat);return;
+        }
+        bad++;return;
+    }
     if(kind==IMPORT_SONG){
         unsigned length=module_size(data,size);song_gain=100;song_seconds=0;song_tape=-2;song_side=song_slot=0;
         if(length && !(data[1080]&128)){
@@ -217,7 +229,7 @@ void import_step(void)
         import_cancel();sprintf(status,"%d loaded, %d already in RAM, %d skipped",added,dupes,bad);return;
     }
     {const char *dot=strrchr(entry->d_name,'.');
-     if(dot && !stricmp(dot,".MOD"))kind=IMPORT_SONG;
+     if(dot && (!stricmp(dot,".MOD") || !stricmp(dot,".MID")))kind=IMPORT_SONG;
      else if(dot && !stricmp(dot,".DTV"))kind=IMPORT_TV;
      else if(dot && !stricmp(dot,".DGA"))kind=IMPORT_GAME;
      else if(stricmp(entry->d_name,"GIFT2.DAT"))return;}

@@ -30,7 +30,7 @@ if not exist C:\\XMAS2026\\XMAS.EXE goto failed
 if exist C:\\WINDOWS\\NUL copy XMAS.SCR C:\\WINDOWS >nul
 echo Done.  C:\\XMAS2026\\XMAS starts it;  XMAS /S is the screen saver alone.
 if exist C:\\WINDOWS\\XMAS.SCR echo Windows 95/98: choose XMAS under Display, Screen Saver.
-echo Any .MOD tunes copied into C:\\XMAS2026 play in the screen saver.
+echo Any .MOD or .MID tunes copied into C:\\XMAS2026 play in the screen saver.
 echo Second disk: copy its GIFT2.DAT into C:\\XMAS2026 as well.
 goto end
 :where

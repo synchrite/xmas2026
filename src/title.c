@@ -1536,7 +1536,7 @@ PT(0)
             if (!disk) disk = -1;
         }
         if (disk && (disk < 0 || music_ended())) {
-            disk = 0; music_load(-1);
+            disk = 0; music_load(-1); music_fm_service();
             use_mod = use_mod ? 0 : music_title_start();
             use_fm = use_mod ? 0 : chip_tune_start();
             last_loop = 0; fm_round = 0; handed = 0; song0 = t;
@@ -1561,7 +1561,7 @@ PT(0)
         if(use_mod && !show && !disk) {unsigned loops=music_title_loops();if(loops!=last_loop){camera.due=camera.phase || camera.plan;last_loop=loops;next=(saver || fired) && !camera.due;if(loop_seen<0)loop_seen=t;}}
         if(use_fm && !show && !disk && tune_secs>0) {int round=(int)((t-song0)/tune_secs);if(round>fm_round){camera.due=camera.phase || camera.plan;fm_round=round;next=(saver || fired) && !camera.due;if(loop_seen<0)loop_seen=t;}}
         if (show) fireworks_show((float)t-camera.start);
-        else if (disk) ;
+        else if (disk) music_fm_service();      /* a MIDI file from the folder plays on the MIDI device */
         else if (use_fm) fm_service(1, fmod(t - song0, tune_secs), 1.0);   /* once, to keep position honest */
         /* The module loops itself inside music_render and wants no clock from us -- but it
            must also be said out loud that nothing else may be started.  Without this the

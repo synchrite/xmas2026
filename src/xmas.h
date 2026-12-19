@@ -237,7 +237,7 @@ int  speech_say(const char *phonemes, short **out_samples, int rate);
 
 /* ---- settings ---- */
 typedef struct { int gfx, sound, port, irq, dma, hdma, mouse, music, mpu, lasttune, colorprn; } Config;
-enum { MUSIC_FM, MUSIC_SYNTH, MUSIC_COUNT };   /* what plays the tape tunes */
+enum { MUSIC_FM, MUSIC_SYNTH, MUSIC_GM, MUSIC_MT32, MUSIC_XG, MUSIC_COUNT };   /* what plays the tape tunes */
 extern Config cfg;
 enum { CFG_GFX, CFG_SOUND, CFG_PORT, CFG_IRQ, CFG_DMA, CFG_HDMA, CFG_MUSIC, CFG_MOUSE, CFG_PRINTER, CFG_ITEMS };
 void cfg_set_path(const char *exe_path);
@@ -386,6 +386,9 @@ int import_game_next(int i,int node,int choice);
 void music_load_imports(const int *queue,int n);
 void music_load_one(int tape,int tune);
 int music_shuffle(unsigned seed);
+int music_midi_add(Asset *a,const char *title,double seconds);   /* a MIDI file in RAM joins the round; -1 without a MIDI device */
+const Asset *music_find(const char *name);
+unsigned char *smf_flatten(const unsigned char *d, unsigned n, unsigned *out_len, double *secs);
 int music_import_add(Asset *a,const char *title,const unsigned char *raw,unsigned size,int gain,double seconds);
 void room_watch_import(int i);
 

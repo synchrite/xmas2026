@@ -1,7 +1,7 @@
 /* Tape tunes: MIDI files from XMAS.DAT played on the sound card's OPL2/OPL3 FM chip.  Each tune
  * file still carries set-up blocks for a General MIDI synth and an MT-32 as well (see
- * midiplay.c); the program no longer reads them, since neither synth is anything the machine
- * this is a gift for will have.  The code paths below that are not the FM chip's are dead.
+ * midiplay.c).  Settings choose the device: the FM chip, or an SC-55 / General MIDI synth, an MT-32
+ * or a Yamaha XG synth on the MPU-401 port (fm_init falls back to the FM chip if none answers).
  *
  * The tape engine (music.c) keeps the clock: each FM tune is a silent entry on a
  * tape, and each frame music.c tells us which tune it is (fm_select), whether it
@@ -30,8 +30,13 @@ void fm_init(void)
     ready = on = loaded = 0;
     cur_asset[0] = 0;
     if (!cfg.sound || cfg.music == MUSIC_SYNTH) return;
-    d = mid_detect_opl();
-    if (!d || !mid_open(d, 0)) return;
+    /* a synth on the MPU-401 port when the settings name one and it answers; else the FM chip */
+    d = cfg.music == MUSIC_MT32 ? MID_MT32 : cfg.music == MUSIC_XG ? MID_XG : cfg.music == MUSIC_GM ? MID_MPU : 0;
+    if (d && !mid_open(d, cfg.mpu)) d = 0;
+    if (!d) {
+        d = mid_detect_opl();
+        if (!d || !mid_open(d, 0)) return;
+    }
     master_v = master_p = -1;
     ready = 1;
 }
@@ -43,7 +48,7 @@ void fm_select(const char *asset)
     if (!ready || !asset || !strcmp(asset, cur_asset)) return;
     if (on) { mid_stop(); on = 0; }
     strncpy(cur_asset, asset, 16); cur_asset[16] = 0;
-    a = dat_find(asset);
+    a = music_find(asset);
     loaded = a && a->pix && mid_play(a->pix, (unsigned long)a->w * a->h, 0);
     mid_stop();
 }
@@ -90,8 +95,8 @@ void fm_service(int want, double pos, double ratio)
         r = actl.balance > 0.5f ? v : v * actl.balance * 2;
         if (mid_device() == MID_OPL2 || mid_device() == MID_OPL3) sb_fm_volume(l, r);
         else {
-            /* dead since the synth devices went: an external MIDI synth is not in the card's
-               mixer, so the knobs would have had to go to the synth itself, ten times a second */
+            /* an external MIDI synth is not in the card's mixer: the knobs go to the synth
+               itself, at most ten times a second */
             int mv = (int)(actl.volume * 127), mp = (int)(actl.balance * 127);
             if (mv > 127) mv = 127;
             if ((mv != master_v || mp != master_p) && (t - master_t > 0.1 || t < master_t)) {

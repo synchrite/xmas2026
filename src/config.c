@@ -18,7 +18,7 @@ const int sb_ports[4] = {0x220, 0x240, 0x260, 0x280};
 const int sb_irqs[5] = {2, 3, 5, 7, 10};
 const int sb_dmas[3] = {0, 1, 3};
 const int sb_hdmas[4] = {0, 5, 6, 7};
-static const char *music_keys[MUSIC_COUNT] = {"fm", "synth"};
+static const char *music_keys[MUSIC_COUNT] = {"fm", "synth", "gm", "mt32", "xg"};
 
 static void defaults(void)
 {
@@ -81,6 +81,7 @@ int cfg_load(void)
         else if (!strcmp(key, "lasttune")) cfg.lasttune = atoi(val);
         else if (!strcmp(key, "mouse")) cfg.mouse = atoi(val);
         else if (!strcmp(key, "printer")) cfg.colorprn = atoi(val);
+        else if (!strcmp(key, "mpu")) cfg.mpu = (int)strtol(val, NULL, 16);
         else if (!strcmp(key, "music")) {
             int m;
             cfg.music = MUSIC_FM;
@@ -109,8 +110,9 @@ int cfg_save(void)
     /* Which title tune played last, so the next start takes the other one.  The title screen
        is drawn once per launch, so nothing in memory can alternate across starts. */
     fprintf(f, "lasttune=%d\n", cfg.lasttune);
-    fprintf(f, "music=%s\n; tape tunes on: fm (the AdLib / Sound Blaster FM chip) or\n"
-               "; synth (the built-in synthesizer)\n", music_keys[cfg.music]);
+    fprintf(f, "music=%s\nmpu=%X\n; MIDI tunes on: fm (the AdLib / Sound Blaster FM chip), gm (SC-55 or any\n"
+               "; General MIDI synth), mt32, xg (Yamaha XG) - those three on the MPU-401 port mpu= -\n"
+               "; or synth (the built-in synthesizer)\n", music_keys[cfg.music], cfg.mpu ? cfg.mpu : 0x330);
     return fclose(f) == 0;
 }
 
@@ -145,7 +147,7 @@ const char *cfg_value(int item)
     case CFG_MOUSE: return cfg.mouse ? "Arrow-key cursor" : "Mouse driver";
     case CFG_PRINTER: return cfg.colorprn ? "Colour ribbon" : "Black ribbon";
     case CFG_MUSIC: {
-        static const char *n[MUSIC_COUNT] = {"FM chip (AdLib/SB)", "Built-in synth"};
+        static const char *n[MUSIC_COUNT] = {"FM chip (AdLib/SB)", "Built-in synth", "SC-55 / General MIDI", "Roland MT-32", "Yamaha XG"};
         return n[cfg.music];
     }
     }

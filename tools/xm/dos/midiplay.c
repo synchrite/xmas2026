@@ -340,6 +340,14 @@ static void mpu_roland(int model, int a0, int a1, int a2, const unsigned char *d
     mpu_out((128 - sum % 128) % 128); mpu_out(0xF7);
 }
 
+static void mpu_bytes(const unsigned char *d, int n) { while (n--) mpu_out(*d++); }
+#ifdef __DJGPP__
+#include <dos.h>
+#define mpu_pause() delay(60)        /* a synth needs a moment after a reset before it listens again */
+#else
+#define mpu_pause() ((void)0)
+#endif
+#define GMDEV (dev == MID_MPU || dev == MID_XG)
 static void mpu_device_reset(void)                  /* at open and at close: the synth back to its power-on state */
 {
     static const unsigned char zero = 0;
@@ -348,8 +356,22 @@ static void mpu_device_reset(void)                  /* at open and at close: the
         static const unsigned char gm_on[6] = {0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7};
         int i;
         for (i = 0; i < 6; i++) mpu_out(gm_on[i]);              /* any General MIDI synth */
-        mpu_roland(0x42, 0x40, 0x00, 0x7F, &zero, 1);           /* GS reset: an SC-55 */
+        mpu_pause();
+        if (dev == MID_XG) {
+            /* XG System On, then a larger hall and a fuller chorus than the power-on ones; a tune's
+               own XG messages still override these */
+            static const unsigned char xg[] = {0xF0,0x43,0x10,0x4C,0x00,0x00,0x7E,0x00,0xF7,
+                                               0xF0,0x43,0x10,0x4C,0x02,0x01,0x00,0x01,0x01,0xF7,     /* reverb: Hall 2 */
+                                               0xF0,0x43,0x10,0x4C,0x02,0x01,0x20,0x41,0x02,0xF7};    /* chorus: Chorus 3 */
+            mpu_bytes(xg, 9); mpu_pause(); mpu_bytes(xg + 9, 20);
+        } else {
+            static const unsigned char rv = 80;                     /* GS reverb time, up from 64: a longer hall */
+            mpu_roland(0x42, 0x40, 0x00, 0x7F, &zero, 1);           /* GS reset: an SC-55 */
+            mpu_pause();
+            mpu_roland(0x42, 0x40, 0x01, 0x34, &rv, 1);
+        }
     }
+    mpu_pause();
 }
 
 static void mpu_all_off(void)
@@ -486,7 +508,7 @@ static void step(void)                              /* handle the event at seq_p
         unsigned long len = varlen();
         if (type == 0x51 && len == 3)
             tempo = ((unsigned long)seq_p[0] << 16) | (seq_p[1] << 8) | seq_p[2];
-        if (type == 0x7F && len >= 8 && seq_p[0] == 'X' && seq_p[1] == 'M' && seq_p[2] == dev)
+        if (type == 0x7F && len >= 8 && seq_p[0] == 'X' && seq_p[1] == 'M' && seq_p[2] == (dev == MID_XG ? MID_MPU : dev))
             apply_block(seq_p, len);
         seq_p += len;
         if (type == 0x2F) {
@@ -495,7 +517,7 @@ static void step(void)                              /* handle the event at seq_p
         }
     } else if (st == 0xF0 || st == 0xF7) {
         unsigned long len = varlen(), i;
-        if (dev == MID_MPU) {                       /* GM / GS / XG reset messages go to the synth */
+        if (GMDEV) {                                /* GM / GS / XG reset messages go to the synth */
             if (st == 0xF0) mpu_out(0xF0);
             for (i = 0; i < len; i++) mpu_out(seq_p[i]);
         }
@@ -531,7 +553,7 @@ int mid_open(int device, int mpu_port)
         opl_reset();
         return 1;
     }
-    if (device == MID_MPU || device == MID_MT32) {
+    if (device == MID_MPU || device == MID_MT32 || device == MID_XG) {
         mpu = mpu_port ? mpu_port : 0x330;
         if (!mpu_reset()) return 0;
         dev = device;
@@ -622,7 +644,10 @@ void mid_master(int vol, int pan)
 {
     unsigned char v;
     if (dev == MID_MT32) { v = (unsigned char)(vol * 100 / 127); mpu_roland(0x16, 0x10, 0x00, 0x16, &v, 1); }
-    else if (dev == MID_MPU) {
+    else if (dev == MID_XG) {
+        unsigned char m[9] = {0xF0,0x43,0x10,0x4C,0x00,0x00,0x04,0,0xF7};
+        m[7] = (unsigned char)vol; mpu_bytes(m, 9);
+    } else if (dev == MID_MPU) {
         v = (unsigned char)vol; mpu_roland(0x42, 0x40, 0x00, 0x04, &v, 1);
         v = (unsigned char)(pan < 1 ? 1 : pan); mpu_roland(0x42, 0x40, 0x00, 0x06, &v, 1);
     }

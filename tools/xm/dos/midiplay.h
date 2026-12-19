@@ -8,7 +8,8 @@ enum {
     MID_OPL3,       /* Sound Blaster Pro 2/16/AWE, Yamaha OPL3 cards: 18 FM voices    */
     MID_MPU,        /* any General MIDI synth on the MPU-401 port; also GS and XG
                        (SC-55, Yamaha XG, Sound Blaster Live and AWE via their DOS drivers) */
-    MID_MT32        /* Roland MT-32 on the MPU-401 port: programs and channels remapped */
+    MID_MT32,       /* Roland MT-32 on the MPU-401 port: programs and channels remapped */
+    MID_XG          /* Yamaha XG on the MPU-401 port (DB50XG, MU series, YMF7xx): as MID_MPU, XG mode and effects */
 };
 
 int  mid_detect_opl(void);                 /* MID_NONE, MID_OPL2 or MID_OPL3            */
