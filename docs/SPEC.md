@@ -1197,23 +1197,32 @@ changes when it is there. Measured figures below are from the build of 13 Dec 20
   an expansion table fill the drawn-shelf slots.
 - `NUM_TAPES` is 14 with nine on the painted rack (`src/xmas.h:163-164`); it was
   12 when this was written, and Bonus Stage and Tea and Tinsel have been added to
-  the drawn shelf since. The
-  drawn shelf already hides a slot with nothing on it (`rack.c:42,52`), so spare
+  the drawn shelf since. It already hides a slot with nothing on it (`rack.c:42,52`), so spare
   slots cost nothing when disk 2 is absent. Four more would be `NUM_TAPES 16`.
-- **Held for disk 2 (19 Dec 2026): how often a short song repeats.** The owner
-  reported on 16 Dec that the music did not move on to the next song and the side
-  started again. Five configurations were played through under DOSBox-X and track
-  advance was correct in every one, the all-FM sides and the automatic turn-over
-  included, so nothing is broken. What matches the report is deliberate: a song
-  played on the synth repeats `reps = round(52 / one)` times, capped at four
-  (`build_side` in `src/music.c`), and the liner card's arrow does not move between
-  repeats. I Saw Three Ships is 12.2 seconds and so plays four times, about 49
-  seconds of the same short carol, on the 8-bit and jazz tapes. FM tunes always
-  play once, so the all-FM tapes never do it. The owner put this on hold rather
-  than have it changed now. If disk 2 adds songs, the same question comes back
-  larger, since more songs a side means less room for repeats: decide then whether
-  very short songs should repeat fewer times, or be paired rather than repeated.
-  Measurements are in the side-session notes for 16 Dec.
+- **Held for disk 2 (19 Dec 2026): how often a short song repeats.** A song played
+  on the synth repeats `reps = round(52 / one)` times, capped at four (`build_side`
+  in `src/music.c`), and the liner card's arrow does not move between repeats, so
+  I Saw Three Ships at 12.2 seconds plays for about forty-nine seconds. That was
+  measured on this branch, where tapes still play synth songs. **It is unreachable
+  on the main line**: since 3ce355c a tape slot that is not a tracker module is
+  skipped, so no tape reaches the repeat code at all and only the song-library
+  preview and the talk tape come near it. The owner put the question on hold rather
+  than have it changed. It becomes live again only if disk 2 puts written songs back
+  on tapes, and then it comes back larger, because more songs a side leaves less
+  room for repeats: decide then whether very short songs should repeat fewer times,
+  or be paired rather than repeated.
+- **Not the same thing, and really was broken:** the owner's 16 Dec report that the
+  side started again instead of moving on was accurate. A side with no entries left
+  entry zero holding whatever played last, because `music_load_side` called
+  `start_entry(0)` regardless and `build_side` only clears the entries it fills; the
+  deck played that stale song, ended, turned over to the blank side and came back to
+  where it began. Reachable on SLEIGH BELLS, whose side B is empty, and on CHRISTMAS
+  MIX wherever GIFT2.DAT is absent. Fixed in f11174d and af3997c: an empty side stays
+  empty and over, and the auto-reverse returns to the side that has the music. The
+  five sides played through under DOSBox-X on 16 Dec all had songs on every place, so
+  none of them could reach it; what those runs do establish is that ordinary track
+  advance, the FM-to-synth handover and the turn-over between two full sides are
+  right. Measurements are in the side-session notes for 16 Dec.
 - `tape_list[NUM_TAPES][2][5]` fixes five songs a side. A tape of six needs that
   dimension raised, which is cheap, or the sixth goes on side B.
 - `XMAS.CFG` is written next to the EXE (`src/config.c:47`), which is disk 1. If
