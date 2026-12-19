@@ -1195,9 +1195,25 @@ changes when it is there. Measured figures below are from the build of 13 Dec 20
 - `tape_titles[]` is compiled in (`src/music.c:11`) and `rack.c:143` indexes it
   directly. A new tape needs its name from data: make the array writable and let
   an expansion table fill the drawn-shelf slots.
-- `NUM_TAPES` is 12 with nine on the painted rack (`src/xmas.h:163-164`). The
+- `NUM_TAPES` is 14 with nine on the painted rack (`src/xmas.h:163-164`); it was
+  12 when this was written, and Bonus Stage and Tea and Tinsel have been added to
+  the drawn shelf since. The
   drawn shelf already hides a slot with nothing on it (`rack.c:42,52`), so spare
   slots cost nothing when disk 2 is absent. Four more would be `NUM_TAPES 16`.
+- **Held for disk 2 (19 Dec 2026): how often a short song repeats.** The owner
+  reported on 16 Dec that the music did not move on to the next song and the side
+  started again. Five configurations were played through under DOSBox-X and track
+  advance was correct in every one, the all-FM sides and the automatic turn-over
+  included, so nothing is broken. What matches the report is deliberate: a song
+  played on the synth repeats `reps = round(52 / one)` times, capped at four
+  (`build_side` in `src/music.c`), and the liner card's arrow does not move between
+  repeats. I Saw Three Ships is 12.2 seconds and so plays four times, about 49
+  seconds of the same short carol, on the 8-bit and jazz tapes. FM tunes always
+  play once, so the all-FM tapes never do it. The owner put this on hold rather
+  than have it changed now. If disk 2 adds songs, the same question comes back
+  larger, since more songs a side means less room for repeats: decide then whether
+  very short songs should repeat fewer times, or be paired rather than repeated.
+  Measurements are in the side-session notes for 16 Dec.
 - `tape_list[NUM_TAPES][2][5]` fixes five songs a side. A tape of six needs that
   dimension raised, which is cheap, or the sixth goes on side B.
 - `XMAS.CFG` is written next to the EXE (`src/config.c:47`), which is disk 1. If
