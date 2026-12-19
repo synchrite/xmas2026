@@ -211,3 +211,13 @@ every setting. Checked in DOSBox-X only (FM and its emulated MPU-401): no real M
 `docs/index.html` `bundle()`: on a phone (or with `?speed=N` on any device) the page fetches the one bundle, rewrites
 `cycles=fixed 60000` in its dosbox.conf to 30000 (or N) and fixes that zip entry's checksum. For this, package.py stores
 dosbox.conf uncompressed and the figure must stay five digits. The status line then says "Running at phone speed N".
+
+### Way in, moon and ferry (19 December 2026, later)
+
+Only Enter leaves the intro now (owner's instruction): a click or tap on the moon or Santa no longer does, and
+`on_start()` is gone. Every 20 s a line shows for 7 s, by turns "PRESS ENTER TO COME IN" and "[O] FOR OPTIONS".
+`docs/index.html` has a row of on-screen keys (`#pad`, shown once the program runs): ENTER, O, F, G, M, S, sent with
+`ci.sendKeyEvent`; that is the phone's way in. In the aiming game each hit takes a bite from the moon (`moon_dmg`,
+`draw_moon`), the fifth blows it up, and a new one grows after `MOON_AWAY` seconds. The stars now go on below the
+horizon (`sky_turn`) and are clipped where the mountains are (`low` in `draw_sky`), so the panned-up view has stars
+to its bottom edge. The ferry eases off the pier and leaves at a steady 0.6 px per px of scroll, not a square law.

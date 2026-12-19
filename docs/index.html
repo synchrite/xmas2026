@@ -13,6 +13,8 @@
   #dos { width: 800px; height: 600px; max-width: 100vw; max-height: 75vw; margin: 12px auto; background: #000; }
   a { color: #ffcf6a; }
   .keys { color: #b9a07a; font-size: 13px; }
+  #pad button { font: inherit; font-size: 15px; margin: 3px; padding: 9px 12px; background: #2a1c12; color: #f0d9a8; border: 1px solid #7a5a30; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+  #pad button.go { background: #7a1f1f; border-color: #d9b45a; font-weight: bold; }
 .build { margin: -10px 0 10px; font-size: 12px; opacity: .55; letter-spacing: 1px; }
   button { font: inherit; padding: 4px 12px; background: #3a2a1c; color: #ffcf6a; border: 1px solid #8a6a3a; cursor: pointer; }
   #dos { position: relative; touch-action: manipulation; }
@@ -23,11 +25,19 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-19.1103.f78957e+</span></p>
+<p class="build">build <span id="build">2026-12-19.1326.1a336d6+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
-Then tap Santa or the moon, or press Enter, to come in.</p>
+The opening scene is a toy of its own: try the keys below. Only Enter goes inside.</p>
 <div id="dos"><button id="start">TAP TO START<small>turn your sound up</small></button></div>
+<p id="pad" hidden>
+<button data-k="257" class="go">ENTER &#9166; go inside</button>
+<button data-k="79">O options</button>
+<button data-k="70">F fireworks</button>
+<button data-k="71">G aim &amp; tap</button>
+<button data-k="77">M music</button>
+<button data-k="83">S screen saver</button>
+</p>
 <p class="keys" id="status"></p>
 <p class="keys">The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.<br>Click everything: the pointer follows your mouse. Esc or F10 opens the menu (graphics modes, sound, screenshot).
 C = the Dandy PC, D = stereo, T = tapes. On the NES: arrows, Z, X, Enter.</p>
@@ -165,6 +175,13 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
      with no capture and no pointer lock, which is what the page promises and what the
      DOSBox backend used to give us for free.  Buttons are untouched: they ride on
      pointerdown/pointerup and already work. */
+  /* On-screen keys: a phone has no keyboard, and they show anyone that the opening scene can be played with. */
+  document.getElementById("pad").addEventListener("click", (e) => {
+    const k = +(e.target.dataset && e.target.dataset.k || 0);
+    if (!k || !ci) return;
+    ci.sendKeyEvent(k, true);
+    setTimeout(() => ci.sendKeyEvent(k, false), 90);
+  });
   function followMouse(ci) {
     var tx = 0, ty = 0, lw = 0, lh = 0, touched = -1e9;
 
@@ -264,7 +281,7 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=6cefc2e5" };
+  const src = { url: "xmas.jsdos?v=0c52fa71" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
@@ -299,6 +316,7 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
       if (event === "ci-ready") {
         ci = arg; stage = "Running" + (speed ? " at phone speed " + speed : "");
         followMouse(arg);
+        document.getElementById("pad").hidden = false;
         readLetter().then((b) => { lastLetter = stamp(b); if (b) btn.disabled = false; setInterval(watch, 2000); });
       }
     } }));

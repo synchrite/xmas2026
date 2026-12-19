@@ -21,10 +21,10 @@ static void __attribute__((optimize("Os"))) sky_turn(int from, int step, float h
         float n = star[i].z * 0.6743f - u * 0.7385f, up = star[i].z * 0.7385f + u * 0.6743f;
         float r = -n, f = e * 0.8480f + up * 0.5299f, v = up * 0.8480f - e * 0.5299f, k;       /* we face due east, 32 degrees up */
         star[i].sx = -1;
-        if (up < 0.01f || f < 0.1f) continue;
+        if (up < -0.5f || f < 0.1f) continue;         /* a little below the horizon too: looking up past the town, the sky goes on down the picture */
         k = 344 / (1 + f);
         r = TW / 2 + r * k; v = 105 - v * k;
-        if (r < 0 || r >= TW || v < -100 || v >= MTN_BASE - 16) continue;
+        if (r < 0 || r >= TW || v < -100 || v >= MTN_BASE - 16 + PAN_H * 42 / 100) continue;
         star[i].sx = (short)r; star[i].sy = (short)floorf(v);
     }
 }
@@ -65,10 +65,12 @@ static void draw_sky(float t, float off)
     else if (t > SKY_LEN && at < 7) out = at < 2 ? 1 : (7 - at) / 5;
     turn = (turn + 1) & 31;
     sky_turn(turn, 32, SKY_LST + at * 0.01f);
+    int low = MTN_BASE - 14 + PAN(70);          /* the mountains go down faster than the stars: fill what opens between */
+    if (low > TH) low = TH;
     for (i = 0; i < NSTAR; i++) {
         int x = star[i].sx, y = star[i].sy + sh, lv = star[i].lv;
         unsigned char *d, was;
-        if (x < 0 || y < 0 || y >= MTN_BASE - 14) continue;
+        if (x < 0 || y < 0 || y >= low) continue;
         if (star[i].ph < out * 256) continue;
         if ((x - mx) * (x - mx) + (y - my) * (y - my) < 110) continue;
         d = fb + y * TW + x; was = *d;
@@ -83,7 +85,7 @@ static void draw_sky(float t, float off)
             int c = star[i].kind == 4 ? P_SNOW + lv : P_BAUBLE + hue[star[i].kind] * 6 + 5;
             int g = star[i].kind == 4 ? P_SNOW + 2 : P_BAUBLE + hue[star[i].kind] * 6 + 1;
             *d = (unsigned char)c;
-            if (x > 0 && x < TW - 1 && y > 0) {
+            if (x > 0 && x < TW - 1 && y > 0 && y < TH - 1) {
                 if (!d[-1]) d[-1] = (unsigned char)g;
                 if (!d[1]) d[1] = (unsigned char)g;
                 if (!d[-TW]) d[-TW] = (unsigned char)g;

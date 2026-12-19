@@ -826,14 +826,25 @@ static void draw_mountains(float off)
 #include "titlesky.h"
 
 /* The moon, showing through only where the curtains thin out. */
-static void __attribute__((noinline, optimize("Os"))) draw_moon(int cx, int cy)
+/* The aiming game can break it: each rocket knocks a piece off the rim (dmg of them are gone), the
+   fifth blows it to bits, and after a while a new one grows in its place (r is its radius then). */
+static int moon_dmg;
+static float moon_gone = -99;
+#define MOON_AWAY 22
+static void __attribute__((noinline, optimize("Os"))) draw_moon(int cx, int cy, int r)
 {
-    int x, y;
+    static const signed char bite[4][2] = {{7,-5},{-8,2},{2,8},{-4,-8}};
+    int x, y, b;
     for (y = -9; y <= 9; y++)
         for (x = -9; x <= 9; x++) {
             int px = cx + x, py = cy + y, d2 = x * x + y * y;
-            if (d2 > 81 || px < 0 || py < 0 || px >= TW || py >= TH) continue;
+            if (d2 > r * r || px < 0 || py < 0 || px >= TW || py >= TH) continue;
             if (fb[py * TW + px] > P_PLASMA + 16) continue;
+            for (b = 0; b < moon_dmg; b++) {
+                int dx = x - bite[b][0], dy = y - bite[b][1];
+                if (dx * dx + dy * dy + ((x * 5 + y * 3) & 7) < 30) break;       /* a ragged bite */
+            }
+            if (b < moon_dmg) continue;
             {   static const signed char m[5][3] = {{-3,-3,3},{2,-4,2},{4,2,3},{-4,3,2},{0,1,2}};
                 int sh = d2 > 70 ? 5 : d2 > 46 ? 7 : d2 > 20 ? 9 : 10, k;
                 for (k = 0; k < 5; k++) {
@@ -964,9 +975,9 @@ static void draw_waterfront(float off, float t)
            placed by how far that pier has come across the picture, so it docks whatever the camera does. */
         int px = 318 - (int)off % LOOPW, d, fx, fy;
         float e;
-        if (px < -130) px += LOOPW;
+        if (px < -200) px += LOOPW;
         d = TW - px;
-        e = d < 150 ? (150 - d) * (150 - d) * 0.012f : d < 310 ? 0 : -(d - 310) * (d - 310) * 0.02f;
+        e = d < 150 ? (150 - d) * (150 - d) * 0.012f : d < 310 ? 0 : d < 370 ? -(d - 310) * (d - 310) * 0.005f : -18 - (d - 370) * 0.6f;    /* it eases off the pier and steams away, never faster than that */
         fx = px + 76 + (int)e; fy = SEA_Y + 6 + (fabsf(e) > 96 ? 12 : (int)fabsf(e) / 8);
         draw_ferry(fx, fy);
         if (e) for (k = 0; k < 4; k++) vfill(fx + 136 + k * 9, fx + 143 + k * 8, fy + 13 + k, fy + 14 + k, P_SEA + 1);    /* under way */
@@ -1289,20 +1300,12 @@ static double __attribute__((noinline, optimize("Os"))) tune_seconds(const char 
 /* The way in: Enter, or a click on the moon or on Santa and his team.  Nothing else, so that a stray
    tap on a phone leaves the picture alone.  Both are given a margin a finger can find. */
 static int moon_at[2] = {-999, -999}, santa_at[2] = {-999, -999};
-static int __attribute__((noinline, optimize("Os"))) on_start(int x, int y)
-{
-    int dx = x - moon_at[0], dy = y - moon_at[1];
-    if (dx * dx + dy * dy < 22 * 22) return 1;
-    dx = x - santa_at[0]; dy = y - santa_at[1];
-    return dx > -138 && dx < 32 && dy > -26 && dy < 22;
-}
-
 /* An arrow, while the mouse is moving and for a little after; gold over something that starts the room. */
 static void __attribute__((noinline, optimize("Os"))) draw_pointer(float t)
 {
     static int wx = -1, wy;
     static float until;
-    int x = mouse.x / 2, y = mouse.y / 2, r, c, ink = on_start(x, y) ? P_SNTA + 6 : P_SNOW + 11;
+    int x = mouse.x / 2, y = mouse.y / 2, r, c, ink = P_SNOW + 11;
     if (t < 1.3f) { wx = x; wy = y; until = 0; return; }
     if (aim_on) {                       /* a gun sight instead, always shown */
         for (r = -6; r <= 6; r++) if (r < -1 || r > 1) {
@@ -1372,7 +1375,7 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     if (resc.game) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
     if (!mouse.pressed) { armed = 1; return 0; }
     if (aim_on) { if (armed) aim_fire = 1; armed = 0; return 0; }     /* in the aiming game a click is a rocket, and only Enter goes in */
-    return armed && on_start(mouse.x/2,mouse.y/2);
+    armed = 0; return 0;        /* only Enter goes in: the moon and Santa are marks now, not doors */
 }
 
 /* The tune that is not the module: the MIDI on the chip, or the carol on the little
@@ -1471,7 +1474,7 @@ void title_run(int shots)
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
-    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=0;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
+    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=0;moon_dmg=0;moon_gone=-99;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
@@ -1691,7 +1694,15 @@ PT(2)
 PT(3)
                 fm_tick();                              /* a step between each heavy pass */
         /* ---- the moon, then the mountains, then the city ---- */
-        draw_moon(moon_x(fly_z) + (t - moon_hit < 1 ? (int)(sinf((float)t * 40) * 3) : 0), 54 + PAN(40));
+        {
+            float back = (float)t - moon_gone - MOON_AWAY, a = (float)t - moon_hit;
+            int mx = moon_x(fly_z), my = 54 + PAN(40);
+            if (back > 0) draw_moon(mx + (a < 1 ? (int)(sinf((float)t * 40) * 3) : 0), my, back < 3 ? (int)(back * 3) : 9);
+            if (a < 1.6f && moon_dmg && back > 0) {          /* the piece that came off, falling */
+                int px = mx + (int)(a * 14) - 7, py = my + 6 + (int)(a * a * 50);
+                if (px > 0 && py < TH - 2 && px < TW - 2) vfill(px, px + 2 + (moon_dmg & 1), py, py + 2, P_SNOW + 6);
+            }
+        }
         {   /* where it is on the screen, when the camera has closed in */
             float up = camera.up;
             moon_at[0] = TW / 2 + (int)((moon_x(fly_z) - TW / 2) * camera.zoom);
@@ -1773,7 +1784,13 @@ PT(5)
         if (burst_new & 2) {            /* the aiming game's other two marks */
             float mx = burst_x - moon_x(fly_z), my = burst_y - 54 - PAN(40);
             if (fabsf(burst_x - plane_at[0]) < 16 && fabsf(burst_y - plane_at[1]) < 11) { plane_hit = (float)t; aim_hits++; aim_what = "THE PLANE!"; aim_said = (float)t; }
-            else if (mx * mx + my * my < 18 * 18) { moon_hit = (float)t; aim_hits++; aim_what = "THE MOON!"; aim_said = (float)t; }
+            else if (mx * mx + my * my < 18 * 18 && t - moon_gone > MOON_AWAY + 3) {
+                moon_hit = (float)t; aim_hits++; aim_what = "THE MOON!"; aim_said = (float)t;
+                if (++moon_dmg > 4) {                   /* the fifth: all of it */
+                    moon_dmg = 0; moon_gone = (float)t; aim_what = "NO MORE MOON!";
+                    firework_burst(burst_x - 5, burst_y + 3, 2); firework_burst(burst_x + 6, burst_y - 4, 0);
+                }
+            }
         }
         burst_new = 0;
         fm_tick();
@@ -1960,7 +1977,10 @@ PT(8)
                 small_text(12, TH - 18, line, P_SNOW + 11);
                 if (t - aim_said < 1.5) small_text(TW / 2 - 40, 120, aim_what, P_SNTA + 6);
             }
-            else if (fmodf((float)t, 40) > 33) small_text(TW / 2 - 60, TH - 18, "[O] FOR OPTIONS", P_SNOW + 11);
+            else if (fmodf((float)t, 20) > 13) {            /* by turns: the way in, and that there is more to do here */
+                if ((int)(t / 20) & 1) small_text(TW / 2 - 60, TH - 18, "[O] FOR OPTIONS", P_SNOW + 11);
+                else small_text(TW / 2 - 88, TH - 18, "PRESS ENTER TO COME IN", P_SNOW + 11);
+            }
         }
 
         /* ---- PRESS ENTER, a plane of points turned and rippled the old way ---- */

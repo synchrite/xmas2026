@@ -28,8 +28,8 @@ static int run(void)
     moon_at[0]=314;moon_at[1]=54;santa_at[0]=150;santa_at[1]=40;
     skipped(2);mouse.pressed=1;
     mouse.x=400;mouse.y=500;if(skipped(2))return 27;
-    mouse.x=640;mouse.y=110;if(!skipped(2))return 28;
-    mouse.x=200;mouse.y=80;if(!skipped(2))return 29;
+    mouse.x=640;mouse.y=110;if(skipped(2))return 28;
+    mouse.x=200;mouse.y=80;if(skipped(2))return 29;
     mouse.pressed=0;
     build_palette();memset(image,P_CITY+1,sizeof image);
     image[9]=image[10]=image[17]=image[18]=P_WIN+5;
