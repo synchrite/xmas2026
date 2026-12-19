@@ -386,6 +386,7 @@ int import_game_next(int i,int node,int choice);
 void music_load_imports(const int *queue,int n);
 void music_load_one(int tape,int tune);
 int music_shuffle(unsigned seed);
+int music_game(void);
 int music_midi_add(Asset *a,const char *title,double seconds);   /* a MIDI file in RAM joins the round; -1 without a MIDI device */
 const Asset *music_find(const char *name);
 unsigned char *smf_flatten(const unsigned char *d, unsigned n, unsigned *out_len, double *secs);

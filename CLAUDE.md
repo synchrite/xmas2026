@@ -221,3 +221,13 @@ Only Enter leaves the intro now (owner's instruction): a click or tap on the moo
 `draw_moon`), the fifth blows it up, and a new one grows after `MOON_AWAY` seconds. The stars now go on below the
 horizon (`sky_turn`) and are clipped where the mountains are (`low` in `draw_sky`), so the panned-up view has stars
 to its bottom edge. The ferry eases off the pier and leaves at a steady 0.6 px per px of scroll, not a square law.
+
+### Rescue game, longer (19 December 2026, evening)
+
+`titlerescue.h`: four levels (`NLEVEL`); when everyone is aboard a new lot parachutes in farther along (`rescue_drop`
+again), with more rocks, more and faster invaders and quicker snowballs. The gun is a gold barrel on the side the
+saucer last flew towards (`resc.face`); Space fires that way only. Z, Ctrl or the right mouse button lobs a mortar
+shell (`b[].m`) that bursts at the top of its arc or on a hit and takes everything near it. Instructions show for
+10 s, "ALL SAVED! LEVEL n" and the win line flash. `music_game()` in music.c queues Metroid - Kraid, Mario Kart -
+Battle Mode and Metroid from the disk; `resc_tune` asks title.c for it and hands back to the title song afterwards.
+Chrono Trigger - Singing Mountain moved to disk 2 for the room (Claude's pick, as the calmest tune on its tape).

@@ -5,17 +5,18 @@
  * when the saucer nears the right edge, as in Chopper Command.  Hover over somebody to beam them up.
  * Everything is drawn here from the title's own colours: no pictures, no samples. */
 #define NSURV 5
-#define NFOE 18
+#define NFOE 24
+#define NLEVEL 4
 static struct {
     int game;                   /* 0 no, 1 waiting for Santa to be shot down, 2 flying, 3 going home */
-    int out, saved, shield, score, won, wave, need;
-    float out_t, x, y, vx, vy, hurt, shot_t, end_t, try_t, wave_t, inv_dir, bomb_t;
+    int out, saved, shield, score, won, wave, need, level, face;
+    float out_t, x, y, vx, vy, hurt, shot_t, end_t, try_t, wave_t, inv_dir, bomb_t, lvl_t, mort_t, start_t;
     int fx, fy;                 /* the way it fires */
     struct { int st, wx; float dx, y; } s[NSURV];       /* 1 falling, 2 on a roof, 3 in the beam, 4 aboard */
     struct { int kind; float x, y, vx, vy; } e[NFOE];   /* 1 rock, 2 half a rock, 3 invader, 4 snowball */
-    struct { float x, y, vx, vy, life; } b[4];
+    struct { float x, y, vx, vy, life; int m; } b[4];   /* m: a mortar shell, lobbed up and bursting among them */
 } resc;
-static int resc_key;
+static int resc_key, resc_tune;        /* resc_tune: 1 asks the title for the game's music, 2 it is on */
 static double santa_ph;         /* puts Santa's crossing where the rescue needs it */
 
 static void gpx(int x, int y, int c) { if ((unsigned)x < TW && (unsigned)y < TH) fb[y * TW + x] = (unsigned char)c; }
@@ -69,10 +70,10 @@ static void foe_add(int kind, float x, float y, float vx, float vy)
 }
 static void __attribute__((noinline, optimize("Os"))) resc_wave(void)
 {
-    int i, n = 2 + resc.wave;
-    if (n > 5) n = 5;
+    int i, n = resc.level + resc.wave, inv = 3 + resc.level;       /* every level, more of both */
+    if (n > 6) n = 6;
     for (i = 0; i < n; i++) foe_add(1, i & 1 ? -10 : TW + 10, 30 + light_rand() % 90, (i & 1 ? 1 : -1) * (14 + (int)(light_rand() % 16)), (int)(light_rand() % 17) - 8);
-    for (i = 0; i < 5; i++) foe_add(3, 60 + i * 26, 22, 0, 0);
+    for (i = 0; i < inv; i++) foe_add(3, 60 + i * 26, 22, 0, 0);
     resc.inv_dir = 1; resc.wave++;
 }
 static void needle_top(float off, int *x, int *y)
@@ -107,7 +108,12 @@ static void __attribute__((noinline, optimize("Os"))) draw_saucer(int x, int y, 
         int a = ((int)(t * 400) + k * 171) & 1023;
         if (sintab[(a + 256) & 1023] > -300) gpx(x + (sintab[a] * 11 >> 10), y, P_BAUBLE + (k % NHUE) * 6 + 5);
     }
-    gpx(x + fx * 13, y + fy * 5 - (fy < 0 ? 2 : 0), P_STAR + 20);       /* which way it fires */
+    if (fx) {                                   /* the gun: a gold barrel on the side it is flying towards */
+        vfill(x + (fx > 0 ? 13 : -18), x + (fx > 0 ? 19 : -12), y - 1, y + 1, P_STAR + 14);
+        gpx(x + fx * 19, y - 1, P_STAR + 23); gpx(x + fx * 19, y, P_STAR + 23);
+        vfill(x - 1, x + 2, y - 9, y - 6, P_STAR + 14);          /* and the mortar tube on top */
+    }
+    (void)fy;
 }
 
 static void __attribute__((noinline, optimize("Os"))) draw_foe(int kind, int x, int y, float t)
@@ -148,7 +154,8 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
             }
         } else if (t - resc.out_t > 2.5f) {     /* and up goes the saucer */
             memset(resc.e, 0, sizeof resc.e); memset(resc.b, 0, sizeof resc.b);
-            resc.game = 2; resc.shield = 3; resc.score = resc.wave = 0; resc.vx = 0; resc.vy = -40; resc.fx = 0; resc.fy = -1;
+            resc.game = 2; resc.shield = 3; resc.score = resc.wave = 0; resc.vx = 0; resc.vy = -40; resc.fx = resc.face = 1; resc.fy = 0;
+            resc.level = 1; resc.start_t = t; resc.lvl_t = -9; resc_tune = 1;
             resc.hurt = t + 2; resc.wave_t = t + 3;
             if (hx > 10 && hx < TW - 10) { resc.x = hx; resc.y = hy; } else { resc.x = TW / 2; resc.y = -8; resc.vy = 40; }
             audio_sfx(SFX_WHOOSH);
@@ -171,14 +178,14 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
             resc.s[j].y -= 34 * dt; resc.s[j].wx = resc_wx((int)resc.x, off); resc.s[j].dx = 0;
             if (resc.s[j].y < resc.y + 10) { resc.s[j].st = 4; resc.saved++; resc.score += 50; audio_sfx(SFX_COIN); }
         }
-        if (st < 4) { left++; if (x > -8 && x < TW + 8) draw_survivor(x, (int)resc.s[j].y, j, st == 1, t); }
+        if (st < 4) { left++; if (x > -8 && x < TW + 8) draw_survivor(x, (int)resc.s[j].y, j ? j : resc.level > 1 ? 5 : 0, st == 1, t); }
     }
     if (resc.game < 2) return;
 
     if (resc.game == 2) {
         int ax = key_state[SC_RIGHT] - key_state[SC_LEFT], ay = key_state[SC_DOWN] - key_state[SC_UP];
         float drag = 1 - dt * 1.6f;
-        if (ax || ay) { resc.fx = ax; resc.fy = ax ? 0 : ay; }
+        if (ax) resc.fx = resc.face = ax;       /* the gun points the way it last flew, left or right */
         resc.vx = (resc.vx + ax * 300 * dt) * drag; resc.vy = (resc.vy + ay * 300 * dt) * drag;
         resc.x += resc.vx * dt; resc.y += resc.vy * dt;
         if (resc.x < 14) { resc.x = 14; resc.vx = 0; }
@@ -187,17 +194,27 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         i = roof_y(resc_wx((int)resc.x, off)) - 9; if (i > CITY_Y - 12) i = CITY_Y - 12;
         if (resc.y > i) { resc.y = i; if (resc.vy > 0) resc.vy = 0; }           /* it will not go into a roof */
         if (key_state[SC_SPACE] && t > resc.shot_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
-            resc.b[i].x = resc.x + resc.fx * 12; resc.b[i].y = resc.y + resc.fy * 6; resc.b[i].vx = resc.fx * 230; resc.b[i].vy = resc.fy * 230;
-            resc.b[i].life = .9f; resc.shot_t = t + .22f; audio_sfx(SFX_SHOOT); break;
+            resc.b[i].x = resc.x + resc.face * 19; resc.b[i].y = resc.y; resc.b[i].vx = resc.face * 230 + resc.vx * .5f; resc.b[i].vy = 0;
+            resc.b[i].life = .9f; resc.b[i].m = 0; resc.shot_t = t + .22f; audio_sfx(SFX_SHOOT); break;
         }
-        if (!left) { resc.game = 3; resc.won = 1; resc.end_t = t; fireworks_add(8); audio_sfx(SFX_POWER); }
+        if ((key_state[SC_Z] || key_state[SC_CTRL] || (mouse.buttons & 2)) && t > resc.mort_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
+            resc.b[i].x = resc.x; resc.b[i].y = resc.y - 9; resc.b[i].vx = resc.face * 40 + resc.vx * .6f; resc.b[i].vy = -185;
+            resc.b[i].life = 3; resc.b[i].m = 1; resc.mort_t = t + .7f; audio_sfx(SFX_WHOOSH); break;
+        }
+        if (!left && resc.level < NLEVEL) {     /* all aboard: on to the next lot, farther along the shore */
+            resc.level++; resc.lvl_t = t; resc.wave = 0; resc.out = 0; resc.score += 100;
+            if (resc.shield < 3) resc.shield++;
+            for (i = 0; i < NFOE; i++) if (resc.e[i].kind == 4) resc.e[i].kind = 0;
+            rescue_drop(TW - 130, -14, t, off); resc.wave_t = t + 3; audio_sfx(SFX_POWER);
+        }
+        else if (!left) { resc.game = 3; resc.won = 1; resc.end_t = t; fireworks_add(8); audio_sfx(SFX_POWER); }
         else if (resc.shield <= 0) { resc.game = 3; resc.won = 0; resc.end_t = t; audio_sfx(SFX_DIE); }
         if (resc.wave_t && t > resc.wave_t) { resc.wave_t = 0; resc_wave(); }
     } else {                                    /* home again, or away over the top if the Needle is out of sight */
         float q = 1 - expf(-dt * 2.5f);
         if (hx < 10 || hx > TW - 10) { hx = (int)resc.x; hy = -30; }
         resc.x += (hx - resc.x) * q; resc.y += (hy - resc.y) * q;
-        if (t - resc.end_t > 4.5f) { resc.game = 0; resc.out = 0; ndl_gone = 0; game_want = -1; return; }
+        if (t - resc.end_t > (resc.won ? 8 : 4.5f)) { resc.game = 0; resc.out = 0; ndl_gone = 0; game_want = -1; return; }
     }
 
     /* ---- what is in the sky with it ---- */
@@ -209,9 +226,9 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
             int kind = resc.e[i].kind, R = kind == 1 ? 8 : kind == 4 ? 2 : 5;
             float *x = &resc.e[i].x, *y = &resc.e[i].y;
             if (kind == 3) {
-                *x += resc.inv_dir * 24 * dt;
+                *x += resc.inv_dir * (18 + 6 * resc.level) * dt;
                 if (edge) { *y += 7; if (*y > 120) *y = 22; }
-                if (resc.game == 2 && t > resc.bomb_t && light_rand() % 5 == 0) { foe_add(4, *x, *y + 5, 0, 48); resc.bomb_t = t + 1.8f; }
+                if (resc.game == 2 && t > resc.bomb_t && light_rand() % 5 == 0) { foe_add(4, *x, *y + 5, 0, 48); resc.bomb_t = t + 2.1f - .35f * resc.level; }
             } else {
                 *x += resc.e[i].vx * dt; *y += resc.e[i].vy * dt;
                 if (kind == 4) { if (*y > CITY_Y - 60) { resc.e[i].kind = 0; continue; } }
@@ -223,6 +240,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
             }
             if (kind != 4) foes++;
             for (j = 0; j < 4; j++) if (resc.b[j].life > 0 && fabsf(resc.b[j].x - *x) < R + 2 && fabsf(resc.b[j].y - *y) < R + 2) {
+                if (resc.b[j].m) { resc.b[j].vy = 999; break; }      /* a shell: it goes off below, and takes its neighbours too */
                 resc.b[j].life = 0; resc.e[i].kind = 0; resc.score += kind == 3 ? 20 : 10; audio_sfx(SFX_BOOM);
                 if (kind == 1) { foe_add(2, *x, *y, resc.e[i].vx + 18, -20); foe_add(2, *x, *y, resc.e[i].vx - 18, 20); }
                 break;
@@ -237,8 +255,18 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
     }
     for (i = 0; i < 4; i++) if (resc.b[i].life > 0) {
         int x, y;
+        if (resc.b[i].m) {
+            if (resc.b[i].vy > 20) {            /* over the top, or it has met something: a ring of sparks, and all within it */
+                int was = burst_new; float bx = burst_x, by = burst_y;
+                firework_burst(resc.b[i].x, resc.b[i].y, 4); burst_new = was; burst_x = bx; burst_y = by;
+                for (j = 0; j < NFOE; j++) if (resc.e[j].kind && fabsf(resc.e[j].x - resc.b[i].x) < 24 && fabsf(resc.e[j].y - resc.b[i].y) < 20) { resc.score += resc.e[j].kind == 3 ? 20 : 10; resc.e[j].kind = 0; }
+                resc.b[i].life = 0; audio_sfx(SFX_BOOM); continue;
+            }
+            resc.b[i].vy += 230 * dt;
+        }
         resc.b[i].life -= dt; resc.b[i].x += resc.b[i].vx * dt; resc.b[i].y += resc.b[i].vy * dt;
         x = (int)resc.b[i].x; y = (int)resc.b[i].y;
+        if (resc.b[i].m) vfill(x - 1, x + 1, y - 1, y + 1, P_STAR + 23);
         gpx(x, y, P_STAR + 23); gpx(x - (resc.b[i].vx > 0) + (resc.b[i].vx < 0), y - (resc.b[i].vy > 0) + (resc.b[i].vy < 0), P_STAR + 12);
     }
     if (t > resc.hurt || ((int)(t * 12) & 1)) draw_saucer((int)resc.x, (int)resc.y, t, resc.game == 2 ? resc.fx : 0, resc.game == 2 ? resc.fy : 0);
@@ -249,10 +277,17 @@ static void __attribute__((noinline, optimize("Os"))) rescue_text(float t)
     char line[52];
     if (resc.game == 1) small_text(12, TH - 18, "TO THE RESCUE!", P_SNOW + 11);
     else if (resc.game == 2) {
-        sprintf(line, "SAVED %d/%d  SHIELD %d  ARROWS+SPACE  [R] QUIT", resc.saved, NSURV, resc.shield);
+        static const char *const how[3] = {"ARROWS FLY - HOVER OVER A ROOF TO BEAM UP", "SPACE: FIRE THE WAY YOU ARE FLYING", "Z OR RIGHT CLICK: MORTAR UP AT THE INVADERS"};
+        int k;
+        sprintf(line, "LEVEL %d  SAVED %d/%d  SHIELD %d  SCORE %d  [R] QUIT", resc.level, resc.saved, NSURV, resc.shield, resc.score);
         small_text(12, TH - 18, line, P_SNOW + 11);
+        if (t - resc.start_t < 10) for (k = 0; k < 3; k++) small_text(TW / 2 - (int)strlen(how[k]) * 4, 84 + k * 13, how[k], P_SNOW + 11);
+        else if (t - resc.lvl_t < 3.5f && ((int)(t * 6) & 1)) {
+            sprintf(line, "ALL SAVED!  LEVEL %d: MORE ELVES AHEAD", resc.level);
+            small_text(TW / 2 - (int)strlen(line) * 4, 100, line, P_SNTA + 6);
+        }
     } else if (resc.game == 3 && t - resc.end_t > 0) {
-        sprintf(line, resc.won ? "SANTA IS SAVED!  SCORE %d" : "OH NO!  [R] TO TRY AGAIN", resc.score);
-        small_text(TW / 2 - (int)strlen(line) * 4, 120, line, P_SNTA + 6);
+        sprintf(line, resc.won ? "SANTA AND ALL THE ELVES ARE SAVED!  SCORE %d" : "OH NO!  [R] TO TRY AGAIN", resc.score);
+        if (!resc.won || ((int)(t * 6) & 1)) small_text(TW / 2 - (int)strlen(line) * 4, 120, line, resc.won ? P_STAR + 20 : P_SNTA + 6);
     } else if (resc.out && !resc.game) small_text(TW / 2 - 76, TH - 18, "[R] TO THE RESCUE", P_SNOW + 11);
 }

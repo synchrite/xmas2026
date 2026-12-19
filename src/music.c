@@ -1557,6 +1557,17 @@ int music_shuffle(unsigned seed)
     music_load_imports(q, n);
     return 1;
 }
+/* The rescue game's own music: three tunes of the disk by name, whichever of them are there. */
+int music_game(void)
+{
+    static const char *const want[3] = {"Metroid - Kraid", "Mario Kart - Battle Mode", "Metroid"};
+    int q[3], n = 0, i, k;
+    songs_init();
+    for (i = 0; i < 3; i++) for (k = 0; k < nmdt; k++) if (mdt_[k].tape != -1 && !strcmp(mdt_[k].title, want[i])) { q[n++] = MODT + k; break; }
+    if (!n) return 0;
+    music_load_imports(q, n);
+    return 1;
+}
 void music_load_one(int tp, int tune) { single_tune = tune; music_load_side(tp, 0); single_tune = -1; }
 int music_tune_count(void) { songs_init(); return ntunes; }
 const char *music_tune_name(int i) { songs_init(); return i >= 0 && i < ntunes ? tunes[i].name : ""; }

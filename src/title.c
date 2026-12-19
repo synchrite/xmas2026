@@ -1530,6 +1530,13 @@ PT(0)
             last_loop = 0; fm_round = 0; song0 = t;
         }
         if (song_key && !show && (saver || fired || disk)) { song_key = 0; next = 1; }       /* [M] there: on to the next tunes of the disk */
+        if (resc_tune == 1 || (resc_tune == 2 && resc.game && disk > 0 && music_ended())) {       /* the rescue has its own music, round and round */
+            resc_tune = 2; next = 0;
+            if (use_mod) music_title_stop();
+            if (use_fm) fm_service(0, 0, 1.0);
+            gmus_stop();
+            disk = music_game() ? 1 : -1;
+        } else if (resc_tune == 2 && !resc.game) { resc_tune = 0; if (disk > 0) disk = -1; }      /* over: back to the title's song */
         if (next) {                     /* the screen saver's round: a title song, its fireworks, three tunes off the disk, the other title song */
             next = 0;
             if (use_mod) music_title_stop();
