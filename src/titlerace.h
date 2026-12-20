@@ -18,7 +18,7 @@ static struct {
 } race;
 static int race_key, race_go;
 static const char *const boat_name[NBOAT] = {"CANDY CANE", "HOLLY", "JINGLE", "SNOWFLAKE"};
-static const unsigned char boat_col[NBOAT] = {P_SNTA, P_TREE + 24, P_STAR + 16, P_SNOW + 10};
+static const unsigned char boat_col[NBOAT] = {P_SNTA, P_STAR + 11, P_TREE + 24, P_SNOW + 10};
 static const unsigned char boat_top[NBOAT] = {118, 110, 126, 104}, boat_acc[NBOAT] = {24, 32, 20, 36}, boat_hot[NBOAT] = {10, 8, 13, 6};
 
 static int race_ly(int lane) { return race_on == 1 ? CITY_Y + 1 + lane * 4 : SEA_Y + 16 + lane * 7; }
@@ -47,26 +47,46 @@ static void __attribute__((noinline, optimize("Os"))) race_heat(float t)
     if (race_on == 2) resc_tune = 1;            /* this heat's own tune */
 }
 
-static void __attribute__((noinline, optimize("Os"))) race_boat(int x, int y, int body, float t, float v, float tilt)
-{   /* drawn a column at a time, so the bow can tip up or down in the air */
-    int c, k, b = tilt == 0 ? (int)(sinf(t * 5 + x * .1f) * .8f) : 0;
-    for (c = 0; c < 18; c++) {
-        int yy = y + b + (int)(-(c - 8) * tilt * .6f), X = x + c;
-        if (c < 15) { gpx(X, yy, body); gpx(X, yy + 1, body); if (c > 0 && c < 14) gpx(X, yy + 2, P_CITY + 1); }
-        else if (c < 17) gpx(X, yy, body);
-        if (c >= 5 && c < 11) for (k = 1; k <= 3; k++) gpx(X, yy - k, c >= 8 && k < 3 ? P_WIN + 5 : P_SNOW + 9);
-        if (c == 1) for (k = 1; k <= 4; k++) gpx(X, yy - k, C_KERB);
-        if (c >= 2 && c < 5) { gpx(X, yy - 4, P_SNTA); gpx(X, yy - 3, P_SNTA); }
+/* Four boats, shaped by what they are good at, each drawn a column at a time so the bow can tip in the air:
+     0 CANDY CANE  an all-round runabout, red and white striped down its hull, a pennant aft
+     1 HOLLY       short, wide and steady (the most grip of the quick ones): deep hull, a round cabin, holly on it
+     2 JINGLE      the fastest: long, low and pointed, a raked windscreen, a gold flash, no cabin to slow it
+     3 SNOWFLAKE   a sturdy little tug, slow but the coolest engine: high bow, tall wheelhouse, a snowflake, a stack */
+static void __attribute__((noinline, optimize("Os"))) race_boat(int x, int y, int body, float t, float v, float tilt, int st)
+{
+    static const unsigned char len[4] = {18, 15, 21, 16}, deep[4] = {2, 3, 1, 3}, cab0[4] = {5, 4, 8, 5}, cab1[4] = {11, 11, 11, 12}, cabh[4] = {3, 3, 1, 5};
+    int L = len[st & 3], c, k, b = tilt == 0 ? (int)(sinf(t * 5 + x * .1f) * .8f) : 0;
+    for (c = 0; c < L; c++) {
+        int yy = y + b + (int)(-(c - L / 2) * tilt * .6f), X = x + c, bow = L - 1 - c, d = deep[st & 3];
+        int top = st == 3 && bow < 4 ? yy - (4 - bow) / 2 : yy;          /* the tug's bow rises */
+        if (bow < 3) d = d > bow ? bow : d;                              /* the hull comes to a point */
+        if (st == 2 && bow < 6) d = 0;
+        for (k = top; k <= yy + d; k++) gpx(X, k, st == 0 && ((c >> 1) & 1) && k > top ? P_SNOW + 11 : body);
+        if (c > 0 && bow > 1) gpx(X, yy + d + 1, P_CITY + 1);            /* the waterline */
+        if (c >= cab0[st & 3] && c < cab1[st & 3]) for (k = 1; k <= cabh[st & 3]; k++) {
+            int win = st == 2 ? P_WIN + 6 : (c - cab0[st & 3]) % 3 && k == cabh[st & 3] - 1 ? P_WIN + 5 : P_SNOW + 9;
+            if (st == 1 && k == cabh[1] && (c == cab0[1] || c == cab1[1] - 1)) continue;        /* a rounded roof */
+            gpx(X, yy - k, win);
+        }
+        if (st == 2 && c >= 2 && c < 15) gpx(X, yy, P_STAR + 22);         /* the gold flash */
+    }
+    switch (st & 3) {
+    case 0: for (k = 1; k <= 4; k++) gpx(x + 1, y + b - k, C_KERB); gpx(x + 2, y + b - 4, P_SNTA); gpx(x + 3, y + b - 4, P_SNTA); gpx(x + 2, y + b - 3, P_SNOW + 11); break;
+    case 1: gpx(x + 6, y + b - 2, P_TREE + 24); gpx(x + 7, y + b - 2, P_TREE + 26); gpx(x + 8, y + b - 1, P_SNTA); break;     /* holly leaves and a berry */
+    case 2: gpx(x + 1, y + b - 1, P_CITY + 4); if (v > 60) gpx(x - 1, y + b - 1, P_STAR + 12); break;                        /* an exhaust, glowing at speed */
+    default:
+        gpx(x + 8, y + b - 3, P_SNOW + 11); gpx(x + 7, y + b - 3, P_SNOW + 7); gpx(x + 9, y + b - 3, P_SNOW + 7); gpx(x + 8, y + b - 2, P_SNOW + 7); gpx(x + 8, y + b - 4, P_SNOW + 7);
+        for (k = 6; k <= 8; k++) gpx(x + 3, y + b - k, P_SNTA); gpx(x + 3, y + b - 9, C_KERB);                              /* its stack */
     }
     if (v > 20 && tilt == 0) for (k = 0; k < 5; k++) { int a = x - 3 - k * 4 - ((int)(t * 20) & 3); vfill(a, a + 3, y + 2 + (k & 1), y + 3 + (k & 1), P_SEA + (k < 2 ? 4 : 3)); }
 }
-static void race_one(int x, int y, int body, float t, float v, int me, float z, float tilt)
+static void race_one(int x, int y, int body, float t, float v, int me, float z, float tilt, int st)
 {
     if (x < -30 || x > TW + 10) return;
     if (race_on == 1) { car(x, y, 1, body); if (me) vfill(x + 5, x + 7, y - 2, y - 1, P_STAR + 20); }
     else {
         if (z > 0) vfill(x + 2, x + 15, y + 2, y + 3, P_SEA + 0);          /* its shadow on the water */
-        race_boat(x, y - (int)z, body, t, v, z > 0 ? tilt : 0);
+        race_boat(x, y - (int)z, body, t, v, z > 0 ? tilt : 0, st);
         if (z <= 0 && z > -1) {}
     }
     if (me) { int k, a = x + 6, b = y - (int)z - (race_on == 1 ? 6 : 8) - ((int)(t * 4) & 1); for (k = 0; k < 3; k++) vfill(a - 2 + k, a + 3 - k, b + k, b + k + 1, P_STAR + 22); }    /* this one is you */
@@ -99,7 +119,7 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
         for (i = 0; i < NBOAT; i++) {
             x = 70 + i * 80; y = 168 + (i == race.sel ? (int)(sinf(t * 6) * 2) : 0);
             if (i == race.sel) { vfill(x - 14, x + 34, y + 8, y + 9, P_STAR + 20); for (j = 0; j < 4; j++) vfill(x + 6 - j, x + 9 + j, y - 16 + j, y - 15 + j, P_STAR + 22); }
-            race_boat(x, y, boat_col[i], t, 0, 0);
+            race_boat(x, y, boat_col[i], t, 0, 0, i);
         }
         return;
     }
@@ -189,14 +209,14 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
         else if (i & 1) {                       /* a buoy, its lamp winking */
             vfill(x + 4, x + 9, y, y + 2, P_SNTA + 1); vfill(x + 5, x + 8, y - 3, y, P_SNTA); vfill(x + 6, x + 7, y - 6, y - 3, C_KERB);
             if ((int)(t * 3 + i) & 1) vfill(x + 5, x + 8, y - 7, y - 5, P_BAUBLE + 5);
-        } else race_boat(x, y, P_CITY + 3, t, 0, 0);       /* a boat moored in the way */
+        } else race_boat(x, y, P_CITY + 3, t, 0, 0, 3);    /* a tug moored in the way */
     }
     for (i = 0; i < RC_N; i++) {
-        int col = race_on == 2 ? boat_col[(race.sel + 1 + i) % NBOAT] : paint[i];
+        int col = race_on == 2 ? boat_col[(race.sel + 1 + i) % NBOAT] : paint[i], sty = (race.sel + 1 + i) % NBOAT;
         race.r[i].y += (race_ly(race.r[i].lane) - race.r[i].y) * (1 - expf(-dt * 8));
-        if (t > race.r[i].bump || ((int)(t * 12) & 1)) race_one(110 + (int)(race.r[i].pos - cam), (int)race.r[i].y, col, t, race.r[i].v, 0, race.r[i].z, -.15f);
+        if (t > race.r[i].bump || ((int)(t * 12) & 1)) race_one(110 + (int)(race.r[i].pos - cam), (int)race.r[i].y, col, t, race.r[i].v, 0, race.r[i].z, -.15f, sty);
     }
-    if (t > race.bump || ((int)(t * 12) & 1)) race_one(110 + (int)(race.pos - cam), (int)(race.y + .5f), race_on == 2 ? boat_col[race.sel] : P_SNTA, t, race.v, 1, race.z, race.tilt);
+    if (t > race.bump || ((int)(t * 12) & 1)) race_one(110 + (int)(race.pos - cam), (int)(race.y + .5f), race_on == 2 ? boat_col[race.sel] : P_SNTA, t, race.v, 1, race.z, race.tilt, race.sel);
     if (t < race.boost || (race_on == 2 && sp && t > race.stall && race.z <= 0)) for (i = 0; i < 4; i++) { x = 104 + (int)(race.pos - cam) - i * 5 - ((int)(t * 30) & 3); vfill(x, x + 3, (int)race.y + 1, (int)race.y + 2, P_STAR + 12 + i * 3); }
 }
 

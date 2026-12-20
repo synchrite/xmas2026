@@ -296,3 +296,11 @@ show, `note_drums(1)` makes the rockets wait at their apex for a drum instead of
 hammered F pops on the beat; with no drum in the last 1.5 s they go on any note as before. The show is unchanged.
 `music_game()` loads with `game_round`, so a loop-marked tune goes round with no limit and no reload gap; Choose Your
 Driver is now in gift/loops.txt (one pass of 1133 rows from row 19, past its silent lead-in).
+
+### Letters and boats (20 December 2026, evening)
+
+Dandy PC letter: F4 switches between a letter to Santa and a Christmas letter to anyone (`l_kind`; "Dear Family," and no
+stamp or North Pole mail on the second). The printed page (`letter_page`) is portrait, 440x570, with ruled lines; the monitor
+shows it at half size from `page_px`. The web page prints the most common colour (the paper) as white, portrait, with a
+0.25 in margin. Boat race: CANDY CANE striped runabout, HOLLY (yellow) short deep hull with a round cabin, JINGLE long
+low pointed racer with a gold flash and exhaust, SNOWFLAKE a tug with a high bow and a stack (`race_boat(..., st)`).

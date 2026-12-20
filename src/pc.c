@@ -36,7 +36,7 @@ static int open_ = 0, st = ST_BOOT, app = 0, sel = 0, inited = 0, scr_dirty = 1;
 static double t0 = 0, now_t = 0, real_t = 0;     /* now_t is the PC's own clock: it runs at half speed with TURBO off */
 static int turbo = 1;
 static int c_key, c_key2, c_well, c_leg, c_navy, c_night, c_cream, c_cream_d, c_brick, c_pine, c_brown, c_hill, c_skin, c_gold;
-static int c_beige, c_beige_d, c_beige_l, c_oak, c_oak_d, c_oak_l, c_scr, c_dim, c_paper, c_ink, c_disk[NAPP];
+static int c_rule, c_beige, c_beige_d, c_beige_l, c_oak, c_oak_d, c_oak_l, c_scr, c_dim, c_paper, c_ink, c_disk[NAPP];
 
 /* ---- text screen ---- */
 static unsigned snow_hash(unsigned a) { a ^= a >> 16; a *= 0x7feb352dU; a ^= a >> 15; a *= 0x846ca68bU; a ^= a >> 16; return a; }
@@ -364,16 +364,19 @@ static int l_r = 2, l_c = 0, l_mode = 0, l_printed = 0;      /* mode 0 writing, 
 static char l_msg[48];
 static double l_t0 = 0;
 static int l_scene = -1, l_typed = 0;
+static int l_kind = 0;           /* 0 a letter to Santa, 1 a Christmas letter to anybody (F4) */
+static const char *const l_dear[2] = {"Dear Santa,", "Dear Family,"};
 static void letter_show(void)
 {
     int i;
     cls();
-    center(0, "LETTER TO SANTA", PAL_YELLOW);
+    center(0, l_kind ? "A CHRISTMAS LETTER" : "LETTER TO SANTA", PAL_YELLOW);
     for (i = 0; i < LROWS; i++) put(2 + i, 6, let[i], PAL_WHITE);
     put(2 + l_r, 4, ">", PAL_AMBER);
     center(ROWS - 3, l_msg, PAL_CYAN);
     put(ROWS - 1, 2, "[F2 PRINT]", PAL_YELLOW);
-    put(ROWS - 1, 15, "[F3 MAIL TO SANTA]", PAL_YELLOW);
+    if (!l_kind) put(ROWS - 1, 15, "[F3 MAIL TO SANTA]", PAL_YELLOW);
+    put(ROWS - 2, 2, l_kind ? "[F4 WRITE TO SANTA INSTEAD]" : "[F4 WRITE A CHRISTMAS LETTER TO ANYONE]", PAL_AMBER);
     put(ROWS - 1, 37, "Esc = back to the disks", PAL_AMBERDIM);
 }
 
@@ -529,7 +532,7 @@ static void letter_mail(void)
 }
 static void letter_start(void)
 {
-    if (!let[0][0]) { strcpy(let[0], "Dear Santa,"); l_r = 2; l_c = 0; }
+    if (!let[0][0]) { strcpy(let[0], l_dear[l_kind]); l_r = 2; l_c = 0; }
     l_mode = 0; l_msg[0] = 0;
     letter_show();
 }
@@ -537,7 +540,7 @@ static void letter_start(void)
    paper and in the browser's print window, so what comes out of the printer is the demo's
    own artwork rather than a drawing made of asterisks. */
 #define LPAGE_W 440
-#define LPAGE_H 292
+#define LPAGE_H 570             /* portrait, the shape of a sheet of letter paper (8.5 x 11) */
 static void letter_page(int px, int py)
 {
         const Asset *hd = dat_find("lt_header"), *c0 = dat_find("lt_c0"), *c2 = dat_find("lt_c2"), *c3 = dat_find("lt_c3");
@@ -556,13 +559,16 @@ static void letter_page(int px, int py)
         if (c0) gfx_blit(c0, px, py);
         if (c2) gfx_blit(c2, px, py + ph - c2->h);
         if (c3) gfx_blit(c3, px + pw - c3->w, py + ph - c3->h);
-        if (hd) gfx_blit(hd, px + (pw - hd->w) / 2, py + 10);
-        gfx_text8(px + (pw - 20 * 8) / 2, py + (hd ? 34 : 24), "MERRY CHRISTMAS 2026", PAL_RED);
-        if (stp) gfx_blit(stp, px + pw - stp->w - 10, py + 8);
-        for (i = 0; i < LROWS; i++) gfx_text8(px + 36, py + 68 + i * 11, let[i], c_ink);
-        if (pol) gfx_blit(pol, px + 58, py + ph - pol->h - 14);
-        if (cat) gfx_blit(cat, px + pw / 2 - cat->w / 2, py + ph - cat->h - 12);
-        if (seal) gfx_blit(seal, px + pw - seal->w - 60, py + ph - seal->h - 18);
+        if (hd) gfx_blit(hd, px + (pw - hd->w) / 2, py + 20);
+        gfx_text8(px + (pw - 20 * 8) / 2, py + 72, "MERRY CHRISTMAS 2026", PAL_RED);
+        if (stp && !l_kind) gfx_blit(stp, px + pw - stp->w - 22, py + 22);          /* a stamp only on the way to the North Pole */
+        for (i = 0; i < LROWS; i++) {                             /* ruled lines, like a sheet of writing paper */
+            gfx_fill(px + 40, py + 128 + i * 26, pw - 80, 1, c_rule);
+            gfx_text8(px + 44, py + 118 + i * 26, let[i], c_ink);
+        }
+        if (pol) gfx_blit(pol, px + 64, py + ph - pol->h - 44);
+        if (cat) gfx_blit(cat, px + pw / 2 - cat->w / 2, py + ph - cat->h - 40);
+        if (seal) gfx_blit(seal, px + pw - seal->w - 64, py + ph - seal->h - 46);
 }
 
 /* ---- printing the page as a picture ----------------------------------------------
@@ -946,7 +952,7 @@ void pc_open(void)
         inited = 1;
         c_beige = pal_nearest(206, 196, 170); c_beige_d = pal_nearest(150, 140, 118); c_beige_l = pal_nearest(232, 224, 200);
         c_oak = pal_nearest(176, 120, 62); c_oak_d = pal_nearest(132, 86, 42); c_oak_l = pal_nearest(208, 154, 88);
-        c_scr = pal_nearest(8, 20, 12); c_dim = pal_nearest(60, 60, 60); c_paper = pal_nearest(244, 240, 228); c_ink = pal_nearest(40, 40, 60);
+        c_scr = pal_nearest(8, 20, 12); c_dim = pal_nearest(60, 60, 60); c_paper = pal_nearest(244, 240, 228); c_rule = pal_nearest(176, 196, 224); c_ink = pal_nearest(40, 40, 60);
         c_key = pal_nearest(224, 216, 192); c_key2 = pal_nearest(184, 176, 154); c_well = pal_nearest(92, 86, 74); c_leg = pal_nearest(48, 44, 40);
         c_navy = pal_nearest(14, 20, 64); c_night = pal_nearest(6, 8, 30); c_cream = pal_nearest(240, 228, 196); c_cream_d = pal_nearest(190, 170, 128);
         c_brick = pal_nearest(150, 44, 36); c_pine = pal_nearest(20, 84, 44); c_brown = pal_nearest(104, 64, 30); c_hill = pal_nearest(60, 78, 130);
@@ -1116,7 +1122,11 @@ void pc_key(int k)
         if (l_mode == 1) { l_mode = 0; letter_show(); break; }
         if (k == K_Escape) to_menu();
         else if (k == K_F2) letter_print();
-        else if (k == K_F3) letter_mail();
+        else if (k == K_F3 && !l_kind) letter_mail();
+        else if (k == K_F4) {                   /* Santa, or anybody: the greeting follows if it has not been changed */
+            if (!strcmp(let[0], l_dear[l_kind])) strcpy(let[0], l_dear[!l_kind]);
+            l_kind = !l_kind; l_msg[0] = 0; letter_show();
+        }
         else {
             int n = (int)strlen(let[l_r]);
             if (l_c > n) l_c = n;
@@ -1267,7 +1277,12 @@ static void draw_screen(void)
         return;
     }
     if (st == ST_APP && app == APP_LETTER && l_mode == 1) {      /* the printed page */
-        letter_page(R_SCR.x + 20, R_SCR.y + 6);
+        int x, y, sx = R_SCR.x + (R_SCR.w - LPAGE_W / 2) / 2, sy = R_SCR.y + 4;      /* the page at half size, the whole of it */
+        gfx_fill(R_SCR.x, R_SCR.y, R_SCR.w, R_SCR.h - 12, c_scr);
+        for (y = 0; y < LPAGE_H / 2; y++) for (x = 0; x < LPAGE_W / 2; x++) {
+            const unsigned char *q = &page_px[y * 2][x * 2];
+            gfx_pixel(sx + x, sy + y, q[0] == c_paper ? (q[1] != c_paper ? q[1] : q[LPAGE_W] != c_paper ? q[LPAGE_W] : q[0]) : q[0]);   /* keep thin ink */
+        }
         gfx_text8(R_SCR.x + 4, R_SCR.y + R_SCR.h - 9, l_msg, PAL_CYAN);
         return;
     }
