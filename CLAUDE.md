@@ -269,5 +269,5 @@ itself still shoots Santa down for the rescue; during the rescue's opening shot 
 With all six gone the rig falls and scatters (`team_scatter`): Santa and five pieces on roofs, his hat on the Needle's
 point; "[K] PLAY AS KATMAI AND SAVE CHRISTMAS!" flashes (left alone 150 s, the team comes back by itself). [K]: Katmai the
 cat flies with the arrows, picks things up by touching them, drops them at the flashing first pier; with all seven there
-she pulls the sleigh and Space drops cookies of cheer, a 26 px burst; "REINDEER n/6". `music_game(3)` plays Christmas
+she pulls the sleigh and Space drops cookies of cheer, a 26 px burst; "REINDEER n/6". `music_game(4)` plays Mario Kart - Ghost Valley while she gathers, `music_game(3)` Christmas
 tracker tunes. Cost 4.5 KB.

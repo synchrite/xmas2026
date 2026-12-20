@@ -1541,7 +1541,7 @@ PT(0)
             if (use_mod) music_title_stop();
             if (use_fm) fm_service(0, 0, 1.0);
             gmus_stop();
-            disk = music_game(race_on ? race_on : kat.st ? 3 : 0) ? 1 : -1;
+            disk = music_game(race_on ? race_on : kat.st == 1 ? 4 : kat.st ? 3 : 0) ? 1 : -1;
         } else if (resc_tune == 2 && !resc.game && !race_on && !kat.st) { resc_tune = 0; if (disk > 0) disk = -1; }      /* over: back to the title's song */
         if (next) {                     /* the screen saver's round: a title song, its fireworks, three tunes off the disk, the other title song */
             next = 0;

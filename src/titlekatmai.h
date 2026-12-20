@@ -201,7 +201,7 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
             for (i = 0; i < NITEM; i++) if (kat.it[i].st == 1) { kat.it[i].st = 2; kat.docked++; }
             kat.carried = 0; audio_sfx(SFX_POWER); kat.said = "ON THE PIER!"; kat.said_t = t;
         }
-        if (!left) { kat.st = 2; kat.said = "THE SLEIGH IS BACK TOGETHER!"; kat.said_t = t; kat.t0 = t; audio_sfx(SFX_JINGLE); }
+        if (!left) { kat.st = 2; resc_tune = 1; kat.said = "THE SLEIGH IS BACK TOGETHER!"; kat.said_t = t; kat.t0 = t; audio_sfx(SFX_JINGLE); }
         for (i = 0; i < 4; i++) vfill(dock - 30 + i * 18, dock - 22 + i * 18, SEA_Y - 2, SEA_Y, ((int)(t * 3) + i) & 1 ? P_STAR + 20 : P_SNTA);   /* the place to bring them */
         for (i = 0, x = 0; i < NITEM; i++) if (kat.it[i].st == 2) { draw_item(i, dock - 30 + x * 10, SEA_Y - 1, t); x++; }
     } else if (kat.st == 2) {
