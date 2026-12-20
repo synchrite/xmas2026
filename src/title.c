@@ -1372,6 +1372,7 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
         else if(k==' '&&aim_on)aim_fire=1;
         else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
         else if(k=='m'||k=='M')song_key=1;
+        else if(k==13&&race_menu())race_go=1;
         else if(k==13)return 1;
         else if(!k||k==0xE0)getch();            /* an arrow or a function key: its second half is not a letter */
     }
@@ -1541,7 +1542,7 @@ PT(0)
             if (use_mod) music_title_stop();
             if (use_fm) fm_service(0, 0, 1.0);
             gmus_stop();
-            disk = music_game(race_on ? race_on : kat.st == 1 ? 4 : kat.st ? 3 : 0) ? 1 : -1;
+            disk = music_game(race_on ? race_music() : kat.st == 1 ? 4 : kat.st ? 3 : 0) ? 1 : -1;
         } else if (resc_tune == 2 && !resc.game && !race_on && !kat.st) { resc_tune = 0; if (disk > 0) disk = -1; }      /* over: back to the title's song */
         if (next) {                     /* the screen saver's round: a title song, its fireworks, three tunes off the disk, the other title song */
             next = 0;

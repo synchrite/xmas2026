@@ -279,3 +279,11 @@ the bay; a cookie on one of the three Christmas boats (`boat_bx/by/bw`, `boat_jo
 chase and twinkle for 3 s, with three sleigh-bell jingles and `SFX_TOOT` (a small horn, twice). `g_firework` is now a warm
 pop (a falling sine, soft air, a low hush), not a bang; `SFX_CRACKLE` follows crackler bursts. `firework_burst` picks one
 of six kinds (`spk[]`): double ring, ball, two-colour willow, twinkler (winks out), gold falling shower, crackler (white pops).
+
+### Boat race, Excitebike style (20 December 2026, evening)
+
+titlerace.h: the boat race opens on a chooser (`race.st` 0: four boats with their own top speed, grip and turbo heat;
+Left/Right, then Space or Enter, `race_go`), has four lanes, Space for turbo with a heat gauge that stalls the engine at
+full, and timber ramps (obstacle kind 3): in the air Up/Down tip the nose, a level landing (|tilt| < .55) boosts and a bad
+one splashes. Heat one has only ramps and presents; buoys and moored boats come from heat two. `race_music()`: the chooser
+plays Mario Kart - Choose Your Driver, then Koopa Beach, Vanilla Lake, Battle Mode by heat (`music_game` sets 5-8).
