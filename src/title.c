@@ -1330,6 +1330,7 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 #else
 #define PT(k)
 #endif
+static double man_t=-99;         /* the last [F]: fireworks by hand wait for the drums */
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
 #include "titlerescue.h"
 #include "titlerace.h"
@@ -1360,7 +1361,7 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
         idle = t; if (saver == 2) saver = 0;
         text_gone = 1;
         if(k=='t'||k=='T')show_text=!show_text;
-        else if(k=='f'||k=='F')fire_key+=show_fire;
+        else if(k=='f'||k=='F'){fire_key+=show_fire;man_t=t;}
         else if(k=='c'||k=='C')show_tree=!show_tree;
         else if(k=='a'||k=='A')show_aurora=!show_aurora;
         else if(k=='x'||k=='X')show_fire=!show_fire;
@@ -1485,7 +1486,7 @@ void title_run(int shots)
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
-    note_watch(1);mod_note_hook=note_emit;mid_note_hook=note_live;
+    note_watch(1);mod_note_hook=note_emit;mod_drum_hook=note_drum;mid_note_hook=note_live;man_t=-99;
 
     { unsigned last_loop=0; int fm_round=0,show=0,next=0;double loop_seen=-1;
       float tree_on=1,aur_on=1,lvl=1;const float size=1;int disk=0,fired=0;     /* disk: the tapes' tunes are on, between two rounds of the title songs */
@@ -1727,6 +1728,7 @@ PT(3)
         draw_city(fly_z, (float)t);
         if (slow) memcpy(far_pic, fb, sizeof far_pic);     /* kept for the frame that does not draw it */
         } else memcpy(fb, far_pic, sizeof far_pic);
+        note_drums(!camera.phase && t - man_t < 4 && now_seconds() - note_drum_last() < 1.5);   /* the closing show keeps its own timing */
         fireworks_draw((float)t,(float)dt,fly_z,note_poll(now_seconds()));
 PT(4)
                 if(camera.zoom>1.001f)memcpy(cam_back,fb,sizeof cam_back);
@@ -2087,7 +2089,7 @@ PT(11)
      fprintf(f,"frames %ld fps %.1f ms %.2f fm %.2f\n",pt_n,pt_n/all,all*1000/pt_n,pt_fm*1000/pt_n);
      for(k=0;k<16;k++)fprintf(f,"%d %.2f\n",k,pt_acc[k]*1000/pt_n);fclose(f);}
 #endif
-    note_watch(0);mod_note_hook=NULL;mid_note_hook=NULL;
+    note_watch(0);mod_note_hook=NULL;mod_drum_hook=NULL;mid_note_hook=NULL;note_drums(0);
     gmus_stop();
     if (use_fm) fm_service(0, 0, 1.0);
     }

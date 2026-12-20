@@ -287,3 +287,12 @@ Left/Right, then Space or Enter, `race_go`), has four lanes, Space for turbo wit
 full, and timber ramps (obstacle kind 3): in the air Up/Down tip the nose, a level landing (|tilt| < .55) boosts and a bad
 one splashes. Heat one has only ramps and presents; buoys and moored boats come from heat two. `race_music()`: the chooser
 plays Mario Kart - Choose Your Driver, then Koopa Beach, Vanilla Lake, Battle Mode by heat (`music_game` sets 5-8).
+
+### Fireworks by hand on the drums; game tunes loop (20 December 2026, evening)
+
+`src/modplay.c` marks samples named drum, kick or snare (`Smp.drum`) and calls `mod_drum_hook` when one is struck; in the
+title song that is sample 3, "drum": from about 10 s in, a hit every 0.33 s. For 4 s after an [F], outside the closing
+show, `note_drums(1)` makes the rockets wait at their apex for a drum instead of any note (notetime.c), so a held or
+hammered F pops on the beat; with no drum in the last 1.5 s they go on any note as before. The show is unchanged.
+`music_game()` loads with `game_round`, so a loop-marked tune goes round with no limit and no reload gap; Choose Your
+Driver is now in gift/loops.txt (one pass of 1133 rows from row 19, past its silent lead-in).

@@ -78,7 +78,7 @@ def cut(d, period, start):
     nch = channels(d)
     L = d[950]
     end = start + period
-    assert end % 64 == 0 and 0 <= start and end // 64 < L
+    assert end % 64 == 0 and 0 <= start and end // 64 <= L
     keep = end // 64
     out = d[:1084 + keep * 64 * nch * 4] + d[1084 + L * 64 * nch * 4:]
     out[950] = keep

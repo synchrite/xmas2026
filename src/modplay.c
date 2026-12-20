@@ -13,10 +13,11 @@
 #include <string.h>
 
 void (*mod_note_hook)(int frame);
-static int note_hit;
+static int note_hit, note_drm;
+void (*mod_drum_hook)(int frame);       /* a drum was struck: a sample named drum, kick or snare */
 #define MAXCH 32
 typedef struct {
-    const signed char *data; long len, lstart, llen; int vol, fine;
+    const signed char *data; long len, lstart, llen; int vol, fine, drum;
 } Smp;
 typedef struct {
     const Smp *s; double pos, step; int period, target, vol, fine, note_period;
@@ -64,6 +65,8 @@ int mod_open(const unsigned char *d, long len, double rate)
         if (s->llen <= 2) s->llen = 0;
         else if (s->lstart + s->llen > s->len) s->llen = s->lstart < s->len ? s->len - s->lstart : 0;
         s->data = (const signed char *)d + off; off += s->len;
+        { int k; char nm[23]; for (k = 0; k < 22; k++) nm[k] = (char)(h[k] | 32); nm[22] = 0;
+          s->drum = strstr(nm, "drum") || strstr(nm, "kick") || strstr(nm, "snare"); }
     }
     memset(ch, 0, sizeof ch);
     for (i = 0; i < nch; i++) ch[i].pan = (i & 3) == 0 || (i & 3) == 3 ? 0 : 1;
@@ -77,7 +80,7 @@ int mod_open(const unsigned char *d, long len, double rate)
 
 static void trigger(Chan *c)
 {
-    if(c->s && c->s->len && c->vol)note_hit=1;
+    if(c->s && c->s->len && c->vol){note_hit=1;if(c->s->drum)note_drm=1;}
     c->pos = c->offs; c->offs = 0;
     c->period = c->note_period; set_step(c, c->period);
     if (!(c->vib_arg & 0x100)) c->vib_pos = 0;
@@ -234,7 +237,7 @@ int mod_render(float *L, float *R, int n)
     int done = 0, i, k;
     while (done < n && ok && !ended) {
         float g, dg = 0;
-        if (smp_left <= 0) { note_hit=0;advance();if(note_hit && mod_note_hook)mod_note_hook(done); smp_left += out_rate * 2.5 / bpm; if (ended) break; }
+        if (smp_left <= 0) { note_hit=note_drm=0;advance();if(note_hit && mod_note_hook)mod_note_hook(done);if(note_drm && mod_drum_hook)mod_drum_hook(done); smp_left += out_rate * 2.5 / bpm; if (ended) break; }
         k = (int)ceil(smp_left);
         if (k > 512) k = 512;
         if (k > n - done) k = n - done;

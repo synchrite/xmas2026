@@ -72,7 +72,7 @@ static int nfmt = 0;
 int mod_open(const unsigned char *d, long len, double rate);
 int mod_render(float *L, float *R, int n);
 void mod_seek(double secs);
-void mod_limit(double secs);
+void mod_limit(double secs);static int game_round;          /* a game's tune: a looping one goes round for as long as the game wants it */
 void mod_gain(float g);
 int mod_ended(void);
 double mod_length(const unsigned char *d, long len);
@@ -1296,7 +1296,7 @@ static void load_entry(const Entry *e)
         if (e->tune >= MODT) {              /* a gift tune: the module player takes over */
             const Asset *ma = music_asset(mdt_[e->tune - MODT].asset);
             const unsigned char *md = title_on ? NULL : song_data(ma);
-            if (md) { mod_open(md, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(goemon_fanfare(e->tune)?0:mdt_[e->tune - MODT].secs); mod_gain(mdt_[e->tune - MODT].gain / 100.0f);if(e->lead>0)mod_seek(e->lead); }
+            if (md) { mod_open(md, (long)ma->w * ma->h, rate_hz > 0 ? rate_hz : 22050); mod_limit(goemon_fanfare(e->tune)||game_round?0:mdt_[e->tune - MODT].secs); mod_gain(mdt_[e->tune - MODT].gain / 100.0f);if(e->lead>0)mod_seek(e->lead); }
         }
     } else if (e->tune >= 200 && talker_available() && talk_nsent[e->tune - 200]) {
         talk_cur = e->tune - 200; talk_live = 1; talk_idx = 0; talk_next = 1.0;
@@ -1574,7 +1574,7 @@ int music_game(int set)
     songs_init();
     for (i = 0; i < 3; i++) for (k = 0; k < nmdt; k++) if (mdt_[k].tape != -1 && !strcmp(mdt_[k].title, want[i])) { q[n++] = MODT + k; break; }
     if (!n) return 0;
-    music_load_imports(q, n);
+    game_round = 1; music_load_imports(q, n); game_round = 0;
     return 1;
 }
 void music_load_one(int tp, int tune) { single_tune = tune; music_load_side(tp, 0); single_tune = -1; }
