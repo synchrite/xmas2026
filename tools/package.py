@@ -145,6 +145,8 @@ def gift_files():
     number = 0                          # module names carry on from disk one's, the program holds both at once
     for disk in (1, 2) if os.path.exists(lst) else ():
         entries, table = [], []
+        lp = os.path.join(GIFT, 'loops.txt')
+        loops = {l.split()[0]: (int(l.split()[1]), int(l.split()[2])) for l in open(lp) if l.strip() and l[0] != '#'} if os.path.exists(lp) else {}
         exact = dict(l.split() for l in open(os.path.join(GIFT, 'lengths.txt')) if l.strip() and l[0] != '#')
         def add(name, raw):
             raw = raw + bytes(-len(raw) % 256)
@@ -166,7 +168,10 @@ def gift_files():
             # reshaped so the packer does better (about a tenth smaller); src/modpack.h puts it back at load
             sys.path.insert(0, os.path.join(ROOT, 'tools', 'xm'))
             from modpack import pack_mod
-            n = add(name, pack_mod(open(fp, 'rb').read()))
+            from modloop import cut
+            raw_mod = open(fp, 'rb').read()
+            if f[0] in loops: raw_mod = cut(raw_mod, *loops[f[0]])      # its loop once; the player goes round
+            n = add(name, pack_mod(raw_mod))
             # How long it really runs, so the program need not unpack and play it through to find out.
             # A new tune needs a line: tools/xm/modlen.c says how.  Without one it still works, but
             # starting the program takes a little longer.

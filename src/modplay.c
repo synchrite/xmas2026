@@ -26,7 +26,7 @@ typedef struct {
 static const unsigned char *mod; static long mod_len;
 static Smp smp[32];
 static Chan ch[MAXCH];
-static int nch, song_len, order_pos, row, tickn, speed, bpm, ended, pbreak, pjump, ok;
+static int nch, song_len, order_pos, row, tickn, speed, bpm, ended, pbreak, pjump, ok, loop_ord, loop_row;
 static const unsigned char *orders, *patterns;
 static double smp_left, out_rate = 22050, played, limit_s = 1e9;
 static float user_gain = 1;
@@ -68,6 +68,9 @@ int mod_open(const unsigned char *d, long len, double rate)
     memset(ch, 0, sizeof ch);
     for (i = 0; i < nch; i++) ch[i].pan = (i & 3) == 0 || (i & 3) == 3 ? 0 : 1;
     order_pos = 0; row = 0; tickn = 0; speed = 6; bpm = 125; ended = 0; pbreak = pjump = -1; smp_left = 0; played = 0;
+    /* a tune stored as one pass of its loop (tools/xm/modloop.py): where to go back to at the end */
+    loop_ord = d[951] & 0x80 ? d[951] & 0x7F : -1; loop_row = d[19] & 63;
+    if (loop_ord >= song_len) loop_ord = -1;
     ok = 1;
     return 1;
 }
@@ -174,7 +177,10 @@ static void advance(void)        /* one tick of the song */
             if (np < order_pos || (np == order_pos && pbreak <= row && ch[0].loop_cnt == 0 && ch[1].loop_cnt == 0 && ch[2].loop_cnt == 0 && ch[3].loop_cnt == 0)) ended = 1;   /* the song loops: once is enough */
             order_pos = np; row = pbreak >= 0 ? pbreak : 0; pjump = pbreak = -1;
         } else if (++row >= 64) { row = 0; order_pos++; }
-        if (order_pos >= song_len) ended = 1;
+        if (order_pos >= song_len) {
+            if (loop_ord >= 0) { order_pos = loop_ord; row = loop_row; }       /* round again: mod_limit() ends it */
+            else ended = 1;
+        }
     }
 }
 

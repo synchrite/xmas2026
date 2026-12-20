@@ -240,3 +240,13 @@ graphic (owner's instruction); only the small gold gun barrel is added. The owne
 Tune - unknown ("bad"): commented out in gift/tunes.txt, on no disk, so SLEIGH BELLS is off the rack without disk 2.
 Deck: a click on a title on the card switches the deck on if it was off, winds there and plays; winding back to the
 first title used to stop at the start of the tape instead of playing.
+
+### Looping tunes stored once (20 December 2026)
+
+Twelve of the SNES conversions held their loop twice. `gift/loops.txt` (FILE period start, in rows) lists them;
+`tools/package.py` cuts each to the end of its first pass (`cut()` in `tools/xm/modloop.py`: byte 951 = 0x80 | order,
+byte 19 = row) and `src/modplay.c` goes back there when it runs off the end, until `mod_limit()`: every tune plays as
+long as before. The files in gift/ are untouched. Each start was moved on a pattern at a time until the cut tune
+rendered like the whole one (a host build of modplay.c; loudness curve 0.97 alike or better), because notes still
+ringing at the jump made an early seam louder. DKC - Northern Hemispheres, DKC3 - Jangle Bells and EarthBound -
+Winters White have no clean repeat and are stored whole. Saved 16.7 KB; disk 2's tunes are not cut yet.
