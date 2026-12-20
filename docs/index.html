@@ -31,7 +31,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-20.1305.839f716+</span></p>
+<p class="build">build <span id="build">2026-12-20.1315.f7bf91f+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games: the keys are listed under the picture. Only Enter goes inside.</p>
@@ -54,7 +54,7 @@ The opening scene is a toy of its own, with games: the keys are listed under the
 <table>
 <tr><th colspan="2">Games</th></tr>
 <tr><td><b>D</b></td><td>Car race along the waterfront: three heats. <b>&rarr;</b> go fast, <b>&larr;</b> slow down, <b>&uarr; &darr;</b> change lane. Presents make you zoom. D again quits.</td></tr>
-<tr><td><b>B</b></td><td>Boat race, Excitebike style: choose your boat (<b>&larr; &rarr;</b>, then <b>Space</b>), four lanes, <b>Space</b> for turbo (mind the heat gauge), ramps to jump: <b>&uarr; &darr;</b> tip the nose in the air, land level for a boost. Buoys and moored boats from the second heat. B again quits.</td></tr>
+<tr><td><b>B</b></td><td>Boat race, Excitebike and Wave Race style: choose your boat (<b>&larr; &rarr;</b>, then <b>Space</b>), four lanes, <b>Space</b> for turbo from the tank (turbo cans fill it), coins raise your top speed, long ramps with fire rings and coin arcs after them. In the air <b>&uarr; &darr;</b> tip the nose and <b>Z</b> does a roll: land level and upright for a boost. The last heat ends with a jump over the ferry. B again quits.</td></tr>
 <tr><td><b>R</b></td><td>Saucer rescue: Santa is shot down and the Space Needle's saucer flies to save him and the elves.
 <b>Arrows</b> fly, hover over a roof to beam them up, <b>Space</b> fires the way you are flying, <b>Z</b>, <b>Ctrl</b> or right click lobs a mortar. Four levels. R quits.</td></tr>
 <tr><td><b>G</b></td><td>Aim fireworks: click (or Space) sends a rocket from the Needle to the pointer. Hit the moon, Santa or the plane. G stops.</td></tr>
@@ -317,7 +317,7 @@ and run XMAS.EXE (INSTALL.BAT copies it to the hard disk). Optional second disk 
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=c48c33a0" };
+  const src = { url: "xmas.jsdos?v=80ffffc3" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;

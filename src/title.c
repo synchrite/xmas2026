@@ -981,12 +981,14 @@ static void draw_waterfront(float off, float t)
         d = TW - px;
         e = d < 150 ? (150 - d) * (150 - d) * 0.012f : d < 310 ? 0 : d < 370 ? -(d - 310) * (d - 310) * 0.005f : -18 - (d - 370) * 0.6f;    /* it eases off the pier and steams away, never faster than that */
         fx = px + 76 + (int)e; fy = SEA_Y + 6 + (fabsf(e) > 96 ? 12 : (int)fabsf(e) / 8);
+        if (race_on == 2) { ferry_at[0] = -999; goto no_ferry; }      /* it keeps out of the boat race until the very end */
         draw_ferry(fx, fy); ferry_at[0] = fx; ferry_at[1] = fy;
         if (e) for (k = 0; k < 4; k++) vfill(fx + 136 + k * 9, fx + 143 + k * 8, fy + 13 + k, fy + 14 + k, P_SEA + 1);    /* under way */
         for (y = 0; y < 10; y++) {                          /* its lights, running in the water */
             int wob = (int)(sinf(y * 0.5f + t * 3.1f) * 2.4f);
             for (x = 0; x < 100; x += 6) vfill(fx + 13 + x + wob, fx + 14 + x + wob, fy + 15 + y, fy + 16 + y, P_SEA + (y < 4 ? 2 : 1));
         }
+        no_ferry:;
     }
     {   /* and now and then a fish */
         float q = fmodf(t, 6.5f);

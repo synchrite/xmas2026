@@ -304,3 +304,10 @@ stamp or North Pole mail on the second). The printed page (`letter_page`) is por
 shows it at half size from `page_px`. The web page prints the most common colour (the paper) as white, portrait, with a
 0.25 in margin. Boat race: CANDY CANE striped runabout, HOLLY (yellow) short deep hull with a round cabin, JINGLE long
 low pointed racer with a gold flash and exhaust, SNOWFLAKE a tug with a high bow and a stack (`race_boat(..., st)`).
+
+Boat race, later: no heat gauge; a TURBO tank (`race.fuel`) drains while Space is held and turbo cans (kind 4) refill it; empty,
+turbo simply stops helping. Coins (kind 5, and coin arcs after ramps) add 2 to top speed each. Ramps are 24 px red and yellow;
+`extra` 1 puts a fire ring 100 px on (+2 coins and a boost), 2 a coin arc. In the air speed decays 3%/s, Up/Down tip the nose,
+Z or X rolls (`race.roll`, drawn by squashing with `bsq`); a level, upright landing boosts per roll, mid-roll is a splash. The
+ferry is not drawn during the boat race (`ferry_at` -999) except the last heat's finale: ramps in all four lanes at
+`FERRY_AT - 40`, the ferry beyond, an orca and five fish leaping (`leap`). Fish also leap beside some jumps; landing throws spray.
