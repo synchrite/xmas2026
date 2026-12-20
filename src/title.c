@@ -701,6 +701,7 @@ static void __attribute__((noinline, optimize("Os"))) draw_front(float off, floa
 }
 
 static int race_on;             /* 1 the car race, 2 the boat race (titlerace.h): the ordinary traffic keeps out of its way */
+static int ferry_at[2] = {-999, 0}, boat_at[2] = {-999, 0};      /* where a lost reindeer can ride (titlekatmai.h) */
 #include "titletraffic.h"
 static void __attribute__((noinline, optimize("Os"))) car(int x, int y, int right, int body)
 {
@@ -980,7 +981,7 @@ static void draw_waterfront(float off, float t)
         d = TW - px;
         e = d < 150 ? (150 - d) * (150 - d) * 0.012f : d < 310 ? 0 : d < 370 ? -(d - 310) * (d - 310) * 0.005f : -18 - (d - 370) * 0.6f;    /* it eases off the pier and steams away, never faster than that */
         fx = px + 76 + (int)e; fy = SEA_Y + 6 + (fabsf(e) > 96 ? 12 : (int)fabsf(e) / 8);
-        draw_ferry(fx, fy);
+        draw_ferry(fx, fy); ferry_at[0] = fx; ferry_at[1] = fy;
         if (e) for (k = 0; k < 4; k++) vfill(fx + 136 + k * 9, fx + 143 + k * 8, fy + 13 + k, fy + 14 + k, P_SEA + 1);    /* under way */
         for (y = 0; y < 10; y++) {                          /* its lights, running in the water */
             int wob = (int)(sinf(y * 0.5f + t * 3.1f) * 2.4f);
@@ -1332,6 +1333,7 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
 #include "titlerescue.h"
 #include "titlerace.h"
+#include "titlekatmai.h"
 static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
 static int song_key = 0;                /* M was pressed: the other title song, please */
 static int __attribute__((noinline, optimize("Os"))) skipped(double t)
@@ -1364,8 +1366,9 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
         else if(k=='x'||k=='X')show_fire=!show_fire;
         else if(k=='o'||k=='O')opts=!opts;
         else if(k=='g'||k=='G'){if(!resc.game){aim_on=!aim_on;aim_hits=0;}}
-        else if(k=='r'||k=='R'){if(!race_on)resc_key=1;}
-        else if(k=='d'||k=='D'||k=='b'||k=='B'){if(!resc.game)race_key=(k|32)=='d'?1:2;}
+        else if(k=='r'||k=='R'){if(!race_on&&!kat.st)resc_key=1;}
+        else if(k=='d'||k=='D'||k=='b'||k=='B'){if(!resc.game&&!kat.st)race_key=(k|32)=='d'?1:2;}
+        else if(k=='k'||k=='K')kat.key=1;
         else if(k==' '&&aim_on)aim_fire=1;
         else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
         else if(k=='m'||k=='M')song_key=1;
@@ -1375,7 +1378,7 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     mouse_poll();
     if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; text_gone = 1; }
     if (!aim_hold) { aim_x = mouse.x / 2; aim_y = mouse.y / 2; }
-    if (resc.game || race_on) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
+    if (resc.game || race_on || kat.st) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
     if (!mouse.pressed) { armed = 1; return 0; }
     if (aim_on) { if (armed) aim_fire = 1; armed = 0; return 0; }     /* in the aiming game a click is a rocket, and only Enter goes in */
     armed = 0; return 0;        /* only Enter goes in: the moon and Santa are marks now, not doors */
@@ -1477,7 +1480,7 @@ void title_run(int shots)
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
-    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=race_key=race_on=0;moon_dmg=0;moon_gone=-99;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
+    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=race_key=race_on=0;memset(&team,0,sizeof team);memset(&kat,0,sizeof kat);moon_dmg=0;moon_gone=-99;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
@@ -1512,7 +1515,7 @@ PT(0)
         if(!show_fire){launch_left=0;for(i=0;i<NFW;i++)if(fireworks[i].rocket)fireworks[i].life=0;}
         {   /* what the keys turn on and off comes and goes gently */
             float d=(float)dt;
-            tree_on=CLAMP01(tree_on+(show_tree&&!saver&&!resc.game&&!race_on?d:-d));
+            tree_on=CLAMP01(tree_on+(show_tree&&!saver&&!resc.game&&!race_on&&!kat.st?d:-d));
             aur_on=CLAMP01(aur_on+(show_aurora?d:-d)*.6f);
             {   /* The big letters are the title: there for twenty seconds, gone at the first touch, gone for
                    good once the fireworks have been.  After that the picture is left clean. */
@@ -1533,13 +1536,13 @@ PT(0)
             last_loop = 0; fm_round = 0; song0 = t;
         }
         if (song_key && !show && (saver || fired || disk)) { song_key = 0; next = 1; }       /* [M] there: on to the next tunes of the disk */
-        if (resc_tune == 1 || (resc_tune == 2 && (resc.game || race_on) && disk > 0 && music_ended())) {       /* the rescue has its own music, round and round */
+        if (resc_tune == 1 || (resc_tune == 2 && (resc.game || race_on || kat.st) && disk > 0 && music_ended())) {       /* the rescue has its own music, round and round */
             resc_tune = 2; next = 0;
             if (use_mod) music_title_stop();
             if (use_fm) fm_service(0, 0, 1.0);
             gmus_stop();
-            disk = music_game(race_on) ? 1 : -1;
-        } else if (resc_tune == 2 && !resc.game && !race_on) { resc_tune = 0; if (disk > 0) disk = -1; }      /* over: back to the title's song */
+            disk = music_game(race_on ? race_on : kat.st ? 3 : 0) ? 1 : -1;
+        } else if (resc_tune == 2 && !resc.game && !race_on && !kat.st) { resc_tune = 0; if (disk > 0) disk = -1; }      /* over: back to the title's song */
         if (next) {                     /* the screen saver's round: a title song, its fireworks, three tunes off the disk, the other title song */
             next = 0;
             if (use_mod) music_title_stop();
@@ -1748,11 +1751,19 @@ PT(5)
                 float tilt = sinf(f * 6.2832f) * 0.13f;
                 int pass = (int)((t + 3.0 + santa_ph) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
                 static int shot = -1; static float shot_at;
-                if (burst_new && shot != pass && fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30) {     /* a rocket found him */
+                int gone = deer_gone();
+                if (t < team.spook && !team.crash) santa_ph += dt * 1.3;          /* spooked: they bolt */
+                if (burst_new && shot != pass && !team.crash && (resc.game == 1 ? fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30
+                                                                                : fabsf(burst_x - sx0 - 3) < 20 && fabsf(burst_y - sy0 + 4) < 14)) {     /* a rocket found him */
                     shot = pass; shot_at = (float)t;
                     if (!pan_y) rescue_drop(sx0, sy0, (float)t, fly_z);
                     if (burst_new & 2) { aim_hits++; aim_what = "SANTA!"; aim_said = (float)t; }
+                } else if (burst_new && !team.crash && resc.game != 1 && team_burst(burst_x, burst_y, sx0, sy0, (float)t) && (burst_new & 2)) {
+                    aim_hits++; aim_what = "A REINDEER!"; aim_said = (float)t;
                 }
+                if (team.crash == 1) { float q = (float)t - team.crash_t; sy0 += q * q * 80; tilt += q * 3; team.cx = sx0; if (sy0 > CITY_Y) goto no_santa; }
+                else if (team.crash == 2) goto no_santa;
+                else if (gone) { tilt += gone * .05f + sinf((float)t * (5 + gone)) * gone * .025f; sy0 += gone * 3 + sinf((float)t * 3.3f) * gone; }    /* fewer to pull: it sags and wobbles */
                 if (shot == pass) { float q = (float)t - shot_at; sy0 += q * q * 70; tilt += q * 4; }
                 else if (resc.out) goto no_santa;         /* he is on a roof */
                 santa_at[0] = (int)sx0; santa_at[1] = (int)sy0;
@@ -1764,13 +1775,19 @@ PT(5)
                    2400 voxels a frame, and it was two sinf() and a handful of float turns for each. */
                 int ca2 = (int)(cosf(tilt) * 1024), sa2 = (int)(sinf(tilt) * 1024);
                 int bx = (int)(sx0 * 1024), by = (int)(sy0 * 1024);
-                int v, nb2 = 0, gph = (int)(t * 11 * 162.97);
+                int v, nb2 = 0, gph = (int)(t * (t < team.spook ? 19 : 11) * 162.97), ox[8] = {0}, oy[8] = {0};
                 int bob[8], nose = P_BAUBLE+3+(sinf((float)t*2.5f)>.25f);
                 for (v = 0; v < 8; v++) bob[v] = sintab[(gph+v*130)&1023]*614>>10;
+                for (v = 1; v <= NDEER; v++) {             /* one bolting off by himself, or one coming home */
+                    float q = (float)t - team.at[v];
+                    if (team.st[v] == 1) { ox[v] = (int)(-q * q * 40 - q * 30); oy[v] = (int)(-q * q * 35); }
+                    else if (team.st[v] == 3) { q = 4 - q; if (q < 0) q = 0; ox[v] = (int)(q * q * 20); oy[v] = (int)(-q * q * 25); }
+                }
                 for (v = 0; v < nvox; v++) {
                     int mx = vox[v].x << 10, my = -(vox[v].y << 10);
                     int color=vox[v].c,g=vox[v].group;
-                    if(g==7 && !cat)continue;
+                    if(g==7 && (!cat || team.crash))continue;          /* the cat minds none of it */
+                    if(g && g<7 && team.st[g]==2)continue;
                     if(g){
                         int joint=(g==7?3:2)-vox[v].y;
                         my-=bob[g&7];
@@ -1781,8 +1798,8 @@ PT(5)
                         if(g==6 && color==P_BAUBLE+4)color=nose;
                     }
                     if (nb2 >= NPT + 60) break;
-                    projb[nb2 * 3] = (bx + ((mx * ca2 - my * sa2) >> 10)) >> 10;
-                    projb[nb2 * 3 + 1] = (by + ((mx * sa2 + my * ca2) >> 10) + vox[v].z * 358) >> 10;
+                    projb[nb2 * 3] = ((bx + ((mx * ca2 - my * sa2) >> 10)) >> 10) + ox[g & 7];
+                    projb[nb2 * 3 + 1] = ((by + ((mx * sa2 + my * ca2) >> 10) + vox[v].z * 358) >> 10) + oy[g & 7];
                     projb[nb2 * 3 + 2] = color; nb2++;
                 }
                 ta_points1(fb, TW, TW - 1, TH - 1, projb, nb2);
@@ -1808,6 +1825,7 @@ PT(5)
 PT(6)
                 draw_waterfront(fly_z, (float)t);
         if (race_on == 2) race_step((float)t, (float)dt, fly_z);
+        if (!camera.phase) katmai_step((float)t, (float)dt, fly_z);
         if(camera.zoom>1.001f){          /* the front by itself, then both, each at its own size */
             int sea=SEA_Y<TH?SEA_Y*TW:TW*TH;
             memcpy(cam_front+sea,fb+sea,TW*TH-sea);
@@ -1979,9 +1997,10 @@ PT(8)
         }
 
         if (show_text && !saver) {      /* a clean picture, but for a word now and then about where the keys are */
-            static const char *const key[12] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "D  CAR RACE", "B  BOAT RACE", "F  FIREWORK", "X  FIREWORKS OFF",
+            static const char *const key[13] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "D  CAR RACE", "B  BOAT RACE", "K  KATMAI (TEAM ALL GONE)", "F  FIREWORK", "X  FIREWORKS OFF",
                                                "C  TREE", "A  AURORA", "T  NO TEXT"};
-            if (opts) for (i = 0; i < 12; i++) small_text(12, 130 + i * 12, key[i], P_SNOW + 11);
+            if (opts) for (i = 0; i < 13; i++) small_text(12, 122 + i * 12, key[i], P_SNOW + 11);
+            else if (kat.st || team.crash == 2) katmai_text((float)t);
             else if (race_on) race_text((float)t);
             else if (resc.game || resc.out) rescue_text((float)t);
             else if (aim_on) {

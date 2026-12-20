@@ -258,3 +258,16 @@ before titletraffic.h so the ordinary cars and Christmas boats keep out of the w
 Right goes, Left slows, Up/Down change lane, and it cruises by itself. Presents boost, traffic / buoys / ice cost a second.
 The camera follows the racer through `game_want`, so the town passes at its speed. `music_game(set)`: 0 the rescue's
 tunes, 1 Mario Kart - Main Theme, Mario Circuit, Donut Plains, 2 Koopa Beach, Vanilla Lake, Ghost Valley. Cost 2.5 KB.
+
+### Reindeer, the sleigh and Katmai (20 December 2026, evening)
+
+`src/titlekatmai.h`. A burst near the team spooks it (`team.spook`: faster gallop and crossing); a burst on a reindeer
+(`team_burst`) sends that one off by itself (`team.st` 1), then it hides at one of eight spots (`deer_at`: by the
+Kingdome, peeping over the market, on a roof, on a far tower, fishing off the first pier, on the ferry's car deck, on the
+masted Christmas boat, waving from the moon). The sleigh sags and wobbles with each one missing. A burst on the sleigh
+itself still shoots Santa down for the rescue; during the rescue's opening shot any hit does. The cat never reacts.
+With all six gone the rig falls and scatters (`team_scatter`): Santa and five pieces on roofs, his hat on the Needle's
+point; "[K] PLAY AS KATMAI AND SAVE CHRISTMAS!" flashes (left alone 150 s, the team comes back by itself). [K]: Katmai the
+cat flies with the arrows, picks things up by touching them, drops them at the flashing first pier; with all seven there
+she pulls the sleigh and Space drops cookies of cheer, a 26 px burst; "REINDEER n/6". `music_game(3)` plays Christmas
+tracker tunes. Cost 4.5 KB.

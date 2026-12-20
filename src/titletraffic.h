@@ -2,6 +2,7 @@
 static void __attribute__((optimize("Os"))) christmas_boats(float off,float t)
 {
     int k,j;
+    boat_at[0]=-999;
     if(race_on==2)return;
     for(k=0;k<3;k++){
         int w=18+k*3,x=(int)fmodf(48+k*151+t*(k+2)-off*.14f+100000,460)-30;
@@ -10,6 +11,7 @@ static void __attribute__((optimize("Os"))) christmas_boats(float off,float t)
         vfill(x+2,x+w-2,y,y+2,P_SNOW+5);vfill(x+4,x+w-4,y+2,y+3,P_CITY+1);
         vfill(x,x+w,y-1,y,P_WIN+2);
         if(k==0){
+            boat_at[0]=mast;boat_at[1]=y;
             vfill(mast,mast+1,y-14,y,C_KERB);
             for(j=1;j<11;j++){int a=mast-j*6/11;vfill(a,a+1,y-12+j,y-11+j,P_SNOW+3);}
         }else{
