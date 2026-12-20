@@ -232,3 +232,11 @@ shell (`b[].m`) that bursts at the top of its arc or on a hit and takes everythi
 Battle Mode and Metroid from the disk; `resc_tune` asks title.c for it and hands back to the title song afterwards.
 The whole expansion cost about 512 bytes of floppy, so no tune had to move for it (Singing Mountain went to disk 2
 for an hour and came back at the owner's word).
+
+### 20 December 2026
+
+The rescue game's saucer is drawn from the Needle's own top rows (`ndl`, `ndl_cut` in `draw_saucer`), not a separate
+graphic (owner's instruction); only the small gold gun barrel is added. The owner removed Xmas - Goto80 and Christmas
+Tune - unknown ("bad"): commented out in gift/tunes.txt, on no disk, so SLEIGH BELLS is off the rack without disk 2.
+Deck: a click on a title on the card switches the deck on if it was off, winds there and plays; winding back to the
+first title used to stop at the start of the tape instead of playing.

@@ -99,19 +99,17 @@ static void __attribute__((noinline, optimize("Os"))) draw_survivor(int x, int y
 
 static void __attribute__((noinline, optimize("Os"))) draw_saucer(int x, int y, float t, int fx, int fy)
 {
-    int k;
-    vfill(x - 4, x + 5, y - 5, y - 3, P_SNOW + 9); vfill(x - 2, x + 3, y - 6, y - 5, P_SNOW + 11);      /* the dome */
-    vfill(x - 8, x + 9, y - 3, y - 1, P_SNOW + 7);
-    vfill(x - 12, x + 13, y - 1, y + 1, P_SNOW + 10);
-    vfill(x - 9, x + 10, y + 1, y + 2, P_SNOW + 5); vfill(x - 5, x + 6, y + 2, y + 3, P_SNOW + 3);
-    for (k = 0; k < 6; k++) {                   /* the lamps run round the rim */
-        int a = ((int)(t * 400) + k * 171) & 1023;
-        if (sintab[(a + 256) & 1023] > -300) gpx(x + (sintab[a] * 11 >> 10), y, P_BAUBLE + (k % NHUE) * 6 + 5);
-    }
+    int r, c;
+    (void)t;
+    if (ndl_cut) {                              /* the Needle's own top, the very rows that are missing from it */
+        for (r = 0; r < ndl_cut; r++) for (c = 0; c < NDW; c++) {
+            unsigned char v = ndl[r * NDW + c];
+            if (v) gpx(x - ndl_px + c, y - ndl_cut / 2 + r, v);
+        }
+    } else vfill(x - 12, x + 13, y - 2, y + 2, P_SNOW + 9);
     if (fx) {                                   /* the gun: a gold barrel on the side it is flying towards */
-        vfill(x + (fx > 0 ? 13 : -18), x + (fx > 0 ? 19 : -12), y - 1, y + 1, P_STAR + 14);
-        gpx(x + fx * 19, y - 1, P_STAR + 23); gpx(x + fx * 19, y, P_STAR + 23);
-        vfill(x - 1, x + 2, y - 9, y - 6, P_STAR + 14);          /* and the mortar tube on top */
+        vfill(x + (fx > 0 ? 16 : -21), x + (fx > 0 ? 22 : -15), y - 1, y + 1, P_STAR + 14);
+        gpx(x + fx * 22, y - 1, P_STAR + 23); gpx(x + fx * 22, y, P_STAR + 23);
     }
     (void)fy;
 }
@@ -194,7 +192,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         i = roof_y(resc_wx((int)resc.x, off)) - 9; if (i > CITY_Y - 12) i = CITY_Y - 12;
         if (resc.y > i) { resc.y = i; if (resc.vy > 0) resc.vy = 0; }           /* it will not go into a roof */
         if (key_state[SC_SPACE] && t > resc.shot_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
-            resc.b[i].x = resc.x + resc.face * 19; resc.b[i].y = resc.y; resc.b[i].vx = resc.face * 230 + resc.vx * .5f; resc.b[i].vy = 0;
+            resc.b[i].x = resc.x + resc.face * 22; resc.b[i].y = resc.y; resc.b[i].vx = resc.face * 230 + resc.vx * .5f; resc.b[i].vy = 0;
             resc.b[i].life = .9f; resc.b[i].m = 0; resc.shot_t = t + .22f; audio_sfx(SFX_SHOOT); break;
         }
         if ((key_state[SC_Z] || key_state[SC_CTRL] || (mouse.buttons & 2)) && t > resc.mort_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {

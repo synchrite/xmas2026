@@ -105,8 +105,9 @@ XMASJOFF.MOD|Xmas 1 - Nuke|90|0|0|4|63
 #
 # --- 12: SLEIGH BELLS, older Christmas modules -----------------------------
 #DISK2 SNOWFALL.MOD|Snowfall - unknown|90|12|0|0|58
-GOTO80.MOD|Xmas - Goto80|90|12|1|0|74
-CHRISTMA.MOD|Christmas Tune - unknown|90|12|1|1|230
+# Removed by the owner, 20 Dec 2026 ("bad, get rid of it"); the files stay in gift/ but are on no disk:
+#   GOTO80.MOD|Xmas - Goto80|90|12|1|0|74
+#   CHRISTMA.MOD|Christmas Tune - unknown|90|12|1|1|230
 #
 # --- no tape: the title screen's SNES tune --------------------------------
 # Tape -1 is the title screen (music_title_start in src/music.c), not a place in the rack.  Made

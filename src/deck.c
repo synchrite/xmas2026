@@ -326,14 +326,15 @@ int deck_mouse(void)
         Rect l = liner_rect();
         if (rect_hit(&l, mouse.x, mouse.y)) {
             int h = liner_hit(mouse.x, mouse.y);
-            if (h >= 0 && power) {
+            if (h >= 0) {                         /* a title: switch on if need be, wind there, and play it */
                 double target;
+                power = 1;
                 if (door_open) { door_open = 0; auto_close = 0; }
                 if (h / 5 != side) { side = h / 5; tpos = 0; music_load_side(tape, side); audio_sfx(SFX_CLUNK); }
                 target = music_entry_start(h % 5);
                 if (target >= 0) {
                     audio_sfx(SFX_KEY);
-                    if (fabs(target - tpos) < 1.0) { tpos = target; wind_to = -1; set_transport(T_PLAY); }
+                    if (fabs(target - tpos) < 1.0) { tpos = target; wind_to = -1; paused = 0; set_transport(T_PLAY); }
                     else { wind_to = target; set_transport(target > tpos ? T_FFWD : T_REW); }
                 }
             }
@@ -403,7 +404,10 @@ void deck_update(double t, double dt)
            game on screen); the tape is never yanked to match the clock, which made the talk tape repeat itself. */
         if (transport == T_PLAY) { double mp = music_pos(); tpos = mp > tpos || mp < tpos - 1.5 ? mp : tpos; }
         else tpos += speed * dt;
-        if (tpos <= 0 && transport == T_REW) { tpos = 0; wind_to = -1; set_transport(T_STOP); }      /* rewound to the start */
+        if (tpos <= 0 && transport == T_REW) {           /* rewound to the start: stop, or play if the first title was asked for */
+            int go = wind_to >= 0;
+            tpos = 0; wind_to = -1; set_transport(go ? T_PLAY : T_STOP);
+        }
         if (tpos < 0) tpos = 0;
         if (tpos >= TAPE_LEN) {
             int played_out = transport == T_PLAY;
