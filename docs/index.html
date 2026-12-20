@@ -20,27 +20,54 @@
   #dos { position: relative; touch-action: manipulation; }
   #start { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 50; border: 0; background: #000; color: #ffcf6a; font-size: 22px; letter-spacing: 2px; }
   #start small { display: block; margin-top: 10px; font-size: 13px; letter-spacing: 0; color: #b9a07a; }
+  .help { max-width: 800px; margin: 0 auto; text-align: left; }
+  .help h2 { font-size: 16px; color: #ffcf6a; margin: 18px 0 6px; }
+  .help table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .help th { text-align: left; color: #ffcf6a; padding: 10px 0 4px; }
+  .help td { padding: 3px 8px; vertical-align: top; border-top: 1px solid #3a2e22; }
+  .help td:first-child { width: 2.5em; text-align: center; color: #ffcf6a; }
   button:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-20.1210.3300891+</span></p>
+<p class="build">build <span id="build">2026-12-20.1212.1a1de35+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
-The opening scene is a toy of its own: try the keys below. Only Enter goes inside.</p>
+The opening scene is a toy of its own, with games: the keys are listed under the picture. Only Enter goes inside.</p>
 <div id="dos"><button id="start">TAP TO START<small>turn your sound up</small></button></div>
 <p id="pad" hidden>
 <button data-k="257" class="go">ENTER &#9166; go inside</button>
-<button data-k="79">O options</button>
+<button data-k="68">D car race</button>
+<button data-k="66">B boat race</button>
+<button data-k="82">R saucer rescue</button>
+<button data-k="71">G aim fireworks</button>
 <button data-k="70">F fireworks</button>
-<button data-k="71">G aim &amp; tap</button>
 <button data-k="77">M music</button>
+<button data-k="79">O all keys</button>
 <button data-k="83">S screen saver</button>
 </p>
 <p class="keys" id="status"></p>
-<p class="keys">The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.<br>Click everything: the pointer follows your mouse. Esc or F10 opens the menu (graphics modes, sound, screenshot).
-C = the Dandy PC, D = stereo, T = tapes. On the NES: arrows, Z, X, Enter.</p>
+<div class="help">
+<h2>The opening scene</h2>
+<p>It is a toy of its own: nothing happens until you press <b>Enter</b>, which takes you inside to the living room.</p>
+<table>
+<tr><th colspan="2">Games</th></tr>
+<tr><td><b>D</b></td><td>Car race along the waterfront: three heats. <b>&rarr;</b> go fast, <b>&larr;</b> slow down, <b>&uarr; &darr;</b> change lane. Presents make you zoom. D again quits.</td></tr>
+<tr><td><b>B</b></td><td>Boat race across the bay, same controls; dodge buoys and ice. B again quits.</td></tr>
+<tr><td><b>R</b></td><td>Saucer rescue: Santa is shot down and the Space Needle's saucer flies to save him and the elves.
+<b>Arrows</b> fly, hover over a roof to beam them up, <b>Space</b> fires the way you are flying, <b>Z</b>, <b>Ctrl</b> or right click lobs a mortar. Four levels. R quits.</td></tr>
+<tr><td><b>G</b></td><td>Aim fireworks: click (or Space) sends a rocket from the Needle to the pointer. Hit the moon, Santa or the plane. G stops.</td></tr>
+<tr><th colspan="2">Show</th></tr>
+<tr><td><b>F</b></td><td>Fireworks now &nbsp; <b>X</b> fireworks off &nbsp; <b>M</b> next song &nbsp; <b>S</b> screen saver</td></tr>
+<tr><td><b>C</b></td><td>Tree on/off &nbsp; <b>A</b> aurora &nbsp; <b>T</b> text on/off &nbsp; <b>O</b> list of keys on screen</td></tr>
+</table>
+<h2>Inside</h2>
+<p>Click everything: the pointer follows your mouse. <b>C</b> the Dandy PC, <b>D</b> stereo, <b>T</b> tapes.
+On the NES: arrows, <b>Z</b>, <b>X</b>, <b>Enter</b>. <b>Esc</b> or <b>F10</b> opens the menu (graphics modes, sound, screenshot).</p>
+<p class="keys">Phones: use the buttons under the picture. The races and the rescue need arrow keys, so they want a keyboard.
+The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.</p>
+</div>
 <p><a href="player.html">Song player</a>: preview every tape in your browser.</p>
 <p><a href="tunes.html">Tune test page</a>: hear each tape tune as AdLib, Sound Blaster 16, a Roland SC-55 stand-in, or an MT-32 (with your own ROM files).</p>
 <p>The real thing is a 1.44 MB floppy: <a href="XMAS2026.IMG" download>download the disk image (XMAS2026.IMG)</a>,
@@ -283,7 +310,7 @@ and run XMAS.EXE (INSTALL.BAT copies it to the hard disk). Optional second disk 
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=7579b0f3" };
+  const src = { url: "xmas.jsdos?v=c7fee319" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;

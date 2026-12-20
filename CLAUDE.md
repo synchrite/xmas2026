@@ -151,7 +151,7 @@ Later on 17-18 December: the tree stays see-through (the owner rejected a fill u
 after the sky and city, so the aurora is behind it. MERRY CHRISTMAS / PRESS ENTER show at full size only: 20 s,
 gone at the first key or mouse movement, and never back once the first fireworks show has started (`fired`).
 The owner rejected the small returning text and the rippling saver text. The scrolling key line is gone:
-"[O] FOR OPTIONS" shows 7 s in every 40 and [O] lists the keys; fireworks off moved to [X]. Screen saver
+"[O] ALL THE KEYS" shows 7 s in every 40 and [O] lists the keys; fireworks off moved to [X]. Screen saver
 ([S], or a whole title song untouched, or 5 minutes) hides the tree and all text. After the first show the
 music goes round the disk's tunes as in the saver, and firework booms drop to `fw_gain` 0.12.
 Easter eggs: the cat leads one sleigh crossing in five; a firework burst near Santa sends him tumbling down;
@@ -215,7 +215,7 @@ dosbox.conf uncompressed and the figure must stay five digits. The status line t
 ### Way in, moon and ferry (19 December 2026, later)
 
 Only Enter leaves the intro now (owner's instruction): a click or tap on the moon or Santa no longer does, and
-`on_start()` is gone. Every 20 s a line shows for 7 s, by turns "PRESS ENTER TO COME IN" and "[O] FOR OPTIONS".
+`on_start()` is gone. Every 20 s a line shows for 7 s, by turns "PRESS ENTER TO COME IN" and "[O] ALL THE KEYS".
 `docs/index.html` has a row of on-screen keys (`#pad`, shown once the program runs): ENTER, O, F, G, M, S, sent with
 `ci.sendKeyEvent`; that is the phone's way in. In the aiming game each hit takes a bite from the moon (`moon_dmg`,
 `draw_moon`), the fifth blows it up, and a new one grows after `MOON_AWAY` seconds. The stars now go on below the

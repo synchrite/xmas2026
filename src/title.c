@@ -1990,9 +1990,11 @@ PT(8)
                 small_text(12, TH - 18, line, P_SNOW + 11);
                 if (t - aim_said < 1.5) small_text(TW / 2 - 40, 120, aim_what, P_SNTA + 6);
             }
-            else if (fmodf((float)t, 20) > 13) {            /* by turns: the way in, and that there is more to do here */
-                if ((int)(t / 20) & 1) small_text(TW / 2 - 60, TH - 18, "[O] FOR OPTIONS", P_SNOW + 11);
-                else small_text(TW / 2 - 88, TH - 18, "PRESS ENTER TO COME IN", P_SNOW + 11);
+            else if (fmodf((float)t, 12) > 4) {             /* by turns: the way in, the games, and where the rest of the keys are */
+                static const char *const hint[4] = {"PRESS ENTER TO COME IN", "GAMES:  [D] CAR RACE   [B] BOAT RACE",
+                                                    "[R] SAUCER RESCUE   [G] AIM FIREWORKS", "[O] ALL THE KEYS"};
+                const char *h = hint[(int)(t / 12) & 3];
+                small_text(TW / 2 - (int)strlen(h) * 4, TH - 18, h, P_SNOW + 11);
             }
         }
 
