@@ -250,3 +250,11 @@ long as before. The files in gift/ are untouched. Each start was moved on a patt
 rendered like the whole one (a host build of modplay.c; loudness curve 0.97 alike or better), because notes still
 ringing at the jump made an early seam louder. DKC - Northern Hemispheres, DKC3 - Jangle Bells and EarthBound -
 Winters White have no clean repeat and are stored whole. Saved 16.7 KB; disk 2's tunes are not cut yet.
+
+### Car race and boat race (20 December 2026, later)
+
+`src/titlerace.h`: [D] is a car race along Alaskan Way, [B] a boat race on the bay (`race_on` 1 or 2, declared in title.c
+before titletraffic.h so the ordinary cars and Christmas boats keep out of the way). Three heats against three rivals;
+Right goes, Left slows, Up/Down change lane, and it cruises by itself. Presents boost, traffic / buoys / ice cost a second.
+The camera follows the racer through `game_want`, so the town passes at its speed. `music_game(set)`: 0 the rescue's
+tunes, 1 Mario Kart - Main Theme, Mario Circuit, Donut Plains, 2 Koopa Beach, Vanilla Lake, Ghost Valley. Cost 2.5 KB.

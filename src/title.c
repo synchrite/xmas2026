@@ -700,6 +700,7 @@ static void __attribute__((noinline, optimize("Os"))) draw_front(float off, floa
     }
 }
 
+static int race_on;             /* 1 the car race, 2 the boat race (titlerace.h): the ordinary traffic keeps out of its way */
 #include "titletraffic.h"
 static void __attribute__((noinline, optimize("Os"))) car(int x, int y, int right, int body)
 {
@@ -736,7 +737,7 @@ static void __attribute__((noinline, optimize("Os"))) draw_street(float off, flo
         vfill(x + 3, x + 4, y + 10, y + 12, C_WALLD);       /* coursed stone */
         vfill(x + 9, x + 10, y + 12, y + 14, C_WALLD);
     }
-    for (k = 0; k < 6; k++) {
+    if (race_on != 1) for (k = 0; k < 6; k++) {
         float a = fmodf(t * 21.0f + k * 97.0f + (k & 1) * 22, TW + 60.0f), b = fmodf(t * 47.0f + k * 83.0f, TW + 60.0f);
         car((int)a - 30, y + 1, 1, paint[k]);
         car(TW + 30 - (int)b, y + 5, 0, paint[5 - k]);
@@ -1330,6 +1331,7 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 #endif
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
 #include "titlerescue.h"
+#include "titlerace.h"
 static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
 static int song_key = 0;                /* M was pressed: the other title song, please */
 static int __attribute__((noinline, optimize("Os"))) skipped(double t)
@@ -1362,7 +1364,8 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
         else if(k=='x'||k=='X')show_fire=!show_fire;
         else if(k=='o'||k=='O')opts=!opts;
         else if(k=='g'||k=='G'){if(!resc.game){aim_on=!aim_on;aim_hits=0;}}
-        else if(k=='r'||k=='R')resc_key=1;
+        else if(k=='r'||k=='R'){if(!race_on)resc_key=1;}
+        else if(k=='d'||k=='D'||k=='b'||k=='B'){if(!resc.game)race_key=(k|32)=='d'?1:2;}
         else if(k==' '&&aim_on)aim_fire=1;
         else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
         else if(k=='m'||k=='M')song_key=1;
@@ -1372,7 +1375,7 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     mouse_poll();
     if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; text_gone = 1; }
     if (!aim_hold) { aim_x = mouse.x / 2; aim_y = mouse.y / 2; }
-    if (resc.game) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
+    if (resc.game || race_on) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
     if (!mouse.pressed) { armed = 1; return 0; }
     if (aim_on) { if (armed) aim_fire = 1; armed = 0; return 0; }     /* in the aiming game a click is a rocket, and only Enter goes in */
     armed = 0; return 0;        /* only Enter goes in: the moon and Santa are marks now, not doors */
@@ -1474,7 +1477,7 @@ void title_run(int shots)
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
-    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=0;moon_dmg=0;moon_gone=-99;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
+    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=race_key=race_on=0;moon_dmg=0;moon_gone=-99;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
@@ -1509,7 +1512,7 @@ PT(0)
         if(!show_fire){launch_left=0;for(i=0;i<NFW;i++)if(fireworks[i].rocket)fireworks[i].life=0;}
         {   /* what the keys turn on and off comes and goes gently */
             float d=(float)dt;
-            tree_on=CLAMP01(tree_on+(show_tree&&!saver&&!resc.game?d:-d));
+            tree_on=CLAMP01(tree_on+(show_tree&&!saver&&!resc.game&&!race_on?d:-d));
             aur_on=CLAMP01(aur_on+(show_aurora?d:-d)*.6f);
             {   /* The big letters are the title: there for twenty seconds, gone at the first touch, gone for
                    good once the fireworks have been.  After that the picture is left clean. */
@@ -1530,13 +1533,13 @@ PT(0)
             last_loop = 0; fm_round = 0; song0 = t;
         }
         if (song_key && !show && (saver || fired || disk)) { song_key = 0; next = 1; }       /* [M] there: on to the next tunes of the disk */
-        if (resc_tune == 1 || (resc_tune == 2 && resc.game && disk > 0 && music_ended())) {       /* the rescue has its own music, round and round */
+        if (resc_tune == 1 || (resc_tune == 2 && (resc.game || race_on) && disk > 0 && music_ended())) {       /* the rescue has its own music, round and round */
             resc_tune = 2; next = 0;
             if (use_mod) music_title_stop();
             if (use_fm) fm_service(0, 0, 1.0);
             gmus_stop();
-            disk = music_game() ? 1 : -1;
-        } else if (resc_tune == 2 && !resc.game) { resc_tune = 0; if (disk > 0) disk = -1; }      /* over: back to the title's song */
+            disk = music_game(race_on) ? 1 : -1;
+        } else if (resc_tune == 2 && !resc.game && !race_on) { resc_tune = 0; if (disk > 0) disk = -1; }      /* over: back to the title's song */
         if (next) {                     /* the screen saver's round: a title song, its fireworks, three tunes off the disk, the other title song */
             next = 0;
             if (use_mod) music_title_stop();
@@ -1787,6 +1790,7 @@ PT(5)
             no_santa:;
         }
         if (!camera.phase) rescue_step((float)t, (float)dt, fly_z);
+        if (race_on != 2) race_step((float)t, (float)dt, fly_z);     /* the boats go on the water, once it is drawn */
 
         if (burst_new & 2) {            /* the aiming game's other two marks */
             float mx = burst_x - moon_x(fly_z), my = burst_y - 54 - PAN(40);
@@ -1803,6 +1807,7 @@ PT(5)
         fm_tick();
 PT(6)
                 draw_waterfront(fly_z, (float)t);
+        if (race_on == 2) race_step((float)t, (float)dt, fly_z);
         if(camera.zoom>1.001f){          /* the front by itself, then both, each at its own size */
             int sea=SEA_Y<TH?SEA_Y*TW:TW*TH;
             memcpy(cam_front+sea,fb+sea,TW*TH-sea);
@@ -1974,9 +1979,10 @@ PT(8)
         }
 
         if (show_text && !saver) {      /* a clean picture, but for a word now and then about where the keys are */
-            static const char *const key[10] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "F  FIREWORK", "X  FIREWORKS OFF",
+            static const char *const key[12] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "D  CAR RACE", "B  BOAT RACE", "F  FIREWORK", "X  FIREWORKS OFF",
                                                "C  TREE", "A  AURORA", "T  NO TEXT"};
-            if (opts) for (i = 0; i < 10; i++) small_text(12, 150 + i * 12, key[i], P_SNOW + 11);
+            if (opts) for (i = 0; i < 12; i++) small_text(12, 130 + i * 12, key[i], P_SNOW + 11);
+            else if (race_on) race_text((float)t);
             else if (resc.game || resc.out) rescue_text((float)t);
             else if (aim_on) {
                 char line[40];

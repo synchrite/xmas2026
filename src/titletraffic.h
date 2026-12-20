@@ -2,6 +2,7 @@
 static void __attribute__((optimize("Os"))) christmas_boats(float off,float t)
 {
     int k,j;
+    if(race_on==2)return;
     for(k=0;k<3;k++){
         int w=18+k*3,x=(int)fmodf(48+k*151+t*(k+2)-off*.14f+100000,460)-30;
         int y=SEA_Y+20+k*6+(int)(sinf(t*1.2f+k)*.7f),mast=x+w/2;
