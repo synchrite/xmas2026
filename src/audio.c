@@ -60,13 +60,30 @@ static float g_line(float t, float d) { return (sq(t * 880) * 0.5f + frand() * 0
 static float g_chomp(float t, float d) { (void)d; return sq(t * (t < 0.04f ? 330 : 440)) * 0.25f; }
 static float g_shoot(float t, float d) { return (sq(t * (1400 - 1200 * t / d)) * 0.3f) * (1 - t / d); }
 static float g_boom(float t, float d) { lp_state += (frand() - lp_state) * 0.15f; return lp_state * 2.5f * (1 - t / d); }
-/* a shell going off a long way up: two FM operators falling together, a thump of air in front and embers after */
+/* a shell opening a long way off: a round, warm pop (a falling sine, a puff of soft air) and a gentle hush after,
+   not a bang.  Every other sound here is small; this was the one that made you jump. */
 static float g_firework(float t,float d)
 {
-    float f=expf(-t*11),ph=6.2832f*(46*t+9*(1-f)),e=expf(-t*4.2f);
-    lp_state+=(frand()-lp_state)*(.05f+.35f*f);
-    return (sinf(ph+(7*f+1.2f*e)*sinf(ph*1.41f))*e*1.05f+lp_state*(1.6f*f+.5f*e)
-            +(t>.18f && frand()>.965f?frand()*.16f:0))*(1-t/d);
+    float f=expf(-t*26),ph=6.2832f*(95*t+4.2f*(1-expf(-t*30)));
+    lp_state+=(frand()-lp_state)*(.04f+.16f*f);
+    return (sinf(ph)*f*.85f*(1-expf(-t*900))+lp_state*(1.1f*f+.22f*expf(-t*5))+sinf(6.2832f*58*t)*.18f*expf(-t*9))*(1-t/d);
+}
+/* the crackle after some of them: little dry ticks, thick at first and thinning out */
+static float crk;
+static float g_crackle(float t,float d)
+{
+    if((float)rand()/RAND_MAX<.0016f*(1-t/d)*(1-t/d)*22050/rate)crk=.6f+.4f*(float)rand()/RAND_MAX;
+    crk*=.86f;
+    return frand()*crk*.55f+frand()*.012f*(1-t/d);
+}
+/* a little boat's horn, twice: toot toot */
+static float g_toot(float t,float d)
+{
+    float a=t<.2f?t/.2f:t>.3f&&t<.55f?(t-.3f)/.25f:0;
+    (void)d;
+    if(a<=0)return 0;
+    a=(a<.08f?a/.08f:1)*(a>.85f?(1-a)/.15f:1);
+    return (sinf(t*6.2832f*294)*.5f+sq(t*294)*.12f+sinf(t*6.2832f*441)*.18f)*a*.8f;
 }
 static float g_rattle(float t, float d) { (void)d; lp_state += (frand() - lp_state) * 0.5f; return lp_state * (sinf(t * 6.2832f * 9) > 0.3f ? 1.4f : 0.1f) * (1 - t / d); }
 static float g_ting(float t, float d) { (void)d; return (sinf(t * 6.2832f * 2350) * 0.5f + sinf(t * 6.2832f * 3920) * 0.25f) * expf(-t * 5); }
@@ -112,7 +129,9 @@ void audio_init(int r)
     sfx[SFX_TING] = render(900, g_ting);
     sfx[SFX_BUMP] = render(120, g_bump);
     sfx[SFX_JINGLE] = render(700, g_jingle);
-    sfx[SFX_FIREWORK] = render(1300,g_firework);
+    sfx[SFX_FIREWORK] = render(800,g_firework);
+    sfx[SFX_CRACKLE] = render(1400,g_crackle);
+    sfx[SFX_TOOT] = render(600,g_toot);
 }
 
 float fw_gain=0.75f;
@@ -128,7 +147,7 @@ void audio_sfx_at(int which,int frames)
     play[best].s = &sfx[which];
     play[best].pos = 0;play[best].delay=frames;
     play[best].step = which == SFX_CHIME ? pent[rand() % 5] : which == SFX_FIREWORK ? 0.8f + (rand() & 63) * 0.006f : 1.0f;
-    play[best].gain = which == SFX_FIREWORK ? fw_gain : which == SFX_CLICK ? 0.35f : which == SFX_STATIC ? 0.3f : which >= SFX_JUMP && which <= SFX_BUMP ? 0.4f : 0.55f;
+    play[best].gain = which == SFX_FIREWORK ? fw_gain : which == SFX_CRACKLE ? fw_gain * .8f : which == SFX_CLICK ? 0.35f : which == SFX_STATIC ? 0.3f : which >= SFX_JUMP && which <= SFX_BUMP ? 0.4f : 0.55f;
 }
 
 static struct { const short *pcm; int len, pos; float gain; } onesh[3];

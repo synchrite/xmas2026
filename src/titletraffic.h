@@ -1,13 +1,16 @@
 /* Tiny shared, palette-only waterfront details. No bitmap or sound assets. */
+static int boat_bx[3]={-999,-999,-999},boat_by[3],boat_bw[3];static float boat_joy[3]={-99,-99,-99},christmas_t;
 static void __attribute__((optimize("Os"))) christmas_boats(float off,float t)
 {
     int k,j;
-    boat_at[0]=-999;
+    boat_at[0]=-999;christmas_t=t;
+    for(k=0;k<3;k++)boat_bx[k]=-999;
     if(race_on==2)return;
     for(k=0;k<3;k++){
         int w=18+k*3,x=(int)fmodf(48+k*151+t*(k+2)-off*.14f+100000,460)-30;
         int y=SEA_Y+20+k*6+(int)(sinf(t*1.2f+k)*.7f),mast=x+w/2;
         if(y>=TH-4)continue;
+        boat_bx[k]=x;boat_by[k]=y;boat_bw[k]=w;
         vfill(x+2,x+w-2,y,y+2,P_SNOW+5);vfill(x+4,x+w-4,y+2,y+3,P_CITY+1);
         vfill(x,x+w,y-1,y,P_WIN+2);
         if(k==0){
@@ -21,6 +24,7 @@ static void __attribute__((optimize("Os"))) christmas_boats(float off,float t)
         for(j=0;j<7;j++){
             int a=x+2+j*(w-4)/6,b=y-2-(k==0?(j<3?j:6-j)*4:4);
             int c=P_BAUBLE+((j+k)%3)*6+3+((int)(t*.7f+j+k)%5==0);
+            if(t-boat_joy[k]<3)c=P_BAUBLE+((j+(int)(t*14))%5)*6+4+((j+(int)(t*20))&1);     /* cheered: they chase and twinkle */
             vfill(a,a+1,b,b+1,c);
             vfill(a+(int)(sinf(t*2+j)),a+1+(int)(sinf(t*2+j)),y+4+j%2,y+5+j%2,c-2);
         }

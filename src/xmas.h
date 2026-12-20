@@ -182,7 +182,7 @@ void note_arm(int n);
 void audio_play_pcm(const short *pcm, int len, float gain);   /* mono 22050 Hz one-shot (the PC's singing) */
 enum { SFX_CLICK, SFX_KEY, SFX_CHIME, SFX_STATIC, SFX_PURR, SFX_GONG, SFX_WHOOSH, SFX_CLUNK,
        SFX_JUMP, SFX_COIN, SFX_STOMP, SFX_POWER, SFX_DIE, SFX_LINE, SFX_CHOMP, SFX_SHOOT, SFX_BOOM,
-       SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_FIREWORK, SFX_COUNT };
+       SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_FIREWORK, SFX_CRACKLE, SFX_TOOT, SFX_COUNT };
 
 /* music / tape transport */
 #define NUM_SHELF1 9                 /* tapes on the painted rack */

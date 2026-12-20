@@ -271,3 +271,11 @@ point; "[K] PLAY AS KATMAI AND SAVE CHRISTMAS!" flashes (left alone 150 s, the t
 cat flies with the arrows, picks things up by touching them, drops them at the flashing first pier; with all seven there
 she pulls the sleigh and Space drops cookies of cheer, a 26 px burst; "REINDEER n/6". `music_game(4)` plays Mario Kart - Ghost Valley while she gathers, `music_game(3)` Christmas
 tracker tunes. Cost 4.5 KB.
+
+### Cookies, boats and gentler fireworks (20 December 2026, evening)
+
+Katmai's cookies burst beside a hiding reindeer within 24 px (whatever roof is above him), otherwise on roofs or low in
+the bay; a cookie on one of the three Christmas boats (`boat_bx/by/bw`, `boat_joy` in titletraffic.h) makes its lights
+chase and twinkle for 3 s, with three sleigh-bell jingles and `SFX_TOOT` (a small horn, twice). `g_firework` is now a warm
+pop (a falling sine, soft air, a low hush), not a bang; `SFX_CRACKLE` follows crackler bursts. `firework_burst` picks one
+of six kinds (`spk[]`): double ring, ball, two-colour willow, twinkler (winks out), gold falling shower, crackler (white pops).

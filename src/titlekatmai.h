@@ -212,8 +212,17 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
             int cx, cy, boom;
             kat.ck[i].vy += 200 * dt; kat.ck[i].y += kat.ck[i].vy * dt; kat.ck[i].x += kat.vx * .3f * dt; kat.ck[i].life -= dt;
             cx = (int)kat.ck[i].x; cy = (int)kat.ck[i].y;
-            boom = kat.ck[i].life <= 0 || cy >= roof_y(resc_wx(cx, off)) - 1 || cy >= SEA_Y + 4;
-            for (g = 1; g <= NDEER && !boom; g++) if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how) && abs(x - cx) < 8 && cy > y - 14 && cy < y + 2) boom = 1;
+            {   /* a reindeer under it: it comes down beside him, whatever roof is in the way; else it lands on the roofs */
+                int near = -999, k;
+                for (g = 1; g <= NDEER; g++) if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how) && abs(x - cx) < 24 && y - 6 > near) near = y - 6;
+                boom = kat.ck[i].life <= 0 || (near > -999 ? cy >= near : cy >= roof_y(resc_wx(cx, off)) - 1 || cy >= SEA_Y + 34);
+                for (k = 0; k < 3; k++) if (cx >= boat_bx[k] - 2 && cx <= boat_bx[k] + boat_bw[k] + 2 && cy >= boat_by[k] - 7 && cy <= boat_by[k] + 3) {
+                    boom = 1; if (christmas_t - boat_joy[k] > 3) {        /* a boat: its lights dance, bells, and a toot toot */
+                        int r = audio_rate();
+                        boat_joy[k] = christmas_t; audio_sfx(SFX_JINGLE); audio_sfx_at(SFX_JINGLE, r / 4); audio_sfx_at(SFX_JINGLE, r / 2); audio_sfx_at(SFX_TOOT, r * 3 / 4);
+                    }
+                }
+            }
             if (boom) {                         /* a cookie of cheer: sweet crumbs and sparks, and every reindeer near it cheered up */
                 int was = burst_new; float bx = burst_x, by = burst_y;
                 firework_burst(kat.ck[i].x, kat.ck[i].y, 3); burst_new = was; burst_x = bx; burst_y = by;
