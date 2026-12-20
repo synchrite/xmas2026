@@ -11,7 +11,7 @@ int main(void)
         "Bubble Bobble","Parodius","Xmas"};
     int i,j;FILE *f;c_ink=1;c_red=2;c_marker=3;
     for(i=0;i<15;i++)for(j=0;j<4;j++){
-        doodle_hash=art_hash(names[i]);doodle_pose=j;cassette_doodle(180+j*90,6+i*38,names[i]);
+        doodle_hash=art_hash(names[i]);doodle_q=j*3;cassette_doodle(100+j*140,56+i*38,names[i]);
     }
     f=fopen("DOODLES.RAW","wb");fwrite(canvas,1,sizeof canvas,f);fclose(f);return 0;
 }

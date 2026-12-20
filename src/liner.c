@@ -426,7 +426,7 @@ void liner_draw(const Rect *clip, int tape, const char *title, int side, int tra
             pen_fit(R.x + 58, R.y + LINE0 + 3 * PITCH - 1, t, m, 165, c_ink, 0, 900 + tape * 7 + track);
             if (d) pen_fit(R.x + 58, R.y + LINE0 + 4 * PITCH - 1, d + 3, (int)strlen(d + 3), 165, c_ink, 0, 950 + tape * 7 + track);
         }
-        if(t && *t)cassette_doodle(R.x+TW-100,R.y+LINE0+23,t);
+        if(t && *t)cassette_doodle(R.x+TW-120,R.y+LINE0+67,t);
         gfx_fill(R.x + TW - 98, R.y + 20, 66, 11, c_red);
         gfx_text8(R.x + TW - 97 + (64 - 8 * (int)strlen(status)) / 2, R.y + 22, status, PAL_WHITE);
     }
