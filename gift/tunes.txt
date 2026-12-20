@@ -25,7 +25,7 @@ EBSNOW.MOD|EarthBound - Snowman|137|2|0|0|140
 DK3JANGL.MOD|DKC3 - Jangle Bells|188|2|0|1|141
 EBWINTER.MOD|EarthBound - Winters White|137|2|0|2|136
 #DISK2 DAZEFLT.MOD|Daze Before Xmas - Eve Flight|91|2|0|3|172
-#DISK2 CTSINGMT.MOD|Chrono Trigger - Singing Mountain|111|2|0|4|120
+CTSINGMT.MOD|Chrono Trigger - Singing Mountain|111|2|0|4|120
 HAHARRY.MOD|Home Alone - Harry and Marv|82|2|1|0|114
 HAWALTZ.MOD|Home Alone - Waltz of the Flowers|71|2|1|1|216
 #DISK2 DAZEXMAS.MOD|Daze Before Xmas - Merry Christmas|125|2|1|2|184

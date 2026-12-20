@@ -230,4 +230,5 @@ saucer last flew towards (`resc.face`); Space fires that way only. Z, Ctrl or th
 shell (`b[].m`) that bursts at the top of its arc or on a hit and takes everything near it. Instructions show for
 10 s, "ALL SAVED! LEVEL n" and the win line flash. `music_game()` in music.c queues Metroid - Kraid, Mario Kart -
 Battle Mode and Metroid from the disk; `resc_tune` asks title.c for it and hands back to the title song afterwards.
-Chrono Trigger - Singing Mountain moved to disk 2 for the room (Claude's pick, as the calmest tune on its tape).
+The whole expansion cost about 512 bytes of floppy, so no tune had to move for it (Singing Mountain went to disk 2
+for an hour and came back at the owner's word).
