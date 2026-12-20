@@ -27,9 +27,9 @@ static const Rect R = {8, 364, 784, TH};
 static int cpitch = 15, lpitch = 15;        /* how far apart this tape's card, and its label, are ruled */
 #define COL(s) (K_X + 5 + (s) * (K_W / 2))
 #define COL_W (K_W / 2 - 10)
-#define LINE0 48            /* where the little figure on the label hangs from (linerart.h) */
-#define L_TITLE 62          /* the label's rules: one for the name, and the last of those under it */
-#define L_LAST 107
+#define LINE0 28            /* where the little figure on the label hangs from (linerart.h) */
+#define L_TITLE 46          /* the label's rules: one for the name, and the last of those under it */
+#define L_LAST 80
 #define L_INK 36            /* where the writing on the label starts, and how far the short rules run */
 #define L_SHORT (TW - 112)
 
@@ -225,8 +225,8 @@ static const unsigned char look_of[NUM_TAPES] = {0, 1, 2, 9, 0, 0, 5, 8, 3, 4, 5
 #define L_Y 12
 #define L_W (TW - 36)
 #define L_H 166
-#define ZONE 116                    /* where its written half ends and the printed half begins */
-#define HUB_Y 141
+#define ZONE 87                     /* where its written half ends and the printed half begins */
+#define HUB_Y 112                   /* the reels: half way down the shell, as on a real one */
 static void build_face(int tape, int side)
 {
     int k = look_of[tape < 0 || tape >= NUM_TAPES ? 0 : tape], i, x, y, end = L_Y + L_H;
@@ -262,7 +262,7 @@ static void build_face(int tape, int side)
     for (y = 0; y < L_H; y++) { int c = y < 12 ? 12 - y : 0; bx(L_X + c, L_Y + y, L_W - 2 * c, 1, L_Y + y < ZONE ? pa : low); }
     switch (look[k].deco) {
     case D_STRIPES:
-        for (i = 0; i < 5; i++) bx(L_X, ZONE + i * 9, L_W, 9, i & 1 ? low : ac);
+        for (i = 0; i < 8; i++) bx(L_X, ZONE + i * 9, L_W, 9, i & 1 ? low : ac);
         break;
     case D_BAND: bx(L_X, end - 19, L_W, 19, ac); break;
     case D_RINGS:
@@ -270,7 +270,7 @@ static void build_face(int tape, int side)
         for (i = 0; i < 2; i++) { int c = i ? TW - 120 : 120, q; for (q = 0; q < 8; q++) rg(c, HUB_Y, 24 + q * 7, 28 + q * 7, q & 1 ? ac : MIX(look[k].ac, 60), ZONE + 1, end - 19); }
         break;
     case D_BARS:
-        for (i = 0; i < 6; i++) bx(L_X, ZONE + 2 + i * 7, L_W, 1 + i * 2 / 3 + (i > 3), ac);
+        for (i = 0; i < 6; i++) bx(L_X, ZONE + 2 + i * 11, L_W, 1 + i * 2 / 3 + (i > 3), ac);
         bx(L_X, end - 19, L_W, 19, ac);
         break;
     case D_SLANT:
@@ -423,7 +423,7 @@ void liner_draw(const Rect *clip, int tape, const char *title, int side, int tra
     int k = tape < 0 || tape >= NUM_TAPES ? 0 : tape;
     shown_tape = tape;
     cpitch = 14 + "102120210"[kind_of[k]] - '0';
-    lpitch = 15 + 2 * ("0121020112"[look_of[k]] - '0');
+    lpitch = 15 + "0121020112"[look_of[k]] - '0';
     pn = pen_of[k];
     if (!rect_overlap(clip, &R)) return;
     if (!inited) {
@@ -439,7 +439,7 @@ void liner_draw(const Rect *clip, int tape, const char *title, int side, int tra
         if(playing_title && *playing_title)t=playing_title;
         a.pix = face[side]; a.w = TW; a.h = TH;
         gfx_blit(&a, R.x, R.y);
-        pen_text(R.x + L_INK + 4, R.y + L_TITLE, title, 300, 24, c_pen, 1, 7 + tape + side * 50, 0);
+        pen_text(R.x + L_INK + 20, R.y + L_TITLE, title, 226, 20, c_pen, 1, 7 + tape + side * 50, 0);
         if (t && *t) {
             const char *d = strstr(t, " - ");
             int m = d ? (int)(d - t) : (int)strlen(t);
