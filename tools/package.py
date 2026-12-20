@@ -322,6 +322,9 @@ XMAS.EXE
                 z.writestr(nm, data)
         for nm, data in disk2+content: z.writestr(nm, data)  # available on emulated disk; loaded only on request
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
+    # the floppies themselves, ready to write, linked from the page
+    for name in ('XMAS2026.IMG', 'DANDYADD.IMG'):
+        if os.path.exists(os.path.join(DIST, name)): shutil.copyfile(os.path.join(DIST, name), os.path.join(DOCS, name))
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))
     # Building the bundle is not publishing it.  docs/ is what GitHub Pages serves, and a
     # commit that says "git add src" leaves the page on whatever bundle it had -- which is

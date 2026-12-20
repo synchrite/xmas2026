@@ -25,7 +25,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-20.0254.b002472+</span></p>
+<p class="build">build <span id="build">2026-12-20.1210.3300891+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own: try the keys below. Only Enter goes inside.</p>
@@ -43,8 +43,10 @@ The opening scene is a toy of its own: try the keys below. Only Enter goes insid
 C = the Dandy PC, D = stereo, T = tapes. On the NES: arrows, Z, X, Enter.</p>
 <p><a href="player.html">Song player</a>: preview every tape in your browser.</p>
 <p><a href="tunes.html">Tune test page</a>: hear each tape tune as AdLib, Sound Blaster 16, a Roland SC-55 stand-in, or an MT-32 (with your own ROM files).</p>
-<p>The real thing is a 1.44 MB floppy, written from this project with <code>build.sh</code>: put it in a
-Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
+<p>The real thing is a 1.44 MB floppy: <a href="XMAS2026.IMG" download>download the disk image (XMAS2026.IMG)</a>,
+write it to a floppy (Rufus, WinImage, or <code>dd</code>), put it in a Pentium with a VESA card, mouse and Sound Blaster,
+and run XMAS.EXE (INSTALL.BAT copies it to the hard disk). Optional second disk with more tunes and content:
+<a href="DANDYADD.IMG" download>DANDYADD.IMG</a>.</p>
 <p><button id="printbtn" disabled>Print the letter to Santa (PDF)</button>
 <span class="keys" id="printmsg">Write a letter on the Dandy PC and choose Print: your browser's print window opens, where you can save it as a PDF.</span></p>
 <iframe id="printframe" style="position:absolute;width:0;height:0;border:0;visibility:hidden" title="letter"></iframe>
@@ -281,7 +283,7 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=d9fbcd04" };
+  const src = { url: "xmas.jsdos?v=7579b0f3" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
