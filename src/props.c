@@ -240,15 +240,21 @@ static Rect bag_floor_rect(void);
 static void xp_pose(int k, double now, float *x, float *y, float *ang, float *sy);
 static Rect xp_rect(int k, double now);
 
+/* Open, but soft: an almond of warm amber under a heavy upper lid, a round dark pupil (a cat at ease,
+   not a slit in a hard yellow box), and the smallest catch of firelight.  The owner found the old
+   ones creepy. */
 static void draw_eyes(int look)
 {
     int i;
     for (i = 0; i < 2; i++) {
         Rect e = cat_eye[i];
-        gfx_fill(e.x, e.y, e.w, e.h, c_eye);
-        gfx_fill(e.x + 1, e.y - 1, e.w - 2, 1, fur[0]);
-        gfx_fill(e.x + e.w / 2 + (look ? 2 : 0), e.y, 1, e.h, c_pupil);
-        gfx_pixel(e.x + 1, e.y, PAL_WHITE);
+        int cx = e.x + e.w / 2 + (look ? 1 : 0), y = e.y;
+        gfx_fill(e.x + 1, y, e.w - 2, 1, fur[0]);                       /* the upper lid, sleepy */
+        gfx_fill(e.x, y + 1, e.w, 2, c_eye);                            /* amber */
+        gfx_fill(e.x, y + 1, 1, 2, fur[0]); gfx_fill(e.x + e.w - 1, y + 1, 1, 2, fur[0]);   /* almond corners */
+        gfx_fill(cx - 1, y + 1, 2, 2, c_pupil);                         /* a round, soft pupil */
+        gfx_pixel(cx - 1, y + 1, c_white);                              /* firelight in it */
+        gfx_fill(e.x + 1, y + 3, e.w - 2, 1, fur[1]);                   /* the lower lid */
     }
 }
 
@@ -519,7 +525,7 @@ void props_init(void)
     cat_eye[0] = dat_hot("cat_eye0"); cat_eye[1] = dat_hot("cat_eye1");
     cat_paw = dat_hot("cat_paw");
     for (i = 0; i < 4; i++) { sprintf(nm, "cat_fur%d", i); fur[i] = dat_hot(nm).x; }
-    c_white = pal_nearest(235, 228, 215); c_eye = pal_nearest(190, 200, 60); c_pupil = PAL_BLACK; c_nose = pal_nearest(220, 140, 140);
+    c_white = pal_nearest(235, 228, 215); c_eye = pal_nearest(196, 150, 62); c_pupil = PAL_BLACK; c_nose = pal_nearest(220, 140, 140);
     c_undies = pal_nearest(224, 220, 206); c_band = pal_nearest(190, 44, 48); c_shade = pal_nearest(132, 126, 118);
     r_gift3 = dat_hot("h_gift3");
     {   /* The present with the game in it stands in front of this one, and their hotspots
