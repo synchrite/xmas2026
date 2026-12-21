@@ -41,7 +41,7 @@
     const cfg = localStorage.getItem("xmas-cfg");
     if (cfg) data["XMAS.CFG"] = new TextEncoder().encode(cfg).buffer;
     const idx = got[got.length - 1];
-    if (idx) talkIndex = idx.split("\n").filter(Boolean).map((l) => { const p = l.split("\t"); return [p[2], +p[0], +p[1]]; });
+    if (idx) talkIndex = idx.split(/\r?\n/).filter(Boolean).map((l) => { const p = l.split("\t"); return [p[2], +p[0], +p[1]]; });
     $("build").textContent += talkIndex ? "" : " (no voice recordings)";
   })().then(() => { startBtn.disabled = false; startMsg.textContent = touch ? "TAP TO START" : "CLICK TO START"; },
     (e) => { loadErr = e; startMsg.textContent = "Could not load: " + e.message; });

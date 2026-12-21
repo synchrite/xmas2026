@@ -39,3 +39,4 @@ tools/upx/
 # the web build's generated files (web/build.sh makes them; the published site carries them)
 /web/site/xmas.wasm
 /web/site/data/
+/web/tools/out/
