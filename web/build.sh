@@ -40,4 +40,6 @@ PY
 rm -f web/site/data/TALK.BIN web/site/data/TALK.IDX
 cp web/data/FONTS.BIN web/data/XMAS.CFG web/site/data/
 printf '%s' "$STAMP" > web/site/data/BUILD.TXT
+# the page's own files by this build's name, so a cached copy of an older one is never mixed in
+sed -i -E "s/(style\.css|main\.js)\?v=[^\"]*/\1?v=$STAMP/g" web/site/index.html
 ls -l web/site/xmas.wasm
