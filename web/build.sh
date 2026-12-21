@@ -19,7 +19,7 @@ SRC=""
 for f in src/*.c; do
     case $f in src/platform.c|src/sb.c|src/talker.c|src/endscr.c|src/pc.c|src/music.c) ;; *) SRC="$SRC $f";; esac
 done
-SRC="$SRC web/pc_web.c web/music_web.c tools/xm/dos/midiplay.c web/web_plat.c web/web_talker.c web/titleasm_web.c web/third_party/nuked-opl3/opl3.c"
+SRC="$SRC web/pc_web.c web/music_web.c tools/xm/dos/midiplay.c web/web_plat.c web/web_talker.c web/sbtalk86.c web/titleasm_web.c web/third_party/nuked-opl3/opl3.c"
 OBJS=""
 for f in $SRC; do
     o=$OUT/$(basename $f .c).o
@@ -34,9 +34,10 @@ cp $OUT/xmas.wasm web/site/xmas.wasm
 python - <<'PY'
 import zipfile, shutil
 z = zipfile.ZipFile("docs/xmas.jsdos")
-for n in ("XMAS.DAT", "PC.DAT", "GIFT.DAT", "GIFT2.DAT", "CHIME.MOD", "DISKTV.DTV", "CATDISK.DGA"):
+for n in ("XMAS.DAT", "PC.DAT", "GIFT.DAT", "GIFT2.DAT", "CHIME.MOD", "DISKTV.DTV", "CATDISK.DGA", "SBTALKER.EXE", "XMASCAP.DRV"):
     open("web/site/data/" + n, "wb").write(z.read(n))
 PY
-cp web/data/FONTS.BIN web/data/XMAS.CFG web/data/TALK.BIN web/data/TALK.IDX web/site/data/
+rm -f web/site/data/TALK.BIN web/site/data/TALK.IDX
+cp web/data/FONTS.BIN web/data/XMAS.CFG web/site/data/
 printf '%s' "$STAMP" > web/site/data/BUILD.TXT
 ls -l web/site/xmas.wasm

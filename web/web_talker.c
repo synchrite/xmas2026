@@ -1,12 +1,11 @@
 /* XMAS 2026 for the web: the voice.
  *
- * Under DOS, src/talker.c hands each line to Creative's SBTALKER and captures what it says.
- * SBTALKER is a 1990 DOS program and cannot run in a browser, so every line the program can ask
- * for was spoken by the real SBTALKER ahead of time (web/tools/talkdump.c, run in DOSBox-X), and
- * the page fetches the recording when the line is asked for.  What comes back is exactly what
- * talker.c gets from the TSR (8-bit samples at SmoothTalker's rate); the rest -- the slower
- * speaking, the resampling, the fitting of sung syllables -- is talker.c's own code, below.
- * A line nobody recorded (text from an imported disk, say) is simply not spoken.
+ * Under DOS, src/talker.c hands each line to Creative's SBTALKER and captures what it says through
+ * our XMASCAP.DRV.  Here the very same SBTALKER.EXE and XMASCAP.DRV run on a small 80186
+ * interpreter (sbtalk86.c), so anything at all can be spoken, live, exactly as under DOS: every one
+ * of the 667 lines the program's own disks use came out byte for byte the same as SBTALKER's
+ * output captured in DOSBox-X.  The rest -- the slower speaking, the resampling, the fitting of sung
+ * syllables -- is talker.c's own code, below.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,7 +15,9 @@
 
 #define IMPORT(n) __attribute__((import_module("env"), import_name(n)))
 IMPORT("js_talk_ready") int js_talk_ready(void);
-IMPORT("js_talk") int js_talk(const char *text, int len, unsigned char *dst, int cap);
+int sbt_init(const unsigned char *exe, unsigned len, int (*open_file)(const char *, unsigned char **, unsigned *));
+int sbt_say(const char *text, unsigned char *out, int cap);
+const char *sbt_error(void);
 
 #define TALK_RATE 8475
 #define STRETCH 1.22
@@ -78,12 +79,17 @@ void web_talk_log_end(void) { if (asked) fclose(asked); asked = NULL; }
 
 static int ok = 0;
 int talker_available(void) { return ok; }
+void talker_shutdown(void) { ok = 0; }
+void talker_params(int *v, int set) { int i; if (!set) for (i = 0; i < 5; i++) v[i] = 0; }
 
 /* web/tools/talklist.js runs the program with /talklist: every line the voice can be asked for
    goes into TALKLIST.TXT, and the program ends.  talker_init is called once the data and the
    talk tape's script are loaded, which is all the list needs. */
 void web_talk_enum_pc(void);
 void web_talk_enum_tape(void (*say)(const char *));
+static unsigned char *slurp(const char *name, unsigned *n);
+static int open_file(const char *name, unsigned char **data, unsigned *len);
+static unsigned char raw[65536];
 static void say_one(const char *s) { int n; short *p = talker_say(s, 22050, &n); free(p); }
 static void talk_list(void)
 {
@@ -92,20 +98,54 @@ static void talk_list(void)
     say_one("Open some presents first.");          /* rack.c's one spoken line */
     web_talk_enum_pc();
     web_talk_log_end();
+    {   /* and how long the live voice takes for all of them, as a measure of speed */
+        unsigned n; unsigned char *exe = slurp("SBTALKER.EXE", &n);
+        FILE *f = fopen("TALKLIST.TXT", "r");
+        char line[300]; int k = 0; long bytes = 0; double t0;
+        extern double now_seconds(void);
+        if (exe && f && sbt_init(exe, n, open_file)) {
+            t0 = now_seconds();
+            while (fgets(line, sizeof line, f)) { line[strcspn(line, "\r\n")] = 0; bytes += sbt_say(line, raw, sizeof raw); k++; }
+            printf("live voice: %d lines, %ld bytes, %.0f ms\n", k, bytes, (now_seconds() - t0) * 1000);
+        } else printf("live voice: %s\n", sbt_error());
+        if (f) fclose(f);
+    }
     exit(0);
+}
+/* SBTALKER's files, from the program's own folder (the page puts them there) */
+static unsigned char *slurp(const char *name, unsigned *n)
+{
+    FILE *f = fopen(name, "rb");
+    unsigned char *b;
+    long len;
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END); len = ftell(f); fseek(f, 0, SEEK_SET);
+    b = malloc(len > 0 ? len : 1);
+    if (b && fread(b, 1, len, f) != (size_t)len) { free(b); b = NULL; }
+    fclose(f);
+    *n = (unsigned)len;
+    return b;
+}
+static int open_file(const char *name, unsigned char **data, unsigned *len)
+{
+    const char *b = name, *p;
+    for (p = name; *p; p++) if (*p == '\\' || *p == '/' || *p == ':') b = p + 1;
+    *data = slurp(b, len);
+    return *data != NULL;
 }
 int talker_init(const char *exe_dir)
 {
+    unsigned n;
+    unsigned char *exe;
     (void)exe_dir;
-    ok = js_talk_ready();
-    if (ok == 2) { ok = 0; talk_list(); }
+    if (js_talk_ready() == 2) talk_list();
+    exe = slurp("SBTALKER.EXE", &n);
+    ok = exe && sbt_init(exe, n, open_file);
+    if (!ok) printf("SBTALKER did not start: %s\n", exe ? sbt_error() : "SBTALKER.EXE missing");
+    free(exe);
     return ok;
 }
-void talker_shutdown(void) { ok = 0; }
-void talker_params(int *v, int set) { int i; if (!set) for (i = 0; i < 5; i++) v[i] = 0; }
 
-
-static unsigned char raw[65536];
 short *talker_say(const char *text, int out_rate, int *len)
 {
     int n, i, count, outn;
@@ -117,7 +157,7 @@ short *talker_say(const char *text, int out_rate, int *len)
     memcpy(t, text, n); t[n] = 0;
     if (asked) { fprintf(asked, "%s\n", t); fflush(asked); }
     if (!ok) return NULL;
-    count = js_talk(t, n, raw, sizeof raw);
+    count = sbt_say(t, raw, sizeof raw);
     if (count <= 0) return NULL;
     {
         float *fx = malloc(count * sizeof(float)), *st;

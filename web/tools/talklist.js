@@ -16,7 +16,7 @@ globalThis.postMessage = (m) => {
 };
 vm.runInThisContext(fs.readFileSync(path.join(site, "worker.js"), "utf8"));
 const files = {};
-for (const n of ["XMAS.DAT", "PC.DAT", "GIFT.DAT", "FONTS.BIN", "XMAS.CFG"]) files[n] = fs.readFileSync(path.join(site, "data", n)).buffer;
+for (const n of ["XMAS.DAT", "PC.DAT", "GIFT.DAT", "FONTS.BIN", "XMAS.CFG", "SBTALKER.EXE", "XMASCAP.DRV"]) files[n] = new Uint8Array(fs.readFileSync(path.join(site, "data", n))).buffer;
 const memory = new WebAssembly.Memory({ initial: 1024, maximum: 4096, shared: true });
 WebAssembly.compile(fs.readFileSync(path.join(site, "xmas.wasm"))).then((module) =>
   globalThis.onmessage({ data: { type: "start", module, memory, files, args: ["/talklist"] } }));
