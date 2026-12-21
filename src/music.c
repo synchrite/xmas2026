@@ -94,7 +94,7 @@ static const Asset *music_asset(const char *name)
     for(i=0;i<nmdt;i++)if(ram_music[i] && !strcmp(ram_music[i]->name,name))return ram_music[i];
     return dat_find(name);
 }
-#ifdef __DJGPP__
+#if defined(__DJGPP__) || defined(__wasm__)
 #include "fm.h"
 #else
 #define fm_ready() 0
@@ -1493,7 +1493,7 @@ static void build_side(int tp, int side)
 
 static int in_gap_flag(void) { return in_gap; }
 
-#ifdef __DJGPP__
+#if defined(__DJGPP__) || defined(__wasm__)
 /* keep the FM driver in step with the tape (called once a frame) */
 void music_fm_service(void)
 {

@@ -406,6 +406,9 @@ static void strip_make(Strip *s, const unsigned char *pix, int w, int h)
     }
 }
 
+#ifdef __wasm__
+static inline void copy_run(unsigned char *d, const unsigned char *q, int n) { if (n > 0) memcpy(d, q, n); }   /* the web build (web/) */
+#else
 static inline void copy_run(unsigned char *d, const unsigned char *q, int n)
 {
     int a, b, c;
@@ -415,6 +418,7 @@ static inline void copy_run(unsigned char *d, const unsigned char *q, int n)
     d = (unsigned char *)a; q = (const unsigned char *)b;
     for (n &= 3; n > 0; n--) *d++ = *q++;
 }
+#endif
 
 /* the first h lines of it, at x,y, clipped */
 static void strip_part(const Strip *s, int h, int x, int y, int from, int to)      /* only its columns from..to */
@@ -1349,6 +1353,13 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     static int armed = 0;
     static double idle = 0;             /* left alone for a minute and a half it becomes a screen saver by itself; a key or the mouse ends that */
     static int mx, my;
+#ifdef __wasm__
+    {   /* the web page shows the touch controls this moment needs (web/web_plat.c) */
+        extern void web_set_ui(int);
+        web_set_ui(0x100 | (resc.game ? 2 : 0) | (race_on ? 4 : 0) | (kat.st ? 8 : 0) | (aim_on ? 16 : 0)
+                   | (race_on && race_menu() ? 32 : 0) | (team.crash == 2 && !kat.st ? 64 : 0) | (saver ? 128 : 0));
+    }
+#endif
     if (t < 1.2) { if (kbhit()) getch(); mouse_poll(); idle = t; mx = mouse.x; my = mouse.y; return 0; }
     { static unsigned at_idle; unsigned l = music_title_loops();      /* a whole song gone by untouched */
       if (t - idle < .1) at_idle = l;
@@ -2090,6 +2101,9 @@ PT(11)
     {FILE *f=fopen("PERF.LOG","w");int k;double all=0;for(k=0;k<16;k++)all+=pt_acc[k];
      fprintf(f,"frames %ld fps %.1f ms %.2f fm %.2f\n",pt_n,pt_n/all,all*1000/pt_n,pt_fm*1000/pt_n);
      for(k=0;k<16;k++)fprintf(f,"%d %.2f\n",k,pt_acc[k]*1000/pt_n);fclose(f);}
+#endif
+#ifdef __wasm__
+    { extern void web_set_ui(int); web_set_ui(0); }
 #endif
     note_watch(0);mod_note_hook=NULL;mod_drum_hook=NULL;mid_note_hook=NULL;note_drums(0);
     gmus_stop();
