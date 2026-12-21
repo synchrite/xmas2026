@@ -10,13 +10,14 @@
   body { margin: 0; background: #120d0a; color: #f3d9a4; font-family: "Courier New", monospace; text-align: center; }
   h1 { font-size: 22px; letter-spacing: 3px; margin: 18px 0 4px; color: #ffcf6a; }
   p { margin: 6px auto; max-width: 820px; font-size: 14px; line-height: 1.5; }
+  body { --sw: 800px; }
   #dos { width: var(--sw); height: calc(var(--sw) * 3 / 4); margin: 0; background: #000; }
   /* The Dandy PC round the screen: the beige machine from the living room, drawn in CSS and SVG.
      Nothing is ever laid over the picture: the emulator's own box (#dos) keeps its 4:3 and sits in
      the glass with the bezel round it, so the pointer mapping in followMouse() is untouched.
      Full frame on a wide window; on a narrow one the bezel goes thin and the desk goes, so the
      screen stays as large as the window allows. */
-  #pc { --b: 30px; --g: 10px; --sw: 800px; --beige: #cec4aa; --beige-d: #968c76; --beige-l: #ebe3cb;
+  #pc { --b: 30px; --g: 10px; --beige: #cec4aa; --beige-d: #968c76; --beige-l: #ebe3cb;
         display: inline-block; margin: 14px auto 6px; text-align: left; vertical-align: top; font-family: Arial, Helvetica, sans-serif; }
   .plastic { background: linear-gradient(175deg, #e6ddc4 0%, #d3c9ae 35%, #c6bb9f 100%); }
   .mon { position: relative; padding: var(--b) var(--b) 0; border-radius: calc(var(--b) * .6);
@@ -72,13 +73,40 @@
            box-shadow: 0 4px 0 #8f846b, 0 9px 8px rgba(0,0,0,.4); margin-bottom: 8px; }
   .mouse::before { content: ""; position: absolute; left: 24px; top: 2px; width: 2px; height: 26px; background: #9d927a; }
   .mouse::after { content: ""; position: absolute; left: 24px; bottom: 100%; width: 2px; height: 400px; background: #3b342b; border-radius: 2px; }
+  /* A phone's game pad: a cross for the arrow keys and A / B for Space and Z, held for as long as a finger is on them.
+     Under the screen when upright; on a phone on its side, either side of the monitor. */
+  #joy { display: flex; justify-content: space-between; align-items: center; max-width: 520px; margin: 8px auto 2px; padding: 0 14px;
+         touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #joy[hidden] { display: none; }
+  .dpad { position: relative; width: var(--pad, 138px); height: var(--pad, 138px); touch-action: none; }
+  .dpad i { position: absolute; width: 34%; height: 34%; display: flex; align-items: center; justify-content: center; font-style: normal;
+            font-size: calc(var(--pad, 138px) * .13); color: #7d735c; background: linear-gradient(#3a352d, #24201b); box-shadow: inset 0 1px 0 #57503f; }
+  .dpad .u { left: 33%; top: 0; border-radius: 6px 6px 0 0; } .dpad .d { left: 33%; bottom: 0; border-radius: 0 0 6px 6px; }
+  .dpad .l { left: 0; top: 33%; border-radius: 6px 0 0 6px; } .dpad .r { right: 0; top: 33%; border-radius: 0 6px 6px 0; }
+  .dpad .c { left: 33%; top: 33%; box-shadow: none; }
+  .dpad i.on { background: #14110e; color: #ffcf6a; }
+  .ab { display: flex; gap: 14px; align-items: center; transform: rotate(-18deg); }
+  .ab button { width: var(--btn, 66px); height: var(--btn, 66px); border-radius: 50%; padding: 0; border: 2px solid #4a1010; background: radial-gradient(circle at 40% 35%, #e0463a, #9a1c18 70%);
+               color: #ffe2c4; font: bold calc(var(--btn, 66px) * .34) Arial, sans-serif; box-shadow: 0 4px 0 #4a1010, 0 6px 10px rgba(0,0,0,.5); touch-action: none; cursor: pointer; }
+  .ab button small { display: block; font-size: 9px; letter-spacing: .1em; opacity: .8; font-weight: normal; }
+  .ab .b { margin-top: 34px; }
+  .ab button.on { transform: translateY(3px); box-shadow: 0 1px 0 #4a1010; background: radial-gradient(circle at 40% 35%, #ff6a5a, #b8221c 70%); }
+  @media (orientation: landscape) and (max-height: 560px) {
+    #joy { position: fixed; left: 0; right: 0; bottom: 12px; max-width: none; margin: 0; padding: 0 8px; pointer-events: none; z-index: 40;
+           --pad: clamp(92px, calc((100vw - var(--sw) - 22px) / 2 - 16px), 140px); --btn: clamp(46px, calc(var(--pad) * .46), 64px); }
+    @supports (width: 1cqw) { #joy { --pad: clamp(92px, calc((100cqw - var(--sw) - 22px) / 2 - 16px), 140px); } }
+    #joy > * { pointer-events: auto; }
+    #joy.away { display: none; }
+    .ab { flex-direction: column-reverse; transform: none; gap: 10px; } .ab .b { margin: 0 0 0 0; }
+  }
   /* the real machine it is made for, as a maker's spec plate under the PC */
   .spec { display: table; max-width: 92%; margin: 10px auto 6px; padding: 7px 16px; font: bold 14px/1.45 Arial, Helvetica, sans-serif; letter-spacing: .03em;
           color: #2e281f; background: linear-gradient(#efe6cc, #cdbf9c); border: 1px solid #8a7d5e; border-radius: 4px; box-shadow: inset 0 1px 0 #fff8e4, 0 2px 6px rgba(0,0,0,.5); }
   .spec b { display: block; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #7a1f1f; }
   /* narrower than the whole machine: a thin bezel, no desk; on a phone just the monitor and a slim case */
   @media (max-width: 979px) {
-    #pc { --b: 8px; --g: 3px; --sw: min(800px, calc(100vw - 22px)); margin-top: 8px; }
+    #pc { --b: 8px; --g: 3px; margin-top: 8px; }
+    body { --sw: min(800px, calc(100vw - 22px)); }
     .mon::before, .mon::after, .wheel { display: none; }
     .mfoot { height: 24px; gap: 8px; }
     .plaque { font-size: 10px; }
@@ -100,13 +128,13 @@
   /* the page's own width, not the window's: 100vw counts a desktop scroll bar and the bezel would hang off the edge */
   @supports (width: 1cqw) {
     body { container-type: inline-size; }
-    @media (max-width: 979px) { #pc { --sw: min(800px, calc(100cqw - 22px)); } }
+    @media (max-width: 979px) { body { --sw: min(800px, calc(100cqw - 22px)); } }
   }
   /* a phone on its side: the screen as tall as the window, and nothing but the monitor */
   @media (orientation: landscape) and (max-height: 560px) {
-    #pc { --sw: min(800px, calc(100vw - 22px), calc((100vh - 46px) * 4 / 3)); }
-    @supports (height: 100svh) { #pc { --sw: min(800px, calc(100vw - 22px), calc((100svh - 46px) * 4 / 3)); } }
-    @supports (width: 1cqw) and (height: 100svh) { #pc { --sw: min(800px, calc(100cqw - 22px), calc((100svh - 46px) * 4 / 3)); } }
+    body { --sw: min(800px, calc(100vw - 22px), calc((100vh - 46px) * 4 / 3)); }
+    @supports (height: 100svh) { body { --sw: min(800px, calc(100vw - 22px), calc((100svh - 46px) * 4 / 3)); } }
+    @supports (width: 1cqw) and (height: 100svh) { body { --sw: min(800px, calc(100cqw - 22px), calc((100svh - 46px) * 4 / 3)); } }
     .case, .neck, .desk { display: none; }
   }
   a { color: #ffcf6a; }
@@ -162,19 +190,24 @@ The opening scene is a toy of its own, with games: the keys are listed under the
 </div>
 <div class="desk" aria-hidden="true"><svg id="kbd"></svg><div class="mouse"></div></div>
 </div>
-<p class="spec"><b>Designed to run on</b> a Pentium 200&nbsp;MHz with 32&nbsp;MB RAM, from a 1.44&nbsp;MB floppy, in MS-DOS&nbsp;6.2</p>
+<div id="joy" hidden aria-label="game controller">
+<div class="dpad" id="dpad"><i class="u">&#9650;</i><i class="l">&#9664;</i><i class="r">&#9654;</i><i class="d">&#9660;</i><i class="c"></i></div>
+<div class="ab"><button class="b" data-k="90">B<small>Z</small></button><button class="a" data-k="32">A<small>SPACE</small></button></div>
+</div>
 <p id="pad" hidden>
 <button data-k="257" class="go">ENTER &#9166; go inside</button>
 <button data-k="68">D car race</button>
 <button data-k="66">B boat race</button>
 <button data-k="82">R saucer rescue</button>
 <button data-k="71">G aim fireworks</button>
+<button data-k="75">K Katmai</button>
 <button data-k="70">F fireworks</button>
 <button data-k="77">M music</button>
 <button data-k="79">O all keys</button>
 <button data-k="83">S screen saver</button>
 </p>
 <p class="keys" id="status"></p>
+<p class="spec"><b>Designed to run on</b> a Pentium 200&nbsp;MHz with 32&nbsp;MB RAM, from a 1.44&nbsp;MB floppy, in MS-DOS&nbsp;6.2</p>
 <div class="help">
 <h2>The opening scene</h2>
 <p>It is a toy of its own: nothing happens until you press <b>Enter</b>, which takes you inside to the living room.</p>
@@ -193,7 +226,7 @@ The opening scene is a toy of its own, with games: the keys are listed under the
 <h2>Inside</h2>
 <p>Click everything: the pointer follows your mouse. <b>C</b> the Dandy PC, <b>D</b> stereo, <b>T</b> tapes.
 On the NES: arrows, <b>Z</b>, <b>X</b>, <b>Enter</b>. <b>Esc</b> or <b>F10</b> opens the menu (graphics modes, sound, screenshot).</p>
-<p class="keys">Phones: use the buttons under the picture. The races and the rescue need arrow keys, so they want a keyboard.
+<p class="keys">Phones: use the buttons under the picture. For the races, the rescue and Katmai there is a game pad: the cross is the arrow keys, <b>A</b> is Space and <b>B</b> is Z.
 The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.</p>
 </div>
 <p><a href="player.html">Song player</a>: preview every tape in your browser.</p>
@@ -345,6 +378,53 @@ and run XMAS.EXE (INSTALL.BAT copies it to the hard disk). Optional second disk 
     ci.sendKeyEvent(k, true);
     setTimeout(() => ci.sendKeyEvent(k, false), 90);
   });
+  /* The game pad: each finger owns the keys it is holding down, so steering with one thumb and turbo
+     with the other works, and sliding a thumb round the cross changes direction (diagonals hold two
+     arrows).  Codes are js-dos's: arrows 262-265, Space 32, Z 90. */
+  (function gamePad() {
+    const RIGHT = 262, LEFT = 263, DOWN = 264, UP = 265, held = new Map(), count = new Map();
+    const dpad = document.getElementById("dpad"), arrow = { 262: ".r", 263: ".l", 264: ".d", 265: ".u" };
+    function set(id, keys) {
+      const old = held.get(id) || [];
+      old.filter((k) => !keys.includes(k)).forEach((k) => {
+        const n = (count.get(k) || 1) - 1; count.set(k, n);
+        if (!n) { if (ci) ci.sendKeyEvent(k, false); light(k, false); }
+      });
+      keys.filter((k) => !old.includes(k)).forEach((k) => {
+        const n = (count.get(k) || 0) + 1; count.set(k, n);
+        if (n === 1) { if (ci) ci.sendKeyEvent(k, true); light(k, true); if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {} }
+      });
+      if (keys.length) held.set(id, keys); else held.delete(id);
+    }
+    function light(k, on) {
+      const el = arrow[k] ? dpad.querySelector(arrow[k]) : document.querySelector('#joy .ab [data-k="' + k + '"]');
+      if (el) el.classList.toggle("on", on);
+    }
+    function cross(e) {
+      const r = dpad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5, k = [];
+      if (Math.hypot(x, y) < .1) return k;                        /* the middle: nothing */
+      const a = Math.atan2(y, x) * 180 / Math.PI;                 /* eight ways, each arrow 112 degrees wide */
+      if (a > -56 && a < 56) k.push(RIGHT);
+      if (a > 124 || a < -124) k.push(LEFT);
+      if (a > 34 && a < 146) k.push(DOWN);
+      if (a < -34 && a > -146) k.push(UP);
+      return k;
+    }
+    const grab = (e) => { e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} };
+    dpad.addEventListener("pointerdown", (e) => { grab(e); set(e.pointerId, cross(e)); });
+    dpad.addEventListener("pointermove", (e) => { if (held.has(e.pointerId) || e.buttons) set(e.pointerId, cross(e)); });
+    document.querySelectorAll("#joy .ab button").forEach((b) => {
+      b.addEventListener("pointerdown", (e) => { grab(e); set(e.pointerId, [+b.dataset.k]); });
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => addEventListener(n, (e) => { if (held.has(e.pointerId)) set(e.pointerId, []); }, true));
+    document.getElementById("joy").addEventListener("contextmenu", (e) => e.preventDefault());
+    addEventListener("blur", () => [...held.keys()].forEach((id) => set(id, [])));
+    /* on a phone on its side the pad floats beside the monitor: put it away while the monitor is scrolled off */
+    if (window.IntersectionObserver) new IntersectionObserver((es) => es.forEach((e) => {
+      document.getElementById("joy").classList.toggle("away", !e.isIntersecting);
+      if (!e.isIntersecting) [...held.keys()].forEach((id) => set(id, []));
+    }), { threshold: .25 }).observe(document.querySelector(".mon"));
+  })();
   function followMouse(ci) {
     var tx = 0, ty = 0, lw = 0, lh = 0, touched = -1e9;
 
@@ -519,6 +599,7 @@ and run XMAS.EXE (INSTALL.BAT copies it to the hard disk). Optional second disk 
         followMouse(arg);
         lamps(true);
         document.getElementById("pad").hidden = false;
+        if (phone || matchMedia("(pointer: coarse)").matches || /[?&]pad=1/.test(location.search)) document.getElementById("joy").hidden = false;
         readLetter().then((b) => { lastLetter = stamp(b); if (b) btn.disabled = false; setInterval(watch, 2000); });
       }
     } }));
