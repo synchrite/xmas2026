@@ -49,7 +49,8 @@ track.append(mido.MetaMessage('end_of_track',time=end-last))
 midi.save(SOURCE/'Super_Mario_Brothers_Super_Show.mid')
 score = '#G Super Mario Brothers Super Show | %d | %d\n' % (bpm,ppq//2)
 score += '\n'.join(' '.join(tokens[i:i+8]) for i in range(0,len(tokens),8))+'\n'
-path = ROOT/'assets/source/pc/pc.txt'; text=path.read_text()
+# removed from the Dandy PC's song list by the owner (21 Dec 2026): rebuilt into the archive only
+path = ROOT/'assets/source/archive/pc_singalongs_removed_2026-12-21.txt'; text=path.read_text()
 marker='#G Super Mario Brothers Super Show'
 if marker in text:
     start=text.index(marker); stop=text.find('\n#',start+1)

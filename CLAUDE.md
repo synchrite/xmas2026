@@ -38,16 +38,25 @@ https://synchrite.github.io/xmas2026/ . Leave the separate `xmas2026b` preview a
 
 ## Current Dandy PC sing-alongs
 
-Keep Saved by the Bell and Super Mario Brothers Super Show in disk 4's song
-list. `assets/source/pc/pc.txt` holds the active text scores. MIDI source,
-editable Mario transcription JSON and limitations are in
-`assets/source/pc/midi/README.md`. `tools/import_sbaitso_midi.py` rebuilds
-Saved by the Bell; `tools/build_mario_singalong.py` rebuilds Mario.
-Each tool preserves the other song sections.
-Use the existing live SBTALKER path; do not bundle review WAVs or stream the
-source MP3. Mario's MIDI represents approximate vocals/rap, not a full
-instrumental arrangement. Keep the optional score timing units, rests and
-gates, and the pitch-preserving syllable time fit.
+On 21 December 2026 the owner removed Saved by the Bell and Super Mario Brothers
+Super Show from disk 4 ("get rid of saved by the bell and mario sing alongs").
+Keep them out of the active list. Their sections are archived in
+assets/source/archive/pc_singalongs_removed_2026-12-21.txt; the MIDI sources and
+notes stay in `assets/source/pc/midi/`, and `tools/import_sbaitso_midi.py --write`
+and `tools/build_mario_singalong.py` now rebuild only that archive, never pc.txt.
+`assets/source/pc/pc.txt` holds the active text scores (nine songs).
+Use the existing live SBTALKER path; do not bundle WAVs or sampled audio.
+Keep the optional score timing units, rests and gates.
+
+Singing (21 December 2026): `talker_sing_pcm()` in src/talker.c sings each syllable by
+TD-PSOLA from SmoothTalker's unslowed speech (`talker_say_raw()`): exact, steady note pitch
+with the speaker's formants, the loud vowel held to fill the note while consonants keep their
+spoken length, a light vibrato on held notes, every vowel brought to one level. The written key
+is moved by octaves so the tune's middle note sits near 116 Hz. Consonants before the vowel
+start early (`syl[].pre`, at most 0.12 s) so the vowel lands on the beat. A word followed by
+"-" notes is one sound held over them, gliding between pitches, shown as "night~". The old
+resample + WSOLA path remains only as a fallback for very short speech. Before/after was judged
+with `tools/render_singalong.c` (now mixing with the program's 0.4 s lead and early consonants).
 
 ### Song selection, 17 December 2026
 
@@ -55,8 +64,8 @@ The owner removed previous entries 4-6: The Plumber Elves' Rap, No School
 Snow Day and Room at Our Table. Keep them out of the active list. They are
 archived in assets/source/archive/pc_singalongs_removed_2026-12-17.txt.
 Five replacements were added: Silent Night, O Christmas Tree, Twinkle Twinkle
-Little Star, Row Row Row Your Boat and Are You Sleeping. There are 11 active
-songs. Preserve the compact song-list layout and independent disk-menu layout.
+Little Star, Row Row Row Your Boat and Are You Sleeping. There were then 11
+songs; since 21 December there are 9. Preserve the compact song-list layout and independent disk-menu layout.
 This changes selection; it does not establish that the singing quality is good.
 
 ## Dandy RAM importer and current title/cassette effects
