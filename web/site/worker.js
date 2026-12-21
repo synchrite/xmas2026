@@ -206,7 +206,7 @@ const env = {
     Atomics.wait(w, wakeIdx, v, ms);
   },
   js_event(kind, a, b) { postMessage({ type: "event", kind, a, b }); },
-  js_talk_ready: () => (talk.index ? 1 : 0),
+  js_talk_ready: () => (argList.includes("/talklist") ? 2 : talk.index ? 1 : 0),
   js_talk(tp, tn, dst, cap) { return talkFetch(str(tp, tn), dst, cap); },
 };
 

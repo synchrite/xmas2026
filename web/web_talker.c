@@ -71,16 +71,39 @@ short *talker_fit_pcm(const short *pcm, int n, int target)
     free(y); return out;
 }
 
-static int ok = 0;
-int talker_available(void) { return ok; }
-int talker_init(const char *exe_dir) { (void)exe_dir; ok = js_talk_ready(); return ok; }
-void talker_shutdown(void) { ok = 0; }
-void talker_params(int *v, int set) { int i; if (!set) for (i = 0; i < 5; i++) v[i] = 0; }
-
 /* the record of every line asked for (web/tools: the list SBTALKER is given) */
 static FILE *asked = NULL;
 void web_talk_log(const char *path) { asked = fopen(path, "w"); }
 void web_talk_log_end(void) { if (asked) fclose(asked); asked = NULL; }
+
+static int ok = 0;
+int talker_available(void) { return ok; }
+
+/* web/tools/talklist.js runs the program with /talklist: every line the voice can be asked for
+   goes into TALKLIST.TXT, and the program ends.  talker_init is called once the data and the
+   talk tape's script are loaded, which is all the list needs. */
+void web_talk_enum_pc(void);
+void web_talk_enum_tape(void (*say)(const char *));
+static void say_one(const char *s) { int n; short *p = talker_say(s, 22050, &n); free(p); }
+static void talk_list(void)
+{
+    web_talk_log("TALKLIST.TXT");
+    web_talk_enum_tape(say_one);
+    say_one("Open some presents first.");          /* rack.c's one spoken line */
+    web_talk_enum_pc();
+    web_talk_log_end();
+    exit(0);
+}
+int talker_init(const char *exe_dir)
+{
+    (void)exe_dir;
+    ok = js_talk_ready();
+    if (ok == 2) { ok = 0; talk_list(); }
+    return ok;
+}
+void talker_shutdown(void) { ok = 0; }
+void talker_params(int *v, int set) { int i; if (!set) for (i = 0; i < 5; i++) v[i] = 0; }
+
 
 static unsigned char raw[65536];
 short *talker_say(const char *text, int out_rate, int *len)

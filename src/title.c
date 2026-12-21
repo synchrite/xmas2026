@@ -1356,7 +1356,7 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
 #ifdef __wasm__
     {   /* the web page shows the touch controls this moment needs (web/web_plat.c) */
         extern void web_set_ui(int);
-        web_set_ui(0x100 | (resc.game ? 2 : 0) | (race_on ? 4 : 0) | (kat.st ? 8 : 0) | (aim_on ? 16 : 0)
+        web_set_ui(0x100 | (resc.game ? 2 : 0) | (race_on ? 4 : 0) | (race_on == 2 ? 0x400 : 0) | (kat.st ? 8 : 0) | (aim_on ? 16 : 0)
                    | (race_on && race_menu() ? 32 : 0) | (team.crash == 2 && !kat.st ? 64 : 0) | (saver ? 128 : 0));
     }
 #endif

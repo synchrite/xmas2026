@@ -55,6 +55,8 @@ typedef struct {
                                            0x100 the intro (| 2 rescue, 4 race, 8 Katmai, 16 aiming, 32 boat chooser,
                                            64 sleigh down, 128 screen saver); 0x200 the room (| 1 menu, 2 Dandy PC,
                                            4 game console, 8 stereo, 16 tapes, 32 manual) */
+    volatile int fm_writes;             /* register writes the FM chip has had (a diagnostic) */
+    volatile int busy;                  /* per mille of the last second spent working rather than waiting */
 } WebShared;
 
 static unsigned char screen_buf[SCR_W * SCR_H];
@@ -80,13 +82,14 @@ void web_restart(void) { js_event(2, 0, 0); exit(0); }
 
 /* A DOS program runs flat out; here that would burn a phone's battery for frames nobody sees.
    The two places the program meets the screen once a frame pace it to the display's 60 Hz. */
-static double next_frame = 0;
+static double next_frame = 0, slept = 0, busy_t0 = 0;
 static void pace(void)
 {
-    double t = js_now();
+    double t = js_now(), t1;
+    if (t - busy_t0 >= 1000) { shared.busy = (int)(1000 - slept * 1000 / (t - busy_t0)); slept = 0; busy_t0 = t; }
     if (next_frame - t > 40) next_frame = t;          /* the clock jumped (tab hidden) */
     if (t < next_frame) js_sleep(next_frame - t);
-    t = js_now();
+    t1 = js_now(); slept += t1 - t; t = t1;
     next_frame = (t - next_frame < 50 ? next_frame : t) + 1000.0 / 60;
 }
 
@@ -341,6 +344,7 @@ static void opl_write(int reg, int val)
         unsigned prev = fmq[(fmq_head + FMQ - 1) % FMQ].at;
         if ((int)(at - prev) < 0) at = prev;
     }
+    shared.fm_writes++;
     fmq[fmq_head].at = at; fmq[fmq_head].reg = (unsigned short)reg; fmq[fmq_head].val = (unsigned char)val;
     fmq_head = (fmq_head + 1) % FMQ;
 }

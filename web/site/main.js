@@ -7,7 +7,9 @@
   const $ = (id) => document.getElementById(id);
   const app = $("app"), stage = $("stage"), canvas = $("screen"), ctx2d = canvas.getContext("2d", { alpha: false });
   const startBtn = $("start"), startMsg = $("startmsg"), pad = $("pad"), tools = $("tools");
-  const touch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+  const q = new URLSearchParams(location.search);
+  const touch = q.get("touch") === "1" || (q.get("touch") !== "0" && (matchMedia("(pointer: coarse)").matches || "ontouchstart" in window));
+  let touchOn = touch;
 
   /* ---- cross-origin isolation (shared memory needs it): sw.js adds the headers ---- */
   if (!self.crossOriginIsolated) {
@@ -47,7 +49,7 @@
   /* ---- shared memory and the program's WebShared block (web/web_plat.c) ---- */
   let memory, i32, u8, sp = 0, worker, audio, started = false;
   const S = { screen: 0, w: 1, h: 2, serial: 3, mode: 4, pal: 5, mx: 6, my: 7, buttons: 8, press0: 9, press1: 10, rel0: 11, rel1: 12,
-              kqHead: 13, kqTail: 14, kq: 15, keys: 16, ring: 17, ringW: 18, ringR: 19, ringFrames: 20, rate: 21, wake: 22, quit: 23, ui: 24 };
+              kqHead: 13, kqTail: 14, kq: 15, keys: 16, ring: 17, ringW: 18, ringR: 19, ringFrames: 20, rate: 21, wake: 22, quit: 23, ui: 24, fmWrites: 25, busy: 26 };
   const sh = (k) => Atomics.load(i32, sp / 4 + S[k]);
   const shSet = (k, v) => Atomics.store(i32, sp / 4 + S[k], v);
   const wake = () => { if (sp) { Atomics.add(i32, sp / 4 + S.wake, 1); Atomics.notify(i32, sp / 4 + S.wake); } };
@@ -77,7 +79,7 @@
                                                  wIdx: sp / 4 + S.ringW, rIdx: sp / 4 + S.ringR });
       if (sp) send(); else audioWaiting = send;
     }).catch(() => console.warn("no audio"));
-    pad.hidden = !touch; tools.hidden = false;
+    pad.hidden = !touchOn; tools.hidden = !touchOn;
     fit();
     requestAnimationFrame(draw);
   }
@@ -124,11 +126,13 @@
   }
 
   /* ---- layout: the picture as large as fits at 4:3, the controls round it ---- */
+  let landscape = false, lastUi = -1;
   function fit() {
     const W = app.clientWidth, H = app.clientHeight;
     const portrait = H > W;
     let sw, sh_, sx, sy;
-    const usePad = touch && !pad.hidden;
+    const usePad = touchOn && !pad.hidden;
+    landscape = usePad && !portrait;
     if (!usePad) {
       sw = Math.min(W, H * 4 / 3); sh_ = sw * 3 / 4; sx = (W - sw) / 2; sy = (H - sh_) / 2;
     } else if (portrait) {
@@ -137,27 +141,26 @@
       sx = (W - sw) / 2; sy = 0;
     } else {
       sh_ = H; sw = sh_ * 4 / 3;
-      if (W - sw < 330) { sw = Math.max(W - 330, W * 0.55); sh_ = sw * 3 / 4; }
+      if (W - sw < 2 * 150) { sw = W - 2 * 150; sh_ = sw * 3 / 4; }
       sx = (W - sw) / 2; sy = (H - sh_) / 2;
     }
     Object.assign(stage.style, { left: sx + "px", top: sy + "px", width: sw + "px", height: sh_ + "px" });
     canvas.classList.toggle("sharp", sw >= canvas.width * 1.4);
-    const dp = $("dpad"), act = $("act"), cx = $("ctx");
+    const dp = $("dpad"), act = $("act"), cx = $("ctx"), cx2 = $("ctx2");
     if (usePad && portrait) {
-      const top = sy + sh_ + 8, room = H - top;
-      Object.assign(cx.style, { left: "8px", right: "8px", top: top + "px", bottom: "", width: "", maxHeight: Math.max(0, room - 172) + "px", flexDirection: "row", justifyContent: "center" });
-      Object.assign(dp.style, { left: "14px", bottom: "14px", top: "", right: "" });
-      Object.assign(act.style, { right: "12px", bottom: "12px", left: "", top: "", width: "180px" });
-      Object.assign(tools.style, { right: "6px", top: (sy + sh_ - 40) + "px", left: "", bottom: "" });
+      const top = sy + sh_ + 8;
+      Object.assign(cx.style, { left: "8px", right: "8px", top: top + "px", width: "", maxHeight: Math.max(0, H - top - 172) + "px", justifyContent: "center" });
+      cx2.style.display = "none";
+      Object.assign(dp.style, { left: "14px", bottom: "14px" });
+      Object.assign(act.style, { right: "12px", bottom: "12px", width: "180px" });
     } else if (usePad) {
-      const side = sx;
-      Object.assign(cx.style, { left: (sx + sw + 6) + "px", right: "4px", top: "6px", bottom: "", width: "", maxHeight: (H - 190) + "px", flexDirection: "row", justifyContent: "flex-start" });
-      Object.assign(dp.style, { left: Math.max(4, (side - 156) / 2) + "px", bottom: "16px", top: "", right: "" });
-      Object.assign(act.style, { right: "8px", bottom: "10px", left: "", top: "", width: Math.max(150, W - sx - sw - 12) + "px" });
-      Object.assign(tools.style, { left: "6px", top: "6px", right: "", bottom: "" });
-    } else {
-      Object.assign(tools.style, { right: "8px", bottom: "8px", left: "", top: "" });
+      const side = sx - 8;
+      Object.assign(cx.style, { left: "4px", right: "", top: "6px", width: side + "px", maxHeight: (H - 12) + "px", justifyContent: "flex-start" });
+      Object.assign(cx2.style, { display: "", right: "4px", left: "", top: "6px", width: side + "px", maxHeight: (H - 12) + "px", justifyContent: "flex-end" });
+      Object.assign(dp.style, { left: Math.max(2, (sx - 156) / 2) + "px", bottom: "10px" });
+      Object.assign(act.style, { right: "6px", bottom: "10px", width: side + "px" });
     }
+    lastUi = -1;
   }
   addEventListener("resize", fit);
   addEventListener("orientationchange", () => setTimeout(fit, 200));
@@ -240,7 +243,7 @@
   canvas.addEventListener("pointerdown", (e) => {
     if (!sp) return;
     e.preventDefault();
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     if (audio && audio.state !== "running") audio.resume();
     const [x, y] = toScreen(e);
     shSet("mx", x); shSet("my", y);                         // a finger arrives where it lands, then presses
@@ -272,7 +275,8 @@
     if (ui & 0x100) {
       if (ui & 2) return { dpad: 1, act: [K("FIRE", "Space"), K("MORTAR", "KeyZ")], ctx: [K("R<small>stop rescue</small>", "KeyR"), K("ENTER<small>go in</small>", "Enter", "go")] };
       if (ui & 32) return { dpad: 1, act: [K("GO", "Space", "wide")], ctx: [K("B<small>quit</small>", "KeyB")] };
-      if (ui & 4) return { dpad: 1, act: [K("TURBO", "Space"), K("ROLL", "KeyZ")], ctx: [K("D<small>quit car race</small>", "KeyD"), K("B<small>quit boat race</small>", "KeyB")] };
+      if (ui & 4) return (ui & 0x400) ? { dpad: 1, act: [K("TURBO", "Space"), K("ROLL", "KeyZ")], ctx: [K("B<small>quit boat race</small>", "KeyB")] }
+                                      : { dpad: 1, act: [], ctx: [K("D<small>quit car race</small>", "KeyD")] };
       if (ui & 8) return { dpad: 1, act: [K("COOKIE", "Space")], ctx: [K("K<small>stop</small>", "KeyK"), K("ENTER<small>go in</small>", "Enter", "go")] };
       if (ui & 16) return { dpad: 0, act: [K("FIRE", "Space")], ctx: [K("G<small>stop aiming</small>", "KeyG"), K("F", "KeyF"), K("ENTER<small>go in</small>", "Enter", "go")], note: "tap the sky to send a rocket" };
       const c = TITLE.slice();
@@ -284,20 +288,34 @@
       if (ui & 1) return { dpad: 1, act: [K("OK", "Enter"), K("ESC", "Escape")], ctx: [] };
       if (ui & 4) return { dpad: 1, act: [K("Z", "KeyZ"), K("X", "KeyX"), K("START", "Enter"), K("ESC", "Escape")], ctx: [] };
       if (ui & 2) return { dpad: 1, act: [K("ENTER", "Enter"), K("ESC", "Escape")], ctx: [K("&#9000; type", "@kbd"), K("Space", "Space"), K("Bksp", "Backspace"), K("Tab", "Tab"),
-        K("F1", "F1"), K("F2", "F2"), K("F3", "F3"), K("F4", "F4"), K("PgUp", "PageUp"), K("PgDn", "PageDown"), K("S", "KeyS")] };
+        K("F1", "F1"), K("F2<small>print</small>", "F2"), K("F3", "F3"), K("F4", "F4"), K("PgUp", "PageUp"), K("PgDn", "PageDown"), K("S<small>read aloud</small>", "KeyS"),
+        K("I<small>import</small>", "KeyI"), K("A<small>floppy</small>", "KeyA")] };
       const c = [K("ESC<small>menu</small>", "Escape"), K("C<small>Dandy PC</small>", "KeyC"), K("D<small>stereo</small>", "KeyD"), K("T<small>tapes</small>", "KeyT")];
       return { dpad: 0, act: [], ctx: c };
     }
     return { dpad: 0, act: [], ctx: [] };
   }
-  let lastUi = -1;
   function uiState(ui) {
     if (ui === lastUi) return;
     lastUi = ui;
     const L = layoutFor(ui);
     $("dpad").style.display = L.dpad ? "" : "none";
     fill($("act"), L.act, true);
-    fill($("ctx"), L.ctx, false);
+    // in landscape the keys go half to each side of the picture; the d-pad and the action
+    // buttons sit under them
+    const tl = ["kbd", "allkeys", "full"].map($).filter((b) => b.style.display !== "none");
+    if (landscape) {
+      const H = app.clientHeight;
+      $("ctx").style.maxHeight = (L.dpad ? H - 180 : H - 12) + "px";
+      $("ctx2").style.maxHeight = (L.act.length ? H - 90 - 74 * Math.ceil(L.act.length / 2) : H - 12) + "px";
+      const half = Math.ceil((L.ctx.length + tl.length) / 2);
+      fill($("ctx"), L.ctx.slice(0, half), false);
+      fill($("ctx2"), L.ctx.slice(half), false);
+      for (const b of tl) (($("ctx").children.length < half) ? $("ctx") : $("ctx2")).appendChild(b);
+    } else {
+      fill($("ctx"), L.ctx, false); fill($("ctx2"), [], false);
+      for (const b of tl) $("ctx").appendChild(b);
+    }
   }
   function fill(el, list, hold) {
     el.innerHTML = "";
@@ -312,13 +330,13 @@
   }
   function holdButton(b, code) {
     let id = null;
-    b.addEventListener("pointerdown", (e) => { e.preventDefault(); id = e.pointerId; b.setPointerCapture(id); b.classList.add("down"); keyDown(code, keyChar(code)); });
-    const up = () => { if (id === null) return; id = null; b.classList.remove("down"); keyUp(code); };
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); id = e.pointerId; try { b.setPointerCapture(id); } catch (err) {} b.classList.add("held"); keyDown(code, keyChar(code)); });
+    const up = () => { if (id === null) return; id = null; b.classList.remove("held"); keyUp(code); };
     b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("lostpointercapture", up);
   }
   function tapButton(b, code) {
-    b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.classList.add("down"); keyDown(code, keyChar(code)); });
-    const up = () => { if (!b.classList.contains("down")) return; b.classList.remove("down"); keyUp(code); };
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.classList.add("held"); keyDown(code, keyChar(code)); });
+    const up = () => { if (!b.classList.contains("held")) return; b.classList.remove("held"); keyUp(code); };
     b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up);
   }
   document.querySelectorAll("#dpad button").forEach((b) => holdButton(b, b.dataset.hold));
@@ -343,6 +361,8 @@
   });
   if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) $("full").style.display = "none";
   if (!touch) { $("kbd").style.display = "none"; }
+  $("fullbtn").addEventListener("click", () => { const el = $("app"); (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); });
+  $("touchbtn").addEventListener("click", () => { touchOn = !touchOn; pad.hidden = !touchOn; tools.hidden = !touchOn; $("touchbtn").textContent = touchOn ? "Hide the touch buttons" : "Show the touch buttons"; fit(); });
   document.addEventListener("visibilitychange", () => { if (audio && !document.hidden && audio.state !== "running") audio.resume(); });
 
   /* ---- files the program writes: the letter (print it), a screenshot (save it), its settings ---- */
@@ -386,6 +406,8 @@
       "body { display: flex; justify-content: center; } img { width: 8in; max-height: 10.5in; object-fit: contain; image-rendering: pixelated; }" +
       '</style></head><body><img src="' + c.toDataURL("image/png") + '"></body></html>');
     doc.close();
+    window.__xmasPrinted = (window.__xmasPrinted || 0) + 1;
+    if (q.get("noprint") === "1") return;                 // for testing: the page is made, the dialog is not opened
     setTimeout(() => { try { f.contentWindow.print(); } catch (e) {} window.focus(); }, 250);
   }
 })();
