@@ -1806,3 +1806,22 @@ owner's request; no other key or tap does it. The page maps the pointer to 800x6
 Screen saver ([S], or by itself after 90 s untouched; then any key or the mouse ends it): a 60 s cycle, text
 about for 20 s, shrinks for 5 while fading, then 34 s of picture alone. Music goes title song, fireworks, three
 shuffled tracker tunes from the disk (`music_shuffle()`), the other title song, and round. [M] skips on.
+
+## Sing-along voice - 21 December 2026
+
+At the owner's request Saved by the Bell and Super Mario Brothers Super Show are off disk 4
+(archived in `assets/source/archive/pc_singalongs_removed_2026-12-21.txt`); nine songs remain.
+
+The singer was rebuilt so the songs sound sung rather than spoken on a note. Measured on
+renders of the real SBTALKER under DOSBox-X: before, 19 to 36 notes per song were more than a
+semitone off (the speech was resampled, which also squeezed the vowels, and WSOLA with a window
+one pitch period long blurred the pitch); after, every note is within a semitone and steady
+(pitch spread inside a note about 0.3 semitone). `talker_sing_pcm()` (src/talker.c) finds
+SmoothTalker's pitch pulses and lays them down one sung period apart (TD-PSOLA), keeps the
+consonants at spoken length and holds the loud vowel, adds a 5.5 Hz vibrato to notes longer
+than 0.4 s, and levels every vowel (spread of syllable loudness about 10 dB before, 4 after).
+Consonants before a vowel start up to 0.12 s early so the vowel is on the beat. Slurs
+(`night-` then `-`) are one held word that glides to the next pitch; Silent Night uses them.
+Some respellings tested better with speech recognition (mor-ning, heh-vun, jah-lee, faa laa).
+Loading at Pentium 200 speed is faster than before (pitch search in whole numbers on a
+quarter-rate copy, a table for the window).

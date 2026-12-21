@@ -208,9 +208,10 @@ static void paint_line(int x0, int y0, int x1, int y1)
 
 /* ---- sing-along: every syllable is spoken by SBTALKER, then re-pitched to its note ---- */
 #define MAXSYL 256
-static struct { short *pcm; int n, note, len8, gate8, line; const char *word; } syl[MAXSYL];
+static struct { short *pcm; int n, note, len8, gate8, line, pre, cont; double at; const char *word; } syl[MAXSYL];
 static int nsyl = 0, sg_state = 0, sg_i = 0, sg_bpm = 120, sg_song = -1;   /* 0 list, 1 loading, 2 singing, 3 done */
 static double sg_t0 = 0, sg_unit = 0.25;
+static float sg_hz = 110;            /* the pitch of the tune's middle note, in the singer's octave */
 static struct { char text[32]; short *pcm; int n; } sg_cache[8];
 static int sg_list[12], sg_n = 0;
 static char sg_words[MAXSYL][32];
@@ -225,6 +226,8 @@ static void sing_free(void)
     for (i = 0; i < 8; i++) { free(sg_cache[i].pcm); memset(&sg_cache[i], 0, sizeof(sg_cache[i])); }
     if (sg_resume) { music_play(1); sg_resume = 0; }   /* the tape carries on */
 }
+/* a space after each word, but not inside "mer-ry" nor before the ~ of a held note */
+#define SG_GAP(i) (syl[i].word[n - 1] != '-' && !(i + 1 < nsyl && syl[i + 1].cont && syl[i + 1].line == syl[i].line))
 static void sing_show(void)
 {
     int i;
@@ -256,12 +259,12 @@ static void sing_show(void)
         for (k = ln - 1; k <= ln + 2; k++, row += 2) {            /* previous, current and coming lines */
             int c = 0, w = 0, n;
             if (k < 0) continue;
-            for (i = 0; i < nsyl; i++) if (syl[i].line == k) { n = (int)strlen(syl[i].word); w += n + (syl[i].word[n - 1] != '-'); }
+            for (i = 0; i < nsyl; i++) if (syl[i].line == k) { n = (int)strlen(syl[i].word); w += n + SG_GAP(i); }
             c = w < COLS ? (COLS - w) / 2 : 0;
             for (i = 0; i < nsyl; i++) if (syl[i].line == k) {      /* "mer-" + "ry" reads as one word */
                 n = (int)strlen(syl[i].word);
                 put(row, c, syl[i].word, k == ln && i == cur ? PAL_YELLOW : k == ln ? PAL_WHITE : PAL_GREEN);
-                c += n + (syl[i].word[n - 1] != '-');
+                c += n + SG_GAP(i);
             }
         }
         center(ROWS - 1, sg_state == 3 ? "Bravo!   Enter = again   Esc = song list" : "Esc = stop", PAL_AMBERDIM);
@@ -305,6 +308,19 @@ static void sing_begin(int item)
         }
     }
     for (ln = 0; ln < nsyl; ln++) if (syl[ln].note >= 0) syl[ln].note -= (lo + hi) / 2;      /* semitones from the middle of the tune */
+    sg_hz = 440.0f * powf(2.0f, ((lo + hi) / 2 - 69) / 12.0f);   /* the written key, moved by octaves to suit the voice */
+    while (sg_hz > 116 * 1.414f) sg_hz /= 2;
+    while (sg_hz < 116 / 1.414f) sg_hz *= 2;
+    { double at = 0; for (ln = 0; ln < nsyl; ln++) { syl[ln].at = at; syl[ln].pre = 0; at += syl[ln].len8 * sg_unit; } }
+    for (ln = 1; ln < nsyl; ln++) {               /* "night-" then "-": one word held over both notes */
+        syl[ln].cont = syl[ln].note != -1000 && syl[ln - 1].note != -1000 && sg_words[ln][0] == '-' && (sg_words[ln][1] == 0 || sg_words[ln][1] == '=');
+        if (syl[ln].cont) {
+            char *e = strchr(sg_words[ln - 1], '='), *h;
+            if (!syl[ln - 1].cont) { h = e ? e - 1 : sg_words[ln - 1] + strlen(sg_words[ln - 1]) - 1; if (h > sg_words[ln - 1] && *h == '-') memmove(h, h + 1, strlen(h)); }
+            strcpy(sg_words[ln], "~");            /* shown as a held note */
+        }
+    }
+    syl[0].cont = 0;
     if (music_playing()) sg_resume = 1;
     music_play(0);                                                       /* the tape steps aside for the singer */
     sing_show();
@@ -315,7 +331,7 @@ static void sing_make(int i)      /* speak one syllable and bend it to its note 
     short *pcm, *out;
     int n = 0, a = 0, b, k, on, maxn, cache;
     float ratio = powf(2.0f, syl[i].note / 12.0f);
-    if (syl[i].note == -1000) return;
+    if (syl[i].note == -1000 || syl[i].cont) return;              /* a held note is sung with its word */
     strcpy(say, syl[i].word);
     eq = strchr(say, '=');
     if (eq) { memmove(say, eq + 1, strlen(eq)); eq = strchr(sg_words[i], '='); if (eq) *eq = 0; }   /* shown=spoken */
@@ -323,16 +339,49 @@ static void sing_make(int i)      /* speak one syllable and bend it to its note 
     for (cache = 0; cache < 8; cache++) if (sg_cache[cache].pcm && !strcmp(sg_cache[cache].text, say)) break;
     if (cache == 8) {
         cache = i % 8; free(sg_cache[cache].pcm); sg_cache[cache].pcm = NULL;
-        pcm = talker_say(say, 22050, &n);
+        pcm = talker_say_raw(say, 22050, &n);
         if (!pcm || n < 200) { free(pcm); return; }
         strcpy(sg_cache[cache].text, say); sg_cache[cache].pcm = pcm; sg_cache[cache].n = n;
     }
     pcm = sg_cache[cache].pcm; n = sg_cache[cache].n;
+    {
+        float hz[8]; int upto[8], ns = 0;                         /* this note and any it is held over */
+        do {
+            int j = i + ns;
+            hz[ns] = sg_hz * powf(2.0f, syl[j].note / 12.0f);
+            upto[ns] = (int)((syl[j].at - syl[i].at + (j + 1 < nsyl && syl[j + 1].cont ? syl[j].len8 : syl[j].gate8) * sg_unit) * 22050);
+            ns++;
+        } while (ns < 8 && i + ns < nsyl && syl[i + ns].cont);
+        maxn = upto[ns - 1];
+        if (maxn > 22050 * 6) maxn = upto[ns - 1] = 22050 * 6;
+        out = talker_sing_pcm(pcm, n, hz, upto, ns, 0.3f, &on);
+    }
+    if (out) {                                                    /* sung: exact pitch, vowel held */
+        int lim = (int)(0.12 * 22050), j = i - 1;
+        if (lim > (int)(syl[i].len8 * sg_unit * 22050 / 3)) lim = (int)(syl[i].len8 * sg_unit * 22050 / 3);
+        while (j >= 0 && syl[j].note == -1000) j--;
+        if (j >= 0 && lim > (int)(syl[j].len8 * sg_unit * 22050 / 3)) lim = (int)(syl[j].len8 * sg_unit * 22050 / 3);
+        syl[i].pre = on < lim ? on : lim;                         /* consonants before the beat... */
+        while (j >= 0 && !syl[j].pcm) j--;                        /* (the word sounding then may be held from earlier) */
+        if (syl[i].pre && j >= 0) {                               /* ...so the last note lets go a little sooner */
+            int cut = (int)((syl[i].at - syl[j].at) * 22050) - syl[i].pre;
+            if (cut < syl[j].n && cut > 400) {
+                syl[j].n = cut;
+                for (k = cut - 180; k < cut; k++) if (k >= 0) syl[j].pcm[k] = (short)(syl[j].pcm[k] * (cut - k) / 180.0f);
+            }
+        }
+        on = maxn;
+        for (k = 0; k < on; k++) {
+            if (k < 80) out[k] = (short)(out[k] * k / 80.0f);
+            if (k > on - 180) out[k] = (short)(out[k] * (on - k) / 180.0f);
+        }
+        syl[i].pcm = out; syl[i].n = on;
+        return;
+    }
     b = n;
     while (a < n - 1 && abs(pcm[a]) < 500) a++;                  /* trim the silence around the word */
     while (b > a + 1 && abs(pcm[b - 1]) < 500) b--;
     on = (int)((b - a) / ratio);
-    maxn = (int)(syl[i].gate8 * sg_unit * 22050);
     if (on > 22050 * 3) on = 22050 * 3;
     out = malloc((on + 1) * sizeof(short));
     if (!out) return;
@@ -1045,9 +1094,11 @@ void pc_update(double t, double dt)
             if (sg_i < nsyl) { sing_make(sg_i++); sing_show(); }
             else { sg_state = 2; sg_t0 = now_seconds() + 0.4; sg_i = 0; sing_show(); }
         } else if (app == APP_SING && sg_state == 2) {
-            double at = 0; int i, cur = -1;
-            for (i = 0; i < nsyl; i++) { if (t - sg_t0 >= at) cur = i; at += syl[i].len8 * sg_unit; }
-            while (sg_i <= cur) { if (syl[sg_i].pcm) audio_play_pcm(syl[sg_i].pcm, syl[sg_i].n, 0.9f); sg_i++; sing_show(); }
+            double at = nsyl ? syl[nsyl - 1].at + syl[nsyl - 1].len8 * sg_unit : 0;
+            while (sg_i < nsyl && t - sg_t0 >= syl[sg_i].at - syl[sg_i].pre / 22050.0) {     /* consonants just ahead of the beat */
+                if (syl[sg_i].pcm) audio_play_pcm(syl[sg_i].pcm, syl[sg_i].n, 0.9f);
+                sg_i++; sing_show();
+            }
             if (t - sg_t0 > at + 0.6) { sg_state = 3; sing_show(); }
         } else if (app == APP_POEMS || app == APP_STORIES) {
             nar_step(t);

@@ -81,7 +81,8 @@ if __name__ == '__main__':
     args = parser.parse_args()
     text, count, seconds = convert(args.midi)
     if args.write:
-        dest = Path(__file__).resolve().parents[1]/'assets/source/pc/pc.txt'
+        # removed from the Dandy PC's song list by the owner (21 Dec 2026): rebuilt into the archive only
+        dest = Path(__file__).resolve().parents[1]/'assets/source/archive/pc_singalongs_removed_2026-12-21.txt'
         old = dest.read_text(encoding='utf8')
         marker = '#G Saved by the Bell'
         if marker in old:

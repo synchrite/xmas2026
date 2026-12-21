@@ -17,3 +17,7 @@ speech recognition; pitches are estimated with pYIN. Rap pitch and sampled
 interjections are approximate and the editable score JSON records that limit.
 `tools/build_mario_singalong.py` rebuilds both MIDI and text from the JSON.
 The original MP3 remains at the supplied Desktop path; its SHA-256 is in JSON.
+
+21 December 2026: the owner removed both songs from the Dandy PC's song list.
+Their scores now live in assets/source/archive/pc_singalongs_removed_2026-12-21.txt,
+which is where both tools write; they are not in pc.txt or on the floppy.
