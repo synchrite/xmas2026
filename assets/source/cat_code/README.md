@@ -20,3 +20,5 @@ steps a raised hind leg does not quite join her hip (the join is a straight line
 tail and leg fur from walking frame 0, wrapped on the bones). `check.py` measures paw slip and feet on the floor. `movie.py` makes `gaits.gif`.
 One walk cycle covers 71.9 px and one gallop cycle 274.1 px; the program must move her by exactly that or the paws slide.
 Fourth version: `carry()` in `dress.py` turns the haunch with the thigh (far forward in the gallop) and tilts the pelvis; `skin()` closes small tears; legs in front of legs get a dark edge. Earlier attempts are in `gait/v1/` to `gait/v3/`.
+`poses.py` adds still poses on the same skeleton (standing, sphinx, the waking stretch: what catgait.c's `STILLS[]` blends); `views.py`
+moves the head-on and tail-on paintings by region for those walks. dress.py now takes a held pose's tail angles and flattens a belly on the floor.

@@ -230,7 +230,16 @@ static void spine_art(int tape, int x, int y, int w, int h)
         spine_name(x, w, y + 6, t, LEAN, RGB(30, 44, 140), 0);
         gfx_fill(x + w / 2 - 36, y + 22, 72, 1, rd);
         break; }
-    case 3: case 9: {                                       /* a neon sun going down behind a grid */
+    case 3: {                                               /* SECRET BONUS: black and gold, the visitors' red star */
+        static const char *const star[9] = {"....r....", "...rRr...", "rrrRRRrrr", ".rRRRRRr.", "..rRRRr..", "..rRrRr..", ".rRr.rRr.", ".rr...rr.", "........."};
+        int col[2] = {rd, RGB(250, 110, 90)};
+        gfx_fill(x, y, w, h, RGB(14, 12, 16));
+        gfx_fill(x + 2, y + 2, w - 4, 1, gd); gfx_fill(x + 2, b - 3, w - 4, 1, gd); gfx_fill(x + 2, y + 2, 1, h - 4, gd); gfx_fill(e - 3, y + 2, 1, h - 4, gd);
+        stars(x + 4, y + 4, w - 8, h - 8, 30, 31, RGB(120, 96, 40));
+        spr(x + 9, y + 9, star, 9, "rR", col); spr(e - 18, y + 9, star, 9, "rR", col);
+        spine_name(x, w, y + 6, t, LEAN, gd, rd);
+        break; }
+    case 9: {                                               /* a neon sun going down behind a grid */
         int pk = RGB(236, 50, 170), cy = RGB(60, 200, 226), pu = RGB(130, 40, 150), hz = b - 10;
         gfx_fill(x, y, w, h, RGB(18, 8, 44)); stars(x, y, w, h - 12, 46, 5, wh);
         for (j = -13; j <= 3; j++) if (j < -3 || j & 1) for (i = -14; i <= 14; i++) if (i * i + j * j <= 190) gfx_pixel(x + 26 + i, hz - 4 + j, j < -7 ? PAL_YELLOW : j < -2 ? RGB(250, 150, 50) : pk);

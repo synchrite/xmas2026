@@ -228,6 +228,8 @@ void window_click(void)
 }
 
 int room_window_open(void) { return win_ang > 0.15f; }
+/* a visitor is in the room (props.c): the window stays open until it has gone back out */
+void room_window_keep(void) { if (win_target > 0) { if (win_hold < 1) win_hold = 1; } else if (win_ang > 0) { win_target = 1; win_hold = 1; } }
 void window_santa(void) { if (sl_x < -900 && nsleigh) next_sleigh = 0; }
 
 static void window_update(double t, double dt)

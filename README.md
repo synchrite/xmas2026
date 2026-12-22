@@ -71,12 +71,13 @@ Press the key again to quit a game.
 
 | Key | Game | Controls |
 |---|---|---|
-| G | Aim fireworks | Mouse aims; click or Space fires. Hit the moon or the plane; a hit on Santa or a reindeer frees one reindeer, and with all six gone the sleigh crashes into Mt Rainier |
+| G | Aim fireworks | Mouse aims; click or Space fires. Hit the moon or the plane. A rocket on a reindeer scares it off to its own hiding place; Santa only ducks. When the last reindeer goes, the sleigh glides away into the side of Mt Rainier and Santa parachutes onto a Christmas boat |
 | R | Saucer rescue | Arrows or W A S D fly; hover over a roof to beam people up. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z or Ctrl: a mortar lobbed upwards. 4 levels |
 | D | Car race | → faster, ← slower, ↑ ↓ change lane. 3 heats |
 | B | Boat race | ← → choose a boat, Space to start. Space turbo, ↑ ↓ tilt in the air, Z roll. 3 heats |
 | K | Play as Katmai the cat | Sends all six reindeer off at once and crashes the sleigh into Mt Rainier, then starts. Arrows fly; collect Santa and the sleigh, then Space drops cookies on each hidden reindeer |
 
+Move the mouse and a grid of icons appears in the bottom right corner: what is on and off (a red cross), which game is running; click one for its key.
 In the games R and K, flying against either side of the screen scrolls the town that way.
 Santa now and then drops a present: click it while it falls for a bonus, before a seagull takes it or it lands in the bay.
 
@@ -96,7 +97,7 @@ Click anything. The pointer changes to a hand over things that respond.
 | Object | Action |
 |---|---|
 | Fireplace | Stoke the fire |
-| Window | Open the sashes; snow blows in |
+| Window | Open the sashes; snow blows in. Now and then a cardinal or a squirrel comes in: it swaps a wall picture for its own photo, makes mischief, leaves a cassette and is chased out by the cat |
 | Tree | Change the lights; each ornament does something |
 | Treetop star | Lights, and a faster tape tempo |
 | Wall cards and pictures | Knock down; click on the floor to hang back up |
@@ -112,6 +113,7 @@ Click anything. The pointer changes to a hand over things that respond.
 - The tape's insert card lists its tracks. Click a title to wind to it.
 - A tape turns over by itself at the end of a side.
 - The XMAS TALK tape speaks; its words appear on the Dandy PC's screen.
+- SECRET BONUS appears in the rack once the cassette a visitor leaves on the carpet is clicked (until the program is closed).
 
 ### 4.4 Game console (4-in-1 cartridge)
 | Game | Notes |

@@ -349,9 +349,17 @@ floppy, about 16 KB). A jointed skeleton puts the paws down and keeps them still
 `CG_WALK_PX` (71.9 px) walking or `CG_RUN_PX` (274.1 px) galloping, and props.c picks the frame from `walk_dist` by those.
 The trunk is her painting carried by the pelvis, spine, thigh and upper arm; legs are strips round the bones with fur
 read from the painted legs. She gallops whenever she dashes after a snack (`snack_run`, CS_ZOOM). The frames are made
-in the room a slice a pass (`catgait_step`, seven steps a frame, about 5 s in all at 60000 cycles, walk first in an
-order that gives a usable stride after 0.7 s); until a frame is made the nearest made one is used. Head-on and
-tail-on walks (`cf_`, `cb_`), rising and lying down are still the painted frames. The reference and the Python preview
+in the room a slice a pass (`catgait_step`, seven steps a frame, walk first in an order that gives a usable stride
+after 0.7 s); until a frame is made the nearest made one is used.
+
+Since 22 December (owner: "integrate the newer cat animations and drawing into all of her animations") everything
+she does awake is drawn too. Standing, getting up and lying down are held poses on the same skeleton (`Spec`,
+`STILLS[]` in catgait.c; `poses.py`): getting up, her painted curl melts by ordered dither into a sphinx, she
+stretches with her rump up, then stands (`catgait_rise`, `CG_RISE_N` steps of `CG_POSE_T`); lying down runs back to
+the curl. Head-on and tail-on she is `cf_0` / `cb_0` cut into body, legs and tail (`views.py`, `view_frame`), moved by
+the gait clock, `CG_VIEW_PX` a cycle; a lifted hind paw going away shows drawn pads. Only cw_0, cf_0 and cb_0 are
+packed; the sleeping curl (`cat_0`-`cat_3`) stays painted. The Codex tabby on `origin/codex/christmas-cat-replacement`
+was tried and taken out on 15 December at the owner's word; do not bring it back for this. The reference and the Python preview
 it was copied from are in `assets/source/cat_code/gait/` (gait.py, dress.py, check.py: paw slip 0 px).
 
 ### Title greeting and key ticker (21 December 2026, night)
@@ -363,12 +371,46 @@ This reverses the 17 Dec "scrolling key line is gone" note at the owner's word.
 
 ### Sleigh, presents, scrolling, turbo (21 December 2026, night)
 
-Owner: a hit on Santa no longer brings him down outside the rescue's opening shot; it frees the nearest reindeer
-(`team_force` in titlekatmai.h). With all six gone the sleigh flies into Mt Rainier (`team.crash` 1: eased path from
-`team.c0x/c0y` to the mountain's screen spot, a burst there) and the pieces scatter in the city as before. The sag with
+Owner: a hit on Santa no longer brings him down outside the rescue's opening shot; it frees the two nearest reindeer
+(`team_force` in titlekatmai.h; hit boxes 30x18 on Santa, 20 px on a reindeer). With all six gone the sleigh flies into Mt Rainier (`team.crash` 1, `team.dest`: a forward glide,
+no spin, shrinking (`crash_sc`) into Rainier's flank when the mountain lies ahead, else (and one time in three) down onto
+Alaskan Way, skidding with sparks; a burst, then `team.done`) and the pieces scatter in the city as before. The sag with
 reindeer missing is slow and heavy, applied before the hit tests; Santa (vox groups 8, 9) leans to the reins and shakes
 them. `src/titlegifts.h`: presents fall off the sleigh every 16-36 s; click one (`gift_click`) for a burst, two rockets
 and a counter; else a seagull may take it, or it sinks in the bay. `game_want` may be negative now (`NO_GAME` is the
 sentinel): in the rescue and Katmai, flying at either edge scrolls that way, never left of the start. Boat turbo never
 runs out; the TURBO rating is its strength. [K] does it all at once (`team.kick`): every reindeer bolts, the crash, then the
 game starts. Test build: `-DGIFT_TEST` (add `-DK_TEST` for the K path) shoots Santa, catches a present, writes G*.BMP.
+
+Later the same night (owner): a rocket on Santa never brings him down, only spooks the team; scaring off the last reindeer
+is the only way to the crash (plus [K]). The tree hides while the aiming game [G] is on. `src/titleicons.h`: a 6x2 icon grid
+bottom right (XMAS text, tree, aurora, fireworks, cassette = next song, screen saver; aim, saucer, car, boat, Katmai, key
+list), red cross when off, gold frame on the running game, click = the key (`title_key()`, which the keyboard uses too).
+Crash, final form (owner): always into Mt Rainier's side (`team.dest` 1; `team.mir` turns the rig round when the nearest
+Rainier lies behind him), shrinking away (`crash_sc`); the empty sleigh and its crater stay there (`team.wrx`, drawn while
+`team.crash == 2` until Katmai has the pieces at the pier). Santa jumps at impact and parachutes onto the masted Christmas
+boat (`kat.it[5]`: wx -2, st 3 while falling; `item_at()`), where Katmai fetches him. Each reindeer has its own place
+(`place[]` in `team_burst`): Kingdome, market, far tower, fishing off the pier (rod, bobber, a fish every 6.5 s), water-skiing
+behind the cabin boat (`draw_skier`, spot 8), the lead on the moon (a roof while the moon is away). The icon grid shows only
+for 4 s after the mouse moves (and the first seconds), so the bay is clear.
+
+### Window visitors and the secret bonus tape (21 December 2026, night)
+
+Owner: an in-engine bird and squirrel come in at the open window, take a photo and leave another, do
+their own things, leave a tape, the cat chases them; the tape's music is not decided yet.
+`src/visitors.h` (included by props.c) runs them: while the window is open (both come once, alternately,
+then two openings in three, at least 30 s apart; the window is held open while one is inside) Ruby the
+cardinal flies to a wall picture, Hazel the grey squirrel climbs the chimney breast to one; each hangs
+her own polaroid there and carries the old picture off (it joins the cat's spare-picture queue, `NIMG` 12).
+Ruby then pecks the red bauble (its own swing), Hazel digs in the presents and nibbles a nut. The
+cassette drops on the carpet; the cat (`CS_CHASERISE`, `CS_CHASE`, `CS_STARE`, `CS_CHASEHOME`) gallops
+after her on the same strip of carpet she always walks (x 250-700, y 530-585; on Hazel's lap round the
+rug she keeps to the track a third of a turn behind) and stares at the window when she gets away.
+`src/critters.c` draws both animals, their photos and the cassette at start-up from primitives (Codex
+drew them, `tools/critters_preview.py` previews them on a room screenshot; no bitmaps). `SFX_CHIRP` and
+`SFX_CHITTER` are synthesized. Clicking the cassette sets `music_secret`: tape 3 (was the empty
+CHRISTMAS 80s) becomes SECRET BONUS on the rack and shelf, black and gold, for the session only (not in
+XMAS.CFG). Its tunes are the `#SECRET` lines in gift/tunes.txt (the owner's list): each names a disk-one
+module already on the floppy, so it costs only a table line; the placeholder is the 4-Mat Jingle Bells.
+`-DVIS_FIRST=1` makes the squirrel come first, for tests.
+

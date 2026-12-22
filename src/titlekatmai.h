@@ -13,8 +13,11 @@
 static struct {
     int st[NDEER + 1];          /* by vox group: 0 in harness, 1 flying off, 2 hiding, 3 won back, on his way */
     int spot[NDEER + 1], fq[NDEER + 1];
+    float unseen[NDEER + 1];    /* how long a hiding one has been out of sight */
     float at[NDEER + 1], spook, crash_t, crashed_t, cx, c0x, c0y;      /* c0: where the sleigh was when the last one left */
-    int crash, boom, kick;      /* kick: [K] sent the whole team off at once (1), then starts the game when they are down (2) */            /* crash: 1 falling (into Mt Rainier), 2 down in pieces */
+    int crash, boom, kick, dest, done;   /* dest: 1 into Mt Rainier's flank, 2 down on Alaskan Way; done: the sleigh has come to rest */
+    int mir;                    /* the mountain lay behind him: he turned round for it */
+    float tx, ty, wrx, sp_t, sp_x, sp_y;     /* wrx: the wreck on the mountain; sp: Santa's parachute, from the wreck to the masted boat */      /* kick: [K] sent the whole team off at once (1), then starts the game when they are down (2) */            /* crash: 1 falling (into Mt Rainier), 2 down in pieces */
 } team;
 static int team_force;          /* a hit on Santa himself: the nearest reindeer goes, however far */
 static struct {
@@ -52,7 +55,41 @@ static void __attribute__((noinline, optimize("Os"))) draw_deer(int x, int y, in
     vfill(x - 6, x - 3, y - 10 + (how == 2) * 5, y - 8 + (how == 2) * 5, c);      /* head */
     gpx(x - 7, y - 9 + (how == 2) * 5, P_SNTA + 3);
     { int h = how == 2 ? 5 : 0; gpx(x - 4, y - 11 + h, d); gpx(x - 4, y - 12 + h, d); gpx(x - 5, y - 13 + h, d); gpx(x - 3, y - 13 + h, d); gpx(x - 2, y - 12 + h, d); }
-    if (how == 3) { int k; for (k = 0; k < 9; k++) gpx(x - 6 - k, y - 6 - k / 2, C_KERB); for (k = 0; k < 14; k++) gpx(x - 15, y - 10 + k, P_SNOW + 4); }   /* rod and line */
+    if (how == 3) {                                 /* rod and line: a long rod, bent, a bobber, and every few seconds a bite */
+        float ph = fmodf(t, 6.5f);
+        int k, up = ph > 4.6f, tx = x - 20, ty = y - 13 - up * 5, by = SEA_Y + 7 + (int)(sinf(t * 3) * 1.2f) - (ph > 4.1f && !up) * 2;
+        gpx(x - 5, y - 6, d); gpx(x - 6, y - 7, d);                              /* hooves on the rod */
+        for (k = 0; k <= 14; k++) gpx(x - 6 - k, y - 7 - k * (6 + up * 5) / 14 - (k > 9) * (k - 9) / 3, k < 4 ? P_SNTA + 6 : C_KERB);
+        if (!up) {
+            for (k = ty; k < by; k++) gpx(tx + (k - ty) / 9, k, P_SNOW + 9);
+            vfill(tx + (by - ty) / 9 - 1, tx + (by - ty) / 9 + 2, by - 1, by + 1, P_SNTA); gpx(tx + (by - ty) / 9, by + 1, P_SNOW + 11);
+            if (ph > 4.1f) { gpx(tx + (by - ty) / 9 - 3, by + 2, P_SNOW + 11); gpx(tx + (by - ty) / 9 + 3, by + 2, P_SNOW + 11); }   /* a nibble */
+        } else {                                    /* got one: up it comes, flapping, silver */
+            int fy = ty + 9, fl = (int)(t * 16) & 1;
+            for (k = ty; k < fy; k++) gpx(tx, k, P_SNOW + 9);
+            vfill(tx - 1, tx + 2, fy, fy + 5, P_SNOW + 10); gpx(tx - 1 - fl, fy + 5, P_SNOW + 8); gpx(tx + 2 + fl, fy + 5, P_SNOW + 8); gpx(tx, fy + 1, 0);
+            if (ph > 6.2f) for (k = 0; k < 4; k++) gpx(tx - 3 + k * 2, fy - 2 - (k & 1), P_STAR + 22);
+        }
+    }
+}
+
+/* the one water-skiing behind the cabin boat: facing it, arms out on the tow bar, skis, spray */
+static void __attribute__((noinline, optimize("Os"))) draw_skier(int x, int y, int bx, int by, float t)
+{
+    int c = P_SNTA + 4, d = P_SNTA + 5, k, lean = (int)(sinf(t * 2.3f) * 1.5f);
+    vfill(x - 6, x + 7, y, y + 1, P_SNTA);                                       /* skis, red, tips up */
+    gpx(x + 7, y - 1, P_SNTA); gpx(x - 6, y - 1, P_SNTA + 6);
+    gpx(x - 2, y - 1, d); gpx(x + 2, y - 1, d); gpx(x - 2, y - 2, d); gpx(x + 2, y - 2, d);      /* legs, braced */
+    vfill(x - 3 + lean, x + 4 + lean, y - 6, y - 2, c);                          /* body, leaning back */
+    gpx(x - 4 + lean, y - 5, P_SNOW + 9);                                        /* scut */
+    vfill(x + 3 + lean, x + 5 + lean, y - 9, y - 6, c);                          /* neck */
+    vfill(x + 4 + lean, x + 7 + lean, y - 11, y - 9, c); gpx(x + 8 + lean, y - 10, P_SNTA + 3);
+    gpx(x + 5 + lean, y - 12, d); gpx(x + 5 + lean, y - 13, d); gpx(x + 4 + lean, y - 14, d); gpx(x + 6 + lean, y - 14, d); gpx(x + 7 + lean, y - 13, d);
+    for (k = 0; k < 3; k++) gpx(x + 5 + lean + k, y - 5, d);                    /* forelegs out to the bar */
+    vfill(x + 7 + lean, x + 8 + lean, y - 7, y - 3, C_KERB);                     /* the bar */
+    for (k = 0; k < 24; k++) { int lx = x + 8 + lean + (bx - x - 8 - lean) * k / 24, ly = y - 5 + (by - y + 5) * k / 24; if (k & 1) gpx(lx, ly, P_SNOW + 9); }
+    for (k = 0; k < 6; k++) gpx(x - 8 - k * 2 - ((int)(t * 12) + k) % 3, y + 1 - (k & 1) - (k == 2), P_SNOW + 11);   /* spray off the skis */
+    for (k = 0; k < 8; k++) gpx(x - 6 - k * 3, y + 2 + (k & 1), P_SEA + 4);   /* the wake */
 }
 
 /* where a hiding reindeer is now; 0 if not on the screen */
@@ -70,6 +107,7 @@ static int __attribute__((noinline, optimize("Os"))) deer_at(int g, float off, i
     case 4: a = pier_sx(off); *x = a + 40; *y = SEA_Y; *how = 3; break;                                /* fishing off the pier */
     case 5: if (ferry_at[0] > -900) { *x = ferry_at[0] + 14; *y = ferry_at[1] + 1; *how = 1; } break; /* on the ferry's car deck */
     case 6: if (boat_at[0] > -900 && race_on != 2) { *x = boat_at[0]; *y = boat_at[1] - 3; } break;   /* riding a Christmas boat */
+    case 8: if (boat_bx[1] > -900 && race_on != 2) { *x = boat_bx[1] - 20; *y = boat_by[1] + 2; *how = 4; } break;      /* water-skiing behind the cabin boat */
     default: if (kat_now - moon_gone > MOON_AWAY + 3) { *x = moon_x(off) + 1; *y = 54 + PAN(40) - 11; *how = 1; } break;       /* waving from the top of the moon */
     }
     return *x > -10 && *x < TW + 10 && *y > 0 && *y < TH;
@@ -85,17 +123,16 @@ static int __attribute__((noinline, optimize("Os"))) team_burst(float bx, float 
         float dx = bx - (sx - mx), dy = by - (sy - 6 + (i & 1 ? 2 : -2)), d = dx * dx + dy * dy * 2;
         if (d < bd) { bd = d; best = g; }
     }
-    if (best && (bd < 13 * 13 || team_force)) {                 /* that one has had enough */
-        int used[NSPOT] = {0}, s, n = 0;
-        for (g = 1; g <= NDEER; g++) if (team.st[g] && team.st[g] < 3) used[team.spot[g]] = 1;
-        for (s = 0; s < NSPOT; s++) n += !used[s];
-        n = (int)(light_rand() % (n ? n : 1));
-        for (s = 0; s < NSPOT; s++) if (!used[s] && !n--) break;
-        team.st[best] = 1; team.at[best] = t; team.spot[best] = s % NSPOT; team.spook = t + 3;
+    if (best && (bd < 20 * 20 || team_force)) {                 /* that one has had enough */
+        /* each has his own place, always the same (owner, 21 Dec): Kingdome, market, a far tower, fishing off the pier,
+           water-skiing behind a Christmas boat, and the lead (the red nose) on the moon */
+        static const unsigned char place[NDEER + 1] = {0, 0, 1, 3, 4, 8, 7};
+        int s = place[best], n;
+        team.st[best] = 1; team.at[best] = t; team.spot[best] = s; team.spook = t + 3; team.unseen[best] = 0;
         team.fq[best] = s == 3 ? 0 : (int)(light_rand() % LOOPW);
         if (s == 3) { int q, r, top = FARH; for (q = (int)(light_rand() % FARW), n = 0; n < FARW; n++, q = (q + 1) % FARW) { for (r = 0; r < FARH && !farb[r * FARW + q]; r++); if (r < top - 6) { top = r; team.fq[best] = q; } } }
         if (s == 2) { int c = team.fq[best]; for (n = 0; n < 60; n++, c = (c + 1) % LOOPW) if (roof_y(c) < CITY_Y - 20 && abs(roof_y(c + 2) - roof_y(c)) < 2) break; team.fq[best] = c; }
-        if (deer_gone() == NDEER) { team.crash = 1; team.crash_t = t; team.c0x = sx; team.c0y = sy; team.boom = 0; }
+        if (deer_gone() == NDEER) { team.crash = 1; team.crash_t = t; team.c0x = sx; team.c0y = sy; team.boom = team.dest = team.done = 0; }
         return 1;
     }
     if (fabsf(bx - sx + 60) < 95 && fabsf(by - sy) < 45) team.spook = t + 2.5f;      /* close enough to make them jump */
@@ -114,7 +151,27 @@ static void __attribute__((noinline, optimize("Os"))) team_scatter(float x, floa
         kat.it[j].wx = c; kat.it[j].y = (float)roof_y(c);
     }
     kat.it[NITEM - 1].wx = -1;                  /* the hat: on the Needle's point, wherever that is */
+    kat.it[5].st = 3; kat.it[5].wx = -2;        /* Santa: still under his parachute, bound for the masted Christmas boat */
     team.crash = 2; team.crashed_t = 0;
+}
+
+/* where a lying thing is on the screen; 1 if Santa is still under his parachute */
+static int __attribute__((noinline, optimize("Os"))) item_at(int i, float off, float t, int *nx, int *ny)
+{
+    if (i == NITEM - 1) { needle_top(off, nx, ny); *ny -= ndl_cut / 2 + 3; return 0; }
+    if (kat.it[i].wx == -2) {                   /* Santa: drifting down to the masted boat, then riding in it */
+        int boat = boat_at[0] > -900;
+        float bx = boat ? (float)boat_at[0] : team.sp_x - 120, by = boat ? (float)boat_at[1] - 3 : (float)SEA_Y + 20;
+        if (kat.it[i].st == 3) {
+            float q = (t - team.sp_t) / 7, e = ease(q);
+            *nx = (int)(team.sp_x + (bx - team.sp_x) * e);
+            *ny = (int)(team.sp_y + (by - team.sp_y) * e * e - sinf(3.1416f * (q < .4f ? q / .4f : 1)) * 12);
+            if (q >= 1) { kat.it[i].st = 0; audio_sfx(SFX_JINGLE); }
+            return 1;
+        }
+        *nx = boat ? (int)bx : -999; *ny = (int)by + 1; return 0;
+    }
+    *nx = resc_sx(kat.it[i].wx, off); *ny = (int)kat.it[i].y; return 0;
 }
 
 static void __attribute__((noinline, optimize("Os"))) draw_item(int k, int x, int y, float t)
@@ -151,9 +208,14 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
     for (g = 1; g <= NDEER; g++) {
         if (team.st[g] == 1 && t - team.at[g] > 3) team.st[g] = 2;
         if (team.st[g] == 3 && t - team.at[g] > 4) team.st[g] = 0;
-        if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how)) draw_deer(x, y, how, t + g);
+        if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how)) { if (how == 4) draw_skier(x, y, boat_bx[1], boat_by[1] - 1, t); else draw_deer(x, y, how, t + g); team.unseen[g] = 0; }
+        else if (team.st[g] == 2 && team.spot[g] == 7 && t - moon_gone < MOON_AWAY + 3 && (team.unseen[g] += dt) > 2) {      /* his moon is gone: he waits on a roof in view */
+            int c = resc_wx(40 + (int)(light_rand() % (TW - 80)), off), n;
+            for (n = 0; n < 60; n++, c = (c + 1) % LOOPW) if (roof_y(c) < CITY_Y - 20 && abs(roof_y(c + 2) - roof_y(c)) < 2) break;
+            team.spot[g] = 2; team.fq[g] = c; team.unseen[g] = 0;
+        }
     }
-    if (team.crash == 1 && t - team.crash_t > 2.5f) { team_scatter(team.cx, off); if (team.kick) { team.kick = 0; kat.key = 1; } }
+    if (team.crash == 1 && (team.done || t - team.crash_t > 7)) { team_scatter(team.cx, off); if (team.kick) { team.kick = 0; kat.key = 1; } }
     if (team.crash == 2 && !kat.st && (team.crashed_t += dt) > 150) memset(&team, 0, sizeof team);     /* nobody came: they sort it out themselves */
     if (kat.key) {
         kat.key = 0;
@@ -173,15 +235,14 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
         if (kat.it[i].st == 2) continue;
         left++;
         if (kat.it[i].st == 1) { int k = (kat.th - 6 - 6 * kat.it[i].wx + 96) % 48; nx = (int)kat.tx[k]; ny = (int)kat.ty[k] + 6; }
-        else if (i == NITEM - 1) { needle_top(off, &nx, &ny); ny -= ndl_cut / 2 + 3; }
-        else { nx = resc_sx(kat.it[i].wx, off); ny = (int)kat.it[i].y; }
+        else if (item_at(i, off, t, &nx, &ny)) { if (nx > -10 && nx < TW + 10) draw_survivor(nx, ny, 0, 1, t); continue; }
         if (kat.it[i].st == 0 && fabsf(kat.x - nx) < 9 && ny - kat.y > -4 && ny - kat.y < 14) {      /* picked up */
             kat.it[i].st = 1; kat.it[i].wx = kat.carried++; audio_sfx(SFX_COIN);
         }
         if (nx > -10 && nx < TW + 10) draw_item(i < 5 ? i : i, nx, ny, t);
     } else if (team.crash == 2 && !kat.st) for (i = 0; i < NITEM; i++) {     /* lying about until someone comes */
         int nx, ny;
-        if (i == NITEM - 1) { needle_top(off, &nx, &ny); ny -= ndl_cut / 2 + 3; } else { nx = resc_sx(kat.it[i].wx, off); ny = (int)kat.it[i].y; }
+        if (item_at(i, off, t, &nx, &ny)) { if (nx > -10 && nx < TW + 10) draw_survivor(nx, ny, 0, 1, t); continue; }
         if (nx > -10 && nx < TW + 10) draw_item(i, nx, ny, t);
     }
     if (!kat.st) return;

@@ -142,11 +142,12 @@ static void orn_draw(int i, double now)
 enum { W_WALL, W_FALL, W_FLOOR, W_BACK, W_CARRIED };
 #define NWALL 7
 static const char *wall_names[NWALL] = {"card0", "card1", "card2", "card3", "card4", "card5", "frame"};
-#define NIMG 10
+#define NIMG 12
 static const char *img_msgs[NIMG] = {
     "\"Season's Greetings!\"", "\"Merry Christmas!\"", "\"Ho Ho Ho!\"", "\"Peace on Earth\"",
     "\"Happy Holidays from Dandy Radio\"", "\"Joyeux Noel!\"", "The lake painting comes down with a crash!",
-    "Her kitten picture! Where did she find that?", "Santa Mario", "Peach Claus"};
+    "Her kitten picture! Where did she find that?", "Santa Mario", "Peach Claus",
+    "Ruby the cardinal took this one herself.", "Hazel the squirrel, and a cookie."};      /* the visitors' photos (visitors.h) */
 static const char *photo_msgs[NWALL] = {NULL, "Mrs. Claus and her famous cookies", "Santa by the fire, 1987", NULL,
     "One of the workshop elves", NULL, NULL};
 static const int floor_spot[NWALL][2] = {{292, 562}, {612, 566}, {356, 594}, {520, 580}, {680, 530}, {250, 590}, {440, 572}};
@@ -206,7 +207,8 @@ static int floor_count(void)
 /* ================================================================= cat ==== */
 enum { CS_SLEEP, CS_RISE, CS_TO_CARD, CS_PICK, CS_EXIT, CS_AWAY, CS_RETURN, CS_CIRCLE, CS_LIEDOWN, CS_GUARD,
        CS_BOXRISE, CS_TOBOX, CS_INBOX, CS_OUTBOX, CS_BOXLIE,         /* into the packing box and back */
-       CS_SNACKRISE, CS_ZOOM };                                      /* fed: up, and a mad dash round the rug */
+       CS_SNACKRISE, CS_ZOOM,                                        /* fed: up, and a mad dash round the rug */
+       CS_CHASERISE, CS_CHASE, CS_STARE, CS_CHASEHOME };             /* after a visitor (visitors.h), and home again */
 static int cat_state = CS_SLEEP;
 static float cat_t0 = 0, walk_x = 0, walk_y = 0, walk_tx = 0, walk_ty = 0, walk_v = 0, walk_dist = 0, walk_dx = 1, walk_dy = 0, hearts_t = -10;
 static int walk_face = 1;
@@ -278,12 +280,15 @@ static void draw_undies(int cx, int cy, int w);
 /* Her side-on walk and gallop are drawn by the program from the painted step cw_0 (catgait.c), a slice
    a pass while the room runs.  The feet are planted: she has to move exactly CG_WALK_PX / CG_RUN_PX a cycle. */
 static int gait_on = 0;
-static int is_gait(const Asset *a) { return gait_on && catgait_is(a); }
+static int is_gait(const Asset *a) { return gait_on && catgait_kind(a) == 1; }      /* a drawn side-on frame */
+/* getting up and lying down take the drawn steps' time when she is drawn */
+#define RISE_T (gait_on ? CG_RISE_N * CG_POSE_T : ncr ? ncr * 0.28 : 0.6)
+#define LIE_T (gait_on ? CG_LIE_N * CG_POSE_T : ncl ? ncl * 0.3 : 0.5)
 static void undies_on(const Asset *a, int x, int y, int face, int view)
 {
     if (view == 2) return;                                  /* tail on: her head is away from us */
     if (view == 1) draw_undies(x, y - a->h * 2 / 5, 24);    /* head on: under her chin */
-    else if (is_gait(a)) draw_undies(x + face * 63, y - 45, 24);    /* where the painted step has her mouth */
+    else if (is_gait(a)) { int mx, my; catgait_mouth(a, &mx, &my); draw_undies(x + face * mx, y + my, 24); }    /* at her mouth */
     else draw_undies(x + face * (a->w * 2 / 5), y - a->h * 3 / 5, 24);
 }
 static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
@@ -298,9 +303,14 @@ static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
     if (n) {
         const Asset *a = (ph == 0 && stand_art && carrying < 0) ? stand_art : set[((int)(walk_dist / 7.0f) % n + n) % n];
         int view = set == cf_art ? 1 : set == cb_art ? 2 : 0;
+        if (gait_on && ph == 0 && carrying < 0) { const Asset *s = catgait_stand(); if (s) a = s; }
+        if (gait_on && ph != 0 && view) {               /* head-on or tail-on: drawn from cf_0 / cb_0 */
+            const Asset *v = catgait_view(view == 2, (int)(walk_dist * CG_VIEW_N / CG_VIEW_PX));
+            if (v) a = v;
+        }
         if (set == cw_art && ph != 0 && gait_on) {      /* side on: the drawn gait, a gallop when she is dashing */
             const Asset *g = NULL;
-            if (snack_run || cat_state == CS_ZOOM) g = catgait_get(1, (int)(walk_dist * CG_FRAMES / CG_RUN_PX));
+            if (snack_run || cat_state == CS_ZOOM || cat_state == CS_CHASE) g = catgait_get(1, (int)(walk_dist * CG_FRAMES / CG_RUN_PX));
             if (!g) g = catgait_get(0, (int)(walk_dist * CG_FRAMES / CG_WALK_PX));
             if (g) a = g;
         }
@@ -308,7 +318,7 @@ static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
         if (undies_state == 2) undies_on(a, x, y, face, view);
         if (carrying >= 0 && !ncc) {
             const Asset *c = img_spr[carrying];
-            if (is_gait(a)) gfx_blit_xform(c, x + face * 73, y - 45, face * 0.5f, 0.45f, 0.45f);
+            if (is_gait(a)) { int mx, my; catgait_mouth(a, &mx, &my); gfx_blit_xform(c, x + face * (mx + 10), y + my, face * 0.5f, 0.45f, 0.45f); }
             else gfx_blit_xform(c, x + face * (a->w / 2 - 6), y - a->h * 6 / 10, face * 0.5f, 0.45f, 0.45f);
         }
         return;
@@ -515,6 +525,7 @@ static int walk_step(double dt)
     return 0;
 }
 
+#include "visitors.h"
 
 /* ================================================================ init ==== */
 void props_init(void)
@@ -559,6 +570,9 @@ void props_init(void)
         Asset f;                            /* her drawn frames all have one size and pivot */
         memset(&f, 0, sizeof f); catgait_size(&f.w, &f.h, &f.px, &f.py);
         reach_add(&f); gait_on = 1;
+        catgait_views(ncf ? cf_art[0] : NULL, ncb ? cb_art[0] : NULL);     /* her head-on and tail-on steps */
+        catgait_view_size(0, &f.w, &f.h, &f.px, &f.py); reach_add(&f);
+        catgait_view_size(1, &f.w, &f.h, &f.px, &f.py); reach_add(&f);
     }
     for (i = 0; i < 8; i++) { reach_add(cw_art[i]); reach_add(cc_art[i]); reach_add(cr_art[i]); reach_add(cl_art[i]); reach_add(cf_art[i]); reach_add(cb_art[i]); }
     if (!ncw) { reach_x = 90; reach_up = 110; reach_dn = 6; }
@@ -585,6 +599,9 @@ void props_init(void)
     present_art = dat_find("present_open"); bag_art = dat_find("snackbag");
     undies_art = dat_find("undies");
     r_bag.w = 22; r_bag.h = 26; r_bag.x = r_present.x + r_present.w / 2 - 11; r_bag.y = r_present.y - 18;
+    critters_init();                    /* the visitors and their photos, drawn by the program */
+    img_spr[SELFIE(CR_BIRD)] = critter_photo(CR_BIRD);
+    img_spr[SELFIE(CR_SQUIRREL)] = critter_photo(CR_SQUIRREL);
 }
 
 /* ============================================================== update ==== */
@@ -592,7 +609,7 @@ void props_update(double t, double dt)
 {
     int i, n;
     (void)dt;
-    if (gait_on) catgait_step();        /* her walk and gallop, a slice at a time until both are made */
+    if (gait_on) catgait_step();        /* her drawn frames, a slice at a time until all are made */
     for (i = 0; i < NORN; i++)
         if (orn_t[i] > -50) {
             Rect r = orn_area(i);
@@ -623,7 +640,7 @@ void props_update(double t, double dt)
            the rug only changes when what she is doing does. */
         if (cat_state != CS_SLEEP && cat_state != CS_GUARD && cat_state != CS_INBOX) { Rect wr = walk_rect(); dirty_addr(&wr); }
         if (cat_state != was_state) { was_state = cat_state; cat_dirty(); }
-        walk_vmax = snack_run ? 170 : 75;
+        walk_vmax = cat_state == CS_CHASE ? 230 : snack_run ? 170 : 75;
         { int k; for (k = 0; k < 2; k++) if (xp_state[k] == XP_BACK) { Rect q = xp_rect(k, t); q.x -= 12; q.y -= 12; q.w += 24; q.h += 24; dirty_addr(&q); if (t - xp_t[k] > 0.9) xp_state[k] = XP_WALL; } }
         switch (cat_state) {
         case CS_SLEEP:
@@ -648,7 +665,7 @@ void props_update(double t, double dt)
             if (frame != last_breath || want_eyes != eyes_mode) { last_breath = frame; eyes_mode = want_eyes; cat_dirty(); }
             break;
         case CS_RISE:
-            if (t - cat_t0 > (ncr ? ncr * 0.28 : 0.6)) {
+            if (t - cat_t0 > RISE_T) {
                 int best = -1; float bd = 1e9f;
                 for (i = 0; i < 6; i++) if (wall_state[i] == W_FLOOR) {
                     float d = fabsf(floor_spot[i][0] - walk_x) + fabsf(floor_spot[i][1] - walk_y);
@@ -698,7 +715,7 @@ void props_update(double t, double dt)
             if (fabsf(walk_dx) > 0.2f) walk_face = walk_dx > 0 ? 1 : -1;
             break; }
         case CS_LIEDOWN:
-            if (snack_run && t - cat_t0 > (ncl ? ncl * 0.3 : 0.5)) {      /* back from her run with a photo */
+            if (snack_run && t - cat_t0 > LIE_T) {      /* back from her run with a photo */
                 Rect r = walk_rect();
                 xguard = snack_runs; xp_state[xguard] = XP_FLOOR; snack_runs++; snack_run = 0;
                 bag_state = 0; dirty_addr(&r_bag);                          /* there is more in the bag */
@@ -707,13 +724,13 @@ void props_update(double t, double dt)
                 room_toast(cat_box, "She brought you something.");
                 break;
             }
-            if (t - cat_t0 > (ncl ? ncl * 0.3 : 0.5) && carried < 0) {
+            if (t - cat_t0 > LIE_T && carried < 0) {
                 Rect r = walk_rect();       /* nothing in her mouth but her own briefs: just settle */
                 cat_state = CS_SLEEP; eyes_mode = 0;
                 dirty_addr(&r); cat_dirty();
                 break;
             }
-            if (t - cat_t0 > (ncl ? ncl * 0.3 : 0.5)) {
+            if (t - cat_t0 > LIE_T) {
                 Rect r = walk_rect();
                 guarded = carried; carried = -1;
                 if (stash_img >= 0) {
@@ -733,7 +750,7 @@ void props_update(double t, double dt)
             if (fr != last_breath) { last_breath = fr; cat_dirty(); }
             break; }
         case CS_SNACKRISE:
-            if (t - cat_t0 > (ncr ? ncr * 0.28 : 0.6)) { cat_state = CS_ZOOM; cat_t0 = (float)t; walk_dist = 0; }
+            if (t - cat_t0 > RISE_T) { cat_state = CS_ZOOM; cat_t0 = (float)t; walk_dist = 0; }
             break;
         case CS_ZOOM: {                     /* two fast laps of the rug, then out of the room */
             float u = (float)((t - cat_t0) / 2.4), a, nx, ny;
@@ -754,7 +771,7 @@ void props_update(double t, double dt)
             if (fabsf(walk_dx) > 0.2f) walk_face = walk_dx > 0 ? 1 : -1;
             break; }
         case CS_BOXRISE:                    /* up from the rug, then over to the box */
-            if (t - cat_t0 > (ncr ? ncr * 0.28 : 0.6)) {
+            if (t - cat_t0 > RISE_T) {
                 Rect b = box_in();
                 walk_tx = b.x + b.w / 2.0f; walk_ty = (float)(b.y + b.h + 4); walk_v = 0; walk_face = 1;
                 cat_state = CS_TOBOX;
@@ -774,10 +791,26 @@ void props_update(double t, double dt)
             if (n == NWALL && !content) props_cat_box(0);          /* every picture is down: she comes out to deal with it */
             break; }
         case CS_BOXLIE:
-            if (t - cat_t0 > (ncl ? ncl * 0.3 : 0.5)) { Rect wr = walk_rect(); cat_state = CS_SLEEP; eyes_mode = 0; dirty_addr(&wr); cat_dirty(); }
+            if (t - cat_t0 > LIE_T) { Rect wr = walk_rect(); cat_state = CS_SLEEP; eyes_mode = 0; dirty_addr(&wr); cat_dirty(); }
+            break;
+        case CS_CHASERISE:                  /* up off the rug: a visitor! */
+            if (t - cat_t0 > RISE_T) { cat_state = CS_CHASE; walk_dist = 0; walk_v = 40; }
+            break;
+        case CS_CHASE:                      /* galloping after her, on the carpet as always (visitors.h sets the target) */
+            walk_step(dt);
+            if (fabsf(walk_dx) > 0.2f) walk_face = walk_dx > 0 ? 1 : -1;
+            break;
+        case CS_STARE:                      /* she got away: a long look at the window */
+            walk_face = -1;
+            if (t - cat_t0 > 1.8) { cat_state = CS_CHASEHOME; walk_tx = spot_x(); walk_ty = spot_y(); walk_v = 0; }
+            break;
+        case CS_CHASEHOME:
+            if (fabsf(walk_dx) > 0.2f) walk_face = walk_dx > 0 ? 1 : -1;
+            if (walk_step(dt)) { cat_state = CS_LIEDOWN; cat_t0 = (float)t; walk_dx = 1; walk_dy = 0; walk_face = 1; }
             break;
         }
     }
+    visitors_update(t, dt);
     if (cat_state != CS_SLEEP && cat_state != CS_GUARD && cat_state != CS_INBOX) { Rect wr = walk_rect(); dirty_addr(&wr); }
     if (t - hearts_t < 2.6) { Rect r = cat_box; r.y -= 60; r.h = 70; dirty_addr(&r); }
     if (star_mode && treestar) dirty_addr(&r_tstar);
@@ -885,12 +918,22 @@ void props_draw(const Rect *clip, int layer)
         {   int k;
             for (k = 0; k < 2; k++) if (xp_art[k] && xp_state[k] == XP_BACK) { float x, y, a, sy; xp_pose(k, now, &x, &y, &a, &sy); gfx_blit_xform(xp_art[k], (int)x, (int)y, a, 1, sy); }
         }
-        if (cat_state == CS_RISE || cat_state == CS_LIEDOWN || cat_state == CS_BOXRISE || cat_state == CS_BOXLIE || cat_state == CS_SNACKRISE) {
-            int rising = cat_state == CS_RISE || cat_state == CS_BOXRISE || cat_state == CS_SNACKRISE;
+        visitors_draw(now, 0);              /* a dropped cassette, under her */
+        if (vis_on && vis.who == CR_SQUIRREL && vis.y < walk_y && cat_state >= CS_CHASE) visitors_draw(now, 1);   /* behind her */
+        if (cat_state == CS_RISE || cat_state == CS_LIEDOWN || cat_state == CS_BOXRISE || cat_state == CS_BOXLIE || cat_state == CS_SNACKRISE || cat_state == CS_CHASERISE) {
+            int rising = cat_state == CS_RISE || cat_state == CS_BOXRISE || cat_state == CS_SNACKRISE || cat_state == CS_CHASERISE;
             const Asset **set = rising ? cr_art : cl_art;
             int n = rising ? ncr : ncl;
             float per = rising ? 0.28f : 0.3f;
-            if (n) {
+            if (gait_on) {                      /* drawn: the curl melts into a sphinx, she stretches and stands; or back */
+                int k = (int)((now - cat_t0) / CG_POSE_T), box = cat_state == CS_BOXRISE || cat_state == CS_BOXLIE;
+                const Asset *c = cat_frame[0];
+                const Asset *f = catgait_rise(!rising, k, box ? NULL : c, c->x - (int)spot_x(), c->y - (int)spot_y());
+                if (f) {
+                    gfx_blit_xform(f, (int)spot_x(), (int)spot_y(), 0, 1, 1);
+                    if (undies_state == 2) undies_on(f, (int)spot_x(), (int)spot_y(), 1, 0);
+                }
+            } else if (n) {
                 int k = (int)((now - cat_t0) / per); if (k >= n) k = n - 1;
                 gfx_blit_xform(set[k], (int)spot_x(), (int)spot_y(), 0, 1, 1);
                 if (undies_state == 2) undies_on(set[k], (int)spot_x(), (int)spot_y(), 1, 0);
@@ -900,7 +943,8 @@ void props_draw(const Rect *clip, int layer)
             int carry = (cat_state == CS_EXIT) ? carried_img : (cat_state == CS_RETURN || cat_state == CS_CIRCLE) ? (stash_img >= 0 ? stash_img : carried_img) : -1;
             if (snack_run) carry = cat_state == CS_EXIT ? -1 : (carry < 0 ? 0 : carry);      /* out with nothing, back with a photo */
             draw_walk_cat((int)walk_x, (int)walk_y, walk_face, ph, carry);
-        }
+        } else if (cat_state >= CS_CHASE) draw_walk_cat((int)walk_x, (int)walk_y, walk_face, cat_state == CS_STARE ? 0 : 1, -1);
+        if (!(vis_on && vis.who == CR_SQUIRREL && vis.y < walk_y && cat_state >= CS_CHASE)) visitors_draw(now, 1);
         if (now - hearts_t < 2.6) {
             int k;
             for (k = 0; k < 4; k++) {
@@ -919,6 +963,7 @@ int props_click(int x, int y)
 {
     double now = now_seconds();
     int i;
+    if (visitors_click(x, y)) return 1;
     /* items on the floor go back up */
     for (i = 0; i < NWALL; i++)
         if (wall_state[i] == W_FLOOR) {
@@ -1043,6 +1088,7 @@ static int props_hover2(int x, int y);
 int props_hover(int x, int y)
 {
     if (treestar && rect_hit(&r_tstar, x, y)) return 1;
+    if (visitors_hover(x, y)) return 1;
     return props_hover2(x, y);
 }
 static int props_hover2(int x, int y)

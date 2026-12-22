@@ -44,6 +44,15 @@ SMKBATTL.MOD|Mario Kart - Battle Mode|70|9|1|2|299
 SMWATHL.MOD|Mario World - Athletic|75|9|1|3|176
 SMWPLAIN.MOD|Mario World - Wandering the Plains|28|9|1|4|209
 #
+# --- 3: SECRET BONUS, the tape the bird and the squirrel leave in the living room -----
+# THE OWNER'S LIST: put the secret tape's tunes here, one per line, as
+#   #SECRET FILE.MOD|TITLE|longest seconds|side|place|loudness %
+# (side 0 or 1, place 0-4).  Each FILE.MOD must already be a disk-one tune above: the tape only
+# points at it, so it costs no floppy space.  The tape is hidden until a visitor drops it, and
+# finding it lasts until the program is closed (it is not saved in XMAS.CFG).
+# For now it holds one placeholder: the 4-Mat Jingle Bells from CHRISTMAS MIX.
+#SECRET JBREMIX.MOD|Jingle Bells Remix - 4-Mat|215|0|0|67
+#
 # --- 1: 8-BIT ARCADE, chip versions of console themes ---------------------
 MARIOSMW.MOD|Super Mario World - Maktone|35|1|0|0|39
 MARIOCHP.MOD|Mario Chip Tune - Bosco|23|1|0|1|80

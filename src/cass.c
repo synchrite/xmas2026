@@ -34,7 +34,7 @@ static const struct {
     { 28, 26, 30, 236,230,206,  150, 30, 36,  30, 28, 26, 0, 0 },   /* 0  CHRISTMAS MIX     cream/red */
     {222,108, 34, 240,234,214,   32, 70,140,  26, 24, 22, 3, 1 },   /* 1  8-BIT ARCADE     orange */
     { 34, 34, 40, 198,206,212,   22, 92,164,  24, 24, 28, 2, 0 },   /* 2  CHRISTMAS 16-BIT grey/blue */
-    { 24, 22, 34,  40, 34, 70,  216, 62,150,  236,232,240, 3, 1 },  /* 3  CHRISTMAS 80s    dark/magenta */
+    { 22, 20, 24, 214,176, 70,  176, 34, 40,   34, 24, 20, 1, 1 },  /* 3  SECRET BONUS     black/gold, the visitors' tape */
     {150, 28, 30, 226,206,140,  170, 32, 34,  40, 30, 24, 1, 0 },   /* 4  (dropped)        red/gold -- kept so no index moves */
     {214,206,186, 236,232,214,   28,104, 78,  32, 30, 26, 0, 0 },   /* 5  (dropped)        cream   -- kept so no index moves */
     { 26, 26, 28, 196,170, 70,   30, 30, 34,  28, 26, 24, 1, 1 },   /* 6  XMAS JAZZ        black/gold */

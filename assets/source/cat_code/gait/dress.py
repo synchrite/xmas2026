@@ -96,8 +96,9 @@ def carry(ps,u,v):
     dh=ps['hip'][1]-24;ds=ps['sh'][1]-35;hd=ss((u-106)/26)
     X=np.where(x<47,x0+x-47,np.where(x>112,x1+x-112,x0+(x-47)*k))
     Y=y+dh+(ds-dh)*f+ps['arch']*np.sin(np.pi*np.clip((u-40)/78,0,1))**2+hd*((5. if run else 1.5)+ps['head'])
-    d=.62 if not run else .26;b=[max(0,math.sin(math.pi*min(1,J[l][5]/d))) for l in('nf','ff')];xb=103-(J['nf'][3][0]-110)*.12
+    d=.62 if not run else .26;b=[0,0] if 'tail' in ps else [max(0,math.sin(math.pi*min(1,J[l][5]/d))) for l in('nf','ff')];xb=103-(J['nf'][3][0]-110)*.12
     Y=Y-(2.3*b[0]*np.exp(-((u-xb)/6.)**2)+1.2*b[1]*np.exp(-((u-xb-5)/5.)**2))*np.clip((24-v)/14,0,1)
+    fl=G-7.;Y=np.where(Y>fl,fl+7*np.tanh((Y-fl)/7),Y)     # a body down on the floor flattens there
     return X,Y,np.maximum(wh,wf)
 Q=5;_v,_u=np.nonzero(TR);_o=(np.arange(Q)+.5)/Q
 _U=(_u[:,None,None]+_o[None,None]).repeat(Q,1).ravel();_V=(_v[:,None,None]+_o[None,:,None]).repeat(Q,2).ravel();_I=_u.repeat(Q*Q);_K=_v.repeat(Q*Q)
@@ -129,7 +130,8 @@ def frame(ps):
     rest=[(36,19),(30,23),(24,27),(18,30),(11,31.5),(1,30.5)];rq,rS=curve(rest,3)
     root=carry(ps,np.array([36.]),np.array([19.]))[:2];root=np.array([root[0][0],root[1][0]]);Ls=np.hypot(*np.diff(np.array(rest,float),axis=0).T);pts=[root]
     for i,l in enumerate(Ls):
-        if run: an=183-3*i+[4,7,11,16,21][i]*math.sin(2*math.pi*(t-.02-.11*i))
+        if 'tail' in ps: an=ps['tail'][i]
+        elif run: an=183-3*i+[4,7,11,16,21][i]*math.sin(2*math.pi*(t-.02-.11*i))
         else: an=[150,150,158,172,186][i]+(i+1)*3.2*math.sin(2*math.pi*(t-.10*i))
         pts.append(pts[-1]+l*np.array([math.cos(math.radians(an)),math.sin(math.radians(an))]))
     tq,tS=curve(pts,3)
