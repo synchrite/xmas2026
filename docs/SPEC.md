@@ -1273,47 +1273,63 @@ theirs.  The tiny font gained an apostrophe and a comma so the lines could be pu
 `build/review/tv_text.md` lists every line by channel and shot.
 
 
-Twenty-eight extra channels sit between the game console and "off": very rough pixel cartoons,
-218 eight-second shots in all (five to nine per channel) on a loop, drawn entirely in code
-(`src/tvmov.c`, no artwork on the disk). They are our own doodles meant to remind you of
-well-loved films and programmes, with no names, logos, characters or dialogue, and nothing copied
-from a real frame: pantomimes of remembered moments, nothing more.
+Sixteen extra channels sit between the game console and "off": 126 eight-second shots in all
+(five to nine per channel) on a loop, drawn entirely in code (`src/tvmov.c`, no artwork on the
+disk). They are our own pixel drawings of remembered moments from well-loved films and
+programmes - pantomimes, nothing copied from a real frame - and since 21 Dec 2026 the set names
+the film outright when you hold Space.
 
-In order: an old black-and-white Christmas film (bridge and angel, main street, the bell, the
-dance floor over the pool, the collection, the stone at the window, the wings, the run on the bank,
-the boy through the ice); a boy left at home (burglars, hands on cheeks, paint can, sledge out of
-the door, the sundae, toy cars underfoot, the toy spider, the church, the pair on a rope); a spooky
-mystery cartoon (van, corridor chase, unmasking, the tall sandwich, the crate trap, the signpost,
-the laboratory, the dark lake, the walking armour); a great ship (night, bow at sunset, iceberg,
-the band playing on, the staircase, the lifeboat, the dock, the flooded corridor, the morning
-after); toys that come alive (the bedroom, falling with style, the rocket, the grabbing machine,
-the soldiers, the spring dog, the furnace, the toy box, the road); a green clay fellow (the pony,
-the ball, the storybook, the wall, the trumpet, the flying machine, the cake, flattened); a robot
-who comes alive (storm, reading, butterfly, dancing, the coat disguise, painting, switched off, the
-truck chase); a space adventure (crawl, ship chase, duel, the round station, the trench, the
-walkers, the swamp, the jump to the stars); kids after pirate treasure (bikes, boulder, the ship in
-the cavern, the map, the chute, the organ, the coins).
+In order: It's a Wonderful Life (bridge and angel, main street, the bell, the dance floor over
+the pool, the collection, the stone at the window, the wings, the run on the bank, the boy
+through the ice); Home Alone (burglars, hands on cheeks, paint can, sledge out of the door, the
+sundae, toy cars underfoot, the toy spider, the church, the pair on a rope); Scooby-Doo (van,
+corridor chase, unmasking, the tall sandwich, the crate trap, the signpost, the laboratory, the
+dark lake, the walking armour); Titanic (night, bow at sunset, iceberg, the band playing on, the
+staircase, the lifeboat, the flooded corridor, the morning after, the dock); Gumby (the pony, the
+ball, the storybook, the wall, the trumpet, the flying machine, the cake, flattened); Short
+Circuit (storm, reading, butterfly, dancing, the coat disguise, painting, switched off, the truck
+chase); Star Wars (crawl, ship chase, duel, the round station, the trench, the walkers, the swamp,
+the jump to the stars); The Goonies (bikes, boulder, the ship in the cavern, the map, the chute,
+the organ, the coins); The Snowman (building him, midnight, the kitchen, hand in hand over the
+sea, the party, the sledge ride, the cat, the puddle); a nature documentary; the shopping
+channel; the Yule Log; the advert break; Die Hard; The Price Is Right; the games channel
+(platform, maze, falling blocks, invaders, bats and ball, the dog and the ducks, a racing bend,
+hopping across the road).
 
-Then: the night flight with the reindeer; the snowman who came to life; the green grump up the
-mountain; the little deer with the bright nose; the miser and the three visitors; the felt puppet
-show; a nature documentary; the shopping channel; the weather forecast; a log on the fire; the
-advert break; the children's programme; a Christmas variety special; the man in the office tower;
-a bird and a hungry one in the desert; the prices game show; the parade down the avenue; the cat
-and the mouse; the games channel (platform, maze, falling blocks, invaders, bats and ball, the dog
-and the ducks, a racing bend, hopping across the road).
+**Shading, 21 Dec 2026.** Sixteen colours and no disk space for more, so depth comes from weaving
+two of them: on a 120-wide picture a checker of two colours reads as a third. Four helpers in
+`tvmov.c` do all of it - `Dth` lays one woven band, `Ramp` stacks them into a vertical gradient,
+`Glow` gives a lamp a solid core and a woven skirt, and `CiSh` shades a ball along its own edge
+(dithering a rectangle over a sphere cuts a square out of it). They write whole rows, so each
+costs about what a fill costs, and sharing them made the richer channels *cheaper* than the flat
+ones they replaced: the whole redraw of twelve channels cost 5,632 bytes of floppy.
+
+Two rules learned by looking at the result true size, both worth keeping:
+
+- `Glow`'s backdrop argument must be the colour actually behind it. Pass black against a lit wall
+  and it paints a black donut, not a halo.
+- A halo wider than the thing it surrounds merges its neighbours. Lit windows on a tower need the
+  dark glass between them to survive, or the whole tower goes to one yellow slab.
+
+The Yule Log is left exactly as it was, and so is the lightning-bolt shot on Short Circuit. **The
+games channel stays flat on purpose**: a Pac-Man maze or an Invaders field with a graduated sky
+would look less like the real thing, not more, because flat colour is what the eye recognises in
+those machines. The only shading there is shading the machines did themselves - a bevel on the
+falling blocks, the two-tone grass the console drew with its own checker, and a banded road
+running back to a hazy horizon.
 
 Each channel gets the sixteen palette entries at `PAL_TV0`; `pal_ovr` in `tvmov.c` swaps single
-entries for the channels that want a different set (fire, ice, stop-motion, the grump, the ghost
-story, the shopping chrome, the variety stage, the tower). The first channel is greyscaled.
+entries for the channels that want a different set (fire, ice, stop-motion, the ghost story, the
+shopping chrome, the tower). It's a Wonderful Life is greyscaled, which was always the right call
+for a black-and-white film: that whole channel works on one ramp from black to white, and the only
+warmth in it is the shape of a lit window.
 
 Hold **Space** and the set says what it is showing, in a line under the TV (`ch_names` in
 `src/room.c`). Since 14 Dec 2026 that line names the film or programme outright - It's a
-Wonderful Life, Home Alone, Scooby-Doo, Titanic, Toy Story, Gumby, Short Circuit, Star Wars,
-The Goonies, The Snowman, How the Grinch Stole Christmas, Rudolph the Red-Nosed Reindeer, A
-Christmas Carol, The Muppet Show, The Yule Log, Die Hard, Road Runner and Wile E. Coyote, The
-Price Is Right, Tom and Jerry - and keeps a plain description for the nine channels that spoof
-no single title (the night flight, the nature documentary, the shopping channel, the forecast,
-the advert break, the children's programme, the variety special, the parade, the games channel).
+Wonderful Life, Home Alone, Scooby-Doo, Titanic, Gumby, Short Circuit, Star Wars, The Goonies,
+The Snowman, The Yule Log, Die Hard, The Price Is Right - and keeps a plain description for the
+four channels that spoof no single title (the nature documentary, the shopping channel, the
+advert break, the games channel).
 The owner asked for the names on 14 Dec, having judged the fan-art use of short lines and titles
 to be no copyright risk; before that the line carried descriptions only. `docs/TV_CHANNELS.md`
 lists every channel, what it spoofs, each shot in order and the exact words on screen. Clicking the TV steps through

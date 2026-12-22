@@ -1,7 +1,12 @@
-/* The TV's movie channels: nine very rough pixel cartoons, each a few shots long, drawn in code
- * straight into the TV's flat picture (120 x 109 or so, sixteen colours).  They are our own
- * doodles "in the manner of" well-loved films: no names, no logos, no dialogue, nothing copied.
- * No artwork on the disk at all; the whole lot is a few kilobytes of drawing calls. */
+/* The TV's movie channels: sixteen of them, 126 eight-second shots in all, drawn in code straight
+ * into the TV's flat picture (120 x 109, sixteen colours).  They are our own pixel drawings of
+ * remembered moments from well-loved films and programmes - pantomimes, nothing copied from a
+ * real frame - and the set names the film when you hold Space (ch_names in room.c).
+ * No artwork on the disk at all; the whole lot is a few kilobytes of drawing calls.
+ *
+ * Depth comes from weaving two colours rather than adding more, since there is no disk space for
+ * more: see the note above Dth.  Two channels are deliberately left alone - the Yule Log, and the
+ * games channel, whose screens stay flat because flat colour is what makes an 8-bit game read. */
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
