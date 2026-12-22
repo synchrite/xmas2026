@@ -82,8 +82,9 @@ when the actual title music loops. Bulbs vary gently with individual phases.
 The aircraft beacons and fireworks are drawn at runtime, not baked into PNGs.
 /titleloopshots is a diagnostic capture of a real music loop.
 
-Cassette: src/linerart.h contains shared pen-stroke heads, bodies and props,
-with four bending/bobbing poses. Subjects follow music_song_title(), change
+Cassette: src/linerart.h draws a jointed pen-stroke dancer (angles from the clock, twelve steps a
+second: sway, hop, punch, squat-kick, a turn on the spot) with shared heads, hand props and companions
+as short hex pen paths; `keys[]` there ties each game's name to its figure. Subjects follow music_song_title(), change
 with the actual track, and refresh only a small cassette-label rectangle.
 Do not replace these with per-song bitmap frame sheets.
 
