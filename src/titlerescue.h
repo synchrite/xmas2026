@@ -1,6 +1,10 @@
-/* [R] on the intro: the rescue.  A rocket knocks Santa out of the sky; he and four elves come down
- * under parachutes and stand on the rooftops.  The Needle's saucer lifts off and is flown with the
- * arrow keys or W A S D (it drifts, as in Asteroids).  Space sends a beam the whole way across the
+/* [R] on the intro: the rescue.  Nobody shoots the sleigh (owner, 21 Dec): with the team still flying,
+ * five elves bail out of it as it crosses the town; with the sleigh down (the last reindeer scared off),
+ * the elves who jumped from it come down with its pieces.  Either way they parachute onto the rooftops.
+ * The Needle's saucer lifts off and is flown with the arrow keys or W A S D (it drifts, as in Asteroids);
+ * E takes it behind the front towers or brings it out in front of them, down to the shore and the bay.
+ * With the sleigh down, the elves and the pieces are carried to the flashing pier, where the elves
+ * build it again; the last lot done, it rises with Santa and the team comes home to pull it.  Space sends a beam the whole way across the
  * screen the way it last headed; a click sends one to just that spot, as in Missile Command, and the
  * mortar (Z, Ctrl: lobbed up; right click: to the spot) bursts wide.  Ice rocks cross the
  * sky and break in two, a rank of invaders marches down dropping snowballs, and the town scrolls on
@@ -10,19 +14,29 @@
 #define NFOE 24
 #define NLEVEL 4
 static struct {
-    int game;                   /* 0 no, 1 waiting for Santa to be shot down, 2 flying, 3 going home */
+    int game;                   /* 0 no, 1 waiting for the elves to jump, 2 flying, 3 going home */
     int out, saved, shield, score, won, wave, need, level, face;
+    int sleigh, layer, crew, built;     /* sleigh: it is down, to be built again at the pier; layer 0 behind the towers, 1 in front; crew/built: at the pier */
+    const char *said; float said_t;
     float out_t, x, y, vx, vy, hurt, shot_t, end_t, try_t, wave_t, inv_dir, bomb_t, lvl_t, mort_t, start_t, kick_t, kick;
     int fx, fy;                 /* the way Space fires: the last way it flew, diagonals too */
-    struct { int st, wx; float dx, y; } s[NSURV];       /* 1 falling, 2 on a roof, 3 in the beam, 4 aboard */
+    struct { int st, wx, pc; float dx, y; } s[NSURV];   /* 1 falling, 2 on a roof, 3 in the beam, 4 aboard, 5 at the pier; pc: a piece of the sleigh, or -1 an elf */
     struct { int kind; float x, y, vx, vy; } e[NFOE];   /* 1 rock, 2 half a rock, 3 invader, 4 snowball */
     struct { float x, y, vx, vy, life, tx, ty, sx, sy; int m; } b[4];   /* mortar shells: m 1 lobbed, 2 sent to (tx,ty), 3 going off */
     struct { float x0, y0, x1, y1, life; } z[4];        /* beams, for the few frames they show */
     struct { float x, y, vx, vy, life; } sp[48];        /* sparks */
     struct { float x, y, life, r; } fl[6];              /* flashes: at the muzzle, on a hit, a shell's burst */
 } resc;
-static int resc_key, resc_tune;        /* resc_tune: 1 asks the title for the game's music, 2 it is on */
+static int ic_hover;            /* titleicons.h: the icon under the mouse, whose click is its key and not a shot */
+static int resc_key, resc_layer_key, resc_tune;        /* resc_tune: 1 asks the title for the game's music, 2 it is on */
 static double santa_ph;         /* puts Santa's crossing where the rescue needs it */
+/* the team and its sleigh live in titlekatmai.h, which comes later: title.c answers these */
+static int team_down(void);                     /* 0 flying, 1 coming down, 2 down in pieces */
+static void team_keep(void);                    /* the wreck waits for the rescue */
+static void team_mend(float t);                 /* rebuilt: the team comes home to pull it */
+static void draw_item(int k, int x, int y, float t);
+static void draw_deer(int x, int y, int how, float t);
+static int resc_dock(float off) { int px = 96 - (int)off % LOOPW; return (px < -80 ? px + LOOPW : px) + 37; }   /* the first pier, as Katmai's */
 
 static void gpx(int x, int y, int c) { if ((unsigned)x < TW && (unsigned)y < TH) fb[y * TW + x] = (unsigned char)c; }
 
@@ -48,7 +62,7 @@ static int __attribute__((noinline, optimize("Os"))) roof_y(int c)
     return top;
 }
 
-/* Santa has been hit at this spot: out they come */
+/* out they come, from the sleigh at this spot or from the sky */
 static void __attribute__((noinline, optimize("Os"))) rescue_drop(float x, float y, float t, float off)
 {
     int j, n;
@@ -63,7 +77,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_drop(float x, float
             int r = roof_y(c);
             if (r < CITY_Y - 14 && abs(roof_y(c - 2) - r) < 2 && abs(roof_y(c + 2) - r) < 2) break;
         }
-        resc.s[j].st = 1; resc.s[j].wx = c % LOOPW;
+        resc.s[j].st = 1; resc.s[j].wx = c % LOOPW; resc.s[j].pc = resc.sleigh && j == NSURV - 1 ? (resc.level - 1) % 4 : -1;
         resc.s[j].dx = x - resc_sx(c % LOOPW, off) + (j - 2) * 5; resc.s[j].y = y + (j & 1) * 6;
     }
 }
@@ -86,20 +100,26 @@ static void needle_top(float off, int *x, int *y)
     *x = needle_x(off) + ndl_px; *y = CITY_Y - 3 - ndl_h - pan_y + PAN(95) + ndl_cut / 2 + 2;
 }
 
+static void draw_chute(int x, int y);
 static void __attribute__((noinline, optimize("Os"))) draw_survivor(int x, int y, int j, int chute, float t)
 {
-    int coat = j ? P_TREE + 22 : P_SNTA, hat = j ? P_SNTA : P_SNTA, k;
+    int coat = j ? P_TREE + 22 : P_SNTA, hat = P_SNTA;
     int wave = chute ? 0 : (int)(t * 4 + j) & 1;
-    if (chute) {
-        for (k = -6; k <= 6; k++) { int h = (36 - k * k) / 9; vfill(x + k, x + k + 1, y - 16 - h, y - 15, (k + 6) / 3 & 1 ? P_SNTA : P_SNOW + 11); }
-        for (k = 0; k < 8; k++) { gpx(x - 6 + k * 6 / 8, y - 15 + k, P_SNOW + 5); gpx(x + 6 - k * 6 / 8, y - 15 + k, P_SNOW + 5); }
-    }
+    if (chute) draw_chute(x, y);
     gpx(x, y - 8, hat); vfill(x - 1, x + 2, y - 7, y - 6, P_SNOW + 11);
     vfill(x - 1, x + 2, y - 6, y - 4, P_SNTA + 3);
     vfill(x - 1, x + 2, y - 4, y - 1, coat);
     if (!j) vfill(x - 1, x + 2, y - 3, y - 2, P_SNOW + 11);
     gpx(x - 2, y - 4 - (chute || wave), coat); gpx(x + 2, y - 4 - (chute || !wave), coat);
     gpx(x - 1, y - 1, P_CITY); gpx(x + 1, y - 1, P_CITY);
+}
+static void __attribute__((noinline, optimize("Os"))) draw_chute(int x, int y)
+{
+    int k;
+    {
+        for (k = -6; k <= 6; k++) { int h = (36 - k * k) / 9; vfill(x + k, x + k + 1, y - 16 - h, y - 15, (k + 6) / 3 & 1 ? P_SNTA : P_SNOW + 11); }
+        for (k = 0; k < 8; k++) { gpx(x - 6 + k * 6 / 8, y - 15 + k, P_SNOW + 5); gpx(x + 6 - k * 6 / 8, y - 15 + k, P_SNOW + 5); }
+    }
 }
 
 static void __attribute__((noinline, optimize("Os"))) draw_saucer(int x, int y)
@@ -194,6 +214,46 @@ static void __attribute__((noinline, optimize("Os"))) draw_foe(int kind, int x, 
     }
 }
 
+/* The computer flying the saucer (the screen saver's turn, and the test): to the nearest one on a roof,
+   with the sleigh's things to the pier, out in front for that, behind the towers now and then; it shoots
+   whatever comes near.  It only says which way to push, as the keys do. */
+static int resc_auto;
+static void __attribute__((noinline, optimize("Os"))) resc_autopilot(float t, float off, int *ax, int *ay)
+{
+    static float flip_t, fire_t;
+    int j, n4 = 0, nroof = 0, best = -1;
+    float tx = resc.x, ty = 70, bd = 1e9f, wx, wy;
+    for (j = 0; j < NSURV; j++) {
+        int st = resc.s[j].st, x = resc_sx(resc.s[j].wx, off) + (int)resc.s[j].dx;
+        n4 += st == 4; nroof += st >= 1 && st <= 3;
+        if ((st == 2 || st == 3) && fabsf(x - resc.x) < bd) { bd = fabsf(x - resc.x); best = j; tx = (float)x; ty = resc.s[j].y - 26; }
+    }
+    if (resc.sleigh && n4 && (!nroof || n4 >= 3)) {          /* off to the pier, the nearer way, out in front of the towers */
+        int d = resc_dock(off);
+        if (d > TW + 20 && d - LOOPW > -400 && fly_z > LOOPW) d -= LOOPW;
+        tx = d < 0 ? -60 : d > TW ? TW + 60 : (float)d; ty = SEA_Y - 14;
+        if (!resc.layer && t > flip_t) { resc_layer_key = 1; flip_t = t + 1; }
+    } else if (best >= 0 && resc.s[best].st == 3) tx = resc.x;   /* hold still in the beam */
+    else if (t > flip_t + 9 && resc.y < CITY_Y - 50) { resc_layer_key = 1; flip_t = t; }   /* behind the towers and out again, now and then */
+    if (resc.layer == 0 && ty > CITY_Y - 30) ty = CITY_Y - 30;
+    for (j = 0; j < NFOE; j++) if (resc.e[j].kind) {        /* something about to hit it: out of the way first */
+        float dx = resc.e[j].x - resc.x, dy = resc.e[j].y - resc.y;
+        if (fabsf(dx) < 34 && fabsf(dy) < 26) { tx = resc.x - (dx > 0 ? 60 : -60); ty = resc.y + (dy > 0 ? -50 : 50); break; }
+    }
+    wx = (tx - resc.x) * 2.2f; wy = (ty - resc.y) * 2.2f;
+    if (wx > 140) wx = 140; if (wx < -140) wx = -140; if (wy > 110) wy = 110; if (wy < -110) wy = -110;
+    *ax = wx - resc.vx > 12 ? 1 : wx - resc.vx < -12 ? -1 : 0;
+    *ay = wy - resc.vy > 12 ? 1 : wy - resc.vy < -12 ? -1 : 0;
+    if (t > fire_t) {                           /* the nearest thing in the sky, if near enough */
+        float fd = 170 * 170; int f = -1;
+        for (j = 0; j < NFOE; j++) if (resc.e[j].kind) {
+            float dx = resc.e[j].x - resc.x, dy = resc.e[j].y - resc.y;
+            if (dx * dx + dy * dy < fd) { fd = dx * dx + dy * dy; f = j; }
+        }
+        if (f >= 0) { resc_beam(t, resc.e[f].x, resc.e[f].y, 0); fire_t = t + .35f; }
+    }
+}
+
 static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float dt, float off)
 {
     int i, j, hx, hy, left = 0;
@@ -201,23 +261,32 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
     needle_top(off, &hx, &hy);
     if (resc_key) {
         resc_key = 0;
-        if (resc.game) { if (resc.game < 3) { resc.game = 3; resc.won = 0; resc.end_t = t - 2; } }
+        if (resc.game == 1) { resc.game = resc.out = resc.need = 0; game_want = NO_GAME; }      /* quit before the saucer is up: nothing to fly home */
+        else if (resc.game == 2) { resc.game = 3; resc.won = -1; resc.end_t = t - 2; }           /* quit: home, no words */
         else if (!camera.phase && !camera.plan && !pan_y) {
-            resc.game = 1; resc.try_t = 0; resc.need = !resc.out; show_fire = 1; aim_on = 0; opts = 0;
+            resc.game = 1; resc.try_t = t; resc.out = 0; resc.level = 1; resc.crew = resc.built = 0; resc.said = 0;
+            resc.sleigh = team_down() != 0; resc.need = !resc.sleigh; aim_on = 0; opts = 0;
         }
+    }
+    if (resc_layer_key) {                       /* E: behind the front towers, or out in front of them */
+        resc_layer_key = 0;
+        if (resc.game == 2) { resc.layer ^= 1; resc_sparks(resc.x, resc.y, 6, 40); audio_sfx(SFX_WHOOSH); }
     }
     game_want = resc.game ? (resc.game == 2 && resc.x > TW - 80 ? 55 : resc.game == 2 && resc.x < 80 && fly_z > 0 ? -55 : 0) : NO_GAME;     /* either side scrolls */
     if (resc.out && !resc.game && t - resc.out_t > 45) resc.out = 0;            /* nobody came: they find their own way */
+    if (resc.sleigh && resc.game && team_down() == 2) team_keep();
     if (resc.game == 1) {
-        if (!resc.out) {                        /* send the rocket that starts it all */
-            if (santa_at[0] > 90 && santa_at[0] < TW - 30 && t > resc.try_t) {
-                aim_x = santa_at[0] - 25; aim_y = santa_at[1]; aim_fire = aim_hold = 1; resc.try_t = t + 1.2f;
-            }
+        if (!resc.out && team_down() && !resc.sleigh) { resc.sleigh = 1; resc.need = 0; }   /* the team was scared off meanwhile: the wreck's rescue, then */
+        if (!resc.out) {                        /* out they jump: from the sleigh as it crosses the town, or from the sky over the wreck */
+            if (resc.sleigh ? team_down() == 2 : santa_at[0] > 90 && santa_at[0] < TW - 30) {
+                if (resc.sleigh) rescue_drop(TW / 2, -14, t, off); else rescue_drop((float)santa_at[0] + 6, (float)santa_at[1] + 4, t, off);
+                audio_sfx(SFX_JINGLE);
+            } else if (t - resc.try_t > 22 && team_down() != 1) rescue_drop(TW / 2, -14, t, off);    /* he never came by: they come down anyway */
         } else if (t - resc.out_t > 2.5f) {     /* and up goes the saucer */
             memset(resc.e, 0, sizeof resc.e); memset(resc.b, 0, sizeof resc.b);
             resc.game = 2; resc.shield = 3; resc.score = resc.wave = 0; resc.vx = 0; resc.vy = -40; resc.fx = resc.face = 1; resc.fy = 0;
             memset(resc.z, 0, sizeof resc.z); memset(resc.sp, 0, sizeof resc.sp); memset(resc.fl, 0, sizeof resc.fl);
-            resc.level = 1; resc.start_t = t; resc.lvl_t = -9; resc_tune = 1;
+            resc.level = 1; resc.start_t = t; resc.lvl_t = -9; resc_tune = 1; resc.layer = 1;
             resc.hurt = t + 2; resc.wave_t = t + 3;
             if (hx > 10 && hx < TW - 10) { resc.x = hx; resc.y = hy; } else { resc.x = TW / 2; resc.y = -8; resc.vy = 40; }
             audio_sfx(SFX_WHOOSH);
@@ -240,7 +309,11 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
             resc.s[j].y -= 34 * dt; resc.s[j].wx = resc_wx((int)resc.x, off); resc.s[j].dx = 0;
             if (resc.s[j].y < resc.y + 10) { resc.s[j].st = 4; resc.saved++; resc.score += 50; audio_sfx(SFX_COIN); }
         }
-        if (st < 4) { left++; if (x > -8 && x < TW + 8) draw_survivor(x, (int)resc.s[j].y, j ? j : resc.level > 1 ? 5 : 0, st == 1, t); }
+        if (st < 4 + resc.sleigh) left++;       /* with the sleigh to build, everyone has to reach the pier */
+        if (st < 4 && x > -8 && x < TW + 8) {
+            if (resc.s[j].pc < 0) draw_survivor(x, (int)resc.s[j].y, j + 1, st == 1, t);
+            else { if (st == 1) draw_chute(x, (int)resc.s[j].y); draw_item(resc.s[j].pc, x, (int)resc.s[j].y, t); }
+        }
     }
     if (resc.game < 2) return;
 
@@ -248,6 +321,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         int ax = (key_state[SC_RIGHT] || key_state[SC_D]) - (key_state[SC_LEFT] || key_state[SC_A]);
         int ay = (key_state[SC_DOWN] || key_state[SC_S]) - (key_state[SC_UP] || key_state[SC_W]);
         float drag = 1 - dt * 1.6f;
+        if (resc_auto) resc_autopilot(t, off, &ax, &ay);
         if (ax) resc.face = ax;
         if (ax || ay) { resc.fx = ax; resc.fy = ay; }     /* Space fires the way it last flew */
         resc.vx = (resc.vx + ax * 300 * dt) * drag; resc.vy = (resc.vy + ay * 300 * dt) * drag;
@@ -255,14 +329,25 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         if (resc.x < 14) { resc.x = 14; resc.vx = 0; }
         if (resc.x > TW - 14) { resc.x = TW - 14; resc.vx = 0; }
         if (resc.y < 12 && resc.vy < 0) { resc.y = 12; resc.vy = 0; }
-        i = roof_y(resc_wx((int)resc.x, off)) - 9; if (i > CITY_Y - 12) i = CITY_Y - 12;
-        if (resc.y > i) { resc.y = i; if (resc.vy > 0) resc.vy = 0; }           /* it will not go into a roof */
-        if ((mouse.pressed & 1) || ((mouse.buttons & 1) && t > resc.shot_t + .12f)) {     /* a click: a beam to just that spot */
+        i = resc.layer ? TH - 8 : CITY_Y - 6;  /* in front: down to the shore and over the bay; behind: as low as the street behind the towers */
+        if (resc.y > i) { resc.y = i; if (resc.vy > 0) resc.vy = 0; }
+        if (resc.sleigh) {                      /* at the pier: everyone aboard gets off, and the elves build */
+            int dock = resc_dock(off), n = 0;
+            for (j = 0; j < NSURV; j++) n += resc.s[j].st == 4;
+            if (n && resc.layer && fabsf(resc.x - dock) < 40 && resc.y > SEA_Y - 40) {
+                for (j = 0; j < NSURV; j++) if (resc.s[j].st == 4) {
+                    resc.s[j].st = 5;
+                    if (resc.s[j].pc < 0) resc.crew++; else resc.built |= 1 << resc.s[j].pc;
+                }
+                resc.score += 25 * n; resc.said = "ON THE PIER!  THE ELVES GET BUILDING"; resc.said_t = t; audio_sfx(SFX_POWER);
+            } else if (n && !resc.layer && fabsf(resc.x - dock) < 60 && t - resc.said_t > 4) { resc.said = "[E] COME OUT IN FRONT TO REACH THE PIER"; resc.said_t = t; }
+        }
+        if (ic_hover < 0 && ((mouse.pressed & 1) || ((mouse.buttons & 1) && t > resc.shot_t + .12f))) {     /* a click: a beam to just that spot */
             resc_beam(t, (float)(mouse.x / 2), (float)(mouse.y / 2), 0); resc.shot_t = t + .1f;
         } else if (key_state[SC_SPACE] && t > resc.shot_t) {
             resc_beam(t, resc.x + resc.fx * 100, resc.y + resc.fy * 100, 1); resc.shot_t = t + .2f;
         }
-        if (((mouse.pressed & 2) || key_state[SC_Z] || key_state[SC_CTRL]) && t > resc.mort_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
+        if ((((mouse.pressed & 2) && ic_hover < 0) || key_state[SC_Z] || key_state[SC_CTRL]) && t > resc.mort_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
             resc.b[i].x = resc.b[i].sx = resc.x; resc.b[i].y = resc.b[i].sy = resc.y - 9; resc.b[i].life = 3;
             if (mouse.pressed & 2) {            /* right click: straight to the spot, and it goes off there */
                 float dx, dy, l;
@@ -285,7 +370,10 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         float q = 1 - expf(-dt * 2.5f);
         if (hx < 10 || hx > TW - 10) { hx = (int)resc.x; hy = -30; }
         resc.x += (hx - resc.x) * q; resc.y += (hy - resc.y) * q;
-        if (t - resc.end_t > (resc.won ? 8 : 4.5f)) { resc.game = 0; resc.out = 0; ndl_gone = 0; game_want = NO_GAME; return; }
+        if (t - resc.end_t > (resc.won > 0 ? 8 : 4.5f)) {
+            if (resc.won > 0 && resc.sleigh && team_down() == 2) team_mend(t);     /* built again: the team comes home to it */
+            resc.game = 0; resc.out = 0; ndl_gone = 0; game_want = NO_GAME; return;
+        }
     }
 
     /* ---- what is in the sky with it ---- */
@@ -342,6 +430,50 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         vfill(x - 1, x + 2, y - 1, y + 2, P_STAR + 23);
         gpx(x - (resc.b[i].vx > 0) * 2 + (resc.b[i].vx < 0) * 2, y - (resc.b[i].vy > 0) * 2 + (resc.b[i].vy < 0) * 2, P_STAR + 12);
     }
+}
+
+static void __attribute__((noinline, optimize("Os"))) draw_rig(int x, int y, int st, float t)
+{   /* the sleigh at the pier as far as it is built (st: bits of the pieces), or whole (st 15) */
+    if (st & 1) draw_item(0, x, y, t);
+    if (st & 2) draw_item(1, x, y - 2, t);
+    if (st & 4) draw_item(2, x + 6, y - 2, t);
+    if (st & 8) draw_item(3, x - 1, y - 7, t);
+}
+/* Before the front towers are drawn: the saucer when it is behind them */
+static void rescue_back(float t)
+{
+    if (resc.game >= 2 && !resc.layer && (t > resc.hurt || ((int)(t * 12) & 1))) draw_saucer((int)resc.x, (int)resc.y);
+}
+/* After the waterfront: the pier where the sleigh is built, the guns' light, the saucer in front, the kick */
+static void __attribute__((noinline, optimize("Os"))) rescue_fore(float t, float dt, float off)
+{
+    int i, j, n = 0;
+    if (resc.game < 2) return;
+    if (dt > .08f) dt = .08f;
+    if (resc.sleigh) {
+        int dock = resc_dock(off), sy = SEA_Y - 1;
+        float q = resc.game == 3 && resc.won > 0 ? t - resc.end_t : 0;
+        for (j = 0; j < NSURV; j++) n += resc.s[j].st == 4;
+        if (n && resc.game == 2) for (i = 0; i < 4; i++) vfill(dock - 30 + i * 18, dock - 22 + i * 18, SEA_Y - 2, SEA_Y, ((int)(t * 3) + i) & 1 ? P_STAR + 20 : P_SNTA);
+        if (q > 2) {                            /* done: up it goes with Santa aboard, and the team flies in to pull it */
+            float u = q - 2;
+            int x = dock - (int)(u * u * 7), y = sy - (int)(u * u * 9), g;
+            draw_rig(x, y, 15, t); draw_survivor(x, y - 4, 0, 0, t);
+            for (g = 0; g < 6; g++) {
+                int tx = x - 16 - (g / 2) * 12, ty = y - 3 - (g & 1) * 4, k = u < 2.5f ? (int)((2.5f - u) * (2.5f - u) * 30) : 0;
+                draw_deer(tx - k, ty - k, 0, t + g);
+                if (!k) gpx(tx + 3, ty - 4, P_SNTA + 5);
+            }
+        } else if (dock > -40 && dock < TW + 40) {
+            draw_rig(dock, sy, resc.built | (q > 0 ? 15 : 0), t);
+            for (i = 0; i < resc.crew && i < 8; i++)          /* the crew at work: hammering, then waving it off */
+                draw_survivor(dock - 12 - (i & 3) * 5 + (i > 3) * 30, sy - ((int)(t * 6 + i) & 1) * (q == 0), i + 1, 0, t);
+        } else if (resc.game == 2 && n) {      /* which way the pier is */
+            int x = dock < 0 ? 4 : TW - 5, d = dock < 0 ? -1 : 1;
+            for (i = 0; i < 4; i++) vfill(x - d * i, x - d * i + 1, SEA_Y - 12 - i, SEA_Y - 11 + i, P_STAR + 20);
+            small_text(dock < 0 ? 10 : TW - 42, SEA_Y - 16, "PIER", P_STAR + 20);
+        }
+    }
     for (i = 0; i < 4; i++) if (resc.z[i].life > 0) {          /* the beams: a white core in gold, thinning as it goes */
         float f = resc.z[i].life / .14f;
         if (f > .55f) resc_line(resc.z[i].x0, resc.z[i].y0, resc.z[i].x1, resc.z[i].y1, P_STAR + 10, 2, (int)(t * 40) | 1);
@@ -362,7 +494,13 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         gpx((int)resc.sp[i].x, (int)resc.sp[i].y, P_STAR + (f > .4f ? 23 : f > .2f ? 17 : 9));
         if (f > .3f) gpx((int)(resc.sp[i].x - resc.sp[i].vx * .02f), (int)(resc.sp[i].y - resc.sp[i].vy * .02f), P_STAR + 12);
     }
-    if (t > resc.hurt || ((int)(t * 12) & 1)) draw_saucer((int)resc.x, (int)resc.y);
+    if (resc.layer && (t > resc.hurt || ((int)(t * 12) & 1))) draw_saucer((int)resc.x, (int)resc.y);
+    if (resc.sleigh) for (j = 0, n = 0; j < NSURV; j++) if (resc.s[j].st == 4) {      /* what it carries, slung under it */
+        int x = (int)resc.x - 8 + n * 5, y = (int)resc.y + 12 + (n & 1);
+        if (!resc.layer) break;
+        if (resc.s[j].pc < 0) draw_survivor(x, y, j + 1, 0, t); else draw_item(resc.s[j].pc, x, y, t);
+        n++;
+    }
     if (t < resc.kick_t) {                      /* the kick: the picture so far jumps a pixel or three, the words and sight stay put */
         int a = (int)(resc.kick * (resc.kick_t - t) * 12 + .99f), d;
         if (a > (int)resc.kick) a = (int)resc.kick;
@@ -373,21 +511,26 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
 
 static void __attribute__((noinline, optimize("Os"))) rescue_text(float t)
 {
-    char line[52];
-    if (resc.game == 1) small_text(12, TH - 18, "TO THE RESCUE!", P_SNOW + 11);
+    char line[72];
+    if (resc.game == 1) small_text(12, TH - 18, resc.sleigh ? "TO THE RESCUE!  THE ELVES ARE JUMPING" : "TO THE RESCUE!  WATCH THE SLEIGH", P_SNOW + 11);
     else if (resc.game == 2) {
-        static const char *const how[4] = {"ARROWS OR WASD FLY - HOVER OVER ROOFS TO BEAM UP", "CLICK: A BEAM TO JUST THAT SPOT", "SPACE: A BEAM THE WAY YOU ARE FLYING",
-                                           "RIGHT CLICK: MORTAR THERE   Z: MORTAR UP"};
-        int k;
-        sprintf(line, "LEVEL %d  SAVED %d/%d  SHIELD %d  SCORE %d  [R] QUIT", resc.level, resc.saved, NSURV, resc.shield, resc.score);
-        small_text(12, TH - 18, line, P_SNOW + 11);
-        if (t - resc.start_t < 10) for (k = 0; k < 4; k++) small_text(TW / 2 - (int)strlen(how[k]) * 4, 84 + k * 13, how[k], P_SNOW + 11);
+        static const char *const how[5] = {"ARROWS OR WASD FLY - HOVER OVER ROOFS TO BEAM UP", "E: BEHIND THE TOWERS, OR OUT IN FRONT",
+                                           "CLICK: A BEAM THERE   SPACE: THE WAY YOU FLY", "RIGHT CLICK: MORTAR THERE   Z: MORTAR UP",
+                                           "BRING ELVES AND SLEIGH PIECES TO THE PIER"};
+        int k, n = 0;
+        if (resc.sleigh) { for (k = 0; k < 4; k++) n += resc.built >> k & 1; sprintf(line, "LV%d ELVES %d SLEIGH %d/4 SHIELD %d", resc.level, resc.crew, n, resc.shield); }
+        else sprintf(line, "LV%d SAVED %d/%d SHIELD %d SCORE %d", resc.level, resc.saved, NSURV, resc.shield, resc.score);
+        small_text(12, TH - 18, line, P_SNOW + 11);         /* short: the icons are at the right */
+        small_text(12, TH - 30, resc.layer ? "[R] QUIT  [E] BEHIND THE TOWERS" : "[R] QUIT  [E] OUT IN FRONT", P_SNOW + 8);
+        if (t - resc.start_t < 10) for (k = 0; k < 4 + resc.sleigh; k++) small_text(TW / 2 - (int)strlen(how[k]) * 4, 78 + k * 13, how[k], k == 4 ? P_STAR + 20 : P_SNOW + 11);
         else if (t - resc.lvl_t < 3.5f && ((int)(t * 6) & 1)) {
             sprintf(line, "ALL SAVED!  LEVEL %d: MORE ELVES AHEAD", resc.level);
             small_text(TW / 2 - (int)strlen(line) * 4, 100, line, P_SNTA + 6);
-        }
-    } else if (resc.game == 3 && t - resc.end_t > 0) {
-        sprintf(line, resc.won ? "SANTA AND ALL THE ELVES ARE SAVED!  SCORE %d" : "OH NO!  [R] TO TRY AGAIN", resc.score);
+        } else if (resc.said && t - resc.said_t < 2.5f) small_text(TW / 2 - (int)strlen(resc.said) * 4, 100, resc.said, P_SNTA + 6);
+    } else if (resc.game == 3 && t - resc.end_t > 0 && resc.won >= 0) {
+        if (!resc.won) strcpy(line, "OH NO!  [R] TO TRY AGAIN");
+        else if (resc.sleigh) strcpy(line, "THE SLEIGH IS BUILT!  SANTA IS OFF AGAIN!");
+        else sprintf(line, "ALL THE ELVES ARE SAVED!  SCORE %d", resc.score);
         if (!resc.won || ((int)(t * 6) & 1)) small_text(TW / 2 - (int)strlen(line) * 4, 120, line, resc.won ? P_STAR + 20 : P_SNTA + 6);
     } else if (resc.out && !resc.game) small_text(TW / 2 - 76, TH - 18, "[R] TO THE RESCUE", P_SNOW + 11);
 }

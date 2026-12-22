@@ -1297,13 +1297,14 @@ static double __attribute__((noinline, optimize("Os"))) tune_seconds(const char 
    tap on a phone leaves the picture alone.  Both are given a margin a finger can find. */
 static int moon_at[2] = {-999, -999}, santa_at[2] = {-999, -999};
 /* An arrow, while the mouse is moving and for a little after; gold over something that starts the room. */
+static int saver;              /* (declared again with the other switches below) */
 static void __attribute__((noinline, optimize("Os"))) draw_pointer(float t)
 {
     static int wx = -1, wy;
     static float until;
     int x = mouse.x / 2, y = mouse.y / 2, r, c, ink = P_SNOW + 11;
     if (t < 1.3f) { wx = x; wy = y; until = 0; return; }
-    if (aim_on || resc_sight) {         /* a gun sight instead, always shown, with a dot just where the shot goes */
+    if ((aim_on || resc_sight) && !saver) {         /* (the screen saver aims by itself) a gun sight instead, always shown, with a dot just where the shot goes */
         if (x > 0 && x < TW && y > 0 && y < TH) fb[y * TW + x] = P_STAR + 23;
         for (r = -6; r <= 6; r++) if (r < -1 || r > 1) {
             if (x + r > 0 && x + r < TW && y > 0 && y < TH) fb[y * TW + x + r] = P_SNTA + 6;
@@ -1328,57 +1329,209 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 static double man_t=-99;         /* the last [F]: fireworks by hand wait for the drums */
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
 #include "titlerescue.h"
-#ifdef RESC_TEST
-/* Test build only: start the rescue, fly with W A S D, aim the mouse at a real foe and fire, and save pictures. */
-static const char *rt_shot;
-static int resc_test(float t)
-{
-    static int step; static FILE *lg; float tt = t - resc.start_t; int i, f = -1;
-    if (!lg) lg = fopen("RESC.LOG", "w");
-    static float again; if (!resc.game && step < 2 && t > 4 && t > again) { resc_key = 1; step = 1; again = t + 3; }
-    if (resc.game != 2) return step > 9;
-    key_state[SC_W] = tt > .5f && tt < 1.6f; key_state[SC_D] = tt > .5f && tt < 2.6f; key_state[SC_S] = tt > 1.8f && tt < 2.4f; key_state[SC_A] = tt > 5.7f && tt < 6.3f;
-    key_state[SC_SPACE] = 0;
-    if (step == 1 && tt > 2.5f) { rt_shot = "RWASD.BMP"; step = 2; fprintf(lg, "wasd: saucer at %.0f,%.0f vx %.0f vy %.0f\n", resc.x, resc.y, resc.vx, resc.vy); }
-    for (i = 0; i < NFOE; i++) if (resc.e[i].kind == 3 || resc.e[i].kind == 1) { f = i; if (resc.e[i].kind == 3) break; }
-    if ((step == 2 || step == 3) && tt > (step == 2 ? 4.5f : 5.5f) && f >= 0) {
-        int sc = resc.score, k = resc.e[f].kind;
-        mouse.x = (int)resc.e[f].x * 2 + 1; mouse.y = (int)resc.e[f].y * 2 + 1; mouse.pressed = 1; mouse.buttons = 1;
-        rescue_step(t, 0, fly_z); mouse.pressed = mouse.buttons = 0;
-        fprintf(lg, "click at %d,%d on foe %d kind %d: now kind %d, score %d -> %d\n", mouse.x / 2, mouse.y / 2, f, k, resc.e[f].kind, sc, resc.score);
-        rt_shot = step == 2 ? "RAIM.BMP" : "RAIM2.BMP"; step++;
-    }
-    if (step == 4 && tt > 6.5f) { key_state[SC_SPACE] = 1; rt_shot = "RBEAM.BMP"; step = 5; fprintf(lg, "space beam towards %d,%d\n", resc.fx, resc.fy); }
-    if (step == 5 && tt > 7.5f && f >= 0) {
-        mouse.x = (int)resc.e[f].x * 2; mouse.y = (int)resc.e[f].y * 2; mouse.pressed = 2; resc.mort_t = 0;
-        rescue_step(t, 0, fly_z); mouse.pressed = 0; step = 6; fprintf(lg, "right click mortar at %d,%d\n", mouse.x / 2, mouse.y / 2);
-    }
-    for (i = 0; i < 4; i++) if (step == 6 && resc.b[i].life > 0 && resc.b[i].m == 2) mouse.x = (int)resc.b[i].tx * 2, mouse.y = (int)resc.b[i].ty * 2;
-    { static float bt; int live = 0; for (i = 0; i < 4; i++) live |= resc.b[i].life > 0;
-      if (step == 6 && !live) { rt_shot = "RMORT1.BMP"; step = 7; bt = tt; fprintf(lg, "burst at %.2f s, score %d\n", tt, resc.score); }
-      if (step == 7 && tt > bt + .15f) { rt_shot = "RMORT2.BMP"; step = 8; } }
-    if (step == 8 && tt > 9) { step = 10; fclose(lg); }
-    return step > 9;
-}
-#endif
 #include "titlerace.h"
 #include "titlekatmai.h"
+static int team_down(void) { return team.crash; }
+static void team_keep(void) { team.crashed_t = 0; }
+static void team_mend(float t) { int g; memset(&team, 0, sizeof team); for (g = 1; g <= NDEER; g++) { team.st[g] = 3; team.at[g] = t; } }
 #include "titlegifts.h"
 #include "titleicons.h"
+#include "titlepilot.h"
+#if defined RESC_TEST || defined RACE_TEST || defined SAVER_TEST || defined MIX_TEST
+static const char *rt_shot;
+#endif
+#ifdef MIX_TEST
+static int title_key(int k, double t);
+/* Test build only: every game's key pressed while each other game is running or has just ended, the closing camera show
+   arriving, the sleigh flying / coming down / down, the moon shot away, and the screen saver handing over.  Keys go through
+   title_key(), as typed.  MIX.LOG: a CHECK line for each expectation (ok / FAIL) and the state at each step; M*.BMP. */
+static FILE *mx_lg; static int mx_fail, mx_ok;
+#define MX_CHECK(c, what) do { int _c = (c); if (_c) mx_ok++; else mx_fail++; if (mx_lg) fprintf(mx_lg, "  CHECK %-4s %s\n", _c ? "ok" : "FAIL", what); } while (0)
+static void mx_state(float t, const char *what)
+{
+    if (!mx_lg) return;
+    fprintf(mx_lg, "%.1f s %s: saver %d turn %d aim %d resc %d/out %d/sl %d race %d via %d kat %d crash %d kick %d want %.0f ndl %d cam %d/%d pan %d tree %d moon_dmg %d tune '%s'\n",
+            t, what, saver, sv_turn, aim_on, resc.game, resc.out, resc.sleigh, race_on, race.via, kat.st, team.crash, team.kick, game_want, ndl_gone,
+            camera.phase, camera.plan, pan_y, show_tree && !saver && !resc.game && !race_on && !kat.st && !aim_on, moon_dmg, music_song_title());
+    fflush(mx_lg);
+}
+static int mix_test(float t)
+{
+    static int step, n, opened, keys, panned; static float at, next_shot = 5, fire_t;
+    static char nm[16];
+    int free_ = !camera.phase && !camera.plan && !pan_y;
+    if (step < 8 && saver == 2) saver = 0;          /* the idle saver would cut in on the long waits */
+    if (!opened) { mx_lg = fopen("MIX.LOG", "w"); opened = 1; at = t; }
+    if (t > next_shot) { sprintf(nm, "M%03d.BMP", n++); rt_shot = nm; next_shot = t + 6; }
+#define GO(nx) do { step = nx; at = t; keys = 0; } while (0)
+#define KEY(c) title_key(c, t)
+    switch (step) {
+    case 0:     /* the opening pan down, then the closing show: every game's key while panned, planned and showing */
+        if (pan_y > 10 && t > 1.5f && !panned) { KEY('d'); KEY('r'); KEY('k'); KEY('b'); KEY('g'); panned = 1; }
+        if (panned == 1 && t > 3) { mx_state(t, "keys while panned down from the sky"); MX_CHECK(!race_on && !resc.game && !resc_key && !kat.st && !kat.key && !team.kick && !aim_on, "no game starts while panned, none waits"); panned = 2; }
+        if (camera.plan && !keys) { mx_state(t, "show planned"); KEY('d'); KEY('r'); KEY('b'); KEY('g'); KEY('g'); keys = 1; at = t; }
+        if (keys == 1 && t - at > 1) { mx_state(t, "keys while planned"); MX_CHECK(!race_on && !resc.game && !kat.st && !team.kick, "no game starts while the show is planned"); keys = 2; }
+        if (camera.phase == 2 && keys < 3) { KEY('d'); KEY('r'); KEY('k'); KEY('b'); KEY('g'); keys = 3; at = t; }
+        if (keys == 3 && t - at > 1) { mx_state(t, "keys during the show"); MX_CHECK(!race_on && !resc.game && !resc_key && !kat.key && !kat.st && !team.kick && !aim_on, "no game starts during the show, none waits"); keys = 4; }
+        if (keys == 4 && free_ && t - at > 1) { mx_state(t, "just after the show"); MX_CHECK(!resc.game && !kat.st && !race_on && !team.kick, "nothing started by itself after the show"); keys = 5; }
+        if ((keys == 5 && free_) || t > 420) { mx_state(t, "show over"); MX_CHECK(free_ && game_want == NO_GAME, "after the show: camera free, no game pace"); GO(1); }
+        break;
+    case 1:     /* G on; shoot the moon five times */
+        if (!keys && free_) { KEY('g'); keys = 1; fire_t = t + 1; }
+        if (keys && keys < 6 && t > fire_t && !aim_fire) { aim_x = moon_at[0]; aim_y = moon_at[1]; aim_fire = aim_hold = 1; fire_t = t + 1.3f; keys++; }
+        if (keys == 6 && t > fire_t + 1) { mx_state(t, "moon shot five times"); MX_CHECK(aim_on, "G turned aiming on"); MX_CHECK(moon_gone > t - 4, "the fifth hit took the moon"); GO(2); }
+        break;
+    case 2:     /* R over the aiming game, then every other key while the rescue waits for Santa */
+        if (!keys) { KEY('r'); keys = 1; }
+        if (keys == 1 && t - at > .5f) { KEY('d'); KEY('b'); KEY('k'); KEY('g'); keys = 2; }
+        if (keys == 2 && t - at > 1.5f) { mx_state(t, "R, then D B K G"); MX_CHECK(resc.game >= 1 && !aim_on && !race_on && !kat.st && !team.kick, "rescue alone: aiming off, nothing else started"); keys = 3; }
+        if (keys == 3 && (resc.game == 2 || t - at > 40)) { mx_state(t, "saucer up"); MX_CHECK(resc.game == 2 && ndl_gone, "saucer up, Needle top gone"); KEY('r'); keys = 4; at = t; }
+        if (keys == 4 && !resc.game) { mx_state(t, "R quit"); MX_CHECK(game_want == NO_GAME && !ndl_gone && !resc.out, "after the rescue: no pace, Needle whole, nobody on the roofs"); GO(3); }
+        if (keys == 4 && t - at > 15) { mx_state(t, "R quit timed out"); MX_CHECK(0, "rescue ended after R"); GO(3); }
+        break;
+    case 3:     /* R and R again at once: quit while waiting */
+        if (!keys && free_) { KEY('r'); keys = 1; }
+        if (keys == 1 && resc.game == 1) { KEY('r'); keys = 2; at = t; }
+        if (keys == 2 && t - at > .3f) { mx_state(t, "R R"); MX_CHECK(!resc.game && !resc.out && game_want == NO_GAME && !ndl_gone, "quit while waiting: nothing left over"); GO(4); }
+        break;
+    case 4:     /* the car race: G R K do nothing; B ends it; D again, M, D */
+        if (!keys && free_) { KEY('d'); keys = 1; }
+        if (keys == 1 && race_on && t - at > 2) { KEY('g'); KEY('r'); KEY('k'); keys = 2; at = t; }
+        if (keys == 2 && t - at > 1) { mx_state(t, "D, then G R K"); MX_CHECK(race_on == 1 && !aim_on && !resc.game && !kat.st && !team.kick, "car race alone"); KEY('b'); keys = 3; at = t; }
+        if (keys == 3 && t - at > .5f) { mx_state(t, "B"); MX_CHECK(!race_on && game_want == NO_GAME, "B ended the car race"); KEY('d'); keys = 4; at = t; }
+        if (keys == 4 && race_on && t - at > 8) { mx_state(t, "D again, before M"); KEY('m'); keys = 5; at = t; }
+        if (keys == 5 && t - at > 4) { mx_state(t, "M in the race"); MX_CHECK(race_on == 1, "M leaves the race running"); KEY('d'); keys = 6; at = t; }
+        if (keys == 6 && t - at > 8) { mx_state(t, "D quit, 8 s on"); MX_CHECK(!race_on && game_want == NO_GAME && !resc_tune, "race over: no pace, title music back"); GO(5); }
+        break;
+    case 5:     /* K: every reindeer bolts, the sleigh comes down, Katmai starts; R D B G do nothing; K ends it */
+        if (!keys && free_) { KEY('k'); keys = 1; }
+        if (keys == 1 && team.crash == 1) { KEY('d'); KEY('r'); KEY('g'); mx_state(t, "coming down, D R G"); MX_CHECK(!race_on && !resc_key && !resc.game && !aim_on, "nothing starts while K's crash runs"); keys = 2; }
+        if (keys == 2 && kat.st == 1) { KEY('r'); KEY('d'); KEY('b'); KEY('g'); keys = 3; at = t; }
+        if (keys == 3 && t - at > 1) { mx_state(t, "Katmai, then R D B G"); MX_CHECK(kat.st == 1 && !resc.game && !race_on && !aim_on, "Katmai alone"); KEY('k'); keys = 4; at = t; }
+        if (keys == 4 && t - at > .5f) { mx_state(t, "K quit"); MX_CHECK(!kat.st && game_want == NO_GAME && team.crash == 2, "Katmai over, sleigh still down"); GO(6); }
+        if (keys < 4 && t - at > 60) { mx_state(t, "K timed out"); MX_CHECK(0, "K brought Katmai"); GO(6); }
+        break;
+    case 6:     /* sleigh down: the car race shows its own words, G shows the aiming words, then the rescue rebuilds it and is quit */
+        if (!keys && free_) { KEY('d'); keys = 1; }
+        if (keys == 1 && race_on && t - at > 3) { rt_shot = "MRACEDN.BMP"; keys = 10; at = t; }
+        if (keys == 10 && t - at > .5f) { KEY('d'); keys = 2; at = t; }
+        if (keys == 2 && t - at > 1) { KEY('g'); keys = 3; at = t; }
+        if (keys == 3 && t - at > 2) { rt_shot = "MAIMDN.BMP"; keys = 11; at = t; }
+        if (keys == 11 && t - at > .5f) { KEY('g'); keys = 4; at = t; }
+        if (keys == 4 && t - at > 1) { KEY('r'); keys = 5; at = t; }
+        if (keys == 5 && resc.game == 2) { mx_state(t, "R with the sleigh down"); MX_CHECK(resc.sleigh && !kat.st, "the wreck's rescue"); KEY('k'); keys = 6; at = t; }
+        if (keys == 6 && t - at > 1) { MX_CHECK(!kat.st, "K does nothing in the rescue"); KEY('r'); keys = 7; at = t; }
+        if (keys == 7 && !resc.game) { mx_state(t, "rescue quit"); MX_CHECK(team.crash == 2 && game_want == NO_GAME && !ndl_gone, "quit: sleigh still down, all back"); GO(7); }
+        break;
+    case 7:     /* the team back (as after 150 s); K, then R while the sleigh is coming down */
+        if (!keys) { memset(&team, 0, sizeof team); keys = 1; at = t; }
+        if (keys == 1 && free_ && t - at > 2) { KEY('k'); keys = 2; }
+        if (keys == 2 && team.crash == 1) { KEY('b'); keys = 3; at = t; mx_state(t, "B while coming down"); }
+        if (keys == 3 && (kat.st == 1 || t - at > 40)) { mx_state(t, "after"); MX_CHECK(kat.st == 1 && !race_on && !resc.game, "B ignored, Katmai began once down"); KEY('k'); keys = 4; at = t; }
+        if (keys == 4 && !kat.st) { mx_state(t, "K quit"); MX_CHECK(game_want == NO_GAME, "no pace"); GO(8); }
+        break;
+    case 8:     /* the screen saver: it plays; a game key hands over; S ends it and its game */
+        if (!keys && free_) { KEY('s'); keys = 1; at = t; }
+        if (keys == 1 && sv_turn > 0 && sv_started && t - at > 3) { mx_state(t, "saver playing"); KEY('r'); keys = 2; at = t; }
+        if (keys == 2 && t - at > 1.5f) { mx_state(t, "R in the saver"); MX_CHECK(!saver && !race_auto && !resc_auto && !kat_auto && resc.game && !race_on, "R: saver off, its game stopped, the player's rescue on"); KEY('r'); keys = 3; at = t; }
+        if (keys == 3 && !resc.game && free_) { KEY('s'); keys = 4; at = t; }
+        if (keys == 4 && sv_turn > 0 && sv_started && t - at > 3) { KEY('s'); keys = 5; at = t; mx_state(t, "S in the saver's game"); }
+        if (keys == 5 && t - at > 8) { mx_state(t, "S ended the saver"); MX_CHECK(!saver && !race_on && !kat.st && !aim_on && (resc.game == 0 || resc.game == 3) && !race_auto && !resc_auto && !kat_auto, "saver and its game ended"); GO(9); }
+        if (keys && keys < 5 && t - at > 200) { mx_state(t, "saver timed out"); MX_CHECK(0, "saver started a game"); GO(9); }
+        break;
+    default:
+        if (t - at > 6) { mx_state(t, "end"); MX_CHECK(game_want == NO_GAME && !ndl_gone, "at the end: no pace, Needle whole");
+                          if (mx_lg) { fprintf(mx_lg, "%d ok, %d FAIL\n", mx_ok, mx_fail); fclose(mx_lg); mx_lg = 0; } return 1; }
+    }
+    if (step && t - at > 150) { mx_state(t, "step timed out"); MX_CHECK(0, "step finished in time"); GO(step + 1); }
+    return 0;
+}
+#endif
+#ifdef SAVER_TEST
+/* Test build only: the screen saver from the start, playing the games by turns; S*.BMP every 5 s and SAVER.LOG */
+static int saver_test(float t)
+{
+    static int n, turn = -2, opened; static FILE *lg; static float next_shot = 6;
+    static char nm[16];
+    if (!opened) { lg = fopen("SAVER.LOG", "w"); opened = 1; }
+    if (t > 3 && !saver) saver = 1;
+    if (t > next_shot) { sprintf(nm, "S%03d.BMP", n++); rt_shot = nm; next_shot = t + 5; }
+    if (sv_turn != turn && lg) {
+        fprintf(lg, "%.1f s: turn %d (game %d) race %d heat %d resc %d/%d lvl %d kat %d won %d crash %d tune %s\n", t, sv_turn, sv_game, race_on, race.heat, resc.game, resc.sleigh, resc.level, kat.st, kat.won, team.crash, music_song_title());
+        turn = sv_turn; fflush(lg);
+    }
+    if (t > 640 && lg) { fclose(lg); lg = 0; return 1; }
+    return 0;
+}
+#endif
+#ifdef RACE_TEST
+/* Test build only: the car race on the computer's wheel, with pictures each second and a half and at every step of
+   the shortcut (V*.BMP), and RACE.LOG. */
+static int race_test(float t)
+{
+    static int via = -1, n, heat = -1; static FILE *lg; static float next_shot = 6, at = 4;
+    static char nm[16];
+    static int opened;
+    if (!opened) { lg = fopen("RACE.LOG", "w"); opened = 1; }
+    race_auto = 1;
+    if (!race_on && t > at && heat < 0) { race_key = 1; at = t + 2; }
+    if (!race_on) return heat >= 0 && t > at + 4;
+    if (t > next_shot || race.via != via) {
+        sprintf(nm, "V%03d.BMP", n++); rt_shot = nm; next_shot = t + 1.5f;
+        if (lg) fprintf(lg, "%.1f s: heat %d via %d lane %d pos %.0f/%.0f v %.0f y %.0f world %.0f tune %s\n", t, race.heat, race.via, race.lane, race.pos, race.len, race.v, race.y, race_world(race.pos), music_song_title());
+        via = race.via; if (lg) fflush(lg);
+    }
+    if (race.heat != heat && lg) { heat = race.heat; fprintf(lg, "%.1f s: heat %d starts\n", t, heat); }
+    if (race.heat >= 1 && race.st == 3 && lg) { race_key = 1; at = t; fclose(lg); lg = 0; return 0; }
+    return 0;
+}
+#endif
+#ifdef RESC_TEST
+/* Test build only: the rescue twice, flown by the autopilot.  First with the team flying (the elves jump from the
+   sleigh), then after every reindeer is scared off (the elves and the pieces come down and the sleigh is built at
+   the pier).  A picture every three seconds and at each event, R*.BMP, and RESC.LOG. */
+static int resc_test(float t)
+{
+    static int step, n, was_out, was_layer = -1, was_crew, was_built; static FILE *lg; static float at, next_shot = 4;
+    static char nm[16];
+    if (!lg) lg = fopen("RESC.LOG", "w");
+    resc_auto = 1;
+    if (t > next_shot) { sprintf(nm, "R%03d.BMP", n++); rt_shot = nm; next_shot = t + 3; }
+    if (resc.out != was_out || resc.layer != was_layer || resc.crew != was_crew || resc.built != was_built) {
+        fprintf(lg, "%.1f s: game %d sleigh %d out %d layer %d level %d crew %d built %x saved %d saucer %.0f,%.0f dock %d crash %d\n",
+                t, resc.game, resc.sleigh, resc.out, resc.layer, resc.level, resc.crew, resc.built, resc.saved, resc.x, resc.y, resc_dock(fly_z), team.crash);
+        was_out = resc.out; was_layer = resc.layer; was_crew = resc.crew; was_built = resc.built; fflush(lg);
+    }
+    if ((step == 0 && t > 4) || (step == 1 && !resc.game && t - at > 2)) { resc_key = 1; step = 1; at = t; fprintf(lg, "%.1f s: R, team flying\n", t); }
+    if (step == 1 && resc.game == 2 && t - resc.start_t > 40) { resc_key = 1; step = 2; at = t; fprintf(lg, "%.1f s: R again, quit\n", t); }
+    if (step == 2 && !resc.game && t - at > 2 && !pan_y && !camera.phase) { team.kick = 1; resc.need = 1; step = 3; fprintf(lg, "%.1f s: every reindeer scared off\n", t); }
+    if (step == 3 && team.kick == 2) team.kick = 0;           /* not Katmai's game, this time */
+    if (step == 4 && !resc.game && t - at > 2) step = 3;
+    if (step == 3 && team.crash == 2) { resc_key = 1; step = 4; at = t; fprintf(lg, "%.1f s: sleigh down, R\n", t); }
+    if (step == 4 && resc.game == 3) { step = 5; at = t; fprintf(lg, "%.1f s: over, won %d\n", t, resc.won); next_shot = t + 1; }
+    if (step == 5 && !resc.game) { fprintf(lg, "%.1f s: done, team crash %d, deer st %d %d\n", t, team.crash, team.st[1], team.st[6]); step = 6; at = t; }
+    if (step == 6 && t - at > 6) { fclose(lg); return 1; }
+    if (t > 420) { fprintf(lg, "timed out at step %d\n", step); fclose(lg); return 1; }
+    return 0;
+}
+#endif
 static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
 static int song_key = 0;                /* M was pressed: the other title song, please */
 static int __attribute__((noinline, optimize("Os"))) title_key(int k, double t)
 {   /* what a key does on the scene; 1: go in */
+        if(saver&&k&&strchr("gGrRdDbBkK",k)){saver=0;sv_stop();sv_turn=-1;}     /* a game's key: the player takes over from the screen saver, whose game ends now */
+        if((camera.phase||camera.plan||pan_y)&&k&&strchr("gGrRdDbBkK",k)&&!aim_on)return 0;   /* no game starts with the camera busy, nor waits to start after it */
         if(k=='t'||k=='T')show_text=!show_text;
         else if(k=='f'||k=='F'){fire_key+=show_fire;man_t=t;}
         else if(k=='c'||k=='C')show_tree=!show_tree;
         else if(resc.game&&k&&strchr("wasdWASD",k));      /* in the rescue W A S D fly the saucer, nothing else */
+        else if(resc.game&&(k=='e'||k=='E'||k==9))resc_layer_key=1;   /* the saucer behind the towers, or in front */
         else if(k=='a'||k=='A')show_aurora=!show_aurora;
         else if(k=='x'||k=='X')show_fire=!show_fire;
         else if(k=='o'||k=='O')opts=!opts;
-        else if(k=='g'||k=='G'){if(!resc.game){aim_on=!aim_on;aim_hits=0;}}
-        else if(k=='r'||k=='R'){if(!race_on&&!kat.st)resc_key=1;}
-        else if(k=='d'||k=='D'||k=='b'||k=='B'){if(!resc.game&&!kat.st)race_key=(k|32)=='d'?1:2;}
+        else if(k=='g'||k=='G'){if(!resc.game&&!race_on&&!kat.st&&!team.kick){aim_on=!aim_on;aim_hits=0;}}     /* not over another game, nor K's crash */
+        else if(k=='r'||k=='R'){if(!race_on&&!kat.st&&!team.kick)resc_key=1;}
+        else if(k=='d'||k=='D'||k=='b'||k=='B'){if(!resc.game&&!kat.st&&!team.kick)race_key=(k|32)=='d'?1:2;}
         else if(k=='k'||k=='K')kat.key=1;
         else if(k==' '&&aim_on)aim_fire=1;
         else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
@@ -1591,6 +1744,7 @@ PT(0)
             last_loop = 0; fm_round = 0; song0 = t;
         }
         if (song_key && !show && (saver || fired || disk)) { song_key = 0; next = 1; }       /* [M] there: on to the next tunes of the disk */
+        if (saver) resc_tune = 0;       /* the saver's games keep the saver's own round of music */
         if (resc_tune == 1 || (resc_tune == 2 && (resc.game || race_on || kat.st) && disk > 0 && music_ended())) {       /* the rescue has its own music, round and round */
             resc_tune = 2; next = 0;
             if (use_mod) music_title_stop();
@@ -1785,6 +1939,7 @@ PT(3)
         fireworks_draw((float)t,(float)dt,fly_z,note_poll(now_seconds()));
 PT(4)
                 if(camera.zoom>1.001f)memcpy(cam_back,fb,sizeof cam_back);
+        rescue_back((float)t);          /* the saucer, when it has gone behind the front towers */
         draw_front(fly_z, (float)t);
         draw_street(fly_z, (float)t);
 
@@ -1826,20 +1981,15 @@ PT(5)
                 float sy0 = 46 + PAN(50) + sinf(f * 9.4f) * 7 - f * 10;
                 float tilt = sinf(f * 6.2832f) * 0.13f;
                 int pass = (int)((t + 3.0 + santa_ph) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
-                static int shot = -1; static float shot_at;
                 int gone = deer_gone(), crash_sc;     /* crash_sc: the rig's size, 1024 whole; it shrinks going away into the mountain */
                 if (gone && !team.crash) { tilt += gone * .045f + sinf((float)t * 1.1f) * gone * .006f; sy0 += gone * 4 + f * gone * 6 + sinf((float)t * .8f) * gone * .7f; }    /* fewer to pull: it hangs off them, sinking, only just aloft; before the hit tests, so a rocket finds it where it is */
                 if (t < team.spook && !team.crash) santa_ph += dt * 1.3;          /* spooked: they bolt */
-                if (burst_new && shot != pass && !team.crash && resc.game == 1 && fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30) {     /* the rescue's opening shot brings him down */
-                    shot = pass; shot_at = (float)t;
-                    if (!pan_y) rescue_drop(sx0, sy0, (float)t, fly_z);
-                    if (burst_new & 2) { aim_hits++; aim_what = "SANTA!"; aim_said = (float)t; }
-                } else if (burst_new && !team.crash && resc.game != 1 && fabsf(burst_x - sx0 - 3) < 30 && fabsf(burst_y - sy0 + 4) < 18) {
+                if (burst_new && !team.crash && fabsf(burst_x - sx0 - 3) < 30 && fabsf(burst_y - sy0 + 4) < 18) {
                     /* a rocket on Santa himself never brings him down (owner, 21 Dec): it only makes the team bolt.
                        Only the reindeer can be scared off, and the last of them going is what sends the sleigh down. */
                     team.spook = (float)t + 3;
                     if (burst_new & 2) { aim_hits++; aim_what = "SANTA DUCKS!"; aim_said = (float)t; }
-                } else if (burst_new && !team.crash && resc.game != 1 && team_burst(burst_x, burst_y, sx0, sy0, (float)t) && (burst_new & 2)) {
+                } else if (burst_new && !team.crash && team_burst(burst_x, burst_y, sx0, sy0, (float)t) && (burst_new & 2)) {
                     aim_hits++; aim_what = "A REINDEER!"; aim_said = (float)t;
                 }
                 crash_sc = 1024;
@@ -1877,13 +2027,11 @@ PT(5)
                     float wx = fmodf(team.wrx - fly_z * 0.025f + MTNW * 64, (float)MTNW);
                     int k;
                     if (wx > TW + 20) wx -= MTNW;
-                    if (kat.st >= 2 || wx < -20 || pan_y) goto no_santa;
+                    if (kat.st >= 2 || (resc.sleigh && resc.game == 3 && resc.won > 0) || wx < -20 || pan_y) goto no_santa;   /* or it has been built again at the pier */
                     sx0 = wx; sy0 = team.ty; crash_sc = 266; tilt = team.mir ? .16f : -.16f;
                     for (k = -8; k <= 8; k++) { int h = (64 - k * k) / 24; vfill((int)sx0 + k, (int)sx0 + k + 1, (int)sy0 - h + 1, (int)sy0 + 2, k & 1 ? C_ROCK : P_CITY + 1); }  /* the crater */
                     for (k = 0; k < 7; k++) gpx((int)sx0 - 10 + k * 3 + (k & 1), (int)sy0 - 1 - (k % 3), P_SNOW + 11);      /* thrown snow */
                 }
-                if (shot == pass) { float q = (float)t - shot_at; sy0 += q * q * 70; tilt += q * 4; }
-                else if (resc.out) goto no_santa;         /* he is on a roof */
                 santa_at[0] = (int)sx0; santa_at[1] = (int)sy0;
                 /* One pixel a voxel, not a 2x2 block: the rig carries real detail now -- six
                    reindeer, antlers, a face -- and blocks turned all of it to porridge.  The
@@ -1933,8 +2081,18 @@ PT(5)
             no_santa:;
         }
         if (!camera.phase) gifts_step((float)t, (float)dt, fly_z);
+        saver_play((float)t);           /* the screen saver plays the games itself, by turns */
 #ifdef RESC_TEST
         { int q = resc_test((float)t); if (q) fade0 = t; }   /* a scripted run of the rescue, for its screenshots */
+#endif
+#ifdef RACE_TEST
+        { int q = race_test((float)t); if (q) fade0 = t; }
+#endif
+#ifdef SAVER_TEST
+        { int q = saver_test((float)t); if (q) fade0 = t; }
+#endif
+#ifdef MIX_TEST
+        { int q = mix_test((float)t); if (q) fade0 = t; }
 #endif
         if (!camera.phase) rescue_step((float)t, (float)dt, fly_z);
         if (race_on != 2) race_step((float)t, (float)dt, fly_z);     /* the boats go on the water, once it is drawn */
@@ -1956,6 +2114,7 @@ PT(6)
                 draw_waterfront(fly_z, (float)t);
         if (race_on == 2) race_step((float)t, (float)dt, fly_z);
         if (!camera.phase) katmai_step((float)t, (float)dt, fly_z);
+        if (!camera.phase) rescue_fore((float)t, (float)dt, fly_z);      /* the saucer in front, the pier, the guns' light */
         if(camera.zoom>1.001f){          /* the front by itself, then both, each at its own size */
             int sea=SEA_Y<TH?SEA_Y*TW:TW*TH;
             memcpy(cam_front+sea,fb+sea,TW*TH-sea);
@@ -2130,15 +2289,16 @@ PT(8)
             static const char *const key[13] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "D  CAR RACE", "B  BOAT RACE", "K  KATMAI (TEAM ALL GONE)", "F  FIREWORK", "X  FIREWORKS OFF",
                                                "C  TREE", "A  AURORA", "T  NO TEXT"};
             if (opts) for (i = 0; i < 13; i++) small_text(12, 122 + i * 12, key[i], P_SNOW + 11);
-            else if (kat.st || team.crash == 2) katmai_text((float)t);
-            else if (race_on) race_text((float)t);
-            else if (resc.game || resc.out) rescue_text((float)t);
+            else if (resc.game) rescue_text((float)t);
+            else if (race_on) race_text((float)t);      /* before Katmai's call, which shows whenever the sleigh is down */
             else if (aim_on) {
                 char line[40];
                 sprintf(line, "HITS %d   CLICK TO FIRE   [G] STOP", aim_hits);
                 small_text(12, TH - 18, line, P_SNOW + 11);
                 if (t - aim_said < 1.5) small_text(TW / 2 - 40, 120, aim_what, P_SNTA + 6);
             }
+            else if (kat.st || team.crash == 2) { katmai_text((float)t); if (!kat.st && ((int)(t * 3) & 1)) small_text(TW / 2 - 132, TH - 30, "OR [R] BUILD THE SLEIGH AGAIN BY SAUCER", P_STAR + 20); }
+            else if (resc.out) rescue_text((float)t);
             else {      /* every key, scrolling along the foot; the way in is only one of them (owner, 21 Dec) */
                 static const char tick[] = "MERRY CHRISTMAS 2026!     [F] FIREWORKS    [G] AIM FIREWORKS    "
                     "[R] SAUCER RESCUE    [D] CAR RACE    [B] BOAT RACE    [K] KATMAI, ONCE THE REINDEER ARE SCATTERED    "
@@ -2169,7 +2329,7 @@ PT(11)
 #ifdef GIFT_TEST
         { static double ns = 5; static int sn; if (t >= ns) { char nm[16]; sprintf(nm, "G%03d.BMP", sn++); ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(nm); ns = t + (t > 8 && t < 22 ? .5 : 1); } }
 #endif
-#ifdef RESC_TEST
+#if defined RESC_TEST || defined RACE_TEST || defined SAVER_TEST || defined MIX_TEST
         if (rt_shot) { ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(rt_shot); rt_shot = NULL; }
 #endif
                 sb_update();

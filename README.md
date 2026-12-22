@@ -60,26 +60,35 @@ stars and fireworks from the Space Needle.
 | F | Fireworks now |
 | X | Fireworks off |
 | M | Next song |
-| S | Screen saver |
+| S | Screen saver: the tree and text go, and the scene plays its games by itself, in turn (see below) |
 | C | Tree on / off |
 | A | Aurora on / off |
 | T | Text on / off |
 | O | Show all keys on screen |
 
 ### 3.2 Games in the opening scene
-Press the key again to quit a game.
+Press the key again to quit a game. One game at a time: another game's key does nothing while one runs, nor while the
+sleigh is coming down after K, nor while the closing camera show is on its way or panned up to the sky.
 
 | Key | Game | Controls |
 |---|---|---|
 | G | Aim fireworks | Mouse aims; click or Space fires. Hit the moon or the plane. A rocket on a reindeer scares it off to its own hiding place; Santa only ducks. When the last reindeer goes, the sleigh glides away into the side of Mt Rainier and Santa parachutes onto a Christmas boat |
-| R | Saucer rescue | Arrows or W A S D fly; hover over a roof to beam people up. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z or Ctrl: a mortar lobbed upwards. 4 levels |
-| D | Car race | → faster, ← slower, ↑ ↓ change lane. 3 heats |
+| R | Saucer rescue | Nobody shoots the sleigh. With the team flying, five elves bail out of it as it crosses the town; with the sleigh down on Mt Rainier, the elves come down with its pieces. They parachute onto roofs. The Needle's saucer flies with the arrows or W A S D; hover over a roof to beam people up. E (or Tab) takes the saucer behind the front towers or out in front of them, down to the shore and over the bay. With the sleigh down, carry the elves and pieces to the flashing pier (out in front): the elves build it again, and after the 4th lot it rises with Santa and the reindeer come home. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z or Ctrl: a mortar lobbed upwards. 4 levels |
+| D | Car race | → faster, ← slower, ↑ ↓ change lane. 3 heats. Shortcut: now and then a tunnel mouth stands in the inner (upper) lane, marked by a flashing arrow; drive into it and you come out on the upper deck of the Alaskan Way Viaduct, faster and free of traffic, to a Mario Kart bonus tune (Koopa Beach), and a ramp brings you down at its far end |
 | B | Boat race | ← → choose a boat, Space to start. Space turbo, ↑ ↓ tilt in the air, Z roll. 3 heats |
 | K | Play as Katmai the cat | Sends all six reindeer off at once and crashes the sleigh into Mt Rainier, then starts. Arrows fly; collect Santa and the sleigh, then Space drops cookies on each hidden reindeer |
 
 Move the mouse and a grid of icons appears in the bottom right corner: what is on and off (a red cross), which game is running; click one for its key.
 In the games R and K, flying against either side of the screen scrolls the town that way.
 Santa now and then drops a present: click it while it falls for a bonus, before a seagull takes it or it lands in the bay.
+
+### 3.3 Screen saver
+S, or the scene left alone (a whole title song, or 5 minutes), or `XMAS /S`, turns on the screen saver. It plays the games
+itself, one at a time with a short quiet look at the town between: the car race, aiming fireworks (at the team, the plane and
+the moon), Katmai saving Christmas (if the sleigh is still flying, the whole team bolts first), the boat race and the saucer
+rescue (which builds the sleigh again if it is down). The music stays the screen saver's own round of tunes. Any key or the
+mouse ends the screen saver and the game it was playing, as before; a game's own key (G R D B K) ends it and starts that
+game for you.
 
 ## 4. The living room
 
@@ -97,7 +106,7 @@ Click anything. The pointer changes to a hand over things that respond.
 | Object | Action |
 |---|---|
 | Fireplace | Stoke the fire |
-| Window | Open the sashes; snow blows in. Now and then a cardinal or a squirrel comes in: it swaps a wall picture for its own photo, makes mischief, leaves a cassette and is chased out by the cat |
+| Window | Open the sashes; snow blows in. Now and then a cardinal or a squirrel comes in: it swaps a wall picture for its own photo, the cardinal pecks a bauble and the squirrel eats some of the cat's snacks, it leaves a cassette and the cat chases it out |
 | Tree | Change the lights; each ornament does something |
 | Treetop star | Lights, and a faster tape tempo |
 | Wall cards and pictures | Knock down; click on the floor to hang back up |

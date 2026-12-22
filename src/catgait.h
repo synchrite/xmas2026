@@ -12,6 +12,7 @@ void catgait_size(int *w, int *h, int *px, int *py);    /* every frame's size an
 int catgait_is(const Asset *a);             /* one of her drawn frames? */
 int catgait_kind(const Asset *a);           /* 0 not hers, 1 side on (walk, gallop, held poses), 2 head-on, 3 tail-on */
 void catgait_mouth(const Asset *a, int *dx, int *dy);  /* her mouth from the feet point on a side-on frame, facing right */
+void catgait_mouthf(const Asset *a, float *dx, float *dy, float *tilt);    /* the same, and her head's tilt (radians, + = nose down) */
 #define CG_VIEW_N 12          /* frames in a head-on or tail-on step cycle */
 #define CG_VIEW_PX 40.0f      /* how far one such cycle carries her */
 #define CG_RISE_N 10          /* steps of getting up: the curl melts into a sphinx, a stretch, standing */

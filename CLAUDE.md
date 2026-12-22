@@ -359,7 +359,15 @@ stretches with her rump up, then stands (`catgait_rise`, `CG_RISE_N` steps of `C
 the curl. Head-on and tail-on she is `cf_0` / `cb_0` cut into body, legs and tail (`views.py`, `view_frame`), moved by
 the gait clock, `CG_VIEW_PX` a cycle; a lifted hind paw going away shows drawn pads. Only cw_0, cf_0 and cb_0 are
 packed; the sleeping curl (`cat_0`-`cat_3`) stays painted. The Codex tabby on `origin/codex/christmas-cat-replacement`
-was tried and taken out on 15 December at the owner's word; do not bring it back for this. The reference and the Python preview
+was tried and taken out on 15 December at the owner's word; do not bring it back for this.
+
+Later on 22 December (owner): Santa Mario is one photo. His garland slot (card1) starts as a bare tack (`W_EMPTY`,
+`mario_slot` in props.c; a shade-lighter patch of the room's own wall pixels, which also hides the corner of him that
+the poinsettia card's cut-out carries) until the cat brings him on her first snack run and he is sent up; then he is an
+ordinary card there. `wall_full()` counts the slots that can come down. Whatever she carries is held in her jaws:
+`catgait_mouthf()` gives each drawn frame's mouth and head tilt (the painted muzzle corner, 151,26, carried like every
+other pixel) and `held_in_jaws()` draws it first so her muzzle closes over its top; head-on it hangs under her chin; she
+keeps it while lying down. Every exit off screen (`CS_EXIT`) is the drawn gallop at 170 px/s. The reference and the Python preview
 it was copied from are in `assets/source/cat_code/gait/` (gait.py, dress.py, check.py: paw slip 0 px).
 
 ### Title greeting and key ticker (21 December 2026, night)
@@ -397,20 +405,71 @@ for 4 s after the mouse moves (and the first seconds), so the bay is clear.
 ### Window visitors and the secret bonus tape (21 December 2026, night)
 
 Owner: an in-engine bird and squirrel come in at the open window, take a photo and leave another, do
-their own things, leave a tape, the cat chases them; the tape's music is not decided yet.
+their own things, leave a tape, the cat chases them; the tape's music is not decided yet. Later the same night:
+draw them in the cat's style, and the squirrel eats a few cat snacks.
 `src/visitors.h` (included by props.c) runs them: while the window is open (both come once, alternately,
 then two openings in three, at least 30 s apart; the window is held open while one is inside) Ruby the
 cardinal flies to a wall picture, Hazel the grey squirrel climbs the chimney breast to one; each hangs
-her own polaroid there and carries the old picture off (it joins the cat's spare-picture queue, `NIMG` 12).
-Ruby then pecks the red bauble (its own swing), Hazel digs in the presents and nibbles a nut. The
+her own polaroid there (only on a slot that is `W_WALL`) and carries the old picture off (it joins the cat's
+spare-picture queue, `NIMG` 12). Ruby then pecks the red bauble (its own swing); Hazel goes to the cat's
+present, opens it if need be (`present_open`) and eats a few of the Kitty Krunch (`kib_n`, a little heap). The
 cassette drops on the carpet; the cat (`CS_CHASERISE`, `CS_CHASE`, `CS_STARE`, `CS_CHASEHOME`) gallops
 after her on the same strip of carpet she always walks (x 250-700, y 530-585; on Hazel's lap round the
 rug she keeps to the track a third of a turn behind) and stares at the window when she gets away.
-`src/critters.c` draws both animals, their photos and the cassette at start-up from primitives (Codex
-drew them, `tools/critters_preview.py` previews them on a room screenshot; no bitmaps). `SFX_CHIRP` and
-`SFX_CHITTER` are synthesized. Clicking the cassette sets `music_secret`: tape 3 (was the empty
-CHRISTMAS 80s) becomes SECRET BONUS on the rack and shelf, black and gold, for the session only (not in
-XMAS.CFG). Its tunes are the `#SECRET` lines in gift/tunes.txt (the owner's list): each names a disk-one
-module already on the floppy, so it costs only a table line; the placeholder is the 4-Mat Jingle Bells.
-`-DVIS_FIRST=1` makes the squirrel come first, for tests.
+Style: like the cat, a painting posed by a skeleton. `assets/source/room/critters/` holds each animal painted
+in parts (`paint_critters.py` paints them; packed as `cr_sq`, `cr_bird` by build_assets.py, about 2 KB);
+`src/critters.c` poses the parts on bones at start-up (two-bone legs by IK, paws planted, tail curve) into
+the bound (`CR_SQ_RUN_PX` a cycle), climb, wingbeat, hop and held poses, plus both polaroids and the cassette.
+`visitors.h` picks gait frames by the distance she has gone (`vis.dist`), so planted feet stay put. Codex
+painted and rigged them; `tools/critters_preview.py` previews on a room screenshot. The first pixel-art
+version is archived as `assets/source/archive/critters_pixel_v1.c`. `SFX_CHIRP`, `SFX_CHITTER` are synthesized.
+Clicking the cassette sets `music_secret`: tape 3 (was the empty CHRISTMAS 80s) becomes SECRET BONUS on the
+rack and shelf, black and gold, for the session only (not in XMAS.CFG). Its tunes are the `#SECRET` lines in
+gift/tunes.txt (the owner's list): each names a disk-one module already on the floppy, so it costs only a
+table line; the placeholder is the 4-Mat Jingle Bells. `-DVIS_FIRST=1` makes the squirrel come first, for tests.
 
+### Rescue without a shot, sleigh rebuilt, saucer depth (21 December 2026, night)
+
+Owner: never shoot the sleigh down for [R]; scaring off the last reindeer is the only crash; rescuing the elves rebuilds the
+sleigh; the saucer flies behind and in front of the towers. `titlerescue.h`: R with the team flying waits for Santa's crossing
+(`resc.need`) and five elves jump from it (`rescue_drop` at `santa_at`, Santa stays aboard); with `team.crash == 2` it is
+`resc.sleigh` mode: elves and one sleigh piece a lot (`s[].pc`, `draw_item` kinds 0-3) come down from the sky. Aboard (st 4)
+they must be flown to the first pier (`resc_dock`, Katmai's spot) out in front, where they get off (st 5, `crew`, `built`
+bits) and the pier shows the sleigh as built so far (`draw_rig`); after level 4 it rises with Santa, the reindeer fly in, and
+`team_mend()` clears the crash (deer st 3, coming home). title.c answers `team_down/keep/mend` because titlekatmai.h comes
+later. `resc.layer` (E or Tab): 0 behind, drawn by `rescue_back()` before `draw_front`, as low as CITY_Y-6; 1 in front, drawn
+by `rescue_fore()` after the waterfront, down to TH-8; no roof collision either way. The beams, flashes, sparks and the kick
+are drawn in `rescue_fore`. `resc_auto` / `resc_autopilot()` flies it by computer (test, screen saver). While the rescue
+rebuilds, Katmai's scattered pieces and hat are not drawn. `-DRESC_TEST` now runs both rescues on the autopilot (R*.BMP, RESC.LOG).
+
+### Car race shortcut over the viaduct (21 December 2026, night)
+
+Owner: a tunnel entered left to right brings the car out on the Alaskan Way Viaduct, which stretches farther across the
+skyline, with Mario Kart bonus music. `titletraffic.h`: `VIA0` 120, `VIA_N` 24 spans of 18 px in every LOOPW (was 7 from
+210). `titlerace.h`: a race position is a fixed column of the waterfront (`race_world()`: pos + 110 + off0 - camera.lost),
+so in every third stretch (`via_here(k)`, k % 3 == 1) `race_tunnels()` draws a mouth on the inner lane VIA_T (54) px before
+the viaduct, a covered ramp up, a portal on the deck and a ramp down at its far end. `race.via`: 1 in the tunnel (car not
+drawn), 2 on the deck (y CITY_Y-16, top speed x1.5, no traffic, no lane changes), 3 down the ramp. `race_music()` gives set 6
+(Koopa Beach, not otherwise in the car race) for via 1-2; entering and leaving set `resc_tune = 1`. `race_auto` /
+`race_pilot()` drive either race by computer. `-DRACE_TEST` drives two heats and writes V*.BMP and RACE.LOG.
+
+### The screen saver plays the games (21 December 2026, night)
+
+Owner: in screen-saver mode the races, Katmai saving Christmas, the fireworks and the saucer take turns playing themselves.
+`src/titlepilot.h`: `saver_play()` (called every frame) alternates a 14 s quiet look with the next game (`sv_game` 1-5: car
+race 80 s, aiming fireworks 40 s, Katmai 220 s, boat race 90 s, rescue 120 s; a game that ends sooner ends its turn). It
+starts each by its key (`race_key`, `aim_on`, `kat.key`, `resc_key`, retried while the camera is busy) with the pilot flag
+on (`race_auto`, `resc_auto`, `kat_auto`); `aim_pilot()` fires at the team (leading it), the plane or the moon, and
+`kat_autopilot()` flies Katmai to what lies about, to the pier and over each reindeer with a cookie. `sv_stop()` ends the
+game when the turn or the saver ends. `if (saver) resc_tune = 0` keeps the saver's own music round. A Katmai turn that times
+out leaves the sleigh down; the rescue turn then builds it again. `-DSAVER_TEST` runs the saver for 640 s (S*.BMP, SAVER.LOG).
+
+### One game at a time (21 December 2026, late)
+
+Owner: no game mode may glitch another. `title_key()`: G R D B are refused while another game runs or while K's crash is
+under way (`team.kick`); K during a crash already falling sets `team.kick = 2`, so Katmai starts once it is down. A game key
+in the screen saver calls `sv_stop()` at once and the key then works. R quit before the saucer is up ends at once (no
+saucer flying home, no elves left); a quit sets `resc.won = -1` (no words). The rescue ignores clicks on the icon grid
+(`ic_hover`). If the team is scared off while R waits, it becomes the wreck's rescue. The text line order is rescue, race,
+aiming, then Katmai's call (shown whenever the sleigh is down). The gun sight is hidden in the saver. `-DMIX_TEST`
+presses the keys through `title_key()` across all of this, the closing camera show included, and writes MIX.LOG checks.

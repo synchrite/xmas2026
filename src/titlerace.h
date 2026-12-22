@@ -14,6 +14,7 @@
 #define NBOAT 4
 static struct {
     int st, heat, lane, wins, place, held, sel, menu_held, coins, rolls, zheld, finale;   /* st: 0 choosing a boat, 1 counting down, 2 racing, 3 over the line */
+    int via, via_k;             /* the car race's shortcut: 1 in the tunnel, 2 on the viaduct's upper deck, 3 down its ramp; via_k: which stretch */
     float t0, pos, v, y, off0, bump, boost, end_t, spawn, len, z, vz, tilt, fuel, roll, said_t, splash_t, splash_x, air_t, prev;
     const char *said;
     struct { float pos, v, y, bump, z, vz; int lane; } r[RC_N];
@@ -30,7 +31,34 @@ static int race_ly(int lane) { return race_on == 1 ? CITY_Y + 1 + lane * 4 : SEA
 #define FERRY_AT (race.len - 330)
 static int race_menu(void) { return race_on == 2 && race.st == 0; }
 /* the tune for now: the car race's own round, or the boat race's chooser, then a Mario Kart tune a heat */
-static int race_music(void) { return race_on == 1 ? 1 : race.st == 0 ? 5 : 6 + race.heat; }
+static int race_music(void) { return race_on == 1 ? (race.via == 1 || race.via == 2 ? 6 : 1) : race.st == 0 ? 5 : 6 + race.heat; }   /* the shortcut: Koopa Beach */
+/* The shortcut (owner, 21 Dec): in every third stretch of the waterfront a tunnel mouth on the inside lane, VIA_T before the
+   viaduct (titletraffic.h); it comes out on the upper deck, which is faster and has no traffic, and a ramp brings you down at
+   its far end.  Race distance and the waterfront both move with the camera, so a race position is a fixed column of it. */
+#define VIA_T 54
+#define VIA_LEN (VIA_N * 18)
+static float race_world(float pos) { return pos + 110 + race.off0 - camera.lost; }
+static int via_here(int k) { return k >= 0 && k % 3 == 1; }
+static void __attribute__((noinline, optimize("Os"))) race_tunnels(float t, float off)
+{   /* the mouth on Alaskan Way, the covered ramp up, its portal on the deck, and the ramp down at the far end */
+    int k = (int)floorf((off - camera.lost - VIA0) / LOOPW) - 1, n, c;
+    for (n = 0; n < 3; n++, k++) if (via_here(k)) {
+        int x = front_x(k * LOOPW + VIA0 - VIA_T, off), xd = front_x(k * LOOPW + VIA0, off), xe = xd + VIA_LEN, y = CITY_Y;
+        if (xe + 44 < 0 || x - 6 > TW) continue;
+        for (c = x + 14; c < xd - 6; c++) {     /* the covered ramp, climbing to the deck */
+            int top = y - 11 - (c - x - 14) * 16 / (xd - x - 20);
+            vfill(c, c + 1, top, top + 1, C_KERB); vfill(c, c + 1, top + 1, top + 10, C_WALLD);
+            if ((c & 7) == 3) vfill(c, c + 1, top + 4, top + 6, P_WIN + 5);       /* its lamps inside, through slits */
+        }
+        vfill(x - 4, x + 16, y - 10, y + 4, C_WALL); vfill(x - 5, x + 17, y - 11, y - 10, C_KERB);
+        vfill(x + 1, x + 13, y - 5, y + 4, 0); vfill(x + 2, x + 12, y - 6, y - 5, 0); vfill(x + 4, x + 10, y - 7, y - 6, 0);   /* the arch */
+        vfill(x + 2, x + 12, y - 10, y - 8, P_TREE + 24);                                                                     /* a green sign */
+        gpx(x - 2, y - 9, (int)(t * 3) & 1 ? P_STAR + 22 : P_STAR + 10); gpx(x + 14, y - 9, (int)(t * 3) & 1 ? P_STAR + 10 : P_STAR + 22);
+        vfill(xd - 9, xd + 1, y - 27, y - 12, C_WALL); vfill(xd - 10, xd + 2, y - 28, y - 27, C_KERB); vfill(xd - 6, xd + 1, y - 20, y - 12, 0);
+        for (c = 0; c < 40; c++) { int yy = y - 12 + c * 13 / 40; vfill(xe + c, xe + c + 1, yy - 1, yy, C_KERB); vfill(xe + c, xe + c + 1, yy, yy + 2, C_WALLD); }
+        if (!race.via && race.lane && x > 110 && x < TW && ((int)(t * 4) & 1)) for (c = 0; c < 4; c++) vfill(x + 7 - c, x + 8 + c, y - 18 + c, y - 17 + c, P_STAR + 20);   /* this way! */
+    }
+}
 
 static void race_spawn(int i, float cam)
 {
@@ -51,6 +79,7 @@ static void __attribute__((noinline, optimize("Os"))) race_heat(float t)
     int i;
     race.st = 1; race.t0 = t; race.pos = race.v = race.bump = race.boost = race.z = race.vz = race.tilt = race.roll = 0; race.lane = 1;
     race.fuel = 1; race.rolls = race.finale = 0; race.splash_t = race.air_t = -9;
+    if (race.via) resc_tune = 1; race.via = 0;
     race.y = race_ly(1); race.len = 4200 + race.heat * 700; race.spawn = 150;
     for (i = 0; i < RC_N; i++) { race.r[i].pos = 20 + i * 20; race.r[i].v = race.r[i].bump = race.r[i].z = race.r[i].vz = 0; race.r[i].lane = (i + 2) % RC_LANES; race.r[i].y = race_ly(race.r[i].lane); }
     for (i = 0; i < RC_OBS; i++) race_spawn(i, 0);
@@ -131,6 +160,38 @@ static void leap(int x, int y, float q, int orca)
     for (k = 0; k < 3; k++) gpx(x + k * 6 + (int)(q * 30), y + 1, P_SEA + 4);            /* where it broke the water */
 }
 
+/* The computer at the wheel (the screen saver's turn, and the test): flat out, into the tunnel when one is coming,
+   round the traffic and buoys, towards presents, ramps and cans; in the air it keeps the nose level and rolls when
+   there is time.  It answers with the keys it would press. */
+static int race_auto;
+static void __attribute__((noinline, optimize("Os"))) race_pilot(float t, int *ax, int *up, int *dn, int *sp, int *zk)
+{
+    int i, want = race.lane, n = RC_LANES, best = -99;
+    float w;
+    *ax = 1; *sp = race_on == 2; *up = *dn = *zk = 0;
+    if (race.st == 0) { if (t - race.t0 > 2.5f && race.t0 > 0) race_go = 1; else if (!race.t0) race.t0 = t; return; }
+    if (race.z > 0) {
+        if (race.tilt > .15f) *dn = 1; else if (race.tilt < -.15f) *up = 1;
+        *zk = !race.roll && race.vz > 95 && !race.zheld;
+        return;
+    }
+    for (i = 0; i < n; i++) {                   /* each lane: what is coming in it */
+        int j, v = i == race.lane ? 1 : 0;
+        for (j = 0; j < RC_OBS; j++) if (race.o[j].kind && race.o[j].lane == i) {
+            float d = race.o[j].pos - race.pos;
+            if (d < -4 || d > 140) continue;
+            if (race.o[j].kind == 1) v -= d < 70 ? 20 : 4; else v += race.o[j].kind == 3 ? 6 : 3;
+        }
+        if (race_on == 1) {                     /* a tunnel mouth ahead: the inside lane */
+            int k; w = race_world(race.pos); k = (int)floorf((w - VIA0 + VIA_T) / LOOPW) + 1;
+            for (j = k - 1; j <= k; j++) if (via_here(j)) { float d = j * LOOPW + VIA0 - VIA_T - w; if (d > 0 && d < 300 && i == 0) v += 12; }
+        }
+        v -= abs(i - race.lane);
+        if (v > best) { best = v; want = i; }
+    }
+    *up = want < race.lane && !(race.held & 1); *dn = want > race.lane && !(race.held & 2);
+}
+
 static void __attribute__((noinline, optimize("Os"))) race_step(float t, float dt, float off)
 {
     static const unsigned char paint[RC_N] = {P_TREE + 24, P_BAUBLE + 2 * 6 + 3, P_STAR + 16};
@@ -149,6 +210,7 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
     if (!race_on) return;
     if (race.st == 0) {                         /* choosing a boat */
         int ax = key_state[SC_RIGHT] - key_state[SC_LEFT];
+        if (race_auto) { int a, u, d, z; race_pilot(t, &a, &u, &d, &sp, &z); ax = 0; sp = 0; }
         game_want = 0; race.off0 = off;
         if (ax && !(race.menu_held & 2)) { race.sel = (race.sel + ax + NBOAT) % NBOAT; audio_sfx(SFX_TING); }
         if (((sp && !(race.menu_held & 1)) || race_go)) { race_go = 0; audio_sfx(SFX_POWER); race_heat(t); }
@@ -179,15 +241,19 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
     if (race.st >= 2) {
         int b = race_on == 2 ? race.sel : 0, zk = key_state[SC_Z] || key_state[SC_X];
         float top = race_on == 2 ? boat_top[b] + race.coins * 2 : 118, want;
-        int ax = key_state[SC_RIGHT] - key_state[SC_LEFT], turbo = race_on == 2 && sp && race.fuel > 0 && race.z <= 0 && race.st == 2;
+        int ax = key_state[SC_RIGHT] - key_state[SC_LEFT], turbo;
+        if (race_auto) race_pilot(t, &ax, &up, &dn, &sp, &zk);
+        else { up = key_state[SC_UP]; dn = key_state[SC_DOWN]; }
+        turbo = race_on == 2 && sp && race.fuel > 0 && race.z <= 0 && race.st == 2;
         if (turbo) top *= 1.2f + (16 - boat_hot[b]) * .02f;     /* never runs dry (owner, 21 Dec); the TURBO rating is its strength */
         if (t < race.boost) top *= 1.45f;
         if (t < race.bump) top = 40;
         want = race.st == 3 ? 50 : ax > 0 || turbo ? top : ax < 0 ? 25 : top * .55f;
+        if (race.via == 2) top *= 1.5f;         /* the deck: clear and quick */
+        if (race.via == 2 && ax >= 0) want = top;
         if (race.z > 0) race.v -= race.v * .03f * dt;                     /* in the air it keeps what it had, near enough */
         else race.v += (want - race.v) * (1 - expf(-dt * (race_on == 2 ? boat_acc[b] * .1f : 2.4f)));
         race.pos += race.v * dt;
-        up = key_state[SC_UP]; dn = key_state[SC_DOWN];
         if (race.z > 0) {                       /* in the air: tip the nose, roll, and come down */
             race.tilt += ((up ? 1.6f : dn ? -1.6f : 0) + .4f) * dt;
             if (zk && !race.zheld && !race.roll) race.roll = .001f;
@@ -202,11 +268,20 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
                 } else { race.bump = t + 1; race.v *= .5f; audio_sfx(SFX_BUMP); }
                 race.tilt = race.roll = 0; race.rolls = 0;
             }
-        } else {
+        } else if (!race.via) {
             if (up && !(race.held & 1) && race.lane > 0) race.lane--;
             if (dn && !(race.held & 2) && race.lane < RC_LANES - 1) race.lane++;
         }
         race.held = (up != 0) | (dn != 0) << 1; race.zheld = zk;
+        if (race_on == 1) {                     /* the shortcut: in at the mouth, up to the deck, along, and down */
+            float w = race_world(race.pos), wp = race_world(race.prev);
+            int k = (int)floorf((w - VIA0 + VIA_T) / LOOPW), base = race.via_k * LOOPW + VIA0;
+            if (!race.via && race.st == 2 && race.lane == 0 && via_here(k) && wp < k * LOOPW + VIA0 - VIA_T + 6 && w >= k * LOOPW + VIA0 - VIA_T + 6) {
+                race.via = 1; race.via_k = k; resc_tune = 1; race.said = "SHORTCUT!"; race.said_t = t; audio_sfx(SFX_WHOOSH);
+            } else if (race.via == 1 && w >= base) { race.via = 2; race.y = CITY_Y - 16; audio_sfx(SFX_POWER); race.said = "ON THE VIADUCT!"; race.said_t = t; }
+            else if (race.via == 2 && w >= base + VIA_LEN) race.via = 3;
+            else if (race.via == 3 && w >= base + VIA_LEN + 40) { race.via = 0; race.lane = 0; resc_tune = 1; }
+        }
         q = race.v + (race.pos - cam) * 1.2f; game_want = q < 0 ? 0 : q;
         for (i = 0; i < RC_N; i++) {
             want = t < race.r[i].bump ? 40 : 84 + race.heat * 9 + i * 7 + 10 * sinf(t * .5f + i * 2);
@@ -232,7 +307,9 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
             else { race_on = 0; game_want = NO_GAME; return; }
         }
     }
-    race.y += (race_ly(race.lane) - race.y) * (1 - expf(-dt * 12));
+    if (race.via == 3) race.y = CITY_Y - 16 + (race_world(race.pos) - race.via_k * LOOPW - VIA0 - VIA_LEN) * 17 / 40;     /* down the ramp */
+    else if (race.via != 2) race.y += (race_ly(race.lane) - race.y) * (1 - expf(-dt * 12));
+    if (race_on == 1) race_tunnels(t, off);
 
     /* ---- the line, the ferry at the very end, what is on the water, and the four of them ---- */
     y = race_on == 1 ? CITY_Y + 2 : SEA_Y + 11;
@@ -255,7 +332,7 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
         x = 110 + (int)(race.o[i].pos - cam); y = race_ly(race.o[i].lane);
         if (x < -150) { if (ex != 3) race_spawn(i, cam); else race.o[i].kind = 0; continue; }
         if (!kind || x > TW + 10) continue;
-        if (race.st == 2 && race.o[i].lane == race.lane) {
+        if (race.st == 2 && race.o[i].lane == race.lane && !race.via) {
             float d = race.pos - race.o[i].pos;
             if (kind == 3) {
                 if (race.z <= 0 && race.v > 30 && race.prev < race.o[i].pos + 22 && race.pos >= race.o[i].pos + 22) {      /* off the end of a ramp */
@@ -305,7 +382,7 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
         for (i = 0; i < 10; i++) gpx(sx + i * 2 - 2 + (int)(s * (i - 5) * 30), (int)race.y + 2 - (int)((90 - 260 * s) * s * (1 + (i & 3) * .3f)), P_SNOW + 9 + (i & 1) * 2);
     }
     if (race_on == 2 && race.z > 0 && t - race.air_t > .2f && ((int)race.air_t & 1)) leap(x - 20, (int)race.y + 6, (t - race.air_t - .2f) * 1.4f, 0);    /* a fish jumps alongside, now and then */
-    if (t > race.bump || ((int)(t * 12) & 1)) race_one(x, (int)(race.y + .5f), race_on == 2 ? boat_col[race.sel] : P_SNTA, t, race.v, 1, race.z, race.tilt, race.sel);
+    if ((t > race.bump || ((int)(t * 12) & 1)) && race.via != 1) race_one(x, (int)(race.y + .5f), race_on == 2 ? boat_col[race.sel] : P_SNTA, t, race.v, 1, race.z, race.tilt, race.sel);
     if (t < race.boost || (race_on == 2 && sp && race.fuel > 0 && race.z <= 0)) for (i = 0; i < 4; i++) { int a = x - 6 - i * 5 - ((int)(t * 30) & 3); vfill(a, a + 3, (int)race.y + 1, (int)race.y + 2, P_STAR + 12 + i * 3); }
 }
 
@@ -330,8 +407,8 @@ static void __attribute__((noinline, optimize("Os"))) race_text(float t)
     i = 100 + (int)(race.pos * 200 / race.len); if (i > 300) i = 300; vfill(i, i + 3, 21, 25, race_on == 2 ? boat_col[race.sel] : P_SNTA);
     if (race_on == 2) {                         /* the coins */
         sprintf(line, "COINS %d", race.coins); small_text(TW - 8 - (int)strlen(line) * 8, 32, line, P_STAR + 20);
-        if (race.said && t - race.said_t < 1.6f) small_text(TW / 2 - (int)strlen(race.said) * 4, 140, race.said, P_STAR + 22);
     }
+    if (race.said && t - race.said_t < 1.6f) small_text(TW / 2 - (int)strlen(race.said) * 4, 140, race.said, P_STAR + 22);
     sprintf(line, "%s RACE %d OF %d   %s   [%c] QUIT", race_on == 1 ? "CAR" : "BOAT", race.heat + 1, RC_HEATS, nth[race.st == 3 ? race.place - 1 : k - 1], race_on == 1 ? 'D' : 'B');
     small_text(TW / 2 - (int)strlen(line) * 4, 8, line, P_SNOW + 11);
     if (race.st == 1) {

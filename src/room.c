@@ -400,7 +400,7 @@ static void lights_update(double t, double dt)
 }
 
 /* ------------------------------------------------------------- TV ---- */
-#define NMOV 28         /* the movie channels: rough pixel cartoons drawn in code (tvmov.c) */
+#define NMOV 16         /* the movie channels: rough pixel cartoons drawn in code (tvmov.c) */
 enum { CH_ART, CH_BARS, CH_PLASMA, CH_GAME, CH_MOV0, CH_OFF = CH_MOV0 + NMOV, CH_COUNT };
 #define IS_MOV(c) ((c) >= CH_MOV0 && (c) < CH_OFF)
 void tvmov_palette(int m, unsigned char *pal, float *level, float *col);
@@ -413,15 +413,10 @@ static int channel = CH_ART, next_channel = -1, nes_on = 0;
    affectionate doodles in the manner of those films, and nothing on screen names them. */
 static const char *const ch_names[CH_COUNT] = {
     "A painted snowy scene", "Colour bars", "Test pattern: plasma", "The game console",
-    "It's a Wonderful Life", "Home Alone", "Scooby-Doo", "Titanic", "Toy Story", "Gumby",
-    "Short Circuit", "Star Wars", "The Goonies", "The night flight with the reindeer",
-    "The Snowman", "How the Grinch Stole Christmas",
-    "Rudolph the Red-Nosed Reindeer", "A Christmas Carol", "The Muppet Show",
-    "A nature documentary", "The shopping channel", "The weather forecast",
-    "The Yule Log", "The advert break", "The children's programme",
-    "A Christmas variety special", "Die Hard", "Road Runner and Wile E. Coyote",
-    "The Price Is Right", "The parade down the avenue", "Tom and Jerry",
-    "The games channel", "Nothing on"};
+    "It's a Wonderful Life", "Home Alone", "Scooby-Doo", "Titanic", "Gumby", "Short Circuit",
+    "Star Wars", "The Goonies", "The Snowman", "A nature documentary", "The shopping channel",
+    "The Yule Log", "The advert break", "Die Hard", "The Price Is Right", "The games channel",
+    "Nothing on"};
 static const char *tv_channel_name(int ch){return ch==CH_RAM?import_title(ram_channel):ch_names[ch];}
 static int shelf_baked;
 void room_refresh_tapes(void){shelf_baked=0;dirty_all();}

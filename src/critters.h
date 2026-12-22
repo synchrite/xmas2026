@@ -1,14 +1,20 @@
 #ifndef CRITTERS_H
 #define CRITTERS_H
 enum { CR_BIRD, CR_SQUIRREL };
-#define CR_BIRD_FRAMES 8
-#define CR_SQ_FRAMES 10
-/* Right-facing code art: bird 46x36, feet (23,31); squirrel 72x54,
-   feet (36,50), except climbing anchor (36,27).
-   Bird: 0..3 flight, 4 perch, 5 peck, 6 land, 7 look.
-   Squirrel: 0..5 bound, 6..7 nibble, 8..9 climb. */
+#define CR_SQ_RUN_N 12
+#define CR_SQ_RUN_PX 48.0f
+#define CR_SQ_CLIMB_N 8
+#define CR_SQ_CLIMB_PX 24.0f
+#define CR_BIRD_FLAP_N 8
+#define CR_BIRD_HOP_N 6
+#define CR_BIRD_HOP_PX 18.0f
+enum { CRP_PERCH, CRP_PECK, CRP_LOOK, CRP_GLIDE, CRP_SIT, CRP_CHEW, CRP_EAT, CRP_REACH, CRP_N };
 void critters_init(void);
-const Asset *critter_frame(int who, int k);
+const Asset *critter_run(int k);
+const Asset *critter_climb(int k);
+const Asset *critter_flap(int k);
+const Asset *critter_hop(int k);
+const Asset *critter_still(int pose);
 const Asset *critter_photo(int who);
 const Asset *critter_tape(void);
 #endif
