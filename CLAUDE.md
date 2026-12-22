@@ -386,7 +386,13 @@ Later the same night (owner): a rocket on Santa never brings him down, only spoo
 is the only way to the crash (plus [K]). The tree hides while the aiming game [G] is on. `src/titleicons.h`: a 6x2 icon grid
 bottom right (XMAS text, tree, aurora, fireworks, cassette = next song, screen saver; aim, saucer, car, boat, Katmai, key
 list), red cross when off, gold frame on the running game, click = the key (`title_key()`, which the keyboard uses too).
-A hiding reindeer out of sight 6 s while Katmai hunts (`team.unseen`) flies to a roof in view: the ferry, boat or moon he chose may be gone.
+Crash, final form (owner): always into Mt Rainier's side (`team.dest` 1; `team.mir` turns the rig round when the nearest
+Rainier lies behind him), shrinking away (`crash_sc`); the empty sleigh and its crater stay there (`team.wrx`, drawn while
+`team.crash == 2` until Katmai has the pieces at the pier). Santa jumps at impact and parachutes onto the masted Christmas
+boat (`kat.it[5]`: wx -2, st 3 while falling; `item_at()`), where Katmai fetches him. Each reindeer has its own place
+(`place[]` in `team_burst`): Kingdome, market, far tower, fishing off the pier (rod, bobber, a fish every 6.5 s), water-skiing
+behind the cabin boat (`draw_skier`, spot 8), the lead on the moon (a roof while the moon is away). The icon grid shows only
+for 4 s after the mouse moves (and the first seconds), so the bay is clear.
 
 ### Window visitors and the secret bonus tape (21 December 2026, night)
 

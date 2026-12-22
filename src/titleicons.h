@@ -1,7 +1,8 @@
 /* A small grid of icons in the bottom right corner (owner, 21 December 2026): what the scene's keys
  * do, and which are on.  A red cross over the tree, the aurora, the fireworks or the XMAS text when
  * that is switched off; a gold frame round the game that is running.  Click (or tap) one for the
- * same as its key.  Shown while the text is on, or for a few seconds after the mouse moves.
+ * same as its key.  Shown for a few seconds after the mouse moves (and at the start), so the boats and the bay
+ * behind them are clear the rest of the time.
  * Drawn here, cell by cell; no pictures. */
 #define IC_W 18
 #define IC_H 13
@@ -9,7 +10,7 @@
 #define IC_X (TW - 6 * IC_W - 3)
 #define IC_Y (TH - 2 * IC_H - 3)
 static const char ic_key[IC_N] = {'T', 'C', 'A', 'X', 'M', 'S', 'G', 'R', 'D', 'B', 'K', 'O'};
-static float ic_seen = -99;             /* when the mouse last moved */
+static float ic_seen = 6;               /* when the mouse last moved: they show for a while after, and at the start */
 static int ic_hover = -1;
 
 static int ic_at(int x, int y)          /* which cell is under (x, y), or -1 */
