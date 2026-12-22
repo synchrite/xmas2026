@@ -104,7 +104,7 @@ Click anything. The pointer changes to a hand over things that respond.
 | Object | Action |
 |---|---|
 | Fireplace | Stoke the fire |
-| Window | Open the sashes; snow blows in. Now and then a cardinal or a squirrel comes in: it swaps a wall picture for its own photo, makes mischief, leaves a cassette and is chased out by the cat |
+| Window | Open the sashes; snow blows in. Now and then a cardinal or a squirrel comes in: it swaps a wall picture for its own photo, the cardinal pecks a bauble and the squirrel eats some of the cat's snacks, it leaves a cassette and the cat chases it out |
 | Tree | Change the lights; each ornament does something |
 | Treetop star | Lights, and a faster tape tempo |
 | Wall cards and pictures | Knock down; click on the floor to hang back up |

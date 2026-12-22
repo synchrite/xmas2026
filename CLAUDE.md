@@ -405,22 +405,28 @@ for 4 s after the mouse moves (and the first seconds), so the bay is clear.
 ### Window visitors and the secret bonus tape (21 December 2026, night)
 
 Owner: an in-engine bird and squirrel come in at the open window, take a photo and leave another, do
-their own things, leave a tape, the cat chases them; the tape's music is not decided yet.
+their own things, leave a tape, the cat chases them; the tape's music is not decided yet. Later the same night:
+draw them in the cat's style, and the squirrel eats a few cat snacks.
 `src/visitors.h` (included by props.c) runs them: while the window is open (both come once, alternately,
 then two openings in three, at least 30 s apart; the window is held open while one is inside) Ruby the
 cardinal flies to a wall picture, Hazel the grey squirrel climbs the chimney breast to one; each hangs
-her own polaroid there and carries the old picture off (it joins the cat's spare-picture queue, `NIMG` 12).
-Ruby then pecks the red bauble (its own swing), Hazel digs in the presents and nibbles a nut. The
+her own polaroid there (only on a slot that is `W_WALL`) and carries the old picture off (it joins the cat's
+spare-picture queue, `NIMG` 12). Ruby then pecks the red bauble (its own swing); Hazel goes to the cat's
+present, opens it if need be (`present_open`) and eats a few of the Kitty Krunch (`kib_n`, a little heap). The
 cassette drops on the carpet; the cat (`CS_CHASERISE`, `CS_CHASE`, `CS_STARE`, `CS_CHASEHOME`) gallops
 after her on the same strip of carpet she always walks (x 250-700, y 530-585; on Hazel's lap round the
 rug she keeps to the track a third of a turn behind) and stares at the window when she gets away.
-`src/critters.c` draws both animals, their photos and the cassette at start-up from primitives (Codex
-drew them, `tools/critters_preview.py` previews them on a room screenshot; no bitmaps). `SFX_CHIRP` and
-`SFX_CHITTER` are synthesized. Clicking the cassette sets `music_secret`: tape 3 (was the empty
-CHRISTMAS 80s) becomes SECRET BONUS on the rack and shelf, black and gold, for the session only (not in
-XMAS.CFG). Its tunes are the `#SECRET` lines in gift/tunes.txt (the owner's list): each names a disk-one
-module already on the floppy, so it costs only a table line; the placeholder is the 4-Mat Jingle Bells.
-`-DVIS_FIRST=1` makes the squirrel come first, for tests.
+Style: like the cat, a painting posed by a skeleton. `assets/source/room/critters/` holds each animal painted
+in parts (`paint_critters.py` paints them; packed as `cr_sq`, `cr_bird` by build_assets.py, about 2 KB);
+`src/critters.c` poses the parts on bones at start-up (two-bone legs by IK, paws planted, tail curve) into
+the bound (`CR_SQ_RUN_PX` a cycle), climb, wingbeat, hop and held poses, plus both polaroids and the cassette.
+`visitors.h` picks gait frames by the distance she has gone (`vis.dist`), so planted feet stay put. Codex
+painted and rigged them; `tools/critters_preview.py` previews on a room screenshot. The first pixel-art
+version is archived as `assets/source/archive/critters_pixel_v1.c`. `SFX_CHIRP`, `SFX_CHITTER` are synthesized.
+Clicking the cassette sets `music_secret`: tape 3 (was the empty CHRISTMAS 80s) becomes SECRET BONUS on the
+rack and shelf, black and gold, for the session only (not in XMAS.CFG). Its tunes are the `#SECRET` lines in
+gift/tunes.txt (the owner's list): each names a disk-one module already on the floppy, so it costs only a
+table line; the placeholder is the 4-Mat Jingle Bells. `-DVIS_FIRST=1` makes the squirrel come first, for tests.
 
 ### Rescue without a shot, sleigh rebuilt, saucer depth (21 December 2026, night)
 

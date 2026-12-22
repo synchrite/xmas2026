@@ -1,240 +1,345 @@
-/* Little visitors, painted once with ellipses and short pen strokes. */
+/* Painted visitors. Source rectangles/joints: paint_critters.py.
+   All frames are built once in RAM. Stance heels move by -distance, never
+   interpolated with the swinging joints; paws retain their ground orientation.
+   Run 48/12=4 px, climb 24/8=3 px, hop 18/6=3 px per frame. */
 #include "xmas.h"
 #include "critters.h"
+#include <math.h>
 #include <string.h>
-
-enum { OUT, RED, LRED, WING, RIM, MASK, BEAK, GOLD, WHITE,
-       SO, GREY, LIGHT, FLANK, CREAM, EAR, BLUE, GREEN, PAPER, SHADE, NC };
-static unsigned char col[NC];
-static const unsigned char rgb[NC][3]={
- {64,24,26},{207,36,35},{248,80,57},{123,39,36},{177,62,47},
- {25,22,25},{244,105,36},{216,163,75},{245,236,209},
- {61,49,42},{141,148,151},{192,199,199},{142,116,94},
- {224,211,181},{114,79,64},{20,36,74},{27,53,40},
- {226,220,204},{161,149,128}};
-static Asset bird[8],sq[10],photos[2],tape;
-static unsigned char bp[8][46*36],sp[10][72*54],pp[2][42*47],tp[32*20];
-static Asset *dst;
-static int ox,oy,turn;
-static void dot(int x,int y,int c)
+#define CR_PI 3.14159265358979323846f
+#define W 96
+#define H 88
+#define N (CR_SQ_RUN_N+CR_SQ_CLIMB_N+CR_BIRD_FLAP_N+CR_BIRD_HOP_N+CRP_N+3)
+typedef struct { float x,y; } V;
+/* Sheet rectangles and source joints are integral, all below 128. */
+typedef struct { signed char x,y,w,h,ax,ay,bx,by; } Part;
+/* Separate parts have at least two transparent pixels between their rectangles. */
+static const Part SQ[]={
+ {1,1,32,24,9,13,25,11}, {35,1,24,24,7,17,20,17},
+ {1,28,42,25,2,12,40,12}, {62,1,9,14,4,3,4,11},
+ {73,1,15,16,4,2,4,12}, {46,29,16,18,7,4,8,14},
+ {65,29,19,18,4,2,5,14}};
+static const Part BD[]={
+ {1,1,26,22,8,13,22,8}, {30,1,22,25,7,19,19,16},
+ {1,26,27,10,24,4,2,6}, {55,1,30,36,23,6,9,32}};
+static const Asset *source[2];
+static Asset frames[N],*dst;
+static unsigned char pixels[N][W*H],shade[256];
+static int ready;
+#ifdef CRITTERS_MEASURE
+static int tracking,capture,mg,mf,mp;
+extern void critters_raster(int gait,int frame,int paw,int x,int y,int c);
+static void track(int gait,int frame,int paw,int active)
+{mg=gait;mf=frame;mp=paw;tracking=active;}
+#else
+#define track(g,f,p,a) ((void)0)
+#endif
+static V v(float x,float y){V p;p.x=x;p.y=y;return p;}
+static float clamp(float x,float a,float b){return x<a?a:x>b?b:x;}
+/* IEEE single rounding avoids the x87 control-word switch on every C cast.
+   Coordinates are tiny (well inside 2^21), as in the cat's rasterizer. */
+static int irn(float x)
+{union {float f;int i;} u;u.f=x+12582912.0f;return u.i-0x4b400000;}
+static int ifl(float x){int i=irn(x);return i>x?i-1:i;}
+static int rnd(float x){return ifl(x+.5f);}
+static float fract(float x){return x-ifl(x);}
+static float wave(float t){return sinf(t*2*CR_PI);}
+static V mix(V a,V b,float t){return v(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);}
+static void pixel(int x,int y,int c)
 {
- if(turn){int t=x;if(turn==1){x=47-y;y=t-6;}else{x=y;y=-t;}}
- x+=ox;y+=oy;
- if(x>=0&&y>=0&&x<dst->w&&y<dst->h)dst->pix[y*dst->w+x]=col[c];
+ if(x>=0&&y>=0&&x<dst->w&&y<dst->h){
+  dst->pix[y*dst->w+x]=(unsigned char)c;
+#ifdef CRITTERS_MEASURE
+  if(tracking&&capture)critters_raster(mg,mf,mp,x-dst->px,y-dst->py,c);
+#endif
+ }
 }
-static void line(int x,int y,int a,int b,int c)
+static void dot(float x,float y,int c){pixel(rnd(x)+dst->px,rnd(y)+dst->py,c);}
+static void line(V a,V b,int c)
 {
- int dx=a-x,dy=b-y,n,i;
- n=dx<0?-dx:dx;i=dy<0?-dy:dy;if(i>n)n=i;
- for(i=0;i<=n;i++)dot(x+(n?dx*i/n:0),y+(n?dy*i/n:0),c);
+ int i,n=ifl(fabsf(b.x-a.x)+fabsf(b.y-a.y))+1;
+ for(i=0;i<=n;i++){V q=mix(a,b,(float)i/n);dot(q.x,q.y,c);}
 }
-static void oval(int x,int y,int a,int b,int c)
+static int color(int r,int g,int b){return pal_nearest(r,g,b);}
+static void start(int i,int w,int h,int px,int py)
 {
- int i,j;
- for(j=-b;j<=b;j++)for(i=-a;i<=a;i++)
-  if(i*i*b*b+j*j*a*a<=a*a*b*b)dot(x+i,y+j,c);
+ dst=frames+i;memset(dst,0,sizeof(*dst));strcpy(dst->name,"critter");
+ dst->w=w;dst->h=h;dst->px=px;dst->py=py;dst->pix=pixels[i];
+ memset(dst->pix,0,(unsigned)(w*h));
 }
-/* Each command is an ellipse, a line, or a filled triangle. */
-typedef signed char Cmd[8];
-#define E(c,x,y,a,b) {0,c,x,y,a,b,0,0}
-#define L(c,x,y,a,b) {1,c,x,y,a,b,0,0}
-#define T(c,x,y,a,b,u,v) {2,c,x,y,a,b,u,v}
-static void paint(const Cmd *p,int n)
+/* Inverse nearest sampling: every output pixel is visited, no forward splat gaps.
+   Pivot and scale are independent of the part's enclosing transparent margin. */
+static void part(int who,const Part *p,V at,float angle,float sx,float sy,int far)
 {
- int i,j,m,dx,dy;
- for(i=0;i<n;i++,p++){
-  const signed char *q=*p;
-  if(!q[0])oval(q[2],q[3],q[4],q[5],q[1]);
-  else if(q[0]==1)line(q[2],q[3],q[4],q[5],q[1]);
-  else {
-   dx=q[6]-q[4];dy=q[7]-q[5];m=dx<0?-dx:dx;j=dy<0?-dy:dy;if(j>m)m=j;
-   for(j=0;j<=m;j++)line(q[2],q[3],q[4]+(m?dx*j/m:0),q[5]+(m?dy*j/m:0),q[1]);
+ float cs=cosf(angle),sn=sinf(angle),x0=1e6f,y0=1e6f,x1=-1e6f,y1=-1e6f;
+ int i,x,y,lo,hi,top,bot;
+ const Asset *src=source[who];
+ for(i=0;i<4;i++){
+  float u=(float)(((i&1)?p->w:0)-p->ax),z=(float)(((i&2)?p->h:0)-p->ay);
+  float xx=at.x+u*sx*cs-z*sy*sn,yy=at.y+u*sx*sn+z*sy*cs;
+  if(xx<x0)x0=xx;
+  if(xx>x1)x1=xx;
+  if(yy<y0)y0=yy;
+  if(yy>y1)y1=yy;
+ }
+ lo=ifl(x0)+dst->px;hi=-ifl(-x1)+dst->px;
+ top=ifl(y0)+dst->py;bot=-ifl(-y1)+dst->py;
+ if(lo<0)lo=0;
+ if(top<0)top=0;
+ if(hi>dst->w)hi=dst->w;
+ if(bot>dst->h)bot=dst->h;
+ for(y=top;y<bot;y++)for(x=lo;x<hi;x++){
+  float dx=x+.5f-dst->px-at.x,dy=y+.5f-dst->py-at.y;
+  int u=ifl((dx*cs+dy*sn)/sx+p->ax),z=ifl((-dx*sn+dy*cs)/sy+p->ay),c;
+  if(u<0||z<0||u>=p->w||z>=p->h)continue;
+  c=src->pix[(p->y+z)*src->w+p->x+u];if(!c)continue;
+  if(far)c=shade[c];
+  pixel(x,y,c);
+ }
+}
+static void bone(int who,const Part *p,V a,V b,float width,int far)
+{
+ float dx=b.x-a.x,dy=b.y-a.y,ux=(float)(p->bx-p->ax),uy=(float)(p->by-p->ay);
+ float len=sqrtf(dx*dx+dy*dy),orig=sqrtf(ux*ux+uy*uy);
+ /* All limb art bones are nearly vertical; body is nearly horizontal. */
+ float ang=atan2f(dy,dx)-atan2f(uy,ux);
+ part(who,p,a,ang,fabsf(ux)>fabsf(uy)?len/orig:width,
+      fabsf(ux)>fabsf(uy)?width:len/orig,far);
+}
+static V ik(V a,V b,float l1,float l2,float side)
+{
+ float dx=b.x-a.x,dy=b.y-a.y,r=sqrtf(dx*dx+dy*dy),c;
+ if(r<.01f)r=.01f;
+ if(r>l1+l2-.1f){float s=(r+.1f)/(l1+l2);l1*=s;l2*=s;}
+ c=atan2f(dy,dx)+side*acosf(clamp((l1*l1+r*r-l2*l2)/(2*l1*r),-1,1));
+ return v(a.x+l1*cosf(c),a.y+l1*sinf(c));
+}
+/* Tail's painted length is wrapped round a five-joint curve. Nearest projection
+   gives continuous coverage at bends; the strip's pale fringe stays its own. */
+static void tail(const V *q)
+{
+ int x,y,i;float lengths[5]={0,0,0,0,0};const Part *p=SQ+2;
+ for(i=0;i<4;i++){float dx=q[i+1].x-q[i].x,dy=q[i+1].y-q[i].y;
+  lengths[i+1]=lengths[i]+sqrtf(dx*dx+dy*dy);}
+ for(y=0;y<dst->h;y++)for(x=0;x<dst->w;x++){
+  float wx=x+.5f-dst->px,wy=y+.5f-dst->py,best=1e9f,along=0,across=0;
+  int u,z,c;
+  for(i=0;i<4;i++){
+   float dx=q[i+1].x-q[i].x,dy=q[i+1].y-q[i].y,l=lengths[i+1]-lengths[i];
+   float raw=((wx-q[i].x)*dx+(wy-q[i].y)*dy)/(l*l);
+   float t=clamp(raw,0,1);
+   float ex=wx-q[i].x-t*dx,ey=wy-q[i].y-t*dy,d=ex*ex+ey*ey;
+   if(((i==0&&raw<0)||(i==3&&raw>1))&&d>4)continue;
+   if(d<best){best=d;along=lengths[i]+t*l;across=(ex*dy-ey*dx)/l;}
   }
+  u=ifl(2+38*along/lengths[4]);z=ifl(12+across);
+  if(best>145||u<0||u>=p->w||z<0||z>=p->h)continue;
+  c=source[1]->pix[(p->y+z)*source[1]->w+p->x+u];if(c)pixel(x,y,c);
  }
 }
-#define DRAW(a) paint(a,(int)(sizeof(a)/sizeof(*(a))))
-static void start(Asset *a,unsigned char *p,const char *name,int w,int h,int px,int py)
+static void leg(V root,V foot,int hind,int far,float pawangle)
 {
- memset(a,0,sizeof(*a));strncpy(a->name,name,15);
- a->w=w;a->h=h;a->px=px;a->py=py;a->pix=p;
- memset(p,0,w*h);dst=a;ox=oy=0;
+ V knee=ik(root,foot,hind?11.0f:8.0f,hind?12.0f:10.0f,hind?-1.0f:1.0f);
+ Part shin=SQ[hind?6:4],paw=shin;
+ int split=hind?13:11;
+ bone(1,SQ+(hind?5:3),root,knee,far?.85f:1.0f,far);
+ /* Lower coat overlaps both joints. Split off the last rows as a rigid paw:
+    articulated shin rotation cannot drag a planted toe across the ground. */
+ shin.h=(signed char)(split+2);bone(1,&shin,knee,foot,far?.85f:1.0f,far);
+ paw.y=(signed char)(paw.y+split);paw.h=(signed char)(paw.h-split);
+ paw.ax=paw.bx;paw.ay=(signed char)(paw.by-split);
+#ifdef CRITTERS_MEASURE
+ capture=1;
+#endif
+ part(1,&paw,foot,pawangle,1,1,far);
+#ifdef CRITTERS_MEASURE
+ capture=0;
+#endif
 }
-static const Cmd birdbody[]={
- T(OUT,22,24,2,23,5,30),T(WING,21,24,4,24,6,28),L(RIM,5,26,18,24),
- E(OUT,25,21,10,8),E(RED,25,20,9,7),E(LRED,29,19,4,6),
- E(WING,21,21,7,4),L(RIM,16,19,23,19),L(OUT,17,24,25,23)};
-static const Cmd birdhead[]={
- T(OUT,25,12,28,1,34,11),T(RED,26,11,28,3,33,11),L(LRED,28,4,30,9),
- E(OUT,33,13,7,7),E(RED,33,13,6,6),L(LRED,29,9,33,8),
- E(MASK,37,15,3,4),E(MASK,36,11,3,3),
- T(OUT,39,11,45,15,39,19),T(BEAK,39,12,44,15,39,18),
- L(GOLD,40,12,42,14),L(OUT,40,16,43,15),
- E(MASK,35,11,1,2),L(WHITE,35,10,35,10)};
-static void drawbird(int k)
+/* Duty phase is linear in distance, including the wrap. Swing is a smooth
+   Hermite return and sinusoidal clearance. Planting measured by preview's
+   CRITTERS_MEASURE instrumentation, using the actual rasterized paw part. */
+static V contact(float t,float offset,float duty,float lead,float travel,float lift)
 {
- static const signed char tips[4][2]={{18,1},{4,15},{20,34},{6,13}};
- int x,y,i;
- DRAW(birdbody);
- if(k<4||k==6){
-  x=k==6?12:tips[k][0];y=k==6?4:tips[k][1];
-  for(i=0;i<12;i++){
-   line(26,19,x+i,y+(y<19?i/3:-i/3),OUT);
-   line(25,18,x+i,y+(y<19?i/3+1:-i/3-1),WING);
+ float p=fract(t-offset),u,x,y;
+ if(p<duty){x=lead-travel*p;y=-2;}
+ else {u=(p-duty)/(1-duty);x=lead-travel*duty+travel*duty*u*u*(3-2*u);
+  y=-2-lift*sinf(CR_PI*u);}
+ return v(x,y);
+}
+#ifdef CRITTERS_MEASURE
+/* Host instrumentation only: no shipping code or data. */
+extern void critters_contact(int gait,int frame,int paw,int planted,float x,float y);
+static void measure(int gait,int frame,int paw,int down,V p)
+{critters_contact(gait,frame,paw,down,p.x,p.y);}
+#else
+#define measure(g,f,p,d,q) ((void)0)
+#endif
+static void squirrel(int mode,int k)
+{
+ static const signed char held[4][24]={
+  {-4,-10,3,-24,7,-29, -5,-2,13,-17,-10,-2,10,-18, -9,-9,-22,-17,-25,-30,-20,-40,-15,-38},
+  {-4,-10,3,-24,7,-29, -5,-2,20,-26,-10,-2,17,-26, -9,-9,-22,-17,-25,-30,-20,-40,-15,-38},
+  {-7,-13,9,-13,17,-9, -5,-2,15,-2,-10,-2,11,-2, -11,-14,-22,-17,-25,-30,-20,-40,-15,-38},
+  {-3,-15,0,-32,4,-37, -5,-2,15,-39,-10,-2,12,-40, -8,-14,-22,-17,-25,-30,-20,-40,-15,-38}};
+ static const float angles[4]={0,.1f,.55f,-.35f};
+ float t=(float)k/(mode==1?CR_SQ_CLIMB_N:CR_SQ_RUN_N),a=0;
+ V hip,sh,head,feet[4],q[5];int j;
+ if(mode==0){
+  float gather=cosf(2*CR_PI*t),rise=3*wave(t-.15f);
+  hip=v(-6+4*gather,-17-rise);sh=v(11-3*gather,-17+2*gather-rise);
+  head=v(sh.x+5,sh.y-4);
+  for(j=0;j<4;j++){
+   float off=(j&1)?.5f:0;off+=(j>=2)?.083333333f:0;
+   feet[j]=contact(t,off,.25f,(j&1)?10.0f:14.0f,CR_SQ_RUN_PX,(j&1)?10.0f:13.0f);
+   measure(0,k,j,fract(t-off)<.25f,feet[j]);
   }
-  for(i=1;i<11;i+=3)line(24,18,x+i,y+(y<19?i/3+2:-i/3-2),RIM);
- }
- turn=k==5;DRAW(birdhead);turn=0;
- if(k>=4){
-  line(24,26,22,31,SO);line(29,26,29+(k==6?4:0),31,SO);
-  line(19,31,25,31,SO);line(27,31,34,31,SO);
- }else line(29,26,32,28,SO);
- if(k==7){
-  oval(33,13,6,5,RED);oval(33,14,4,4,MASK);
-  dot(30,12,WHITE);dot(36,12,WHITE);
-  line(31,14,35,14,BEAK);line(32,15,34,15,BEAK);dot(33,16,BEAK);
- }
-}
-/* A continuous brush with broken, pale guard-hair fringe. */
-static void tail(int x,int y,int bend)
-{
- int j;
- oval(x+7,y+9,9,9,SO);oval(x,y,11,13,SO);
- oval(x+7,y+8,8,8,GREY);oval(x,y,10,12,GREY);
- oval(x-3,y-2,6,10,LIGHT);oval(x+3,y+2,5,9,FLANK);oval(x+2,y,5,9,GREY);
- for(j=0;j<10;j++){
-  line(x-8+j/5,y-11+j*2,x-11+j/5,y-12+j*2,LIGHT);
-  line(x-5+j%3,y-9+j*2,x-2+j%3,y-7+j*2,GREY);
- }
- line(x+8,y+13,x+17+bend,y+18,SO);line(x+8,y+12,x+17+bend,y+17,GREY);
-}
-static const Cmd sqhead[]={
- E(SO,0,0,9,7),E(GREY,0,0,8,6),E(FLANK,3,1,5,4),E(LIGHT,-3,-2,4,4),
- E(SO,-4,-7,3,4),T(SO,-6,-7,-5,-12,-2,-7),
- E(GREY,-4,-7,2,3),L(EAR,-4,-8,-4,-6),L(LIGHT,-5,-9,-5,-8),
- E(FLANK,7,3,4,3),L(CREAM,5,5,9,5),L(MASK,11,2,11,3),
- E(MASK,3,-2,2,2),L(WHITE,3,-3,3,-3),L(SO,6,6,10,6),L(LIGHT,8,4,13,5)};
-static void head(int x,int y){ox=x;oy=y;DRAW(sqhead);ox=oy=0;}
-static void squirrel(int k)
-{
- /* 0 airborne extension; 2 gathered landing; six phases around the bound. */
- static const signed char run[6][6]={
-  {39,32,17,23,65,40},{40,34,14,38,61,47},{40,31,12,55,57,50},
-  {39,34,13,48,59,50},{38,35,15,32,63,48},{38,32,16,24,65,43}};
- int x,y,r,i,hy,fx;
- if(k<6){
-  x=run[k][0];y=run[k][1];r=run[k][2];hy=run[k][5];fx=run[k][4];
-  if(k==0||k==5){
-   oval(16,24,15,10,SO);oval(16,23,14,9,GREY);
-   oval(12,20,10,5,LIGHT);oval(17,23,11,6,GREY);
-   for(i=0;i<9;i++)line(3+i*3,17+i%2,1+i*3,15+i%2,LIGHT);
-   line(22,29,32,33,SO);line(22,28,32,32,GREY);
-  }else tail(14,y-14,0);
-  line(x-8,y+3,run[k][3]-3,hy-2,SO);line(x+9,y+2,fx-3,hy-3,SO);
-  oval(x,y,r,k==2?12:8,SO);oval(x,y-1,r-1,k==2?11:7,GREY);
-  oval(x+4,y+4,r-6,3,CREAM);oval(x-6,y+1,7,6,FLANK);
-  oval(x-7,y,6,5,GREY);line(x-9,y-5,x+3,y-6,LIGHT);
-  line(x-6,y+4,x-3,y+10,GREY);line(x-5,y+4,x-2,y+10,FLANK);
-  line(x-3,y+10,run[k][3],hy,GREY);line(x-2,y+10,run[k][3],hy-1,FLANK);
-  line(run[k][3]-2,hy,run[k][3]+6,hy,SO);
-  line(x+9,y+3,fx,hy-1,FLANK);line(x+8,y+3,fx-1,hy-1,GREY);
-  line(fx-1,hy,fx+5,hy,SO);head(x+15,y-5);
- }else if(k<8){
-  tail(17,22,0);
-  oval(39,38,12,12,SO);oval(39,37,11,11,GREY);
-  oval(44,35,6,11,CREAM);oval(34,43,7,6,FLANK);
-  oval(34,42,6,5,GREY);line(32,50,43,50,SO);line(44,49,51,49,SO);
-  head(44,20);oval(54,31+k%2,4,4,GOLD);dot(55,29,SO);
-  line(43,34,51,30+k%2,SO);line(44,34,51,31+k%2,LIGHT);
-  line(50,36,57,32+k%2,GREY);
+  q[0]=v(hip.x-3,hip.y);q[1]=v(-15,-21+3*wave(t));
+  q[2]=v(-23,-24+4*wave(t-.12f));q[3]=v(-29,-22+4*wave(t-.22f));
+  q[4]=v(-33,-16+4*wave(t-.3f));
+ }else if(mode==1){
+  hip=v(-2,9);sh=v(0,-8);head=v(2,-14);a=-1.35f;
+  for(j=0;j<4;j++){
+   float off=(j&1)*.5f+(j>=2?.5f:0),p=fract(t-off),u;
+   feet[j]=v(j>=2?15.0f:14.0f,((j&1)?-16:2)+CR_SQ_CLIMB_PX*p);
+   if(p>=.5f){u=(p-.5f)*2;feet[j].x-=5*sinf(CR_PI*u);
+    feet[j].y=((j&1)?-16:2)+12-12*u*u*(3-2*u);}
+   measure(1,k,j,p<.5f,feet[j]);
+  }
+  q[0]=v(-4,13);q[1]=v(-9,23);q[2]=v(-18,28);
+  q[3]=v(-26,24);q[4]=v(-28,16+2*wave(t));
  }else{
-  /* Side-on ascent, body centre anchor (36,27), wall to the right.
-     Tail descends then curls left, away from the brickwork. */
-  static const Cmd hanging[]={
-   E(SO,29,34,7,11),E(SO,20,43,10,8),E(SO,12,39,6,8),
-   E(GREY,29,34,6,10),E(LIGHT,20,43,9,7),E(GREY,20,41,7,6),
-   E(LIGHT,11,37,4,6),E(GREY,13,37,3,6)};
-  DRAW(hanging);
-  for(i=0;i<6;i++)line(12+i*3,48,10+i*3,51-i%2,LIGHT);
-  oval(39,28,8,15,SO);oval(39,27,7,14,GREY);
-  oval(43,28,3,11,CREAM);line(35,18,34,29,LIGHT);
-  for(i=0;i<2;i++){
-   x=50+i*6;y=12+(i^(k%2))*8;
-   line(42,21+i*2,x,y,SO);line(42,22+i*2,x,y+1,GREY);
-   line(x,y,x+3,y-4,FLANK);line(x+1,y-4,x+5,y-4,SO);
-   line(39,37,x-2,43-(i^(k%2))*7,SO);
-   line(40,37,x-2,42-(i^(k%2))*7,GREY);
-   line(x-2,43-(i^(k%2))*7,x+4,42-(i^(k%2))*7,FLANK);
-  }
-  turn=2;head(43,15);turn=0;
+  const signed char *p=held[mode-CRP_SIT-2];
+  hip=v(p[0],p[1]);sh=v(p[2],p[3]);head=v(p[4],p[5]);
+  for(j=0;j<4;j++)feet[j]=v(p[6+j*2],p[7+j*2]);
+  for(j=0;j<5;j++)q[j]=v(p[14+j*2],p[15+j*2]);
+  a=angles[mode-CRP_SIT-2];
  }
+ tail(q);
+ for(j=3;j>=2;j--){
+  track(mode,k,j,mode<2);
+  leg((j&1)?sh:hip,feet[j],!(j&1),1,mode==1?-CR_PI/2:0);
+ }
+ bone(1,SQ,hip,sh,1,0);
+ for(j=0;j<2;j++){
+  track(mode,k,j,mode<2);
+  leg((j&1)?sh:hip,feet[j],!(j&1),0,mode==1?-CR_PI/2:0);
+ }
+ track(0,0,0,0);
+ part(1,SQ+1,head,a,1,1,0);
+ if(mode==CRP_CHEW+2){dot(22,-25,color(75,39,20));dot(21,-25,color(110,65,28));}
+ if(mode==CRP_EAT+2){for(j=0;j<6;j++)dot((float)(27+j%3*2),(float)(-1-j/3),color(87+j*4,47,23));}
 }
-/* A separate, larger face for each instant photo. */
-static const Cmd ruby[]={
- E(OUT,19,32,14,10),E(RED,20,31,13,10),E(WING,12,30,7,7),
- L(RIM,8,28,15,31),L(RIM,7,31,14,34),
- T(OUT,12,15,17,3,26,15),T(RED,13,14,17,5,25,14),L(LRED,17,6,20,12),
- E(OUT,23,19,10,10),E(RED,23,18,9,9),E(LRED,18,17,4,6),
- E(MASK,28,21,5,7),E(MASK,27,16,4,4),
- E(LIGHT,27,16,2,2),E(MASK,27,16,1,1),L(WHITE,27,15,27,15),
- T(OUT,30,19,38,23,30,28),T(BEAK,30,20,37,23,30,27),
- L(GOLD,31,20,34,22),L(OUT,31,24,36,23)};
-static const Cmd hazel[]={
- E(SO,20,30,15,10),E(GREY,20,29,14,9),E(CREAM,21,30,8,7),
- E(SO,11,10,4,5),E(GREY,11,10,3,4),E(EAR,11,10,2,3),
- E(SO,29,10,4,5),E(GREY,29,10,3,4),E(EAR,29,10,2,3),
- E(SO,20,19,12,11),E(FLANK,20,19,11,10),E(GREY,18,16,9,7),
- E(LIGHT,16,14,5,4),E(CREAM,20,23,8,5),
- E(SO,14,18,2,3),E(SO,26,18,2,3),L(WHITE,13,17,13,17),L(WHITE,25,17,25,17),
- E(SO,20,22,2,1),L(SO,20,23,20,25),L(SO,18,25,22,25),
- E(SO,21,31,7,6),E(GOLD,21,30,6,5),
- E(LIGHT,12,29,3,3),E(LIGHT,30,29,3,3),
- L(FLANK,12,28,14,30),L(FLANK,28,30,30,28),
- L(FLANK,18,28,18,29),L(SO,23,30,24,30),L(FLANK,20,33,21,33)};
+static void bird(int mode,int k)
+{
+ float t=(float)k/(mode==0?CR_BIRD_FLAP_N:CR_BIRD_HOP_N),tilt=0,dy=0,headangle=0;
+ V body,head,foot[2];int j;
+ if(mode==0){dy=0;tilt=.055f*wave(t);}
+ if(mode==1){float p=fract(t);dy=p<.33334f?0:-8*sinf(CR_PI*(p-.333333f)/.666667f);}
+ body=v(-4,-12+dy);head=v(9,-22+dy);
+ if(mode==CRP_PECK+2){body.y=-10;head=v(12,-10);headangle=.85f;}
+ if(mode==CRP_LOOK+2){head.x=7;headangle=-.12f;}
+ part(0,BD+2,v(-3,-11+dy),mode==CRP_PECK+2?.32f:-.16f,.8f,
+      mode==0?1+.18f*wave(t+.2f):1,0);
+ part(0,BD,body,tilt,1,1,0);
+ if(mode==0||mode==CRP_GLIDE+2){
+  float beat=mode==0?wave(t):0;
+  part(0,BD+3,v(0,-17+dy),mode==0?.75f+beat*1.65f:.8f,1,
+       mode==0?.35f+.65f*fabsf(beat):.55f,0);
+ }
+ if(mode==CRP_LOOK+2){
+  Part face=BD[1];face.w=15;
+  part(0,&face,v(12,-22),0,.75f,1,0);
+  part(0,&face,v(12,-22),0,-.75f,1,0);
+  line(v(9,-27),v(15,-27),PAL_BLACK);
+  dot(9,-29,PAL_BLACK);dot(15,-29,PAL_BLACK);
+  dot(9,-30,PAL_LGRAY);dot(15,-30,PAL_LGRAY);
+  line(v(10,-26),v(14,-26),color(246,105,29));
+  line(v(11,-25),v(13,-25),color(234,78,26));dot(12,-24,PAL_AMBERDIM);
+ }else part(0,BD+1,head,headangle,1,1,0);
+ for(j=0;j<2;j++){
+  foot[j]=v(-2.0f+j*6,-1);
+  if(mode==1){foot[j]=contact(t,0,.33333334f,3.0f+j*6,CR_BIRD_HOP_PX,8);
+   foot[j].y+=1;measure(2,k,j,t<.33333334f,foot[j]);}
+  if(mode==0||mode==CRP_GLIDE+2)foot[j]=v(7.0f+j*3,-8);
+  line(v(-1.0f+j*5,-5+dy),foot[j],PAL_DGRAY);
+  track(2,k,j,mode==1);
+#ifdef CRITTERS_MEASURE
+  capture=1;
+#endif
+  line(v(foot[j].x-2,foot[j].y),v(foot[j].x+3,foot[j].y),PAL_DGRAY);
+#ifdef CRITTERS_MEASURE
+  capture=0;
+#endif
+ }
+ track(0,0,0,0);
+}
+/* Close portraits use the very same coat/head rectangles, enlarged and cropped. */
 static void photo(int who)
 {
- /* Tiny five-row hand lettering: Ruby / Hazel. */
  static const unsigned short letters[9]={27565,2927,18862,2905,23533,1899,3671,1395,25751};
  static const unsigned char words[2][5]={{0,1,2,3,255},{4,5,6,7,8}};
- int x,y,i,b,n=who?5:4;
- for(y=0;y<47;y++)for(x=0;x<42;x++)dot(x,y,x==41||y==46?SHADE:PAPER);
- for(y=3;y<35;y++)for(x=3;x<39;x++)dot(x,y,who?GREEN:BLUE);
- if(who){
-  oval(7,9,2,2,RED);oval(34,18,2,2,GOLD);oval(6,25,1,1,LIGHT);oval(32,6,1,1,BEAK);
-  DRAW(hazel);
- }else{
-  for(i=0;i<8;i++)dot(5+i*11%32,5+i*7%22,WHITE);
-  DRAW(ruby);
-  dot(5,11,WHITE);dot(36,7,WHITE);dot(35,16,LIGHT);dot(6,23,LIGHT);
+ int x,y,i,b,paper=color(226,220,204),ink=color(62,47,35);
+ for(y=0;y<47;y++)for(x=0;x<42;x++){
+  int c=paper;
+  if(x==41||y==46)c=color(161,149,128);
+  if(x>=3&&x<39&&y>=3&&y<35){
+   if(who){float glow=0;int j;
+    for(j=0;j<5;j++){float dx=(float)x-(6+j*19%33),dy=(float)y-(6+j*11%27);
+     glow+=30*expf(-(dx*dx+dy*dy)/14);}
+    c=color(23+ifl(glow),43+ifl(glow*.65f),27);}
+   else {c=color(17,25+y/3,43+y/2);
+    if((x*13+y*7)%71==0)c=PAL_SNOW2;
+    if(x==8||y==11)c=color(59,49,41);}
+  }
+  pixel(x,y,c);
  }
- /* Trim the painting to the inset, leaving the lower paper for ink. */
- for(y=35;y<46;y++)for(x=1;x<41;x++)dot(x,y,PAPER);
- for(i=0;i<n;i++){
+ if(who){part(1,SQ,v(15,31),-.7f,1.65f,1.65f,0);
+  part(1,SQ+1,v(17,25),0,1.55f,1.55f,0);}
+ else{part(0,BD,v(12,31),0,1.6f,1.6f,0);
+  part(0,BD+1,v(16,25),0,1.35f,1.35f,0);}
+ /* Restore the paper border after cropping the portrait. */
+ for(y=0;y<46;y++)for(x=0;x<41;x++)if(x<3||x>=39||y<3||y>=35)pixel(x,y,paper);
+ for(i=0;i<(who?5:4);i++){
   b=letters[words[who][i]];
-  for(y=0;y<5;y++)for(x=0;x<3;x++)if(b&(1<<(14-y*3-x)))dot(11+i*4-who*2+x,39+y,SO);
+  for(y=0;y<5;y++)for(x=0;x<3;x++)if(b&(1<<(14-y*3-x)))pixel(11+i*4-who*2+x,39+y,ink);
  }
 }
-static const Cmd cassette[]={
- T(MASK,1,2,30,2,30,18),T(MASK,1,2,1,18,30,18),
- L(GREY,2,1,29,1),L(LIGHT,3,1,27,1),
- T(GOLD,3,3,28,3,28,12),T(GOLD,3,3,3,12,28,12),
- E(SO,8,9,4,3),E(SO,24,9,4,3),E(LIGHT,8,9,2,1),E(LIGHT,24,9,2,1),
- T(RED,6,3,4,7,9,4),T(RED,4,4,8,7,7,3),
- L(MASK,15,4,18,4),L(MASK,18,4,18,6),L(MASK,18,6,16,8),L(MASK,16,10,16,10),
- L(GREY,11,15,21,15),L(SO,6,17,9,13),L(SO,23,13,26,17)};
+static void cassette(void)
+{
+ int x,y,i;
+ for(y=1;y<19;y++)for(x=1;x<31;x++)pixel(x,y,
+  y==1?PAL_GRAY:y<12?color(197,145,64):PAL_BLACK);
+ for(i=0;i<2;i++)for(y=-2;y<=2;y++)for(x=-3;x<=3;x++)
+  if(x*x+y*y<12)pixel(8+i*16+x,8+y,(x*x+y*y<3)?PAL_LGRAY:PAL_DGRAY);
+ for(x=11;x<22;x++)pixel(x,15,PAL_GRAY);
+ for(i=0;i<3;i++){pixel(5+i,4,PAL_RED);pixel(7-i,6,PAL_RED);}
+ pixel(16,4,PAL_BLACK);pixel(17,4,PAL_BLACK);pixel(18,5,PAL_BLACK);
+ pixel(17,6,PAL_BLACK);pixel(16,7,PAL_BLACK);pixel(16,10,PAL_BLACK);
+}
 void critters_init(void)
 {
- int i;
- for(i=0;i<NC;i++){
-  col[i]=(unsigned char)pal_nearest(rgb[i][0],rgb[i][1],rgb[i][2]);
- }
- col[SO]=PAL_DGRAY;col[GREY]=PAL_GRAY;col[LIGHT]=PAL_LGRAY;
- col[WHITE]=PAL_WHITE;col[MASK]=PAL_BLACK;
- for(i=0;i<8;i++){start(bird+i,bp[i],"cardinal",46,36,23,31);drawbird(i);}
- for(i=0;i<10;i++){start(sq+i,sp[i],"squirrel",72,54,36,i<8?50:27);squirrel(i);}
- for(i=0;i<2;i++){start(photos+i,pp[i],i?"Hazel":"Ruby",42,47,21,23);photo(i);}
- start(&tape,tp,"secret",32,20,16,10);DRAW(cassette);
+ int i,n=0;
+ ready=0;source[1]=dat_find("cr_sq");source[0]=dat_find("cr_bird");
+ if(!source[0]||!source[1]||!source[0]->pix||!source[1]->pix)return;
+ if(source[1]->w<96||source[1]->h<56||source[0]->w<88||source[0]->h<40)return;
+ /* The source coat is painted in the room's warm general colours. Preserve
+    its modelling; reserved flat greys and runtime dither erase that volume. */
+ for(i=0;i<256;i++)shade[i]=(unsigned char)color(dat_palette[i*3]*3/5,dat_palette[i*3+1]*3/5,dat_palette[i*3+2]*3/5);
+ for(i=0;i<CR_SQ_RUN_N;i++){start(n++,W,H,48,76);squirrel(0,i);}
+ for(i=0;i<CR_SQ_CLIMB_N;i++){start(n++,W,H,48,42);squirrel(1,i);}
+ for(i=0;i<CR_BIRD_FLAP_N;i++){start(n++,W,H,48,56);bird(0,i);}
+ for(i=0;i<CR_BIRD_HOP_N;i++){start(n++,W,H,48,76);bird(1,i);}
+ for(i=0;i<CRP_N;i++){start(n++,W,H,48,76);if(i<CRP_SIT)bird(i+2,0);else squirrel(i+2,0);}
+ for(i=0;i<2;i++){start(n++,42,47,0,0);photo(i);dst->px=21;dst->py=23;}
+ start(n++,32,20,16,10);cassette();ready=1;
 }
-const Asset *critter_frame(int who,int k)
-{int n=who==CR_BIRD?8:10;k%=n;if(k<0)k+=n;return who==CR_BIRD?bird+k:sq+k;}
-const Asset *critter_photo(int who){return photos+(who==CR_SQUIRREL);}
-const Asset *critter_tape(void){return &tape;}
+static const Asset *get(int first,int count,int k)
+{k%=count;if(k<0)k+=count;return ready?frames+first+k:0;}
+const Asset *critter_run(int k){return get(0,CR_SQ_RUN_N,k);}
+const Asset *critter_climb(int k){return get(CR_SQ_RUN_N,CR_SQ_CLIMB_N,k);}
+const Asset *critter_flap(int k){return get(CR_SQ_RUN_N+CR_SQ_CLIMB_N,CR_BIRD_FLAP_N,k);}
+const Asset *critter_hop(int k){return get(CR_SQ_RUN_N+CR_SQ_CLIMB_N+CR_BIRD_FLAP_N,CR_BIRD_HOP_N,k);}
+const Asset *critter_still(int p){return p>=0&&p<CRP_N?get(34,CRP_N,p):0;}
+const Asset *critter_photo(int who){return get(42,2,who==CR_SQUIRREL);}
+const Asset *critter_tape(void){return get(44,1,0);}

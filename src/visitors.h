@@ -15,6 +15,7 @@ static struct {
     int who, step, kind, face, slot, taken, carry, chase, done_tape;
     float t0, dur, x, y, x0, y0, x1, y1, arc, sc, sc0, sc1;
     float a, lap;                           /* where the squirrel's lap round the rug began, and where she is on it */
+    float dist;                             /* how far she has gone: her gait frames go by it, so planted feet stay put */
 } vis;
 #ifndef VIS_FIRST
 #define VIS_FIRST 0
@@ -23,8 +24,8 @@ static int vis_on = 0, vis_turn = VIS_FIRST, vis_seen = 0, vis_gate = 1;
 static double vis_next = 0, vis_open_t = -1;
 static int tape_st = 0;                     /* 0 none, 1 falling, 2 lying on the carpet */
 static float tape_x, tape_y, tape_vy, tape_fy;
-static float conf[12][4];                   /* wrapping-paper scraps from Hazel's raid: x y vx vy */
-static float conf_t = -9;
+static int kib_n = 0;                       /* the cat's kibble Hazel has spilt, and where */
+static float kib_x, kib_y;
 static int orn_peck = -1;
 
 #define SELFIE(w) (NIMG - 2 + (w))          /* their photos, after the painted pictures */
@@ -115,7 +116,7 @@ static void vis_wake_cat(double t)
 static void vis_cat_target(void)
 {
     float tx = vis.x, ty = vis.who == CR_BIRD ? vis.y + 90 : vis.y + 2;
-    if (vis.who == CR_SQUIRREL && vis.step == 15) {     /* on the lap she keeps to the same track, a third of a turn behind */
+    if (vis.who == CR_SQUIRREL && vis.step == 18) {     /* on the lap she keeps to the same track, a third of a turn behind */
         tx = RUG_X + 125 * cosf(vis.lap - 1.9f); ty = RUG_Y + 32 * sinf(vis.lap - 1.9f);
     }
     if (tx < 250) tx = 250;
@@ -154,6 +155,11 @@ static void bird_steps(double t)
             if (k != vis.a && k % 2 == 0) { if (orn_t[orn_peck] < -50) { orn_t[orn_peck] = (float)t; audio_sfx(SFX_TING); } else audio_sfx(SFX_CLICK); }
             vis.a = (float)k;
         }
+        if (vis.step == 9) {                            /* hopping to and fro on the carpet, watching the cat */
+            float nx = vis.x1 + 16 * sinf((float)(t - vis.t0) * 2.4f);
+            if (fabsf(nx - vis.x) > 0.05f) vis.face = nx > vis.x ? 1 : -1;
+            vis.x = nx;
+        }
         if (vis.step == 9 && vis.chase && cat_state == CS_CHASE &&                 /* the cat is nearly on her: off */
             fabsf(walk_x - vis.x) < 120 && fabsf(walk_y - vis.y) < 60) vis.dur = (float)(t - vis.t0);
         return;
@@ -176,7 +182,7 @@ static void bird_steps(double t)
     case 5: vis_go(t, 560, 500, 1.4f, 20); audio_sfx(SFX_CHIRP); break;   /* down over the carpet */
     case 6: vis_drop_tape(vis.x, vis.y + 6, 556); vis_wait(t, 0.5f); break;
     case 7: vis_go(t, 610, 562, 0.6f, 10); break;      /* lands beside it */
-    case 8: vis_wake_cat(t); vis_wait(t, vis.chase ? 6.0f : 1.2f); break;   /* hops about until the cat is close */
+    case 8: vis_wake_cat(t); vis.x1 = vis.x; vis.y1 = vis.y; vis_wait(t, vis.chase ? 6.0f : 1.2f); break;   /* hops about until the cat is close */
     case 9: vis_go(t, 470, 450, 0.9f, 40); vis.sc1 = 1; audio_sfx(SFX_CHIRP); break;
     case 10: vis_go(t, 300, 430, 0.9f, -20); break;
     case 11: vis_go(t, 210, 320, 0.8f, 0); break;
@@ -185,14 +191,14 @@ static void bird_steps(double t)
     }
 }
 
-/* Hazel the squirrel: off the sill, over the television, up the chimney breast to the pictures,
-   down to the presents for a dig and a nibble, the tape, a lap of the rug with the cat behind her,
-   and back up and out the way she came */
+/* Hazel the squirrel: off the sill, over the television, up the chimney breast to the pictures, down to
+   the cat's present for a few of her Kitty Krunch, the tape, a lap of the rug with the cat behind her, and
+   back up and out the way she came.  (A leg runs while vis.step is one past the case that set it up.) */
 static void squirrel_steps(double t)
 {
     int i;
     if (!vis_leg(t)) {
-        if (vis.step == 15) {                                           /* the lap round the rug (the leg case 14 set) */
+        if (vis.step == 18) {                                           /* the lap round the rug (the leg case 17 set) */
             float p = (float)(t - vis.t0) / vis.dur, nx, ny, ang = vis.lap = vis.a + p * 3.0f * 3.14159f;
             nx = RUG_X + 125 * cosf(ang); ny = RUG_Y + 32 * sinf(ang);
             vis.face = nx > vis.x ? 1 : -1;
@@ -212,31 +218,35 @@ static void squirrel_steps(double t)
         vis_go(t, 560, 168, 1.3f, 0);                   /* (a climbing frame's pivot is her middle) */
         break; }
     case 6: vis_go(t, vis.slot >= 0 ? wx_[vis.slot] + 6 : 520, 194, run_time(vis.slot >= 0 ? wx_[vis.slot] + 6 : 520, 194, 220), 0); break;   /* along the mantel */
-    case 7: vis_wait(t, 0.7f); break;                   /* up on her haunches, reaching */
+    case 7: vis_wait(t, 0.7f); break;                   /* up on her hind legs, reaching */
     case 8: vis_swap(t); vis_wait(t, 0.4f); break;
     case 9: vis_go(t, vis.x + 34, 548, 0.6f, 26); break;                 /* a leap down to the carpet */
-    case 10: vis_go(t, 592, 492, run_time(592, 492, 280), 0); break;    /* to the presents */
-    case 11:                                            /* a dig in the wrapping paper */
-        vis.face = 1; vis_wait(t, 2.2f); conf_t = (float)t;
-        for (i = 0; i < 12; i++) { conf[i][0] = 606; conf[i][1] = 470; conf[i][2] = -60 + rand() % 140; conf[i][3] = -120 - rand() % 120; }
-        audio_sfx(SFX_RATTLE);
+    case 10: vis_go(t, (float)(r_present.x + 30), (float)(r_present.y + r_present.h + 8), run_time((float)(r_present.x + 30), (float)(r_present.y + r_present.h + 8), 280), 0); break;   /* to the cat's present */
+    case 11:                                            /* up at it: the Kitty Krunch */
+        vis.face = 1; vis_wait(t, 0.9f);
+        if (!present_open) { Rect q = r_bag; present_open = 1; q.y -= 12; q.h += 12; dirty_addr(&q); dirty_addr(&r_present); }
+        audio_sfx(SFX_RATTLE); room_toast(r_present, "Hazel has found the cat's Kitty Krunch!");
         break;
-    case 12: vis_wait(t, 1.8f); audio_sfx(SFX_CHITTER); break;          /* a nut she found: nibble nibble */
-    case 13:
+    case 12: kib_n = 4; kib_x = vis.x + 20; kib_y = vis.y + 2; audio_sfx(SFX_CHITTER); vis_wait(t, 1.2f); break;   /* a few spill out: head down */
+    case 13: kib_n--; audio_sfx(SFX_CLICK); vis_wait(t, 1.2f); break;  /* one in her paws: crunch crunch */
+    case 14: vis_wait(t, 1.0f); break;                                  /* and down for another */
+    case 15: kib_n--; audio_sfx(SFX_CLICK); vis_wait(t, 1.0f); break;
+    case 16:                                            /* the cat has woken to the sound of her snacks */
+        kib_n = 0;
         vis_drop_tape(vis.x - 40, vis.y - 4, 500);
         vis_wake_cat(t);
         vis.a = atan2f((vis.y - RUG_Y) / 32, (vis.x - RUG_X) / 125);
         vis_wait(t, vis.chase ? 0.9f : 0.3f);
         break;
-    case 14:                                            /* the lap: a turn and a half */
+    case 17:                                            /* the lap: a turn and a half */
         vis.kind = V_GO; vis.t0 = (float)t; vis.dur = 3.6f; vis.arc = 0; vis.lap = vis.a; vis.sc0 = vis.sc1 = vis.sc;
         vis.x1 = RUG_X + 125 * cosf(vis.a + 3 * 3.14159f); vis.y1 = RUG_Y + 32 * sinf(vis.a + 3 * 3.14159f);
         break;
-    case 15: vis_go(t, 262, 474, run_time(262, 474, 300), 0); audio_sfx(SFX_CHITTER); break;
-    case 16: vis_go(t, 230, 290, 0.45f, 40); break;                     /* the big leap back onto the set */
-    case 17: vis_go(t, 216, 248, 0.3f, 10); vis_end_chase(t); break;
-    case 18: vis_go(t, 196, 210, 0.3f, 14); break;
-    case 19: vis_go(t, 170, 190, 0.4f, 0); vis.sc1 = 0.5f; break;      /* and out */
+    case 18: vis_go(t, 262, 474, run_time(262, 474, 300), 0); audio_sfx(SFX_CHITTER); break;
+    case 19: vis_go(t, 230, 290, 0.45f, 40); break;                     /* the big leap back onto the set */
+    case 20: vis_go(t, 216, 248, 0.3f, 10); vis_end_chase(t); break;
+    case 21: vis_go(t, 196, 210, 0.3f, 14); break;
+    case 22: vis_go(t, 170, 190, 0.4f, 0); vis.sc1 = 0.5f; break;      /* and out */
     default: vis_on = 0; break;
     }
 }
@@ -247,7 +257,7 @@ static void visitors_update(double t, double dt)
     int overlay = deck_is_open() || rack_is_open() || games_is_open();
     if (vis_on) { r = vis_rect(); dirty_addr(&r); }
     if (tape_st) { r = tape_rect(); dirty_addr(&r); }
-    if (t - conf_t < 1.6) { Rect c = {540, 380, 140, 130}; dirty_addr(&c); }
+    if (kib_n) { Rect c; c.x = (int)kib_x - 10; c.y = (int)kib_y - 8; c.w = 24; c.h = 14; dirty_addr(&c); }
     /* the window: a visit now and then while it is open (the first time it is opened, always) */
     if (room_window_open()) {
         if (vis_open_t < 0) { vis_open_t = t; vis_gate = vis_seen < 2 || rand() % 3 != 0; }     /* both come once; after that, two openings in three */
@@ -257,9 +267,11 @@ static void visitors_update(double t, double dt)
     } else vis_open_t = -1;
     if (vis_on) {
         room_window_keep();
+        float ox = vis.x, oy = vis.y;
         if (vis.who == CR_BIRD) bird_steps(t); else squirrel_steps(t);
+        vis.dist += sqrtf((vis.x - ox) * (vis.x - ox) + (vis.y - oy) * (vis.y - oy)) / (vis.sc > 0.1f ? vis.sc : 1);
         if (vis.chase) vis_cat_target();
-        if (!vis_on) { vis_next = t + VIS_GAP; vis_end_chase(t); vis.carry = 0; }
+        if (!vis_on) { vis_next = t + VIS_GAP; vis_end_chase(t); vis.carry = 0; kib_n = 0; }
         if (vis_on) { r = vis_rect(); dirty_addr(&r); }
     }
     if (tape_st == 1) {                                 /* falling onto the carpet */
@@ -269,37 +281,33 @@ static void visitors_update(double t, double dt)
     }
 }
 
-/* the frame she shows now */
+/* the frame she shows now: gaits by the distance she has gone (critters.c), held poses by what she is doing */
 static const Asset *vis_frame(double t)
 {
-    int k = 4, run = (int)(t * 14), w = vis.who;
-    if (w == CR_BIRD) {
-        if (vis.kind == V_GO) k = run & 3;
-        else if (vis.step == 2 || vis.step == 3) k = run & 3;          /* hovering at the wall */
-        else if (vis.step == 5) k = ((int)((t - vis.t0) / 0.45) & 1) ? 4 : 5;   /* pecking */
-        else if (vis.step == 9) k = ((int)(t * 3) & 1) ? 6 : 7;         /* hopping about, watching the cat */
-        else k = 4;
-    } else {
-        if (vis.step == 6 && vis.kind == V_GO) k = 8 + ((int)(t * 8) & 1);   /* climbing */
-        else if (vis.kind == V_GO) k = (int)(t * 16) % 6;
-        else if (vis.step == 8 || vis.step == 9) k = 6;                 /* up on her haunches at the picture */
-        else if (vis.step == 12) k = (int)(t * 18) & 1;                  /* digging */
-        else if (vis.step == 13 || vis.step == 14) k = 6 + ((int)(t * 6) & 1);   /* nibbling, scolding */
-        else k = 6;
+    int st = vis.step, moving = vis.kind == V_GO;
+    if (vis.who == CR_BIRD) {
+        if (st == 6 && moving) return critter_still(CRP_GLIDE);        /* gliding down over the carpet */
+        if (moving || st == 2 || st == 3) return critter_flap((int)(t * 36));
+        if (st == 5) return critter_still(((int)((t - vis.t0) / 0.45) & 1) ? CRP_PERCH : CRP_PECK);
+        if (st == 9) return fabsf(vis.x - vis.x1) > 1 ? critter_hop((int)(vis.dist * CR_BIRD_HOP_N / CR_BIRD_HOP_PX)) : critter_still(CRP_LOOK);
+        return critter_still(CRP_PERCH);
     }
-    return critter_frame(w, k);
+    if (st == 6 && moving) return critter_climb((int)(vis.dist * CR_SQ_CLIMB_N / CR_SQ_CLIMB_PX));
+    if (moving) return critter_run((int)(vis.dist * CR_SQ_RUN_N / CR_SQ_RUN_PX));
+    if (st == 8 || st == 9 || st == 12) return critter_still(CRP_REACH);       /* at the picture; at the present */
+    if (st == 13 || st == 15) return critter_still(CRP_EAT);
+    if (st == 14 || st == 16) return critter_still(((int)(t * 5) & 1) ? CRP_CHEW : CRP_SIT);
+    return critter_still(CRP_SIT);
 }
 
 /* part 0: the tape and the paper scraps, under the cat; part 1: the visitor herself */
 static void visitors_draw(double t, int part)
 {
     if (part == 0) {
-    if (t - conf_t < 1.6) {                             /* scraps of red, green and gold paper */
-        int i; float u = (float)(t - conf_t);
-        static const unsigned char cr[3][3] = {{200, 40, 44}, {40, 140, 60}, {226, 184, 72}};
-        for (i = 0; i < 12; i++)
-            gfx_fill((int)(conf[i][0] + conf[i][2] * u), (int)(conf[i][1] + conf[i][3] * u + 260 * u * u), 2, 2,
-                     pal_nearest(cr[i % 3][0], cr[i % 3][1], cr[i % 3][2]));
+    if (kib_n) {                                        /* a little heap of the cat's kibble */
+        int i, c = pal_nearest(92, 52, 30), h = pal_nearest(150, 96, 58);
+        static const signed char at[4][2] = {{0, 0}, {-5, 1}, {5, 1}, {1, -3}};
+        for (i = 0; i < kib_n; i++) { int x = (int)kib_x + at[i][0] - 2, y = (int)kib_y + at[i][1]; gfx_fill(x, y, 4, 3, c); gfx_fill(x, y, 2, 1, h); }
     }
     if (tape_st && critter_tape()) gfx_blit_xform(critter_tape(), (int)tape_x, (int)tape_y, tape_st == 1 ? 0.4f : -0.15f, 1, 1);
     return;
@@ -308,10 +316,10 @@ static void visitors_draw(double t, int part)
         const Asset *f = vis_frame(t);
         if (vis.carry && vis.taken >= 0 && img_spr[vis.taken]) {        /* the picture she has taken */
             if (vis.who == CR_BIRD) gfx_blit_xform(img_spr[vis.taken], (int)vis.x + vis.face * 2, (int)vis.y + 8, vis.face * 0.15f, 0.42f * vis.sc, 0.42f * vis.sc);
-            else if (vis.step >= 12 && vis.step <= 14) gfx_blit_xform(img_spr[vis.taken], (int)vis.x - vis.face * 44, (int)vis.y - 4, 1.2f, 0.4f, 0.4f);
+            else if (vis.step >= 12 && vis.step <= 17) gfx_blit_xform(img_spr[vis.taken], (int)vis.x - vis.face * 44, (int)vis.y - 4, 1.2f, 0.4f, 0.4f);
         }
         if (f) gfx_blit_xform(f, (int)vis.x, (int)vis.y, 0, vis.face * vis.sc, vis.sc);
-        if (vis.carry && vis.taken >= 0 && img_spr[vis.taken] && vis.who == CR_SQUIRREL && (vis.step < 12 || vis.step > 14) && vis.step != 6)
+        if (vis.carry && vis.taken >= 0 && img_spr[vis.taken] && vis.who == CR_SQUIRREL && (vis.step < 12 || vis.step > 17) && vis.step != 6)
             gfx_blit_xform(img_spr[vis.taken], (int)vis.x + vis.face * 30, (int)vis.y - 20, vis.face * 0.35f, 0.38f * vis.sc, 0.38f * vis.sc);
     }
 }

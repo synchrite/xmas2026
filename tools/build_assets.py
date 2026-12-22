@@ -1340,6 +1340,10 @@ def main():
             elif nm == 'undies': add_rgba(nm, im, 0, 0, px=im.size[0] // 2, py=im.size[1] // 2)
             else: add_rgba(nm, im, gx + gw // 2 - im.size[0] // 2, gy - im.size[1] + 8)
             print('room art:', fn)
+        # the window visitors' painted parts (src/critters.c poses them on a skeleton): packed as painted, at 1x
+        for fn, nm in (('squirrel_parts.png', 'cr_sq'), ('bird_parts.png', 'cr_bird')):
+            fp = os.path.join(room_dir, 'critters', fn)
+            if os.path.exists(fp): add_rgba(nm, Image.open(fp).convert('RGBA')); print('room art: critters/' + fn)   # not load_rgba: it crops, and the part table needs the sheet as laid out
     fp = os.path.join(deck_dir, 'door_window_closed.png')
     if os.path.exists(fp):
         im = Image.open(fp).convert('RGBA')
