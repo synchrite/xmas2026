@@ -1,0 +1,19 @@
+# Tunes whose file held their loop twice: FILE period start (rows), found by tools/xm/modloop.py.
+# tools/package.py keeps the first pass and marks the file; src/modplay.c goes round until the
+# length in the tune table, so each still plays as long as before.  Delete a line to store that tune whole.
+# Each start was moved on, a pattern at a time, until the cut tune rendered like the whole one
+# (loudness curve in half seconds 0.97 alike or better, level within 4 %).
+
+EBSNOW.MOD 2376 56
+CTSINGMT.MOD 2713 39
+HAHARRY.MOD 1280 0
+HAWALTZ.MOD 1754 38
+DKCICE.MOD 3421 1315
+SMKDONUT.MOD 1152 0
+SMKKOOPA.MOD 1280 0
+SMKVANIL.MOD 1502 34
+SMKCIRC.MOD 1728 192
+SMKGHOST.MOD 1024 128
+SMKBATTL.MOD 1619 301
+SMWATHL.MOD 1152 0
+SMKDRIVR.MOD 1133 19

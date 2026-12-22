@@ -87,6 +87,155 @@ short *talker_fit_pcm(const short *pcm, int n, int target)
     free(y); return out;
 }
 
+/* ---- singing: pitch-synchronous overlap-add (TD-PSOLA) ----
+   SmoothTalker speaks on a steady pitch near 90 Hz.  Each of its pitch pulses is cut out with a
+   two-period Hann window and laid down again one sung period apart, so the note is exact and
+   steady while the vowel keeps the speaker's own colour (resampling would also squeeze the
+   formants: a chipmunk on high notes, a growl on low ones).  The vowel is held to fill the
+   note and the consonants keep their spoken length, as a singer does; *pre says how long the
+   consonants before the vowel last, so the caller can start early and put the vowel on the beat.
+   A word held over several notes (a slur) is one sound: note s is sung at hz[s] until output
+   sample upto[s], with a 25 ms glide into each new note. */
+#define SING_RATE 22050
+#define AH 110                                  /* analysis hop, 5 ms */
+#define LAG0 110                                /* pitch search 200 Hz ... */
+#define LAG1 368                                /* ... 60 Hz */
+static float hann[257];                        /* half a Hann window, 0 .. 1 of its width */
+static float sing_ac(const short *x, int c, int lag, int nw)   /* normalised autocorrelation, every 2nd sample */
+{
+    float s = 0, e0 = 1, e1 = 1;
+    int i;
+    for (i = 0; i < nw; i += 2) { float a = x[c + i], b = x[c + i + lag]; s += a * b; e0 += a * a; e1 += b * b; }
+    return s / sqrtf(e0 * e1);
+}
+short *talker_sing_pcm(const short *pcm, int n, const float *hz, const int *upto, int nseg, float vib, int *pre)
+{
+    int target = upto[nseg - 1], sg = 0;
+    const int NW = 512;
+    const short *x;
+    int a = 0, b = n, len, nf, f, i, k, nmk = 0, last, pos, V = 0, U = 0, fv = -1;
+    short *per, *out;
+    int *mk, *mp;
+    unsigned char *vo;
+    float *rms, *opos, *acc, emax = 1, sv, su, t, gain, pk = 1, ev = 0;
+    long nv = 0;
+    *pre = 0;
+    if (hann[0] == 0) for (i = 0; i <= 256; i++) hann[i] = 0.5f + 0.5f * cosf(3.14159265f * i / 256);
+    while (a < n - 1 && abs(pcm[a]) < 300) a++;                  /* trim the silence around the word (not a soft s) */
+    while (b > a + 1 && abs(pcm[b - 1]) < 300) b--;
+    x = pcm + a; len = b - a;
+    if (len < NW + LAG1 + 4 * AH || target < 512 || hz[0] < 40) return NULL;
+    nf = len / AH + 1;
+    per = malloc(nf * sizeof(short)); vo = malloc(nf); rms = malloc(nf * sizeof(float)); opos = malloc((nf + 1) * sizeof(float));
+    mk = malloc((len / 40 + 16) * sizeof(int)); mp = malloc((len / 40 + 16) * sizeof(int));
+    acc = calloc(target + 2 * LAG1 + 2, sizeof(float));
+    if (!per || !vo || !rms || !opos || !mk || !mp || !acc) { free(per); free(vo); free(rms); free(opos); free(mk); free(mp); free(acc); return NULL; }
+    {   /* loudness of each 5 ms, and its pitch every 10 ms: a coarse search in whole numbers on a
+           quarter-rate copy, then a fine one round the best lag (a Pentium 200 has a song to sing) */
+        int n4 = len / 4, *y4 = malloc((n4 + 1) * sizeof(int));
+        double *e4 = malloc((n4 + 2) * sizeof(double));
+        if (!y4 || !e4) { free(y4); free(e4); free(per); free(vo); free(rms); free(opos); free(mk); free(mp); free(acc); return NULL; }
+        for (i = 0; i < n4; i++) y4[i] = (x[4 * i] + x[4 * i + 1] + x[4 * i + 2] + x[4 * i + 3]) >> 6;
+        for (e4[0] = 0, i = 0; i < n4; i++) e4[i + 1] = e4[i] + (double)y4[i] * y4[i];
+        for (f = 0; f < nf; f++) {
+            int c = f * AH - NW / 2, best = 0, c4, l4, b4 = 0;
+            float e = 0, br = -1;
+            double bs = -1;
+            if (c < 0) c = 0;
+            if (c > len - NW - LAG1 - 4) c = len - NW - LAG1 - 4;
+            for (i = 0; i < NW; i += 2) e += (float)x[c + i] * x[c + i];
+            rms[f] = sqrtf(e / (NW / 2));
+            if (rms[f] > emax) emax = rms[f];
+            if (f & 1) { per[f] = per[f - 1]; vo[f] = vo[f - 1]; continue; }
+            c4 = c / 4;
+            for (l4 = LAG0 / 4; l4 <= LAG1 / 4; l4++) {
+                int sm = 0; double sc;
+                for (i = 0; i < NW / 4; i++) sm += y4[c4 + i] * y4[c4 + i + l4];
+                if (sm <= 0) continue;
+                sc = (double)sm * sm / ((e4[c4 + NW / 4] - e4[c4] + 1) * (e4[c4 + l4 + NW / 4] - e4[c4 + l4] + 1));
+                if (sc > bs) { bs = sc; b4 = l4; }
+            }
+            for (k = b4 * 4 - 3; k <= b4 * 4 + 3; k++) if (k >= LAG0 - 3 && k <= LAG1 + 3) { float r = sing_ac(x, c, k, NW); if (r > br) { br = r; best = k; } }
+            per[f] = (short)(best ? best : b4 * 4); vo[f] = br > 0.45f;
+        }
+        free(y4); free(e4);
+    }
+    for (f = 0; f < nf; f++) if (rms[f] < emax * 0.08f) vo[f] = 0;  /* quiet edges are breath, not voice */
+    for (f = 1; f + 1 < nf; f++) {                               /* no one-frame islands */
+        if (vo[f] && !vo[f - 1] && !vo[f + 1]) vo[f] = 0;
+        else if (!vo[f] && vo[f - 1] && vo[f + 1]) { vo[f] = 1; per[f] = per[f - 1]; }
+    }
+    for (f = 1; f + 1 < nf; f++) if (vo[f - 1] && vo[f] && vo[f + 1]) {   /* octave slips: median of three */
+        int p0 = per[f - 1], p1 = per[f], p2 = per[f + 1];
+        per[f] = (short)(p0 > p1 ? (p1 > p2 ? p1 : p0 > p2 ? p2 : p0) : (p0 > p2 ? p0 : p1 > p2 ? p2 : p1));
+    }
+    {   /* the vowel is the loud voiced part; m, n, l and r are voiced too but keep their length */
+        float vmax = 1; int nv2 = 0;
+        for (f = 0; f < nf; f++) if (vo[f] && rms[f] > vmax) vmax = rms[f];
+        for (f = 0; f < nf; f++) if (vo[f] && rms[f] > vmax * 0.5f) nv2++;
+        if (nv2 >= 3) for (f = 0; f < nf; f++) if (vo[f] && rms[f] > vmax * 0.5f) vo[f] = 2;
+        if (nv2 < 3) for (f = 0; f < nf; f++) if (vo[f]) vo[f] = 2;
+    }
+    for (f = 0; f < nf; f++) { if (vo[f] == 2) { V += AH; if (fv < 0) fv = f; } else U += AH; }
+    for (last = -1, pos = 0; pos < len; ) {                      /* pitch marks: one per pulse, on its peak */
+        int P, lo, hi, m;
+        f = pos / AH; if (f >= nf) f = nf - 1;
+        if (!vo[f]) { last = -1; pos += AH / 2; continue; }
+        P = per[f];
+        if (last >= 0) { lo = last + P - P / 4; hi = last + P + P / 4; } else { lo = pos; hi = pos + P; }
+        if (hi > len - 1) hi = len - 1;
+        if (lo > hi) break;
+        for (m = lo, i = lo; i <= hi; i++) if (x[i] > x[m]) m = i;
+        mk[nmk] = m; mp[nmk] = P; nmk++;
+        last = m; pos = m + P - P / 4;
+    }
+    if (V < 3 * AH || nmk < 3) { sv = su = (float)target / len; fv = -1; }
+    else {                                                       /* hold the vowel, keep the consonants */
+        su = 1; sv = (float)(target - U) / V;
+        if (sv < 0.6f * su) { su = target / (U + 0.6f * V); sv = 0.6f * su; }
+    }
+    for (opos[0] = 0, f = 0; f < nf; f++) opos[f + 1] = opos[f] + AH * (vo[f] == 2 && fv >= 0 ? sv : su);
+    if (fv >= 0) *pre = (int)opos[fv];
+    for (t = 0, f = 0, k = 0; t < target; ) {                    /* the sung syllable, grain by grain */
+        float ti, step, w, vf = 1, sec, h;
+        int c, L, j;
+        while (f < nf - 1 && opos[f + 1] <= t) f++;
+        ti = f * AH + (t - opos[f]) / ((vo[f] == 2 && fv >= 0) ? sv : su);
+        if (ti > len - 1) ti = (float)(len - 1);
+        if (vo[f] && fv >= 0) {
+            while (k + 1 < nmk && fabsf(mk[k + 1] - ti) <= fabsf(mk[k] - ti)) k++;
+            c = mk[k]; L = mp[k];
+            while (sg < nseg - 1 && t >= upto[sg]) sg++;
+            sec = (t - (sg ? upto[sg - 1] : 0)) / SING_RATE;      /* time into this note */
+            h = hz[sg];
+            if (sg && sec < 0.025f) h = hz[sg - 1] * powf(hz[sg] / hz[sg - 1], sec / 0.025f);
+            if (vib > 0 && sec > 0.2f && (sg ? upto[sg] - upto[sg - 1] : upto[0]) > SING_RATE * 2 / 5) {   /* a little vibrato on held notes */
+                float d = vib * (sec < 0.5f ? (sec - 0.2f) / 0.3f : 1);
+                vf = powf(2.0f, d * sinf(6.2831853f * 5.5f * sec) / 12);
+            }
+            step = SING_RATE / (h * vf);
+        } else { c = (int)ti; L = AH; step = AH; }
+        for (j = -L; j < L; j++) {
+            int s = c + j, d = (int)t + j + LAG1;
+            if (s < 0 || s >= len || d < 0 || d >= target + 2 * LAG1) continue;
+            w = hann[(j < 0 ? -j : j) * 256 / L] * (vo[f] ? 1 : 1.5f);   /* s, f and t a little clearer */
+            acc[d] += x[s] * w;
+        }
+        t += step;
+    }
+    for (f = 0; f < nf; f++) if (vo[f] == 2 && fv >= 0) {        /* the vowel's loudness, for the level */
+        int o0 = (int)opos[f], o1 = (int)opos[f + 1];
+        for (i = o0; i < o1 && i < target; i++) { ev += acc[i + LAG1] * acc[i + LAG1]; nv++; }
+    }
+    for (i = 0; i < target; i++) if (fabsf(acc[i + LAG1]) > pk) pk = fabsf(acc[i + LAG1]);
+    gain = nv ? 6500.0f / sqrtf(ev / nv + 1) : 1;
+    if (pk * gain > 30000) gain = 30000 / pk;
+    out = malloc(target * sizeof(short));
+    if (out) for (i = 0; i < target; i++) out[i] = (short)(acc[i + LAG1] * gain);
+    free(per); free(vo); free(rms); free(opos); free(mk); free(mp); free(acc);
+    return out;
+}
+
 static int loaded = 0, ok = 0, buf_sel = 0, buf_seg = 0;
 static unsigned short blk_seg, blk_off, fn_seg, fn_off;
 static unsigned long old_6e;
@@ -144,6 +293,13 @@ static int talker_init_(const char *exe_dir)
 }
 
 static short *talker_say_(const char *text, int out_rate, int *len);
+static int say_plain = 0;
+short *talker_say_raw(const char *text, int out_rate, int *len)   /* as spoken: not slowed */
+{
+    short *r;
+    say_plain = 1; r = talker_say(text, out_rate, len); say_plain = 0;
+    return r;
+}
 short *talker_say(const char *text, int out_rate, int *len)
 {
     short *r;
@@ -183,8 +339,8 @@ static short *talker_say_(const char *text, int out_rate, int *len)
         float *fx = malloc(count * sizeof(float)), *st;
         int sn;
         for (i = 0; i < count; i++) fx[i] = raw[i] - 128.0f;
-        st = wsola(fx, count, STRETCH, &sn);
-        free(fx);
+        if (say_plain) { st = fx; sn = count; }
+        else { st = wsola(fx, count, STRETCH, &sn); free(fx); }
         outn = (int)((long long)sn * out_rate / TALK_RATE);
         out = malloc(outn * sizeof(short));
         for (i = 0; i < outn; i++) {

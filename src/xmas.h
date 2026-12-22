@@ -118,6 +118,10 @@ void kb_shutdown(void);
 #define SC_Z 0x2C
 #define SC_X 0x2D
 #define SC_P 0x19
+#define SC_W 0x11
+#define SC_A 0x1E
+#define SC_S 0x1F
+#define SC_D 0x20
 #define SC_UP 0x48
 #define SC_DOWN 0x50
 #define SC_LEFT 0x4B
@@ -182,7 +186,7 @@ void note_arm(int n);
 void audio_play_pcm(const short *pcm, int len, float gain);   /* mono 22050 Hz one-shot (the PC's singing) */
 enum { SFX_CLICK, SFX_KEY, SFX_CHIME, SFX_STATIC, SFX_PURR, SFX_GONG, SFX_WHOOSH, SFX_CLUNK,
        SFX_JUMP, SFX_COIN, SFX_STOMP, SFX_POWER, SFX_DIE, SFX_LINE, SFX_CHOMP, SFX_SHOOT, SFX_BOOM,
-       SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_FIREWORK, SFX_COUNT };
+       SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_FIREWORK, SFX_CRACKLE, SFX_TOOT, SFX_COUNT };
 
 /* music / tape transport */
 #define NUM_SHELF1 9                 /* tapes on the painted rack */
@@ -228,6 +232,8 @@ int  talker_init(const char *exe_dir);
 int  talker_available(void);
 short *talker_say(const char *text, int out_rate, int *len);
 short *talker_fit_pcm(const short *pcm, int n, int target);
+short *talker_say_raw(const char *text, int out_rate, int *len);
+short *talker_sing_pcm(const short *pcm, int n, const float *hz, const int *upto, int nseg, float vib, int *pre);
 void talker_shutdown(void);
 void talker_params(int *v, int set);
 void say_line(const char *text);          /* say one short line now (room hints) */
@@ -386,7 +392,7 @@ int import_game_next(int i,int node,int choice);
 void music_load_imports(const int *queue,int n);
 void music_load_one(int tape,int tune);
 int music_shuffle(unsigned seed);
-int music_game(void);
+int music_game(int set);
 int music_midi_add(Asset *a,const char *title,double seconds);   /* a MIDI file in RAM joins the round; -1 without a MIDI device */
 const Asset *music_find(const char *name);
 unsigned char *smf_flatten(const unsigned char *d, unsigned n, unsigned *out_len, double *secs);
@@ -398,6 +404,10 @@ void note_watch(int on);
 void note_block(double at,int rate);
 void note_emit(int frame);
 void note_live(void);
+void note_drums(int on);
+double note_drum_last(void);
+void note_drum(int frame);
+extern void (*mod_drum_hook)(int frame);
 int note_poll(double at);
 extern void (*mod_note_hook)(int frame);
 extern void (*mid_note_hook)(void);

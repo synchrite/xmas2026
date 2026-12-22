@@ -36,7 +36,7 @@ static int open_ = 0, st = ST_BOOT, app = 0, sel = 0, inited = 0, scr_dirty = 1;
 static double t0 = 0, now_t = 0, real_t = 0;     /* now_t is the PC's own clock: it runs at half speed with TURBO off */
 static int turbo = 1;
 static int c_key, c_key2, c_well, c_leg, c_navy, c_night, c_cream, c_cream_d, c_brick, c_pine, c_brown, c_hill, c_skin, c_gold;
-static int c_beige, c_beige_d, c_beige_l, c_oak, c_oak_d, c_oak_l, c_scr, c_dim, c_paper, c_ink, c_disk[NAPP];
+static int c_rule, c_beige, c_beige_d, c_beige_l, c_oak, c_oak_d, c_oak_l, c_scr, c_dim, c_paper, c_ink, c_disk[NAPP];
 
 /* ---- text screen ---- */
 static unsigned snow_hash(unsigned a) { a ^= a >> 16; a *= 0x7feb352dU; a ^= a >> 15; a *= 0x846ca68bU; a ^= a >> 16; return a; }
@@ -208,9 +208,10 @@ static void paint_line(int x0, int y0, int x1, int y1)
 
 /* ---- sing-along: every syllable is spoken by SBTALKER, then re-pitched to its note ---- */
 #define MAXSYL 256
-static struct { short *pcm; int n, note, len8, gate8, line; const char *word; } syl[MAXSYL];
+static struct { short *pcm; int n, note, len8, gate8, line, pre, cont; double at; const char *word; } syl[MAXSYL];
 static int nsyl = 0, sg_state = 0, sg_i = 0, sg_bpm = 120, sg_song = -1;   /* 0 list, 1 loading, 2 singing, 3 done */
 static double sg_t0 = 0, sg_unit = 0.25;
+static float sg_hz = 110;            /* the pitch of the tune's middle note, in the singer's octave */
 static struct { char text[32]; short *pcm; int n; } sg_cache[8];
 static int sg_list[12], sg_n = 0;
 static char sg_words[MAXSYL][32];
@@ -225,6 +226,8 @@ static void sing_free(void)
     for (i = 0; i < 8; i++) { free(sg_cache[i].pcm); memset(&sg_cache[i], 0, sizeof(sg_cache[i])); }
     if (sg_resume) { music_play(1); sg_resume = 0; }   /* the tape carries on */
 }
+/* a space after each word, but not inside "mer-ry" nor before the ~ of a held note */
+#define SG_GAP(i) (syl[i].word[n - 1] != '-' && !(i + 1 < nsyl && syl[i + 1].cont && syl[i + 1].line == syl[i].line))
 static void sing_show(void)
 {
     int i;
@@ -256,12 +259,12 @@ static void sing_show(void)
         for (k = ln - 1; k <= ln + 2; k++, row += 2) {            /* previous, current and coming lines */
             int c = 0, w = 0, n;
             if (k < 0) continue;
-            for (i = 0; i < nsyl; i++) if (syl[i].line == k) { n = (int)strlen(syl[i].word); w += n + (syl[i].word[n - 1] != '-'); }
+            for (i = 0; i < nsyl; i++) if (syl[i].line == k) { n = (int)strlen(syl[i].word); w += n + SG_GAP(i); }
             c = w < COLS ? (COLS - w) / 2 : 0;
             for (i = 0; i < nsyl; i++) if (syl[i].line == k) {      /* "mer-" + "ry" reads as one word */
                 n = (int)strlen(syl[i].word);
                 put(row, c, syl[i].word, k == ln && i == cur ? PAL_YELLOW : k == ln ? PAL_WHITE : PAL_GREEN);
-                c += n + (syl[i].word[n - 1] != '-');
+                c += n + SG_GAP(i);
             }
         }
         center(ROWS - 1, sg_state == 3 ? "Bravo!   Enter = again   Esc = song list" : "Esc = stop", PAL_AMBERDIM);
@@ -305,6 +308,19 @@ static void sing_begin(int item)
         }
     }
     for (ln = 0; ln < nsyl; ln++) if (syl[ln].note >= 0) syl[ln].note -= (lo + hi) / 2;      /* semitones from the middle of the tune */
+    sg_hz = 440.0f * powf(2.0f, ((lo + hi) / 2 - 69) / 12.0f);   /* the written key, moved by octaves to suit the voice */
+    while (sg_hz > 116 * 1.414f) sg_hz /= 2;
+    while (sg_hz < 116 / 1.414f) sg_hz *= 2;
+    { double at = 0; for (ln = 0; ln < nsyl; ln++) { syl[ln].at = at; syl[ln].pre = 0; at += syl[ln].len8 * sg_unit; } }
+    for (ln = 1; ln < nsyl; ln++) {               /* "night-" then "-": one word held over both notes */
+        syl[ln].cont = syl[ln].note != -1000 && syl[ln - 1].note != -1000 && sg_words[ln][0] == '-' && (sg_words[ln][1] == 0 || sg_words[ln][1] == '=');
+        if (syl[ln].cont) {
+            char *e = strchr(sg_words[ln - 1], '='), *h;
+            if (!syl[ln - 1].cont) { h = e ? e - 1 : sg_words[ln - 1] + strlen(sg_words[ln - 1]) - 1; if (h > sg_words[ln - 1] && *h == '-') memmove(h, h + 1, strlen(h)); }
+            strcpy(sg_words[ln], "~");            /* shown as a held note */
+        }
+    }
+    syl[0].cont = 0;
     if (music_playing()) sg_resume = 1;
     music_play(0);                                                       /* the tape steps aside for the singer */
     sing_show();
@@ -315,7 +331,7 @@ static void sing_make(int i)      /* speak one syllable and bend it to its note 
     short *pcm, *out;
     int n = 0, a = 0, b, k, on, maxn, cache;
     float ratio = powf(2.0f, syl[i].note / 12.0f);
-    if (syl[i].note == -1000) return;
+    if (syl[i].note == -1000 || syl[i].cont) return;              /* a held note is sung with its word */
     strcpy(say, syl[i].word);
     eq = strchr(say, '=');
     if (eq) { memmove(say, eq + 1, strlen(eq)); eq = strchr(sg_words[i], '='); if (eq) *eq = 0; }   /* shown=spoken */
@@ -323,16 +339,49 @@ static void sing_make(int i)      /* speak one syllable and bend it to its note 
     for (cache = 0; cache < 8; cache++) if (sg_cache[cache].pcm && !strcmp(sg_cache[cache].text, say)) break;
     if (cache == 8) {
         cache = i % 8; free(sg_cache[cache].pcm); sg_cache[cache].pcm = NULL;
-        pcm = talker_say(say, 22050, &n);
+        pcm = talker_say_raw(say, 22050, &n);
         if (!pcm || n < 200) { free(pcm); return; }
         strcpy(sg_cache[cache].text, say); sg_cache[cache].pcm = pcm; sg_cache[cache].n = n;
     }
     pcm = sg_cache[cache].pcm; n = sg_cache[cache].n;
+    {
+        float hz[8]; int upto[8], ns = 0;                         /* this note and any it is held over */
+        do {
+            int j = i + ns;
+            hz[ns] = sg_hz * powf(2.0f, syl[j].note / 12.0f);
+            upto[ns] = (int)((syl[j].at - syl[i].at + (j + 1 < nsyl && syl[j + 1].cont ? syl[j].len8 : syl[j].gate8) * sg_unit) * 22050);
+            ns++;
+        } while (ns < 8 && i + ns < nsyl && syl[i + ns].cont);
+        maxn = upto[ns - 1];
+        if (maxn > 22050 * 6) maxn = upto[ns - 1] = 22050 * 6;
+        out = talker_sing_pcm(pcm, n, hz, upto, ns, 0.3f, &on);
+    }
+    if (out) {                                                    /* sung: exact pitch, vowel held */
+        int lim = (int)(0.12 * 22050), j = i - 1;
+        if (lim > (int)(syl[i].len8 * sg_unit * 22050 / 3)) lim = (int)(syl[i].len8 * sg_unit * 22050 / 3);
+        while (j >= 0 && syl[j].note == -1000) j--;
+        if (j >= 0 && lim > (int)(syl[j].len8 * sg_unit * 22050 / 3)) lim = (int)(syl[j].len8 * sg_unit * 22050 / 3);
+        syl[i].pre = on < lim ? on : lim;                         /* consonants before the beat... */
+        while (j >= 0 && !syl[j].pcm) j--;                        /* (the word sounding then may be held from earlier) */
+        if (syl[i].pre && j >= 0) {                               /* ...so the last note lets go a little sooner */
+            int cut = (int)((syl[i].at - syl[j].at) * 22050) - syl[i].pre;
+            if (cut < syl[j].n && cut > 400) {
+                syl[j].n = cut;
+                for (k = cut - 180; k < cut; k++) if (k >= 0) syl[j].pcm[k] = (short)(syl[j].pcm[k] * (cut - k) / 180.0f);
+            }
+        }
+        on = maxn;
+        for (k = 0; k < on; k++) {
+            if (k < 80) out[k] = (short)(out[k] * k / 80.0f);
+            if (k > on - 180) out[k] = (short)(out[k] * (on - k) / 180.0f);
+        }
+        syl[i].pcm = out; syl[i].n = on;
+        return;
+    }
     b = n;
     while (a < n - 1 && abs(pcm[a]) < 500) a++;                  /* trim the silence around the word */
     while (b > a + 1 && abs(pcm[b - 1]) < 500) b--;
     on = (int)((b - a) / ratio);
-    maxn = (int)(syl[i].gate8 * sg_unit * 22050);
     if (on > 22050 * 3) on = 22050 * 3;
     out = malloc((on + 1) * sizeof(short));
     if (!out) return;
@@ -364,16 +413,19 @@ static int l_r = 2, l_c = 0, l_mode = 0, l_printed = 0;      /* mode 0 writing, 
 static char l_msg[48];
 static double l_t0 = 0;
 static int l_scene = -1, l_typed = 0;
+static int l_kind = 0;           /* 0 a letter to Santa, 1 a Christmas letter to anybody (F4) */
+static const char *const l_dear[2] = {"Dear Santa,", "Dear Family,"};
 static void letter_show(void)
 {
     int i;
     cls();
-    center(0, "LETTER TO SANTA", PAL_YELLOW);
+    center(0, l_kind ? "A CHRISTMAS LETTER" : "LETTER TO SANTA", PAL_YELLOW);
     for (i = 0; i < LROWS; i++) put(2 + i, 6, let[i], PAL_WHITE);
     put(2 + l_r, 4, ">", PAL_AMBER);
     center(ROWS - 3, l_msg, PAL_CYAN);
     put(ROWS - 1, 2, "[F2 PRINT]", PAL_YELLOW);
-    put(ROWS - 1, 15, "[F3 MAIL TO SANTA]", PAL_YELLOW);
+    if (!l_kind) put(ROWS - 1, 15, "[F3 MAIL TO SANTA]", PAL_YELLOW);
+    put(ROWS - 2, 2, l_kind ? "[F4 WRITE TO SANTA INSTEAD]" : "[F4 WRITE A CHRISTMAS LETTER TO ANYONE]", PAL_AMBER);
     put(ROWS - 1, 37, "Esc = back to the disks", PAL_AMBERDIM);
 }
 
@@ -529,7 +581,7 @@ static void letter_mail(void)
 }
 static void letter_start(void)
 {
-    if (!let[0][0]) { strcpy(let[0], "Dear Santa,"); l_r = 2; l_c = 0; }
+    if (!let[0][0]) { strcpy(let[0], l_dear[l_kind]); l_r = 2; l_c = 0; }
     l_mode = 0; l_msg[0] = 0;
     letter_show();
 }
@@ -537,7 +589,7 @@ static void letter_start(void)
    paper and in the browser's print window, so what comes out of the printer is the demo's
    own artwork rather than a drawing made of asterisks. */
 #define LPAGE_W 440
-#define LPAGE_H 292
+#define LPAGE_H 570             /* portrait, the shape of a sheet of letter paper (8.5 x 11) */
 static void letter_page(int px, int py)
 {
         const Asset *hd = dat_find("lt_header"), *c0 = dat_find("lt_c0"), *c2 = dat_find("lt_c2"), *c3 = dat_find("lt_c3");
@@ -556,13 +608,16 @@ static void letter_page(int px, int py)
         if (c0) gfx_blit(c0, px, py);
         if (c2) gfx_blit(c2, px, py + ph - c2->h);
         if (c3) gfx_blit(c3, px + pw - c3->w, py + ph - c3->h);
-        if (hd) gfx_blit(hd, px + (pw - hd->w) / 2, py + 10);
-        gfx_text8(px + (pw - 20 * 8) / 2, py + (hd ? 34 : 24), "MERRY CHRISTMAS 2026", PAL_RED);
-        if (stp) gfx_blit(stp, px + pw - stp->w - 10, py + 8);
-        for (i = 0; i < LROWS; i++) gfx_text8(px + 36, py + 68 + i * 11, let[i], c_ink);
-        if (pol) gfx_blit(pol, px + 58, py + ph - pol->h - 14);
-        if (cat) gfx_blit(cat, px + pw / 2 - cat->w / 2, py + ph - cat->h - 12);
-        if (seal) gfx_blit(seal, px + pw - seal->w - 60, py + ph - seal->h - 18);
+        if (hd) gfx_blit(hd, px + (pw - hd->w) / 2, py + 20);
+        gfx_text8(px + (pw - 20 * 8) / 2, py + 72, "MERRY CHRISTMAS 2026", PAL_RED);
+        if (stp && !l_kind) gfx_blit(stp, px + pw - stp->w - 22, py + 22);          /* a stamp only on the way to the North Pole */
+        for (i = 0; i < LROWS; i++) {                             /* ruled lines, like a sheet of writing paper */
+            gfx_fill(px + 40, py + 128 + i * 26, pw - 80, 1, c_rule);
+            gfx_text8(px + 44, py + 118 + i * 26, let[i], c_ink);
+        }
+        if (pol) gfx_blit(pol, px + 64, py + ph - pol->h - 44);
+        if (cat) gfx_blit(cat, px + pw / 2 - cat->w / 2, py + ph - cat->h - 40);
+        if (seal) gfx_blit(seal, px + pw - seal->w - 64, py + ph - seal->h - 46);
 }
 
 /* ---- printing the page as a picture ----------------------------------------------
@@ -946,7 +1001,7 @@ void pc_open(void)
         inited = 1;
         c_beige = pal_nearest(206, 196, 170); c_beige_d = pal_nearest(150, 140, 118); c_beige_l = pal_nearest(232, 224, 200);
         c_oak = pal_nearest(176, 120, 62); c_oak_d = pal_nearest(132, 86, 42); c_oak_l = pal_nearest(208, 154, 88);
-        c_scr = pal_nearest(8, 20, 12); c_dim = pal_nearest(60, 60, 60); c_paper = pal_nearest(244, 240, 228); c_ink = pal_nearest(40, 40, 60);
+        c_scr = pal_nearest(8, 20, 12); c_dim = pal_nearest(60, 60, 60); c_paper = pal_nearest(244, 240, 228); c_rule = pal_nearest(176, 196, 224); c_ink = pal_nearest(40, 40, 60);
         c_key = pal_nearest(224, 216, 192); c_key2 = pal_nearest(184, 176, 154); c_well = pal_nearest(92, 86, 74); c_leg = pal_nearest(48, 44, 40);
         c_navy = pal_nearest(14, 20, 64); c_night = pal_nearest(6, 8, 30); c_cream = pal_nearest(240, 228, 196); c_cream_d = pal_nearest(190, 170, 128);
         c_brick = pal_nearest(150, 44, 36); c_pine = pal_nearest(20, 84, 44); c_brown = pal_nearest(104, 64, 30); c_hill = pal_nearest(60, 78, 130);
@@ -1039,9 +1094,11 @@ void pc_update(double t, double dt)
             if (sg_i < nsyl) { sing_make(sg_i++); sing_show(); }
             else { sg_state = 2; sg_t0 = now_seconds() + 0.4; sg_i = 0; sing_show(); }
         } else if (app == APP_SING && sg_state == 2) {
-            double at = 0; int i, cur = -1;
-            for (i = 0; i < nsyl; i++) { if (t - sg_t0 >= at) cur = i; at += syl[i].len8 * sg_unit; }
-            while (sg_i <= cur) { if (syl[sg_i].pcm) audio_play_pcm(syl[sg_i].pcm, syl[sg_i].n, 0.9f); sg_i++; sing_show(); }
+            double at = nsyl ? syl[nsyl - 1].at + syl[nsyl - 1].len8 * sg_unit : 0;
+            while (sg_i < nsyl && t - sg_t0 >= syl[sg_i].at - syl[sg_i].pre / 22050.0) {     /* consonants just ahead of the beat */
+                if (syl[sg_i].pcm) audio_play_pcm(syl[sg_i].pcm, syl[sg_i].n, 0.9f);
+                sg_i++; sing_show();
+            }
             if (t - sg_t0 > at + 0.6) { sg_state = 3; sing_show(); }
         } else if (app == APP_POEMS || app == APP_STORIES) {
             nar_step(t);
@@ -1116,7 +1173,11 @@ void pc_key(int k)
         if (l_mode == 1) { l_mode = 0; letter_show(); break; }
         if (k == K_Escape) to_menu();
         else if (k == K_F2) letter_print();
-        else if (k == K_F3) letter_mail();
+        else if (k == K_F3 && !l_kind) letter_mail();
+        else if (k == K_F4) {                   /* Santa, or anybody: the greeting follows if it has not been changed */
+            if (!strcmp(let[0], l_dear[l_kind])) strcpy(let[0], l_dear[!l_kind]);
+            l_kind = !l_kind; l_msg[0] = 0; letter_show();
+        }
         else {
             int n = (int)strlen(let[l_r]);
             if (l_c > n) l_c = n;
@@ -1267,7 +1328,12 @@ static void draw_screen(void)
         return;
     }
     if (st == ST_APP && app == APP_LETTER && l_mode == 1) {      /* the printed page */
-        letter_page(R_SCR.x + 20, R_SCR.y + 6);
+        int x, y, sx = R_SCR.x + (R_SCR.w - LPAGE_W / 2) / 2, sy = R_SCR.y + 4;      /* the page at half size, the whole of it */
+        gfx_fill(R_SCR.x, R_SCR.y, R_SCR.w, R_SCR.h - 12, c_scr);
+        for (y = 0; y < LPAGE_H / 2; y++) for (x = 0; x < LPAGE_W / 2; x++) {
+            const unsigned char *q = &page_px[y * 2][x * 2];
+            gfx_pixel(sx + x, sy + y, q[0] == c_paper ? (q[1] != c_paper ? q[1] : q[LPAGE_W] != c_paper ? q[LPAGE_W] : q[0]) : q[0]);   /* keep thin ink */
+        }
         gfx_text8(R_SCR.x + 4, R_SCR.y + R_SCR.h - 9, l_msg, PAL_CYAN);
         return;
     }

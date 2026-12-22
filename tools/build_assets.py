@@ -1275,6 +1275,7 @@ def main():
                 if b_: bb = b_ if bb is None else (min(bb[0], b_[0]), min(bb[1], b_[1]), max(bb[2], b_[2]), max(bb[3], b_[3]))
             k_ = SCALE * CAT_SET_K.get(tag, 1.0)
             for k, im in enumerate(ims):
+                if tag == 'cw' and k: continue     # only the first step: src/catgait.c draws her walk and gallop from it
                 im = im.crop(bb)
                 im = im.resize((max(1, int(round(im.size[0] * k_))), max(1, int(round(im.size[1] * k_)))), Image.LANCZOS)
                 add_rgba('%s_%d' % (tag, k), im, px=im.size[0] // 2, py=im.size[1] - 1)

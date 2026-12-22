@@ -13,10 +13,11 @@
 #include <string.h>
 
 void (*mod_note_hook)(int frame);
-static int note_hit;
+static int note_hit, note_drm;
+void (*mod_drum_hook)(int frame);       /* a drum was struck: a sample named drum, kick or snare */
 #define MAXCH 32
 typedef struct {
-    const signed char *data; long len, lstart, llen; int vol, fine;
+    const signed char *data; long len, lstart, llen; int vol, fine, drum;
 } Smp;
 typedef struct {
     const Smp *s; double pos, step; int period, target, vol, fine, note_period;
@@ -26,7 +27,7 @@ typedef struct {
 static const unsigned char *mod; static long mod_len;
 static Smp smp[32];
 static Chan ch[MAXCH];
-static int nch, song_len, order_pos, row, tickn, speed, bpm, ended, pbreak, pjump, ok;
+static int nch, song_len, order_pos, row, tickn, speed, bpm, ended, pbreak, pjump, ok, loop_ord, loop_row;
 static const unsigned char *orders, *patterns;
 static double smp_left, out_rate = 22050, played, limit_s = 1e9;
 static float user_gain = 1;
@@ -64,17 +65,22 @@ int mod_open(const unsigned char *d, long len, double rate)
         if (s->llen <= 2) s->llen = 0;
         else if (s->lstart + s->llen > s->len) s->llen = s->lstart < s->len ? s->len - s->lstart : 0;
         s->data = (const signed char *)d + off; off += s->len;
+        { int k; char nm[23]; for (k = 0; k < 22; k++) nm[k] = (char)(h[k] | 32); nm[22] = 0;
+          s->drum = strstr(nm, "drum") || strstr(nm, "kick") || strstr(nm, "snare"); }
     }
     memset(ch, 0, sizeof ch);
     for (i = 0; i < nch; i++) ch[i].pan = (i & 3) == 0 || (i & 3) == 3 ? 0 : 1;
     order_pos = 0; row = 0; tickn = 0; speed = 6; bpm = 125; ended = 0; pbreak = pjump = -1; smp_left = 0; played = 0;
+    /* a tune stored as one pass of its loop (tools/xm/modloop.py): where to go back to at the end */
+    loop_ord = d[951] & 0x80 ? d[951] & 0x7F : -1; loop_row = d[19] & 63;
+    if (loop_ord >= song_len) loop_ord = -1;
     ok = 1;
     return 1;
 }
 
 static void trigger(Chan *c)
 {
-    if(c->s && c->s->len && c->vol)note_hit=1;
+    if(c->s && c->s->len && c->vol){note_hit=1;if(c->s->drum)note_drm=1;}
     c->pos = c->offs; c->offs = 0;
     c->period = c->note_period; set_step(c, c->period);
     if (!(c->vib_arg & 0x100)) c->vib_pos = 0;
@@ -174,7 +180,10 @@ static void advance(void)        /* one tick of the song */
             if (np < order_pos || (np == order_pos && pbreak <= row && ch[0].loop_cnt == 0 && ch[1].loop_cnt == 0 && ch[2].loop_cnt == 0 && ch[3].loop_cnt == 0)) ended = 1;   /* the song loops: once is enough */
             order_pos = np; row = pbreak >= 0 ? pbreak : 0; pjump = pbreak = -1;
         } else if (++row >= 64) { row = 0; order_pos++; }
-        if (order_pos >= song_len) ended = 1;
+        if (order_pos >= song_len) {
+            if (loop_ord >= 0) { order_pos = loop_ord; row = loop_row; }       /* round again: mod_limit() ends it */
+            else ended = 1;
+        }
     }
 }
 
@@ -228,7 +237,7 @@ int mod_render(float *L, float *R, int n)
     int done = 0, i, k;
     while (done < n && ok && !ended) {
         float g, dg = 0;
-        if (smp_left <= 0) { note_hit=0;advance();if(note_hit && mod_note_hook)mod_note_hook(done); smp_left += out_rate * 2.5 / bpm; if (ended) break; }
+        if (smp_left <= 0) { note_hit=note_drm=0;advance();if(note_hit && mod_note_hook)mod_note_hook(done);if(note_drm && mod_drum_hook)mod_drum_hook(done); smp_left += out_rate * 2.5 / bpm; if (ended) break; }
         k = (int)ceil(smp_left);
         if (k > 512) k = 512;
         if (k > n - done) k = n - done;

@@ -700,6 +700,8 @@ static void __attribute__((noinline, optimize("Os"))) draw_front(float off, floa
     }
 }
 
+static int race_on;             /* 1 the car race, 2 the boat race (titlerace.h): the ordinary traffic keeps out of its way */
+static int ferry_at[2] = {-999, 0}, boat_at[2] = {-999, 0};      /* where a lost reindeer can ride (titlekatmai.h) */
 #include "titletraffic.h"
 static void __attribute__((noinline, optimize("Os"))) car(int x, int y, int right, int body)
 {
@@ -736,7 +738,7 @@ static void __attribute__((noinline, optimize("Os"))) draw_street(float off, flo
         vfill(x + 3, x + 4, y + 10, y + 12, C_WALLD);       /* coursed stone */
         vfill(x + 9, x + 10, y + 12, y + 14, C_WALLD);
     }
-    for (k = 0; k < 6; k++) {
+    if (race_on != 1) for (k = 0; k < 6; k++) {
         float a = fmodf(t * 21.0f + k * 97.0f + (k & 1) * 22, TW + 60.0f), b = fmodf(t * 47.0f + k * 83.0f, TW + 60.0f);
         car((int)a - 30, y + 1, 1, paint[k]);
         car(TW + 30 - (int)b, y + 5, 0, paint[5 - k]);
@@ -979,12 +981,14 @@ static void draw_waterfront(float off, float t)
         d = TW - px;
         e = d < 150 ? (150 - d) * (150 - d) * 0.012f : d < 310 ? 0 : d < 370 ? -(d - 310) * (d - 310) * 0.005f : -18 - (d - 370) * 0.6f;    /* it eases off the pier and steams away, never faster than that */
         fx = px + 76 + (int)e; fy = SEA_Y + 6 + (fabsf(e) > 96 ? 12 : (int)fabsf(e) / 8);
-        draw_ferry(fx, fy);
+        if (race_on == 2) { ferry_at[0] = -999; goto no_ferry; }      /* it keeps out of the boat race until the very end */
+        draw_ferry(fx, fy); ferry_at[0] = fx; ferry_at[1] = fy;
         if (e) for (k = 0; k < 4; k++) vfill(fx + 136 + k * 9, fx + 143 + k * 8, fy + 13 + k, fy + 14 + k, P_SEA + 1);    /* under way */
         for (y = 0; y < 10; y++) {                          /* its lights, running in the water */
             int wob = (int)(sinf(y * 0.5f + t * 3.1f) * 2.4f);
             for (x = 0; x < 100; x += 6) vfill(fx + 13 + x + wob, fx + 14 + x + wob, fy + 15 + y, fy + 16 + y, P_SEA + (y < 4 ? 2 : 1));
         }
+        no_ferry:;
     }
     {   /* and now and then a fish */
         float q = fmodf(t, 6.5f);
@@ -1307,7 +1311,8 @@ static void __attribute__((noinline, optimize("Os"))) draw_pointer(float t)
     static float until;
     int x = mouse.x / 2, y = mouse.y / 2, r, c, ink = P_SNOW + 11;
     if (t < 1.3f) { wx = x; wy = y; until = 0; return; }
-    if (aim_on) {                       /* a gun sight instead, always shown */
+    if (aim_on || resc_sight) {         /* a gun sight instead, always shown, with a dot just where the shot goes */
+        if (x > 0 && x < TW && y > 0 && y < TH) fb[y * TW + x] = P_STAR + 23;
         for (r = -6; r <= 6; r++) if (r < -1 || r > 1) {
             if (x + r > 0 && x + r < TW && y > 0 && y < TH) fb[y * TW + x + r] = P_SNTA + 6;
             if (y + r > 0 && y + r < TH && x > 0 && x < TW) fb[(y + r) * TW + x] = P_SNTA + 6;
@@ -1328,8 +1333,44 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 #else
 #define PT(k)
 #endif
+static double man_t=-99;         /* the last [F]: fireworks by hand wait for the drums */
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
 #include "titlerescue.h"
+#ifdef RESC_TEST
+/* Test build only: start the rescue, fly with W A S D, aim the mouse at a real foe and fire, and save pictures. */
+static const char *rt_shot;
+static int resc_test(float t)
+{
+    static int step; static FILE *lg; float tt = t - resc.start_t; int i, f = -1;
+    if (!lg) lg = fopen("RESC.LOG", "w");
+    static float again; if (!resc.game && step < 2 && t > 4 && t > again) { resc_key = 1; step = 1; again = t + 3; }
+    if (resc.game != 2) return step > 9;
+    key_state[SC_W] = tt > .5f && tt < 1.6f; key_state[SC_D] = tt > .5f && tt < 2.6f; key_state[SC_S] = tt > 1.8f && tt < 2.4f; key_state[SC_A] = tt > 5.7f && tt < 6.3f;
+    key_state[SC_SPACE] = 0;
+    if (step == 1 && tt > 2.5f) { rt_shot = "RWASD.BMP"; step = 2; fprintf(lg, "wasd: saucer at %.0f,%.0f vx %.0f vy %.0f\n", resc.x, resc.y, resc.vx, resc.vy); }
+    for (i = 0; i < NFOE; i++) if (resc.e[i].kind == 3 || resc.e[i].kind == 1) { f = i; if (resc.e[i].kind == 3) break; }
+    if ((step == 2 || step == 3) && tt > (step == 2 ? 4.5f : 5.5f) && f >= 0) {
+        int sc = resc.score, k = resc.e[f].kind;
+        mouse.x = (int)resc.e[f].x * 2 + 1; mouse.y = (int)resc.e[f].y * 2 + 1; mouse.pressed = 1; mouse.buttons = 1;
+        rescue_step(t, 0, fly_z); mouse.pressed = mouse.buttons = 0;
+        fprintf(lg, "click at %d,%d on foe %d kind %d: now kind %d, score %d -> %d\n", mouse.x / 2, mouse.y / 2, f, k, resc.e[f].kind, sc, resc.score);
+        rt_shot = step == 2 ? "RAIM.BMP" : "RAIM2.BMP"; step++;
+    }
+    if (step == 4 && tt > 6.5f) { key_state[SC_SPACE] = 1; rt_shot = "RBEAM.BMP"; step = 5; fprintf(lg, "space beam towards %d,%d\n", resc.fx, resc.fy); }
+    if (step == 5 && tt > 7.5f && f >= 0) {
+        mouse.x = (int)resc.e[f].x * 2; mouse.y = (int)resc.e[f].y * 2; mouse.pressed = 2; resc.mort_t = 0;
+        rescue_step(t, 0, fly_z); mouse.pressed = 0; step = 6; fprintf(lg, "right click mortar at %d,%d\n", mouse.x / 2, mouse.y / 2);
+    }
+    for (i = 0; i < 4; i++) if (step == 6 && resc.b[i].life > 0 && resc.b[i].m == 2) mouse.x = (int)resc.b[i].tx * 2, mouse.y = (int)resc.b[i].ty * 2;
+    { static float bt; int live = 0; for (i = 0; i < 4; i++) live |= resc.b[i].life > 0;
+      if (step == 6 && !live) { rt_shot = "RMORT1.BMP"; step = 7; bt = tt; fprintf(lg, "burst at %.2f s, score %d\n", tt, resc.score); }
+      if (step == 7 && tt > bt + .15f) { rt_shot = "RMORT2.BMP"; step = 8; } }
+    if (step == 8 && tt > 9) { step = 10; fclose(lg); }
+    return step > 9;
+}
+#endif
+#include "titlerace.h"
+#include "titlekatmai.h"
 static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
 static int song_key = 0;                /* M was pressed: the other title song, please */
 static int __attribute__((noinline, optimize("Os"))) skipped(double t)
@@ -1356,23 +1397,27 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
         idle = t; if (saver == 2) saver = 0;
         text_gone = 1;
         if(k=='t'||k=='T')show_text=!show_text;
-        else if(k=='f'||k=='F')fire_key+=show_fire;
+        else if(k=='f'||k=='F'){fire_key+=show_fire;man_t=t;}
         else if(k=='c'||k=='C')show_tree=!show_tree;
+        else if(resc.game&&k&&strchr("wasdWASD",k));      /* in the rescue W A S D fly the saucer, nothing else */
         else if(k=='a'||k=='A')show_aurora=!show_aurora;
         else if(k=='x'||k=='X')show_fire=!show_fire;
         else if(k=='o'||k=='O')opts=!opts;
         else if(k=='g'||k=='G'){if(!resc.game){aim_on=!aim_on;aim_hits=0;}}
-        else if(k=='r'||k=='R')resc_key=1;
+        else if(k=='r'||k=='R'){if(!race_on&&!kat.st)resc_key=1;}
+        else if(k=='d'||k=='D'||k=='b'||k=='B'){if(!resc.game&&!kat.st)race_key=(k|32)=='d'?1:2;}
+        else if(k=='k'||k=='K')kat.key=1;
         else if(k==' '&&aim_on)aim_fire=1;
         else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
         else if(k=='m'||k=='M')song_key=1;
+        else if(k==13&&race_menu())race_go=1;
         else if(k==13)return 1;
         else if(!k||k==0xE0)getch();            /* an arrow or a function key: its second half is not a letter */
     }
     mouse_poll();
     if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; text_gone = 1; }
     if (!aim_hold) { aim_x = mouse.x / 2; aim_y = mouse.y / 2; }
-    if (resc.game) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
+    if (resc.game || race_on || kat.st) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
     if (!mouse.pressed) { armed = 1; return 0; }
     if (aim_on) { if (armed) aim_fire = 1; armed = 0; return 0; }     /* in the aiming game a click is a rocket, and only Enter goes in */
     armed = 0; return 0;        /* only Enter goes in: the moon and Santa are marks now, not doors */
@@ -1474,11 +1519,11 @@ void title_run(int shots)
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
-    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=0;moon_dmg=0;moon_gone=-99;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
+    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=race_key=race_on=0;memset(&team,0,sizeof team);memset(&kat,0,sizeof kat);moon_dmg=0;moon_gone=-99;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
-    note_watch(1);mod_note_hook=note_emit;mid_note_hook=note_live;
+    note_watch(1);mod_note_hook=note_emit;mod_drum_hook=note_drum;mid_note_hook=note_live;man_t=-99;
 
     { unsigned last_loop=0; int fm_round=0,show=0,next=0;double loop_seen=-1;
       float tree_on=1,aur_on=1,lvl=1;const float size=1;int disk=0,fired=0;     /* disk: the tapes' tunes are on, between two rounds of the title songs */
@@ -1509,7 +1554,7 @@ PT(0)
         if(!show_fire){launch_left=0;for(i=0;i<NFW;i++)if(fireworks[i].rocket)fireworks[i].life=0;}
         {   /* what the keys turn on and off comes and goes gently */
             float d=(float)dt;
-            tree_on=CLAMP01(tree_on+(show_tree&&!saver&&!resc.game?d:-d));
+            tree_on=CLAMP01(tree_on+(show_tree&&!saver&&!resc.game&&!race_on&&!kat.st?d:-d));
             aur_on=CLAMP01(aur_on+(show_aurora?d:-d)*.6f);
             {   /* The big letters are the title: there for twenty seconds, gone at the first touch, gone for
                    good once the fireworks have been.  After that the picture is left clean. */
@@ -1530,13 +1575,13 @@ PT(0)
             last_loop = 0; fm_round = 0; song0 = t;
         }
         if (song_key && !show && (saver || fired || disk)) { song_key = 0; next = 1; }       /* [M] there: on to the next tunes of the disk */
-        if (resc_tune == 1 || (resc_tune == 2 && resc.game && disk > 0 && music_ended())) {       /* the rescue has its own music, round and round */
+        if (resc_tune == 1 || (resc_tune == 2 && (resc.game || race_on || kat.st) && disk > 0 && music_ended())) {       /* the rescue has its own music, round and round */
             resc_tune = 2; next = 0;
             if (use_mod) music_title_stop();
             if (use_fm) fm_service(0, 0, 1.0);
             gmus_stop();
-            disk = music_game() ? 1 : -1;
-        } else if (resc_tune == 2 && !resc.game) { resc_tune = 0; if (disk > 0) disk = -1; }      /* over: back to the title's song */
+            disk = music_game(race_on ? race_music() : kat.st == 1 ? 4 : kat.st ? 3 : 0) ? 1 : -1;
+        } else if (resc_tune == 2 && !resc.game && !race_on && !kat.st) { resc_tune = 0; if (disk > 0) disk = -1; }      /* over: back to the title's song */
         if (next) {                     /* the screen saver's round: a title song, its fireworks, three tunes off the disk, the other title song */
             next = 0;
             if (use_mod) music_title_stop();
@@ -1720,6 +1765,7 @@ PT(3)
         draw_city(fly_z, (float)t);
         if (slow) memcpy(far_pic, fb, sizeof far_pic);     /* kept for the frame that does not draw it */
         } else memcpy(fb, far_pic, sizeof far_pic);
+        note_drums(!camera.phase && t - man_t < 4 && now_seconds() - note_drum_last() < 1.5);   /* the closing show keeps its own timing */
         fireworks_draw((float)t,(float)dt,fly_z,note_poll(now_seconds()));
 PT(4)
                 if(camera.zoom>1.001f)memcpy(cam_back,fb,sizeof cam_back);
@@ -1745,11 +1791,19 @@ PT(5)
                 float tilt = sinf(f * 6.2832f) * 0.13f;
                 int pass = (int)((t + 3.0 + santa_ph) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
                 static int shot = -1; static float shot_at;
-                if (burst_new && shot != pass && fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30) {     /* a rocket found him */
+                int gone = deer_gone();
+                if (t < team.spook && !team.crash) santa_ph += dt * 1.3;          /* spooked: they bolt */
+                if (burst_new && shot != pass && !team.crash && (resc.game == 1 ? fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30
+                                                                                : fabsf(burst_x - sx0 - 3) < 20 && fabsf(burst_y - sy0 + 4) < 14)) {     /* a rocket found him */
                     shot = pass; shot_at = (float)t;
                     if (!pan_y) rescue_drop(sx0, sy0, (float)t, fly_z);
                     if (burst_new & 2) { aim_hits++; aim_what = "SANTA!"; aim_said = (float)t; }
+                } else if (burst_new && !team.crash && resc.game != 1 && team_burst(burst_x, burst_y, sx0, sy0, (float)t) && (burst_new & 2)) {
+                    aim_hits++; aim_what = "A REINDEER!"; aim_said = (float)t;
                 }
+                if (team.crash == 1) { float q = (float)t - team.crash_t; sy0 += q * q * 80; tilt += q * 3; team.cx = sx0; if (sy0 > CITY_Y) goto no_santa; }
+                else if (team.crash == 2) goto no_santa;
+                else if (gone) { tilt += gone * .05f + sinf((float)t * (5 + gone)) * gone * .025f; sy0 += gone * 3 + sinf((float)t * 3.3f) * gone; }    /* fewer to pull: it sags and wobbles */
                 if (shot == pass) { float q = (float)t - shot_at; sy0 += q * q * 70; tilt += q * 4; }
                 else if (resc.out) goto no_santa;         /* he is on a roof */
                 santa_at[0] = (int)sx0; santa_at[1] = (int)sy0;
@@ -1761,13 +1815,19 @@ PT(5)
                    2400 voxels a frame, and it was two sinf() and a handful of float turns for each. */
                 int ca2 = (int)(cosf(tilt) * 1024), sa2 = (int)(sinf(tilt) * 1024);
                 int bx = (int)(sx0 * 1024), by = (int)(sy0 * 1024);
-                int v, nb2 = 0, gph = (int)(t * 11 * 162.97);
+                int v, nb2 = 0, gph = (int)(t * (t < team.spook ? 19 : 11) * 162.97), ox[8] = {0}, oy[8] = {0};
                 int bob[8], nose = P_BAUBLE+3+(sinf((float)t*2.5f)>.25f);
                 for (v = 0; v < 8; v++) bob[v] = sintab[(gph+v*130)&1023]*614>>10;
+                for (v = 1; v <= NDEER; v++) {             /* one bolting off by himself, or one coming home */
+                    float q = (float)t - team.at[v];
+                    if (team.st[v] == 1) { ox[v] = (int)(-q * q * 40 - q * 30); oy[v] = (int)(-q * q * 35); }
+                    else if (team.st[v] == 3) { q = 4 - q; if (q < 0) q = 0; ox[v] = (int)(q * q * 20); oy[v] = (int)(-q * q * 25); }
+                }
                 for (v = 0; v < nvox; v++) {
                     int mx = vox[v].x << 10, my = -(vox[v].y << 10);
                     int color=vox[v].c,g=vox[v].group;
-                    if(g==7 && !cat)continue;
+                    if(g==7 && (!cat || team.crash))continue;          /* the cat minds none of it */
+                    if(g && g<7 && team.st[g]==2)continue;
                     if(g){
                         int joint=(g==7?3:2)-vox[v].y;
                         my-=bob[g&7];
@@ -1778,15 +1838,19 @@ PT(5)
                         if(g==6 && color==P_BAUBLE+4)color=nose;
                     }
                     if (nb2 >= NPT + 60) break;
-                    projb[nb2 * 3] = (bx + ((mx * ca2 - my * sa2) >> 10)) >> 10;
-                    projb[nb2 * 3 + 1] = (by + ((mx * sa2 + my * ca2) >> 10) + vox[v].z * 358) >> 10;
+                    projb[nb2 * 3] = ((bx + ((mx * ca2 - my * sa2) >> 10)) >> 10) + ox[g & 7];
+                    projb[nb2 * 3 + 1] = ((by + ((mx * sa2 + my * ca2) >> 10) + vox[v].z * 358) >> 10) + oy[g & 7];
                     projb[nb2 * 3 + 2] = color; nb2++;
                 }
                 ta_points1(fb, TW, TW - 1, TH - 1, projb, nb2);
             }
             no_santa:;
         }
+#ifdef RESC_TEST
+        { int q = resc_test((float)t); if (q) fade0 = t; }   /* a scripted run of the rescue, for its screenshots */
+#endif
         if (!camera.phase) rescue_step((float)t, (float)dt, fly_z);
+        if (race_on != 2) race_step((float)t, (float)dt, fly_z);     /* the boats go on the water, once it is drawn */
 
         if (burst_new & 2) {            /* the aiming game's other two marks */
             float mx = burst_x - moon_x(fly_z), my = burst_y - 54 - PAN(40);
@@ -1803,6 +1867,8 @@ PT(5)
         fm_tick();
 PT(6)
                 draw_waterfront(fly_z, (float)t);
+        if (race_on == 2) race_step((float)t, (float)dt, fly_z);
+        if (!camera.phase) katmai_step((float)t, (float)dt, fly_z);
         if(camera.zoom>1.001f){          /* the front by itself, then both, each at its own size */
             int sea=SEA_Y<TH?SEA_Y*TW:TW*TH;
             memcpy(cam_front+sea,fb+sea,TW*TH-sea);
@@ -1974,9 +2040,11 @@ PT(8)
         }
 
         if (show_text && !saver) {      /* a clean picture, but for a word now and then about where the keys are */
-            static const char *const key[10] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "F  FIREWORK", "X  FIREWORKS OFF",
+            static const char *const key[13] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "D  CAR RACE", "B  BOAT RACE", "K  KATMAI (TEAM ALL GONE)", "F  FIREWORK", "X  FIREWORKS OFF",
                                                "C  TREE", "A  AURORA", "T  NO TEXT"};
-            if (opts) for (i = 0; i < 10; i++) small_text(12, 150 + i * 12, key[i], P_SNOW + 11);
+            if (opts) for (i = 0; i < 13; i++) small_text(12, 122 + i * 12, key[i], P_SNOW + 11);
+            else if (kat.st || team.crash == 2) katmai_text((float)t);
+            else if (race_on) race_text((float)t);
             else if (resc.game || resc.out) rescue_text((float)t);
             else if (aim_on) {
                 char line[40];
@@ -1984,9 +2052,11 @@ PT(8)
                 small_text(12, TH - 18, line, P_SNOW + 11);
                 if (t - aim_said < 1.5) small_text(TW / 2 - 40, 120, aim_what, P_SNTA + 6);
             }
-            else if (fmodf((float)t, 20) > 13) {            /* by turns: the way in, and that there is more to do here */
-                if ((int)(t / 20) & 1) small_text(TW / 2 - 60, TH - 18, "[O] FOR OPTIONS", P_SNOW + 11);
-                else small_text(TW / 2 - 88, TH - 18, "PRESS ENTER TO COME IN", P_SNOW + 11);
+            else if (fmodf((float)t, 12) > 4) {             /* by turns: the way in, the games, and where the rest of the keys are */
+                static const char *const hint[4] = {"PRESS ENTER TO COME IN", "GAMES:  [D] CAR RACE   [B] BOAT RACE",
+                                                    "[R] SAUCER RESCUE   [G] AIM FIREWORKS", "[O] ALL THE KEYS"};
+                const char *h = hint[(int)(t / 12) & 3];
+                small_text(TW / 2 - (int)strlen(h) * 4, TH - 18, h, P_SNOW + 11);
             }
         }
 
@@ -2043,6 +2113,9 @@ PT(10)
             else { ta_zoom2(back, SCR_W, fb, TW, TH); vid_present(&full); }
         }
 PT(11)
+#ifdef RESC_TEST
+        if (rt_shot) { ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(rt_shot); rt_shot = NULL; }
+#endif
                 sb_update();
 
         PT(12)
@@ -2059,7 +2132,7 @@ PT(11)
      fprintf(f,"frames %ld fps %.1f ms %.2f fm %.2f\n",pt_n,pt_n/all,all*1000/pt_n,pt_fm*1000/pt_n);
      for(k=0;k<16;k++)fprintf(f,"%d %.2f\n",k,pt_acc[k]*1000/pt_n);fclose(f);}
 #endif
-    note_watch(0);mod_note_hook=NULL;mid_note_hook=NULL;
+    note_watch(0);mod_note_hook=NULL;mod_drum_hook=NULL;mid_note_hook=NULL;note_drums(0);
     gmus_stop();
     if (use_fm) fm_service(0, 0, 1.0);
     }

@@ -38,16 +38,25 @@ https://synchrite.github.io/xmas2026/ . Leave the separate `xmas2026b` preview a
 
 ## Current Dandy PC sing-alongs
 
-Keep Saved by the Bell and Super Mario Brothers Super Show in disk 4's song
-list. `assets/source/pc/pc.txt` holds the active text scores. MIDI source,
-editable Mario transcription JSON and limitations are in
-`assets/source/pc/midi/README.md`. `tools/import_sbaitso_midi.py` rebuilds
-Saved by the Bell; `tools/build_mario_singalong.py` rebuilds Mario.
-Each tool preserves the other song sections.
-Use the existing live SBTALKER path; do not bundle review WAVs or stream the
-source MP3. Mario's MIDI represents approximate vocals/rap, not a full
-instrumental arrangement. Keep the optional score timing units, rests and
-gates, and the pitch-preserving syllable time fit.
+On 21 December 2026 the owner removed Saved by the Bell and Super Mario Brothers
+Super Show from disk 4 ("get rid of saved by the bell and mario sing alongs").
+Keep them out of the active list. Their sections are archived in
+assets/source/archive/pc_singalongs_removed_2026-12-21.txt; the MIDI sources and
+notes stay in `assets/source/pc/midi/`, and `tools/import_sbaitso_midi.py --write`
+and `tools/build_mario_singalong.py` now rebuild only that archive, never pc.txt.
+`assets/source/pc/pc.txt` holds the active text scores (nine songs).
+Use the existing live SBTALKER path; do not bundle WAVs or sampled audio.
+Keep the optional score timing units, rests and gates.
+
+Singing (21 December 2026): `talker_sing_pcm()` in src/talker.c sings each syllable by
+TD-PSOLA from SmoothTalker's unslowed speech (`talker_say_raw()`): exact, steady note pitch
+with the speaker's formants, the loud vowel held to fill the note while consonants keep their
+spoken length, a light vibrato on held notes, every vowel brought to one level. The written key
+is moved by octaves so the tune's middle note sits near 116 Hz. Consonants before the vowel
+start early (`syl[].pre`, at most 0.12 s) so the vowel lands on the beat. A word followed by
+"-" notes is one sound held over them, gliding between pitches, shown as "night~". The old
+resample + WSOLA path remains only as a fallback for very short speech. Before/after was judged
+with `tools/render_singalong.c` (now mixing with the program's 0.4 s lead and early consonants).
 
 ### Song selection, 17 December 2026
 
@@ -55,8 +64,8 @@ The owner removed previous entries 4-6: The Plumber Elves' Rap, No School
 Snow Day and Room at Our Table. Keep them out of the active list. They are
 archived in assets/source/archive/pc_singalongs_removed_2026-12-17.txt.
 Five replacements were added: Silent Night, O Christmas Tree, Twinkle Twinkle
-Little Star, Row Row Row Your Boat and Are You Sleeping. There are 11 active
-songs. Preserve the compact song-list layout and independent disk-menu layout.
+Little Star, Row Row Row Your Boat and Are You Sleeping. There were then 11
+songs; since 21 December there are 9. Preserve the compact song-list layout and independent disk-menu layout.
 This changes selection; it does not establish that the singing quality is good.
 
 ## Dandy RAM importer and current title/cassette effects
@@ -152,7 +161,7 @@ Later on 17-18 December: the tree stays see-through (the owner rejected a fill u
 after the sky and city, so the aurora is behind it. MERRY CHRISTMAS / PRESS ENTER show at full size only: 20 s,
 gone at the first key or mouse movement, and never back once the first fireworks show has started (`fired`).
 The owner rejected the small returning text and the rippling saver text. The scrolling key line is gone:
-"[O] FOR OPTIONS" shows 7 s in every 40 and [O] lists the keys; fireworks off moved to [X]. Screen saver
+"[O] ALL THE KEYS" shows 7 s in every 40 and [O] lists the keys; fireworks off moved to [X]. Screen saver
 ([S], or a whole title song untouched, or 5 minutes) hides the tree and all text. After the first show the
 music goes round the disk's tunes as in the saver, and firework booms drop to `fw_gain` 0.12.
 Easter eggs: the cat leads one sleigh crossing in five; a firework burst near Santa sends him tumbling down;
@@ -216,7 +225,7 @@ dosbox.conf uncompressed and the figure must stay five digits. The status line t
 ### Way in, moon and ferry (19 December 2026, later)
 
 Only Enter leaves the intro now (owner's instruction): a click or tap on the moon or Santa no longer does, and
-`on_start()` is gone. Every 20 s a line shows for 7 s, by turns "PRESS ENTER TO COME IN" and "[O] FOR OPTIONS".
+`on_start()` is gone. Every 20 s a line shows for 7 s, by turns "PRESS ENTER TO COME IN" and "[O] ALL THE KEYS".
 `docs/index.html` has a row of on-screen keys (`#pad`, shown once the program runs): ENTER, O, F, G, M, S, sent with
 `ci.sendKeyEvent`; that is the phone's way in. In the aiming game each hit takes a bite from the moon (`moon_dmg`,
 `draw_moon`), the fifth blows it up, and a new one grows after `MOON_AWAY` seconds. The stars now go on below the
@@ -226,10 +235,121 @@ to its bottom edge. The ferry eases off the pier and leaves at a steady 0.6 px p
 ### Rescue game, longer (19 December 2026, evening)
 
 `titlerescue.h`: four levels (`NLEVEL`); when everyone is aboard a new lot parachutes in farther along (`rescue_drop`
-again), with more rocks, more and faster invaders and quicker snowballs. The gun is a gold barrel on the side the
-saucer last flew towards (`resc.face`); Space fires that way only. Z, Ctrl or the right mouse button lobs a mortar
-shell (`b[].m`) that bursts at the top of its arc or on a hit and takes everything near it. Instructions show for
+again), with more rocks, more and faster invaders and quicker snowballs. Weapons as of 21 December are below
+("Rescue guns"). Instructions show for
 10 s, "ALL SAVED! LEVEL n" and the win line flash. `music_game()` in music.c queues Metroid - Kraid, Mario Kart -
 Battle Mode and Metroid from the disk; `resc_tune` asks title.c for it and hands back to the title song afterwards.
 The whole expansion cost about 512 bytes of floppy, so no tune had to move for it (Singing Mountain went to disk 2
 for an hour and came back at the owner's word).
+
+### 20 December 2026
+
+The rescue game's saucer is drawn from the Needle's own top rows (`ndl`, `ndl_cut` in `draw_saucer`), not a separate
+graphic (owner's instruction); since 21 December no gun is drawn on it at all. The owner removed Xmas - Goto80 and Christmas
+Tune - unknown ("bad"): commented out in gift/tunes.txt, on no disk, so SLEIGH BELLS is off the rack without disk 2.
+Deck: a click on a title on the card switches the deck on if it was off, winds there and plays; winding back to the
+first title used to stop at the start of the tape instead of playing.
+
+### Looping tunes stored once (20 December 2026)
+
+Twelve of the SNES conversions held their loop twice. `gift/loops.txt` (FILE period start, in rows) lists them;
+`tools/package.py` cuts each to the end of its first pass (`cut()` in `tools/xm/modloop.py`: byte 951 = 0x80 | order,
+byte 19 = row) and `src/modplay.c` goes back there when it runs off the end, until `mod_limit()`: every tune plays as
+long as before. The files in gift/ are untouched. Each start was moved on a pattern at a time until the cut tune
+rendered like the whole one (a host build of modplay.c; loudness curve 0.97 alike or better), because notes still
+ringing at the jump made an early seam louder. DKC - Northern Hemispheres, DKC3 - Jangle Bells and EarthBound -
+Winters White have no clean repeat and are stored whole. Saved 16.7 KB; disk 2's tunes are not cut yet.
+
+### Car race and boat race (20 December 2026, later)
+
+`src/titlerace.h`: [D] is a car race along Alaskan Way, [B] a boat race on the bay (`race_on` 1 or 2, declared in title.c
+before titletraffic.h so the ordinary cars and Christmas boats keep out of the way). Three heats against three rivals;
+Right goes, Left slows, Up/Down change lane, and it cruises by itself. Presents boost, traffic / buoys / ice cost a second.
+The camera follows the racer through `game_want`, so the town passes at its speed. `music_game(set)`: 0 the rescue's
+tunes, 1 Mario Kart - Main Theme, Mario Circuit, Donut Plains, 2 Koopa Beach, Vanilla Lake, Ghost Valley. Cost 2.5 KB.
+
+### Reindeer, the sleigh and Katmai (20 December 2026, evening)
+
+`src/titlekatmai.h`. A burst near the team spooks it (`team.spook`: faster gallop and crossing); a burst on a reindeer
+(`team_burst`) sends that one off by itself (`team.st` 1), then it hides at one of eight spots (`deer_at`: by the
+Kingdome, peeping over the market, on a roof, on a far tower, fishing off the first pier, on the ferry's car deck, on the
+masted Christmas boat, waving from the moon). The sleigh sags and wobbles with each one missing. A burst on the sleigh
+itself still shoots Santa down for the rescue; during the rescue's opening shot any hit does. The cat never reacts.
+With all six gone the rig falls and scatters (`team_scatter`): Santa and five pieces on roofs, his hat on the Needle's
+point; "[K] PLAY AS KATMAI AND SAVE CHRISTMAS!" flashes (left alone 150 s, the team comes back by itself). [K]: Katmai the
+cat flies with the arrows, picks things up by touching them, drops them at the flashing first pier; with all seven there
+she pulls the sleigh and Space drops cookies of cheer, a 26 px burst; "REINDEER n/6". `music_game(4)` plays Mario Kart - Ghost Valley while she gathers, `music_game(3)` Christmas
+tracker tunes. Cost 4.5 KB.
+
+### Cookies, boats and gentler fireworks (20 December 2026, evening)
+
+Katmai's cookies burst beside a hiding reindeer within 24 px (whatever roof is above him), otherwise on roofs or low in
+the bay; a cookie on one of the three Christmas boats (`boat_bx/by/bw`, `boat_joy` in titletraffic.h) makes its lights
+chase and twinkle for 3 s, with three sleigh-bell jingles and `SFX_TOOT` (a small horn, twice). `g_firework` is now a warm
+pop (a falling sine, soft air, a low hush), not a bang; `SFX_CRACKLE` follows crackler bursts. `firework_burst` picks one
+of six kinds (`spk[]`): double ring, ball, two-colour willow, twinkler (winks out), gold falling shower, crackler (white pops).
+
+### Boat race, Excitebike style (20 December 2026, evening)
+
+titlerace.h: the boat race opens on a chooser (`race.st` 0: four boats with their own top speed, grip and turbo heat;
+Left/Right, then Space or Enter, `race_go`), has four lanes, Space for turbo with a heat gauge that stalls the engine at
+full, and timber ramps (obstacle kind 3): in the air Up/Down tip the nose, a level landing (|tilt| < .55) boosts and a bad
+one splashes. Heat one has only ramps and presents; buoys and moored boats come from heat two. `race_music()`: the chooser
+plays Mario Kart - Choose Your Driver, then Koopa Beach, Vanilla Lake, Battle Mode by heat (`music_game` sets 5-8).
+
+### Fireworks by hand on the drums; game tunes loop (20 December 2026, evening)
+
+`src/modplay.c` marks samples named drum, kick or snare (`Smp.drum`) and calls `mod_drum_hook` when one is struck; in the
+title song that is sample 3, "drum": from about 10 s in, a hit every 0.33 s. For 4 s after an [F], outside the closing
+show, `note_drums(1)` makes the rockets wait at their apex for a drum instead of any note (notetime.c), so a held or
+hammered F pops on the beat; with no drum in the last 1.5 s they go on any note as before. The show is unchanged.
+`music_game()` loads with `game_round`, so a loop-marked tune goes round with no limit and no reload gap; Choose Your
+Driver is now in gift/loops.txt (one pass of 1133 rows from row 19, past its silent lead-in).
+
+### Letters and boats (20 December 2026, evening)
+
+Dandy PC letter: F4 switches between a letter to Santa and a Christmas letter to anyone (`l_kind`; "Dear Family," and no
+stamp or North Pole mail on the second). The printed page (`letter_page`) is portrait, 440x570, with ruled lines; the monitor
+shows it at half size from `page_px`. The web page prints the most common colour (the paper) as white, portrait, with a
+0.25 in margin. Boat race: CANDY CANE striped runabout, HOLLY (yellow) short deep hull with a round cabin, JINGLE long
+low pointed racer with a gold flash and exhaust, SNOWFLAKE a tug with a high bow and a stack (`race_boat(..., st)`).
+
+Boat race, later: no heat gauge; a TURBO tank (`race.fuel`) drains while Space is held and turbo cans (kind 4) refill it; empty,
+turbo simply stops helping. Coins (kind 5, and coin arcs after ramps) add 2 to top speed each. Ramps are 24 px red and yellow;
+`extra` 1 puts a fire ring 100 px on (+2 coins and a boost), 2 a coin arc. In the air speed decays 3%/s, Up/Down tip the nose,
+Z or X rolls (`race.roll`, drawn by squashing with `bsq`); a level, upright landing boosts per roll, mid-roll is a splash. The
+ferry is not drawn during the boat race (`ferry_at` -999) except the last heat's finale: ramps in all four lanes at
+`FERRY_AT - 40`, the ferry beyond, an orca and five fish leaping (`leap`). Fish also leap beside some jumps; landing throws spray.
+
+### Rescue guns (21 December 2026)
+
+Owner: W A S D fly the saucer like the arrows, no visible gun, guns that cross the whole screen, mouse aiming "missile
+command style". In `titlerescue.h`: `resc_beam()` is a hitscan beam (white core, gold glow, `z[]`, 0.14 s) from the
+saucer's rim; Space sends it to the screen edge the way last flown (`fx`,`fy`, diagonals too), a left click or tap
+exactly to `mouse/2` (held: repeats). Everything within its radius along the line is hit (`foe_hit`), so the sight's
+dot can never miss. Muzzle and hit flashes (`fl[]`), sparks (`sp[]`) and a kick that shifts the picture drawn so far
+(`kick`, before text and sight). Mortar: Z/Ctrl lob up as before; a right click sends a shell straight to the spot with
+a Missile Command trail (`b[].m` 2) and it bursts there: 36x30 reach, two firework bursts, big flash, 3 px kick.
+While the rescue runs, title.c ignores W A S D (no aurora, saver or car race); `resc_sight` shows the gun sight.
+No bitmaps or samples; FM/synth SFX only.
+Checked with a test build: compile title.c with `-DRESC_TEST` (`resc_test()`): it starts the rescue, flies with the
+W A S D scan codes, clicks on a real invader, fires Space and a right-click mortar, and writes RESC.LOG and R*.BMP.
+
+### README is the manual (21 December 2026)
+
+`README.md` is an operator's manual: requirements, starting, every key and feature, short and technical. `tools/readme_page.py`
+(run by `tools/package.py` on every build) copies it into `docs/index.html` between `<!-- manual -->` and `<!-- /manual -->`, so
+the web page shows it at the foot. Edit the README, not the page. The HTML5 port at xmas2026-web should show the same manual.
+
+### The cat's walk and gallop, drawn by the program (21 December 2026)
+
+At the owner's request ("push our cat in engine drawn graphics") her side-on walk and gallop are no longer painted
+frames: `src/catgait.c` draws 16 of each from the one painted step `cw_0` (the other seven `cw_` frames left the
+floppy, about 16 KB). A jointed skeleton puts the paws down and keeps them still while down; one cycle carries her
+`CG_WALK_PX` (71.9 px) walking or `CG_RUN_PX` (274.1 px) galloping, and props.c picks the frame from `walk_dist` by those.
+The trunk is her painting carried by the pelvis, spine, thigh and upper arm; legs are strips round the bones with fur
+read from the painted legs. She gallops whenever she dashes after a snack (`snack_run`, CS_ZOOM). The frames are made
+in the room a slice a pass (`catgait_step`, seven steps a frame, about 5 s in all at 60000 cycles, walk first in an
+order that gives a usable stride after 0.7 s); until a frame is made the nearest made one is used. Head-on and
+tail-on walks (`cf_`, `cb_`), rising and lying down are still the painted frames. The reference and the Python preview
+it was copied from are in `assets/source/cat_code/gait/` (gait.py, dress.py, check.py: paw slip 0 px).

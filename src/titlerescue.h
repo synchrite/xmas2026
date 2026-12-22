@@ -1,6 +1,8 @@
 /* [R] on the intro: the rescue.  A rocket knocks Santa out of the sky; he and four elves come down
  * under parachutes and stand on the rooftops.  The Needle's saucer lifts off and is flown with the
- * arrow keys (it drifts, as in Asteroids); Space fires the way it last headed.  Ice rocks cross the
+ * arrow keys or W A S D (it drifts, as in Asteroids).  Space sends a beam the whole way across the
+ * screen the way it last headed; a click sends one to just that spot, as in Missile Command, and the
+ * mortar (Z, Ctrl: lobbed up; right click: to the spot) bursts wide.  Ice rocks cross the
  * sky and break in two, a rank of invaders marches down dropping snowballs, and the town scrolls on
  * when the saucer nears the right edge, as in Chopper Command.  Hover over somebody to beam them up.
  * Everything is drawn here from the title's own colours: no pictures, no samples. */
@@ -10,11 +12,14 @@
 static struct {
     int game;                   /* 0 no, 1 waiting for Santa to be shot down, 2 flying, 3 going home */
     int out, saved, shield, score, won, wave, need, level, face;
-    float out_t, x, y, vx, vy, hurt, shot_t, end_t, try_t, wave_t, inv_dir, bomb_t, lvl_t, mort_t, start_t;
-    int fx, fy;                 /* the way it fires */
+    float out_t, x, y, vx, vy, hurt, shot_t, end_t, try_t, wave_t, inv_dir, bomb_t, lvl_t, mort_t, start_t, kick_t, kick;
+    int fx, fy;                 /* the way Space fires: the last way it flew, diagonals too */
     struct { int st, wx; float dx, y; } s[NSURV];       /* 1 falling, 2 on a roof, 3 in the beam, 4 aboard */
     struct { int kind; float x, y, vx, vy; } e[NFOE];   /* 1 rock, 2 half a rock, 3 invader, 4 snowball */
-    struct { float x, y, vx, vy, life; int m; } b[4];   /* m: a mortar shell, lobbed up and bursting among them */
+    struct { float x, y, vx, vy, life, tx, ty, sx, sy; int m; } b[4];   /* mortar shells: m 1 lobbed, 2 sent to (tx,ty), 3 going off */
+    struct { float x0, y0, x1, y1, life; } z[4];        /* beams, for the few frames they show */
+    struct { float x, y, vx, vy, life; } sp[48];        /* sparks */
+    struct { float x, y, life, r; } fl[6];              /* flashes: at the muzzle, on a hit, a shell's burst */
 } resc;
 static int resc_key, resc_tune;        /* resc_tune: 1 asks the title for the game's music, 2 it is on */
 static double santa_ph;         /* puts Santa's crossing where the rescue needs it */
@@ -97,23 +102,79 @@ static void __attribute__((noinline, optimize("Os"))) draw_survivor(int x, int y
     gpx(x - 1, y - 1, P_CITY); gpx(x + 1, y - 1, P_CITY);
 }
 
-static void __attribute__((noinline, optimize("Os"))) draw_saucer(int x, int y, float t, int fx, int fy)
+static void __attribute__((noinline, optimize("Os"))) draw_saucer(int x, int y)
 {
-    int k;
-    vfill(x - 4, x + 5, y - 5, y - 3, P_SNOW + 9); vfill(x - 2, x + 3, y - 6, y - 5, P_SNOW + 11);      /* the dome */
-    vfill(x - 8, x + 9, y - 3, y - 1, P_SNOW + 7);
-    vfill(x - 12, x + 13, y - 1, y + 1, P_SNOW + 10);
-    vfill(x - 9, x + 10, y + 1, y + 2, P_SNOW + 5); vfill(x - 5, x + 6, y + 2, y + 3, P_SNOW + 3);
-    for (k = 0; k < 6; k++) {                   /* the lamps run round the rim */
-        int a = ((int)(t * 400) + k * 171) & 1023;
-        if (sintab[(a + 256) & 1023] > -300) gpx(x + (sintab[a] * 11 >> 10), y, P_BAUBLE + (k % NHUE) * 6 + 5);
+    int r, c;
+    if (ndl_cut) {                              /* the Needle's own top, the very rows that are missing from it */
+        for (r = 0; r < ndl_cut; r++) for (c = 0; c < NDW; c++) {
+            unsigned char v = ndl[r * NDW + c];
+            if (v) gpx(x - ndl_px + c, y - ndl_cut / 2 + r, v);
+        }
+    } else vfill(x - 12, x + 13, y - 2, y + 2, P_SNOW + 9);
+}
+
+/* ---- the guns: beams, flashes, sparks and a kick of the picture ---- */
+static void resc_flash(float x, float y, float r) { int i; for (i = 0; i < 6; i++) if (resc.fl[i].life <= 0) { resc.fl[i].x = x; resc.fl[i].y = y; resc.fl[i].r = r; resc.fl[i].life = r > 12 ? .3f : .16f; return; } }
+static void __attribute__((noinline, optimize("Os"))) resc_sparks(float x, float y, int n, float v)
+{
+    int i;
+    for (i = 0; i < 48 && n; i++) if (resc.sp[i].life <= 0) {
+        float a = (light_rand() % 628) * .01f, s = v * (.3f + (light_rand() % 70) * .01f);
+        resc.sp[i].x = x; resc.sp[i].y = y; resc.sp[i].vx = cosf(a) * s; resc.sp[i].vy = sinf(a) * s - v * .2f;
+        resc.sp[i].life = .25f + (light_rand() % 40) * .01f; n--;
     }
-    if (fx) {                                   /* the gun: a gold barrel on the side it is flying towards */
-        vfill(x + (fx > 0 ? 13 : -18), x + (fx > 0 ? 19 : -12), y - 1, y + 1, P_STAR + 14);
-        gpx(x + fx * 19, y - 1, P_STAR + 23); gpx(x + fx * 19, y, P_STAR + 23);
-        vfill(x - 1, x + 2, y - 9, y - 6, P_STAR + 14);          /* and the mortar tube on top */
+}
+static void resc_shake(float t, float amt, float len) { if (amt >= resc.kick || t > resc.kick_t) { resc.kick = amt; resc.kick_t = t + len; } }
+/* something is hit: by a beam, or inside a shell's burst */
+static void __attribute__((noinline, optimize("Os"))) foe_hit(int i)
+{
+    int kind = resc.e[i].kind;
+    float x = resc.e[i].x, y = resc.e[i].y;
+    resc.e[i].kind = 0; resc.score += kind == 3 ? 20 : 10;
+    resc_flash(x, y, kind == 1 ? 11 : 9); resc_sparks(x, y, kind == 4 ? 5 : 12, kind == 3 ? 110 : 80);
+    if (kind == 1) { foe_add(2, x, y, resc.e[i].vx + 18, -20); foe_add(2, x, y, resc.e[i].vx - 18, 20); }
+}
+/* A beam from the saucer: to (tx,ty) exactly, or on in that direction to the edge of the screen.
+   Whatever it crosses goes, so it can never miss what the sight is on. */
+static void __attribute__((noinline, optimize("Os"))) resc_beam(float t, float tx, float ty, int to_edge)
+{
+    float dx = tx - resc.x, dy = ty - resc.y, l = sqrtf(dx * dx + dy * dy), x0, y0, len, k;
+    int i, n = 0, hit[NFOE];
+    if (l < 1) { dx = (float)resc.face; dy = 0; l = 1; }
+    dx /= l; dy /= l;
+    x0 = resc.x + dx * 13; y0 = resc.y + dy * 5;             /* from the rim of the saucer */
+    if (to_edge) {
+        len = 9999;
+        if (dx > .01f) { k = (TW + 4 - x0) / dx; if (k < len) len = k; }
+        if (dx < -.01f) { k = (-4 - x0) / dx; if (k < len) len = k; }
+        if (dy > .01f) { k = (TH + 4 - y0) / dy; if (k < len) len = k; }
+        if (dy < -.01f) { k = (-4 - y0) / dy; if (k < len) len = k; }
+    } else { len = (tx - x0) * dx + (ty - y0) * dy; if (len < 0) { x0 = tx; y0 = ty; len = 0; } }
+    for (i = 0; i < 4; i++) if (resc.z[i].life <= 0 || i == 3) break;
+    resc.z[i].x0 = x0; resc.z[i].y0 = y0; resc.z[i].x1 = x0 + dx * len; resc.z[i].y1 = y0 + dy * len; resc.z[i].life = .14f;
+    for (i = 0; i < NFOE; i++) if (resc.e[i].kind) {
+        int R = resc.e[i].kind == 1 ? 8 : resc.e[i].kind == 4 ? 2 : 5;
+        float px = resc.e[i].x - x0, py = resc.e[i].y - y0, a = px * dx + py * dy;
+        if (a > len + R + 2 || a < -R - 2) continue;
+        if (fabsf(px * dy - py * dx) < R + 2) hit[n++] = i;
     }
-    (void)fy;
+    for (i = 0; i < n; i++) foe_hit(hit[i]);                  /* afterwards, so a rock's two halves are not hit too */
+    resc_flash(x0, y0, 4); resc_sparks(x0 + dx * 4, y0 + dy * 4, 3, 50);
+    if (!to_edge) { resc_flash(x0 + dx * len, y0 + dy * len, 5); resc_sparks(x0 + dx * len, y0 + dy * len, 4, 60); }
+    resc_shake(t, n ? 2 : 1, n ? .12f : .06f);
+    audio_sfx(SFX_SHOOT); if (n) audio_sfx(SFX_BOOM);
+}
+static void __attribute__((noinline, optimize("Os"))) resc_line(float x0, float y0, float x1, float y1, int c, int w, int dash)
+{
+    float dx = x1 - x0, dy = y1 - y0, m = fabsf(dx) > fabsf(dy) ? fabsf(dx) : fabsf(dy), s;
+    int i, k, flat = fabsf(dx) >= fabsf(dy);
+    if (m < 1) m = 1;
+    for (i = 0; i <= (int)m; i++) {
+        int x, y;
+        if (dash && ((i + dash) & 3)) continue;
+        s = i / m; x = (int)(x0 + dx * s); y = (int)(y0 + dy * s);
+        for (k = -w; k <= w; k++) gpx(x + (flat ? 0 : k), y + (flat ? k : 0), c);
+    }
 }
 
 static void __attribute__((noinline, optimize("Os"))) draw_foe(int kind, int x, int y, float t)
@@ -155,13 +216,14 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         } else if (t - resc.out_t > 2.5f) {     /* and up goes the saucer */
             memset(resc.e, 0, sizeof resc.e); memset(resc.b, 0, sizeof resc.b);
             resc.game = 2; resc.shield = 3; resc.score = resc.wave = 0; resc.vx = 0; resc.vy = -40; resc.fx = resc.face = 1; resc.fy = 0;
+            memset(resc.z, 0, sizeof resc.z); memset(resc.sp, 0, sizeof resc.sp); memset(resc.fl, 0, sizeof resc.fl);
             resc.level = 1; resc.start_t = t; resc.lvl_t = -9; resc_tune = 1;
             resc.hurt = t + 2; resc.wave_t = t + 3;
             if (hx > 10 && hx < TW - 10) { resc.x = hx; resc.y = hy; } else { resc.x = TW / 2; resc.y = -8; resc.vy = 40; }
             audio_sfx(SFX_WHOOSH);
         }
     }
-    ndl_gone = resc.game >= 2;
+    ndl_gone = resc.game >= 2; resc_sight = resc.game == 2;
 
     /* ---- those on the roofs ---- */
     if (resc.out) for (j = 0; j < NSURV; j++) {
@@ -183,9 +245,11 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
     if (resc.game < 2) return;
 
     if (resc.game == 2) {
-        int ax = key_state[SC_RIGHT] - key_state[SC_LEFT], ay = key_state[SC_DOWN] - key_state[SC_UP];
+        int ax = (key_state[SC_RIGHT] || key_state[SC_D]) - (key_state[SC_LEFT] || key_state[SC_A]);
+        int ay = (key_state[SC_DOWN] || key_state[SC_S]) - (key_state[SC_UP] || key_state[SC_W]);
         float drag = 1 - dt * 1.6f;
-        if (ax) resc.fx = resc.face = ax;       /* the gun points the way it last flew, left or right */
+        if (ax) resc.face = ax;
+        if (ax || ay) { resc.fx = ax; resc.fy = ay; }     /* Space fires the way it last flew */
         resc.vx = (resc.vx + ax * 300 * dt) * drag; resc.vy = (resc.vy + ay * 300 * dt) * drag;
         resc.x += resc.vx * dt; resc.y += resc.vy * dt;
         if (resc.x < 14) { resc.x = 14; resc.vx = 0; }
@@ -193,13 +257,20 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         if (resc.y < 12 && resc.vy < 0) { resc.y = 12; resc.vy = 0; }
         i = roof_y(resc_wx((int)resc.x, off)) - 9; if (i > CITY_Y - 12) i = CITY_Y - 12;
         if (resc.y > i) { resc.y = i; if (resc.vy > 0) resc.vy = 0; }           /* it will not go into a roof */
-        if (key_state[SC_SPACE] && t > resc.shot_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
-            resc.b[i].x = resc.x + resc.face * 19; resc.b[i].y = resc.y; resc.b[i].vx = resc.face * 230 + resc.vx * .5f; resc.b[i].vy = 0;
-            resc.b[i].life = .9f; resc.b[i].m = 0; resc.shot_t = t + .22f; audio_sfx(SFX_SHOOT); break;
+        if ((mouse.pressed & 1) || ((mouse.buttons & 1) && t > resc.shot_t + .12f)) {     /* a click: a beam to just that spot */
+            resc_beam(t, (float)(mouse.x / 2), (float)(mouse.y / 2), 0); resc.shot_t = t + .1f;
+        } else if (key_state[SC_SPACE] && t > resc.shot_t) {
+            resc_beam(t, resc.x + resc.fx * 100, resc.y + resc.fy * 100, 1); resc.shot_t = t + .2f;
         }
-        if ((key_state[SC_Z] || key_state[SC_CTRL] || (mouse.buttons & 2)) && t > resc.mort_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
-            resc.b[i].x = resc.x; resc.b[i].y = resc.y - 9; resc.b[i].vx = resc.face * 40 + resc.vx * .6f; resc.b[i].vy = -185;
-            resc.b[i].life = 3; resc.b[i].m = 1; resc.mort_t = t + .7f; audio_sfx(SFX_WHOOSH); break;
+        if (((mouse.pressed & 2) || key_state[SC_Z] || key_state[SC_CTRL]) && t > resc.mort_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
+            resc.b[i].x = resc.b[i].sx = resc.x; resc.b[i].y = resc.b[i].sy = resc.y - 9; resc.b[i].life = 3;
+            if (mouse.pressed & 2) {            /* right click: straight to the spot, and it goes off there */
+                float dx, dy, l;
+                resc.b[i].tx = (float)(mouse.x / 2); resc.b[i].ty = (float)(mouse.y / 2);
+                dx = resc.b[i].tx - resc.x; dy = resc.b[i].ty - resc.b[i].y; l = sqrtf(dx * dx + dy * dy) + .1f;
+                resc.b[i].vx = dx / l * 330; resc.b[i].vy = dy / l * 330; resc.b[i].m = 2;
+            } else { resc.b[i].vx = resc.face * 40 + resc.vx * .6f; resc.b[i].vy = -185; resc.b[i].m = 1; }
+            resc.mort_t = t + .4f; resc_flash(resc.x, resc.y - 9, 5); audio_sfx(SFX_WHOOSH); break;
         }
         if (!left && resc.level < NLEVEL) {     /* all aboard: on to the next lot, farther along the shore */
             resc.level++; resc.lvl_t = t; resc.wave = 0; resc.out = 0; resc.score += 100;
@@ -239,12 +310,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
                 }
             }
             if (kind != 4) foes++;
-            for (j = 0; j < 4; j++) if (resc.b[j].life > 0 && fabsf(resc.b[j].x - *x) < R + 2 && fabsf(resc.b[j].y - *y) < R + 2) {
-                if (resc.b[j].m) { resc.b[j].vy = 999; break; }      /* a shell: it goes off below, and takes its neighbours too */
-                resc.b[j].life = 0; resc.e[i].kind = 0; resc.score += kind == 3 ? 20 : 10; audio_sfx(SFX_BOOM);
-                if (kind == 1) { foe_add(2, *x, *y, resc.e[i].vx + 18, -20); foe_add(2, *x, *y, resc.e[i].vx - 18, 20); }
-                break;
-            }
+            for (j = 0; j < 4; j++) if (resc.b[j].life > 0 && fabsf(resc.b[j].x - *x) < R + 2 && fabsf(resc.b[j].y - *y) < R + 2) resc.b[j].m = 3;      /* a shell that meets one goes off, and takes its neighbours too */
             if (!resc.e[i].kind) continue;
             if (resc.game == 2 && t > resc.hurt && fabsf(resc.x - *x) < R + 10 && fabsf(resc.y - *y) < R + 4) {
                 resc.e[i].kind = 0; resc.shield--; resc.hurt = t + 2; resc.vx = -resc.vx; resc.vy = 60; audio_sfx(SFX_BUMP); continue;
@@ -255,21 +321,54 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
     }
     for (i = 0; i < 4; i++) if (resc.b[i].life > 0) {
         int x, y;
-        if (resc.b[i].m) {
-            if (resc.b[i].vy > 20) {            /* over the top, or it has met something: a ring of sparks, and all within it */
-                int was = burst_new; float bx = burst_x, by = burst_y;
-                firework_burst(resc.b[i].x, resc.b[i].y, 4); burst_new = was; burst_x = bx; burst_y = by;
-                for (j = 0; j < NFOE; j++) if (resc.e[j].kind && fabsf(resc.e[j].x - resc.b[i].x) < 24 && fabsf(resc.e[j].y - resc.b[i].y) < 20) { resc.score += resc.e[j].kind == 3 ? 20 : 10; resc.e[j].kind = 0; }
-                resc.b[i].life = 0; audio_sfx(SFX_BOOM); continue;
-            }
-            resc.b[i].vy += 230 * dt;
+        float bx = resc.b[i].x, by = resc.b[i].y;
+        if (resc.b[i].m == 2 && (bx - resc.b[i].tx) * resc.b[i].vx + (by - resc.b[i].ty) * resc.b[i].vy >= 0) { resc.b[i].x = bx = resc.b[i].tx; resc.b[i].y = by = resc.b[i].ty; resc.b[i].m = 3; }
+        if (resc.b[i].m == 3 || (resc.b[i].m == 1 && resc.b[i].vy > 20)) {      /* there, over the top, or it met one: a burst, and all within it */
+            int was = burst_new, n = 0, hit[NFOE]; float ox = burst_x, oy = burst_y;
+            firework_burst(bx, by, 4); firework_burst(bx, by, 1); burst_new = was; burst_x = ox; burst_y = oy;
+            for (j = 0; j < NFOE; j++) if (resc.e[j].kind && fabsf(resc.e[j].x - bx) < 36 && fabsf(resc.e[j].y - by) < 30) hit[n++] = j;
+            for (j = 0; j < n; j++) foe_hit(hit[j]);
+            resc_flash(bx, by, 30); resc_sparks(bx, by, 20, 150); resc_shake(t, 3, .3f);
+            resc.b[i].life = 0; audio_sfx(SFX_BOOM); audio_sfx_at(SFX_CRACKLE, audio_rate() / 5); continue;
         }
+        if (resc.b[i].m == 1) resc.b[i].vy += 230 * dt;
         resc.b[i].life -= dt; resc.b[i].x += resc.b[i].vx * dt; resc.b[i].y += resc.b[i].vy * dt;
         x = (int)resc.b[i].x; y = (int)resc.b[i].y;
-        if (resc.b[i].m) vfill(x - 1, x + 1, y - 1, y + 1, P_STAR + 23);
-        gpx(x, y, P_STAR + 23); gpx(x - (resc.b[i].vx > 0) + (resc.b[i].vx < 0), y - (resc.b[i].vy > 0) + (resc.b[i].vy < 0), P_STAR + 12);
+        if (resc.b[i].m == 2) {                 /* its trail, as in Missile Command, and a mark where it is going */
+            resc_line(resc.b[i].sx, resc.b[i].sy, (float)x, (float)y, P_STAR + 7, 0, 1);
+            gpx((int)resc.b[i].tx - 2, (int)resc.b[i].ty - 2, P_SNTA + 6); gpx((int)resc.b[i].tx + 2, (int)resc.b[i].ty + 2, P_SNTA + 6);
+            gpx((int)resc.b[i].tx + 2, (int)resc.b[i].ty - 2, P_SNTA + 6); gpx((int)resc.b[i].tx - 2, (int)resc.b[i].ty + 2, P_SNTA + 6);
+        }
+        vfill(x - 1, x + 2, y - 1, y + 2, P_STAR + 23);
+        gpx(x - (resc.b[i].vx > 0) * 2 + (resc.b[i].vx < 0) * 2, y - (resc.b[i].vy > 0) * 2 + (resc.b[i].vy < 0) * 2, P_STAR + 12);
     }
-    if (t > resc.hurt || ((int)(t * 12) & 1)) draw_saucer((int)resc.x, (int)resc.y, t, resc.game == 2 ? resc.fx : 0, resc.game == 2 ? resc.fy : 0);
+    for (i = 0; i < 4; i++) if (resc.z[i].life > 0) {          /* the beams: a white core in gold, thinning as it goes */
+        float f = resc.z[i].life / .14f;
+        if (f > .55f) resc_line(resc.z[i].x0, resc.z[i].y0, resc.z[i].x1, resc.z[i].y1, P_STAR + 10, 2, (int)(t * 40) | 1);
+        resc_line(resc.z[i].x0, resc.z[i].y0, resc.z[i].x1, resc.z[i].y1, P_STAR + (f > .3f ? 16 : 8), f > .3f, 0);
+        if (f > .3f) resc_line(resc.z[i].x0, resc.z[i].y0, resc.z[i].x1, resc.z[i].y1, P_STAR + 23, 0, 0);
+        resc.z[i].life -= dt;
+    }
+    for (i = 0; i < 6; i++) if (resc.fl[i].life > 0) {         /* flashes: a white ball that opens into a ring */
+        float f = resc.fl[i].life / (resc.fl[i].r > 12 ? .3f : .16f), r = resc.fl[i].r * (1.5f - f * .8f);
+        int x = (int)resc.fl[i].x, y = (int)resc.fl[i].y, a;
+        if (f > .5f) for (a = -(int)(r * .8f); a <= (int)(r * .8f); a++) { int w = (int)sqrtf(r * r * .64f - a * a); vfill(x - w, x + w + 1, y + a, y + a + 1, P_STAR + 23); }
+        for (a = 0; a < 24; a++) gpx(x + (int)(cosf(a * .2618f) * r), y + (int)(sinf(a * .2618f) * r), f > .5f ? P_STAR + 20 : P_STAR + 9);
+        resc.fl[i].life -= dt;
+    }
+    for (i = 0; i < 48; i++) if (resc.sp[i].life > 0) {
+        float f = resc.sp[i].life;
+        resc.sp[i].x += resc.sp[i].vx * dt; resc.sp[i].y += resc.sp[i].vy * dt; resc.sp[i].vy += 140 * dt; resc.sp[i].life -= dt;
+        gpx((int)resc.sp[i].x, (int)resc.sp[i].y, P_STAR + (f > .4f ? 23 : f > .2f ? 17 : 9));
+        if (f > .3f) gpx((int)(resc.sp[i].x - resc.sp[i].vx * .02f), (int)(resc.sp[i].y - resc.sp[i].vy * .02f), P_STAR + 12);
+    }
+    if (t > resc.hurt || ((int)(t * 12) & 1)) draw_saucer((int)resc.x, (int)resc.y);
+    if (t < resc.kick_t) {                      /* the kick: the picture so far jumps a pixel or three, the words and sight stay put */
+        int a = (int)(resc.kick * (resc.kick_t - t) * 12 + .99f), d;
+        if (a > (int)resc.kick) a = (int)resc.kick;
+        d = ((int)(t * 50) & 1 ? a : -a) * TW + ((int)(t * 37) & 1 ? a / 2 : 0);
+        if (d > 0) memmove(fb + d, fb, TW * TH - d); else if (d < 0) memmove(fb, fb - d, TW * TH + d);
+    }
 }
 
 static void __attribute__((noinline, optimize("Os"))) rescue_text(float t)
@@ -277,11 +376,12 @@ static void __attribute__((noinline, optimize("Os"))) rescue_text(float t)
     char line[52];
     if (resc.game == 1) small_text(12, TH - 18, "TO THE RESCUE!", P_SNOW + 11);
     else if (resc.game == 2) {
-        static const char *const how[3] = {"ARROWS FLY - HOVER OVER A ROOF TO BEAM UP", "SPACE: FIRE THE WAY YOU ARE FLYING", "Z OR RIGHT CLICK: MORTAR UP AT THE INVADERS"};
+        static const char *const how[4] = {"ARROWS OR WASD FLY - HOVER OVER ROOFS TO BEAM UP", "CLICK: A BEAM TO JUST THAT SPOT", "SPACE: A BEAM THE WAY YOU ARE FLYING",
+                                           "RIGHT CLICK: MORTAR THERE   Z: MORTAR UP"};
         int k;
         sprintf(line, "LEVEL %d  SAVED %d/%d  SHIELD %d  SCORE %d  [R] QUIT", resc.level, resc.saved, NSURV, resc.shield, resc.score);
         small_text(12, TH - 18, line, P_SNOW + 11);
-        if (t - resc.start_t < 10) for (k = 0; k < 3; k++) small_text(TW / 2 - (int)strlen(how[k]) * 4, 84 + k * 13, how[k], P_SNOW + 11);
+        if (t - resc.start_t < 10) for (k = 0; k < 4; k++) small_text(TW / 2 - (int)strlen(how[k]) * 4, 84 + k * 13, how[k], P_SNOW + 11);
         else if (t - resc.lvl_t < 3.5f && ((int)(t * 6) & 1)) {
             sprintf(line, "ALL SAVED!  LEVEL %d: MORE ELVES AHEAD", resc.level);
             small_text(TW / 2 - (int)strlen(line) * 4, 100, line, P_SNTA + 6);

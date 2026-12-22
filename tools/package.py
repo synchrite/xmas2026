@@ -145,6 +145,8 @@ def gift_files():
     number = 0                          # module names carry on from disk one's, the program holds both at once
     for disk in (1, 2) if os.path.exists(lst) else ():
         entries, table = [], []
+        lp = os.path.join(GIFT, 'loops.txt')
+        loops = {l.split()[0]: (int(l.split()[1]), int(l.split()[2])) for l in open(lp) if l.strip() and l[0] != '#'} if os.path.exists(lp) else {}
         exact = dict(l.split() for l in open(os.path.join(GIFT, 'lengths.txt')) if l.strip() and l[0] != '#')
         def add(name, raw):
             raw = raw + bytes(-len(raw) % 256)
@@ -166,7 +168,10 @@ def gift_files():
             # reshaped so the packer does better (about a tenth smaller); src/modpack.h puts it back at load
             sys.path.insert(0, os.path.join(ROOT, 'tools', 'xm'))
             from modpack import pack_mod
-            n = add(name, pack_mod(open(fp, 'rb').read()))
+            from modloop import cut
+            raw_mod = open(fp, 'rb').read()
+            if f[0] in loops: raw_mod = cut(raw_mod, *loops[f[0]])      # its loop once; the player goes round
+            n = add(name, pack_mod(raw_mod))
             # How long it really runs, so the program need not unpack and play it through to find out.
             # A new tune needs a line: tools/xm/modlen.c says how.  Without one it still works, but
             # starting the program takes a little longer.
@@ -317,6 +322,9 @@ XMAS.EXE
                 z.writestr(nm, data)
         for nm, data in disk2+content: z.writestr(nm, data)  # available on emulated disk; loaded only on request
     open(os.path.join(DOCS, '.nojekyll'), 'w').close()
+    # the floppies themselves, ready to write, linked from the page
+    for name in ('XMAS2026.IMG', 'DANDYADD.IMG'):
+        if os.path.exists(os.path.join(DIST, name)): shutil.copyfile(os.path.join(DIST, name), os.path.join(DOCS, name))
     print('web bundle: docs/xmas.jsdos (%d bytes)' % os.path.getsize(bundle))
     # Building the bundle is not publishing it.  docs/ is what GitHub Pages serves, and a
     # commit that says "git add src" leaves the page on whatever bundle it had -- which is
@@ -351,6 +359,10 @@ XMAS.EXE
                            '<span id="build">%s</span>' % open(ver, encoding='utf8').read().strip(), html2)
         if html2 != html:
             open(page, 'w', encoding='utf8', newline='\n').write(html2)
+        # and README.md, the manual, at the foot of the page
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import readme_page
+        readme_page.main([page])
 
 
 if __name__ == '__main__':

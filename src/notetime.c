@@ -13,8 +13,13 @@ static void emit(double at,int frame)
     audio_sfx_at(SFX_FIREWORK,frame);reserved++;
     due[tail]=last=at;tail=next;
 }
-void note_emit(int frame){emit(base+(double)frame/hz,frame);}
-void note_live(void){emit(now_seconds(),0);}
+static int drums;static double drum_last=-9;
+/* while somebody is setting off fireworks by hand, only the drums let them go */
+void note_drums(int on){drums=on;}
+double note_drum_last(void){return drum_last;}
+void note_emit(int frame){if(!drums)emit(base+(double)frame/hz,frame);}
+void note_drum(int frame){double at=base+(double)frame/hz;drum_last=at;if(drums)emit(at,frame);}
+void note_live(void){if(!drums)emit(now_seconds(),0);}
 int note_poll(double at)
 {
     int n=0;

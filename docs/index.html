@@ -10,7 +10,133 @@
   body { margin: 0; background: #120d0a; color: #f3d9a4; font-family: "Courier New", monospace; text-align: center; }
   h1 { font-size: 22px; letter-spacing: 3px; margin: 18px 0 4px; color: #ffcf6a; }
   p { margin: 6px auto; max-width: 820px; font-size: 14px; line-height: 1.5; }
-  #dos { width: 800px; height: 600px; max-width: 100vw; max-height: 75vw; margin: 12px auto; background: #000; }
+  body { --sw: 800px; }
+  #dos { width: var(--sw); height: calc(var(--sw) * 3 / 4); margin: 0; background: #000; }
+  /* The Dandy PC round the screen: the beige machine from the living room, drawn in CSS and SVG.
+     Nothing is ever laid over the picture: the emulator's own box (#dos) keeps its 4:3 and sits in
+     the glass with the bezel round it, so the pointer mapping in followMouse() is untouched.
+     Full frame on a wide window; on a narrow one the bezel goes thin and the desk goes, so the
+     screen stays as large as the window allows. */
+  #pc { --b: 30px; --g: 10px; --beige: #cec4aa; --beige-d: #968c76; --beige-l: #ebe3cb;
+        display: inline-block; margin: 14px auto 6px; text-align: left; vertical-align: top; font-family: Arial, Helvetica, sans-serif; }
+  .plastic { background: linear-gradient(175deg, #e6ddc4 0%, #d3c9ae 35%, #c6bb9f 100%); }
+  .mon { position: relative; padding: var(--b) var(--b) 0; border-radius: calc(var(--b) * .6);
+         box-shadow: inset 0 2px 0 #f6f0de, inset 2px 0 0 #e2d9c0, inset -2px 0 0 #b2a78c, 0 5px 0 #8f846b, 0 12px 22px rgba(0,0,0,.55); }
+  .mon::before, .mon::after { content: ""; position: absolute; top: 18%; height: 36%; width: calc(var(--b) * .34);
+         background: repeating-linear-gradient(#6c6352 0 3px, #b7ad92 3px 4px, transparent 4px 9px); border-radius: 2px; }
+  .mon::before { left: calc(var(--b) * .33); } .mon::after { right: calc(var(--b) * .33); }
+  .glass { padding: var(--g); background: #161b15; border-radius: calc(var(--g) * 1.6);
+           box-shadow: 0 0 0 2px #a39880, 0 0 0 4px #ddd4ba, inset 0 0 calc(var(--g) * 1.4) #000; }
+  .mfoot { display: flex; align-items: center; gap: calc(var(--b) * .3); height: calc(var(--b) * 1.45); padding: 0 calc(var(--b) * .15); }
+  .plaque { font: italic 900 calc(var(--b) * .45) Georgia, "Times New Roman", serif; letter-spacing: .14em; color: #3d362b; white-space: nowrap;
+            text-shadow: 0 1px 0 #f3ebd4; padding: .12em .7em; background: #d6ccb2; border: 1px solid #a3987d; border-radius: 3px;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,.28), 0 1px 0 #efe7cf; }
+  .grow { flex: 1; }
+  .wheel { width: calc(var(--b) * .8); height: calc(var(--b) * .32); border-radius: 3px; border: 1px solid #857a62;
+           background: repeating-linear-gradient(90deg, #8a8069 0 2px, #cdc3a8 2px 4px); }
+  .pbtn { width: calc(var(--b) * 1.05); height: calc(var(--b) * .62); border-radius: 3px; border: 1px solid #8a7f66; background: linear-gradient(#efe8d2, #cfc5aa);
+          box-shadow: 0 2px 0 #8f846b; color: #5d5544; font-size: calc(var(--b) * .38); line-height: calc(var(--b) * .62); text-align: center; }
+  .led { width: calc(var(--b) * .3); height: calc(var(--b) * .2); border-radius: 2px; background: #2f3a29; box-shadow: inset 0 1px 1px rgba(0,0,0,.6); }
+  #pc.on .pled { background: #6dff4a; box-shadow: 0 0 6px #4cff2a, inset 0 -1px 1px #2a9a10; }
+  #pc.load #fdled { animation: blink .25s steps(1) infinite; }
+  #hdd.lit { background: #ff3b24; box-shadow: 0 0 6px #ff3b24; }
+  @keyframes blink { 50% { background: #ffb43a; box-shadow: 0 0 6px #ffb43a; } }
+  .neck { height: 7px; width: 46%; margin: 5px auto 0; background: linear-gradient(#8e836a, #ada288); border-radius: 0 0 3px 3px; }
+  .case { position: relative; display: flex; gap: 14px; height: 92px; margin: 0 -14px; padding: 11px 16px 13px; border-radius: 7px;
+          box-shadow: inset 0 2px 0 #f6f0de, inset 0 -6px 0 #b0a58a, 0 4px 0 #84795f, 0 10px 18px rgba(0,0,0,.5); }
+  .case small { display: block; font-size: 8px; font-weight: bold; letter-spacing: .08em; color: #6e6553; }
+  .vents { width: 96px; flex: none; background: repeating-linear-gradient(90deg, #4b4438 0 5px, #b9ae93 5px 6px, transparent 6px 11px); border-radius: 2px; }
+  .brand { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-width: 0; }
+  .brand svg { width: 150px; height: 27px; display: block; }
+  .brand .plaque { font-size: 13px; }
+  .bays { width: 205px; flex: none; display: flex; flex-direction: column; gap: 7px; padding: 6px; border: 1px solid #a99e83; border-radius: 4px;
+          box-shadow: inset 0 1px 0 #f1e9d2; }
+  .bay { flex: 1; position: relative; border: 1px solid #9a8f75; border-radius: 3px; background: linear-gradient(#cfc5aa, #beb398);
+         box-shadow: inset 0 1px 0 #ece4cc, 0 1px 0 #ece4cc; }
+  .slot { position: absolute; left: 22%; right: 24%; top: 42%; height: 5px; margin-top: -2px; background: #191612; border-radius: 2px; box-shadow: 0 1px 0 #efe7cf; }
+  #fdled { position: absolute; left: 7%; top: 38%; width: 9px; height: 5px; }
+  .eject { position: absolute; right: 6%; top: 28%; width: 14%; height: 44%; border-radius: 2px; border: 1px solid #8a7f66; background: linear-gradient(#efe8d2, #cfc5aa); }
+  .ctl { width: 150px; flex: none; display: grid; grid-template-columns: auto auto auto; align-items: center; justify-items: center; gap: 4px 8px;
+         padding: 5px 8px; border: 1px solid #a99e83; border-radius: 4px; box-shadow: inset 0 1px 0 #f1e9d2; }
+  .ctl > span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .ctl .pbtn { --b: 24px; }
+  .ctl .led { --b: 26px; }
+  .seg { grid-row: span 1; width: 38px; height: 22px; background: #0d0b09; border: 2px solid #8f846b; border-radius: 2px; color: #ff4a26;
+         font: bold 17px/22px "Courier New", monospace; text-align: center; text-shadow: 0 0 5px #ff3a14; }
+  .lock { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6f0dd, #a89c80 70%); border: 1px solid #7d735c; position: relative; }
+  .lock::after { content: ""; position: absolute; left: 8px; top: 4px; width: 2px; height: 10px; background: #4d463a; }
+  .desk { position: relative; overflow: hidden; margin: 0 -40px; padding: 26px 30px 22px; display: flex; justify-content: center; align-items: flex-end; gap: 26px;
+          background: repeating-linear-gradient(178deg, rgba(0,0,0,0) 0 9px, rgba(70,30,8,.22) 9px 10px, rgba(0,0,0,0) 10px 23px),
+                      linear-gradient(#b0612a, #8c4519 60%, #6e3412); border-radius: 0 0 6px 6px; box-shadow: inset 0 3px 0 #d0844a, 0 10px 20px rgba(0,0,0,.5); }
+  #kbd { width: 600px; display: block; filter: drop-shadow(0 6px 4px rgba(0,0,0,.45)); }
+  .mouse { position: relative; width: 50px; height: 78px; border-radius: 22px 22px 25px 25px; background: linear-gradient(100deg, #e9e1c9, #c7bca0);
+           box-shadow: 0 4px 0 #8f846b, 0 9px 8px rgba(0,0,0,.4); margin-bottom: 8px; }
+  .mouse::before { content: ""; position: absolute; left: 24px; top: 2px; width: 2px; height: 26px; background: #9d927a; }
+  .mouse::after { content: ""; position: absolute; left: 24px; bottom: 100%; width: 2px; height: 400px; background: #3b342b; border-radius: 2px; }
+  /* A phone's game pad: a cross for the arrow keys and A / B for Space and Z, held for as long as a finger is on them.
+     Under the screen when upright; on a phone on its side, either side of the monitor. */
+  #joy { display: flex; justify-content: space-between; align-items: center; max-width: 520px; margin: 8px auto 2px; padding: 0 14px;
+         touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #joy[hidden] { display: none; }
+  .dpad { position: relative; width: var(--pad, 138px); height: var(--pad, 138px); touch-action: none; }
+  .dpad i { position: absolute; width: 34%; height: 34%; display: flex; align-items: center; justify-content: center; font-style: normal;
+            font-size: calc(var(--pad, 138px) * .13); color: #7d735c; background: linear-gradient(#3a352d, #24201b); box-shadow: inset 0 1px 0 #57503f; }
+  .dpad .u { left: 33%; top: 0; border-radius: 6px 6px 0 0; } .dpad .d { left: 33%; bottom: 0; border-radius: 0 0 6px 6px; }
+  .dpad .l { left: 0; top: 33%; border-radius: 6px 0 0 6px; } .dpad .r { right: 0; top: 33%; border-radius: 0 6px 6px 0; }
+  .dpad .c { left: 33%; top: 33%; box-shadow: none; }
+  .dpad i.on { background: #14110e; color: #ffcf6a; }
+  .ab { display: flex; gap: 14px; align-items: center; transform: rotate(-18deg); }
+  .ab button { width: var(--btn, 66px); height: var(--btn, 66px); border-radius: 50%; padding: 0; border: 2px solid #4a1010; background: radial-gradient(circle at 40% 35%, #e0463a, #9a1c18 70%);
+               color: #ffe2c4; font: bold calc(var(--btn, 66px) * .34) Arial, sans-serif; box-shadow: 0 4px 0 #4a1010, 0 6px 10px rgba(0,0,0,.5); touch-action: none; cursor: pointer; }
+  .ab button small { display: block; font-size: 9px; letter-spacing: .1em; opacity: .8; font-weight: normal; }
+  .ab .b { margin-top: 34px; }
+  .ab button.on { transform: translateY(3px); box-shadow: 0 1px 0 #4a1010; background: radial-gradient(circle at 40% 35%, #ff6a5a, #b8221c 70%); }
+  @media (orientation: landscape) and (max-height: 560px) {
+    #joy { position: fixed; left: 0; right: 0; bottom: 12px; max-width: none; margin: 0; padding: 0 8px; pointer-events: none; z-index: 40;
+           --pad: clamp(92px, calc((100vw - var(--sw) - 22px) / 2 - 16px), 140px); --btn: clamp(46px, calc(var(--pad) * .46), 64px); }
+    @supports (width: 1cqw) { #joy { --pad: clamp(92px, calc((100cqw - var(--sw) - 22px) / 2 - 16px), 140px); } }
+    #joy > * { pointer-events: auto; }
+    #joy.away { display: none; }
+    .ab { flex-direction: column-reverse; transform: none; gap: 10px; } .ab .b { margin: 0 0 0 0; }
+  }
+  /* the real machine it is made for, as a maker's spec plate under the PC */
+  .spec { display: table; max-width: 92%; margin: 10px auto 6px; padding: 7px 16px; font: bold 14px/1.45 Arial, Helvetica, sans-serif; letter-spacing: .03em;
+          color: #2e281f; background: linear-gradient(#efe6cc, #cdbf9c); border: 1px solid #8a7d5e; border-radius: 4px; box-shadow: inset 0 1px 0 #fff8e4, 0 2px 6px rgba(0,0,0,.5); }
+  .spec b { display: block; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #7a1f1f; }
+  /* narrower than the whole machine: a thin bezel, no desk; on a phone just the monitor and a slim case */
+  @media (max-width: 979px) {
+    #pc { --b: 8px; --g: 3px; margin-top: 8px; }
+    body { --sw: min(800px, calc(100vw - 22px)); }
+    .mon::before, .mon::after, .wheel { display: none; }
+    .mfoot { height: 24px; gap: 8px; }
+    .plaque { font-size: 10px; }
+    .pbtn { width: 20px; height: 13px; line-height: 13px; font-size: 9px; box-shadow: 0 1px 0 #8f846b; }
+    .led { width: 8px; height: 5px; }
+    .case { margin: 0; height: 40px; gap: 8px; padding: 6px 8px 9px; }
+    .case small, .bay.big, .lock, .brand svg, .ctl .tb { display: none; }
+    .vents { width: 13%; }
+    .brand .plaque { font-size: 10px; }
+    .bays { width: 34%; padding: 3px; }
+    .ctl { width: auto; grid-template-columns: none; grid-auto-flow: column; padding: 3px 6px; gap: 0 7px; }
+    .seg { width: 26px; height: 16px; font-size: 12px; line-height: 16px; }
+    .desk { margin: 0; padding: 14px 10px 10px; gap: 14px; }
+    #kbd { width: 72%; }
+    .mouse { width: 34px; height: 52px; border-radius: 15px 15px 17px 17px; }
+    .mouse::before { left: 16px; height: 17px; } .mouse::after { left: 16px; }
+  }
+  @media (max-width: 599px) { .desk, .neck { display: none; } .vents { width: 9%; } }
+  /* the page's own width, not the window's: 100vw counts a desktop scroll bar and the bezel would hang off the edge */
+  @supports (width: 1cqw) {
+    body { container-type: inline-size; }
+    @media (max-width: 979px) { body { --sw: min(800px, calc(100cqw - 22px)); } }
+  }
+  /* a phone on its side: the screen as tall as the window, and nothing but the monitor */
+  @media (orientation: landscape) and (max-height: 560px) {
+    body { --sw: min(800px, calc(100vw - 22px), calc((100vh - 46px) * 4 / 3)); }
+    @supports (height: 100svh) { body { --sw: min(800px, calc(100vw - 22px), calc((100svh - 46px) * 4 / 3)); } }
+    @supports (width: 1cqw) and (height: 100svh) { body { --sw: min(800px, calc(100cqw - 22px), calc((100svh - 46px) * 4 / 3)); } }
+    .case, .neck, .desk { display: none; }
+  }
   a { color: #ffcf6a; }
   .keys { color: #b9a07a; font-size: 13px; }
   #pad button { font: inherit; font-size: 15px; margin: 3px; padding: 9px 12px; background: #2a1c12; color: #f0d9a8; border: 1px solid #7a5a30; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
@@ -20,32 +146,529 @@
   #dos { position: relative; touch-action: manipulation; }
   #start { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 50; border: 0; background: #000; color: #ffcf6a; font-size: 22px; letter-spacing: 2px; }
   #start small { display: block; margin-top: 10px; font-size: 13px; letter-spacing: 0; color: #b9a07a; }
+  .help { max-width: 800px; margin: 0 auto; text-align: left; }
+  .help h2 { font-size: 16px; color: #ffcf6a; margin: 18px 0 6px; }
+  .help table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .help th { text-align: left; color: #ffcf6a; padding: 10px 0 4px; }
+  .help td { padding: 3px 8px; vertical-align: top; border-top: 1px solid #3a2e22; }
+  .help td:first-child { white-space: nowrap; color: #ffcf6a; }
+  .help h3 { font-size: 14px; color: #f0d9a8; margin: 14px 0 4px; }
+  .help p, .help li { font-size: 14px; line-height: 1.5; }
+  .help ol, .help ul { padding-left: 1.6em; } .help ol { list-style: decimal; } .help ul { list-style: disc; }
+  .help hr { display: none; }
+  .help code, .help pre { background: #2a1c12; color: #f0d9a8; padding: 1px 4px; }
+  .help pre { padding: 8px; overflow-x: auto; }
+  .help table { display: block; overflow-x: auto; }
   button:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-19.2205.f82928f+</span></p>
+<p class="build">build <span id="build">2026-12-21.1709.3ee933c+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
-The opening scene is a toy of its own: try the keys below. Only Enter goes inside.</p>
-<div id="dos"><button id="start">TAP TO START<small>turn your sound up</small></button></div>
+The opening scene is a toy of its own, with games: the keys are listed under the picture. Only Enter goes inside.</p>
+<div id="pc">
+<div class="mon plastic">
+<div class="glass"><div id="dos"><button id="start">TAP TO START<small>turn your sound up</small></button></div></div>
+<div class="mfoot" aria-hidden="true"><span class="plaque">DANDY VGA</span><span class="grow"></span><i class="wheel"></i><i class="wheel"></i><span class="pbtn">&#9211;</span><i class="led pled"></i></div>
+</div>
+<div class="neck" aria-hidden="true"></div>
+<div class="case plastic" aria-hidden="true">
+<div class="vents"></div>
+<div class="brand">
+<svg viewBox="0 0 176 32"><defs><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcecc4"/><stop offset=".5" stop-color="#deb054"/><stop offset="1" stop-color="#84541e"/></linearGradient></defs>
+<rect x=".75" y=".75" width="174.5" height="30.5" rx="6" fill="#0b0a08" stroke="url(#gold)" stroke-width="1.5"/>
+<circle cx="17" cy="16" r="12" fill="none" stroke="url(#gold)" stroke-width="2.2"/>
+<path d="M13 7v9q0 3 4 3t4-3V7M17 19v7M15 26h4" fill="none" stroke="#fcecc4" stroke-width="1.7"/>
+<path d="M9 8q-2 3 0 6M7 7q-3 4 0 8M25 8q2 3 0 6M27 7q3 4 0 8" fill="none" stroke="#deb054" stroke-width=".9"/>
+<text x="40" y="16" fill="#fcecc4" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="14" font-style="italic" letter-spacing="5" transform="skewX(-12) translate(3 0)">DANDY</text>
+<path d="M33 19.5h124" stroke="#deb054" stroke-width="1.2"/><path d="M164 19.5l-8-4v8z" fill="#deb054"/>
+<path d="M34 21l3 2M38 21l3 2M42 21l3 2" stroke="#84541e" stroke-width="1"/>
+<text x="48" y="29" fill="#fcecc4" font-family="Courier New, monospace" font-weight="bold" font-size="7.5" letter-spacing="2.2">RADIO CORP</text></svg>
+<span class="plaque">DANDY PC</span>
+<small>486DX2-66</small>
+</div>
+<div class="bays"><div class="bay big"></div><div class="bay"><i class="led" id="fdled"></i><i class="slot"></i><i class="eject"></i></div></div>
+<div class="ctl">
+<span class="tb"><small>TURBO</small><span class="pbtn"></span></span><span class="seg" id="mhz"></span><span><small>HDD</small><i class="led" id="hdd"></i></span>
+<i class="lock"></i><span><small>POWER</small><span class="pbtn">&#9211;</span></span><i class="led pled"></i>
+</div>
+</div>
+<div class="desk" aria-hidden="true"><svg id="kbd"></svg><div class="mouse"></div></div>
+</div>
+<div id="joy" hidden aria-label="game controller">
+<div class="dpad" id="dpad"><i class="u">&#9650;</i><i class="l">&#9664;</i><i class="r">&#9654;</i><i class="d">&#9660;</i><i class="c"></i></div>
+<div class="ab"><button class="b" data-k="90">B<small>Z</small></button><button class="a" data-k="32">A<small>SPACE</small></button></div>
+</div>
 <p id="pad" hidden>
 <button data-k="257" class="go">ENTER &#9166; go inside</button>
-<button data-k="79">O options</button>
+<button data-k="68">D car race</button>
+<button data-k="66">B boat race</button>
+<button data-k="82">R saucer rescue</button>
+<button data-k="71">G aim fireworks</button>
+<button data-k="75">K Katmai</button>
 <button data-k="70">F fireworks</button>
-<button data-k="71">G aim &amp; tap</button>
 <button data-k="77">M music</button>
+<button data-k="79">O all keys</button>
 <button data-k="83">S screen saver</button>
 </p>
 <p class="keys" id="status"></p>
-<p class="keys">The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.<br>Click everything: the pointer follows your mouse. Esc or F10 opens the menu (graphics modes, sound, screenshot).
-C = the Dandy PC, D = stereo, T = tapes. On the NES: arrows, Z, X, Enter.</p>
-<p><a href="player.html">Song player</a>: preview every tape in your browser.</p>
-<p><a href="tunes.html">Tune test page</a>: hear each tape tune as AdLib, Sound Blaster 16, a Roland SC-55 stand-in, or an MT-32 (with your own ROM files).</p>
-<p>The real thing is a 1.44 MB floppy, written from this project with <code>build.sh</code>: put it in a
-Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
-<p><button id="printbtn" disabled>Print the letter to Santa (PDF)</button>
+<p class="spec"><b>Designed to run on</b> a Pentium 200&nbsp;MHz with 32&nbsp;MB RAM, from a 1.44&nbsp;MB floppy, in MS-DOS&nbsp;6.2</p>
+<div class="help">
+<p class="keys">Phones: use the buttons under the picture. For the races, the rescue and Katmai there is a game pad: the cross is the arrow keys, <b>A</b> is Space and <b>B</b> is Z.
+The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.</p>
+<!-- manual -->
+<h2>1. System requirements</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU</td>
+<td>Pentium 200 MHz</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>32 MB RAM</td>
+</tr>
+<tr>
+<td>Operating system</td>
+<td>MS-DOS 6.2</td>
+</tr>
+<tr>
+<td>Media</td>
+<td>One 1.44 MB floppy disk (a second disk is optional)</td>
+</tr>
+<tr>
+<td>Video</td>
+<td>VESA SVGA, 800×600, 256 colours (VGA and EGA modes also provided)</td>
+</tr>
+<tr>
+<td>Sound</td>
+<td>Sound Blaster 16 or compatible; optional MPU-401 MIDI synth (SC-55, MT-32, XG)</td>
+</tr>
+<tr>
+<td>Input</td>
+<td>Mouse and keyboard (keyboard alone also works)</td>
+</tr>
+</tbody>
+</table>
+<h2>2. Starting the program</h2>
+<h3>2.1 In a web browser</h3>
+<ol>
+<li>Open https://synchrite.github.io/xmas2026/.</li>
+<li>Tap or click <strong>TAP TO START</strong>. Sound begins only after this tap.</li>
+<li>Wait about 30 seconds while the floppy loads.</li>
+</ol>
+<p>On a phone, use the buttons under the picture. A game pad appears for the games.</p>
+<h3>2.2 On a real PC</h3>
+<ol>
+<li>Download <a href="XMAS2026.IMG"><code>XMAS2026.IMG</code></a> and write it to a 1.44 MB floppy
+   (Rufus, WinImage or <code>dd</code>).</li>
+<li>Boot DOS, insert the disk, type <code>A:</code> then <code>XMAS</code>.</li>
+<li>Optional: run <code>INSTALL.BAT</code> to copy the program to <code>C:\XMAS2026</code>.</li>
+<li>The first start opens the setup screen. Choose video mode, sound card and music device.</li>
+</ol>
+<h3>2.3 Command-line switches</h3>
+<table>
+<thead>
+<tr>
+<th>Switch</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>XMAS /SETUP</code></td>
+<td>Reopen the setup screen</td>
+</tr>
+<tr>
+<td><code>XMAS /S</code></td>
+<td>Screen-saver mode: any key or mouse movement exits</td>
+</tr>
+<tr>
+<td><code>XMAS /SCRIPT file</code></td>
+<td>Play timed input from a file and save screenshots (testing)</td>
+</tr>
+<tr>
+<td><code>XMAS /PERF</code></td>
+<td>Write frame timings to <code>PERF.CSV</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>XMAS.SCR</code> on the disk runs the program as a Windows 95/98 screen saver.</p>
+<h2>3. The opening scene</h2>
+<p>The waterfront plays on its own with music, Santa's sleigh, boats, traffic, an aurora,
+stars and fireworks from the Space Needle.</p>
+<p><strong>Press Enter to go inside.</strong> Nothing else leaves this scene.</p>
+<h3>3.1 Scene keys</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Enter</td>
+<td>Go inside</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Fireworks now</td>
+</tr>
+<tr>
+<td>X</td>
+<td>Fireworks off</td>
+</tr>
+<tr>
+<td>M</td>
+<td>Next song</td>
+</tr>
+<tr>
+<td>S</td>
+<td>Screen saver</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Tree on / off</td>
+</tr>
+<tr>
+<td>A</td>
+<td>Aurora on / off</td>
+</tr>
+<tr>
+<td>T</td>
+<td>Text on / off</td>
+</tr>
+<tr>
+<td>O</td>
+<td>Show all keys on screen</td>
+</tr>
+</tbody>
+</table>
+<h3>3.2 Games in the opening scene</h3>
+<p>Press the key again to quit a game.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Game</th>
+<th>Controls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G</td>
+<td>Aim fireworks</td>
+<td>Mouse aims; click or Space fires. Hit the moon, Santa or the plane</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Saucer rescue</td>
+<td>Arrows or W A S D fly; hover over a roof to beam people up. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z or Ctrl: a mortar lobbed upwards. 4 levels</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Car race</td>
+<td>→ faster, ← slower, ↑ ↓ change lane. 3 heats</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Boat race</td>
+<td>← → choose a boat, Space to start. Space turbo, ↑ ↓ tilt in the air, Z roll. 3 heats</td>
+</tr>
+<tr>
+<td>K</td>
+<td>Play as Katmai the cat</td>
+<td>Available after fireworks scatter all six reindeer. Arrows fly; collect Santa and the sleigh, then Space drops cookies on each hidden reindeer</td>
+</tr>
+</tbody>
+</table>
+<h2>4. The living room</h2>
+<p>Click anything. The pointer changes to a hand over things that respond.</p>
+<h3>4.1 Room keys</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C</td>
+<td>Dandy PC</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Cassette deck</td>
+</tr>
+<tr>
+<td>T</td>
+<td>Tape rack</td>
+</tr>
+<tr>
+<td>Esc / F10</td>
+<td>Close a close-up, or open the menu</td>
+</tr>
+</tbody>
+</table>
+<h3>4.2 Things to click</h3>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fireplace</td>
+<td>Stoke the fire</td>
+</tr>
+<tr>
+<td>Window</td>
+<td>Open the sashes; snow blows in</td>
+</tr>
+<tr>
+<td>Tree</td>
+<td>Change the lights; each ornament does something</td>
+</tr>
+<tr>
+<td>Treetop star</td>
+<td>Lights, and a faster tape tempo</td>
+</tr>
+<tr>
+<td>Wall cards and pictures</td>
+<td>Knock down; click on the floor to hang back up</td>
+</tr>
+<tr>
+<td>TV</td>
+<td>Change channel (28 channels)</td>
+</tr>
+<tr>
+<td>Game console and controller</td>
+<td>Power on; play</td>
+</tr>
+<tr>
+<td>Presents</td>
+<td>Open: the Dandy PC, the SANTA BRO cartridge, cat treats, a surprise</td>
+</tr>
+<tr>
+<td>The cat</td>
+<td>Wake her; she can be fed, dressed and sent into the box</td>
+</tr>
+</tbody>
+</table>
+<h3>4.3 Cassette deck and tapes</h3>
+<ul>
+<li><strong>T</strong> opens the rack. Click a tape to load it.</li>
+<li><strong>D</strong> opens the deck: Play, Pause, Stop, Rewind, Fast-forward, Eject; bass, treble, balance and
+  volume knobs.</li>
+<li>The tape's insert card lists its tracks. Click a title to wind to it.</li>
+<li>A tape turns over by itself at the end of a side.</li>
+<li>The XMAS TALK tape speaks; its words appear on the Dandy PC's screen.</li>
+</ul>
+<h3>4.4 Game console (4-in-1 cartridge)</h3>
+<table>
+<thead>
+<tr>
+<th>Game</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SANTA BRO</td>
+<td>Platformer, 10 levels. Keys 1–9, 0 on a title card choose a level</td>
+</tr>
+<tr>
+<td>Catch the Presents</td>
+<td>Cannot be lost</td>
+</tr>
+<tr>
+<td>Build a Snowman</td>
+<td>Cannot be lost</td>
+</tr>
+<tr>
+<td>Jingle Keys</td>
+<td>Cannot be lost</td>
+</tr>
+</tbody>
+</table>
+<p>Controls: arrows, Z, X, Enter. Enter pauses.</p>
+<h2>5. The Dandy PC</h2>
+<p>Open it from its present under the tree, then click it or press <strong>C</strong>. All keys on the
+drawn keyboard can be clicked. Esc or the power button closes it.</p>
+<h3>5.1 Disks</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Disk</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Poems</td>
+<td>Five poems, read aloud by Dr. Sbaitso</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Stories</td>
+<td>Three stories, read aloud</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Dandy Paint</td>
+<td>Paint with the mouse. <code>[</code> <code>]</code> change the brush</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Sing with Dr. Sbaitso</td>
+<td>Sing-alongs, with the words highlighted</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Letter to Santa</td>
+<td>Type a letter. F2 prints, F3 mails it, F4 switches to a letter to anyone</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Zak McSanta</td>
+<td>Point-and-click adventure for young children</td>
+</tr>
+<tr>
+<td>I</td>
+<td>Import</td>
+<td>Load extra content from a disk into memory (see 5.3)</td>
+</tr>
+<tr>
+<td>M</td>
+<td>Manual</td>
+<td>The machine's owner's manual</td>
+</tr>
+</tbody>
+</table>
+<p>While a poem or story is read, <strong>S</strong> stops or restarts the voice.</p>
+<h3>5.2 Printing</h3>
+<ul>
+<li>On a real PC the letter goes to LPT1 and is saved as <code>LETTER.TXT</code>.</li>
+<li>In the browser, <strong>Print</strong> opens the browser's print window (or Save as PDF).</li>
+</ul>
+<h3>5.3 Importing content</h3>
+<p>Press <strong>I</strong>, insert a content disk, choose <strong>A</strong>, <strong>B</strong> or <strong>F</strong> (current folder).
+Loaded items stay in memory until the program exits.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.MOD</code></td>
+<td>ProTracker music</td>
+</tr>
+<tr>
+<td><code>.MID</code></td>
+<td>MIDI music</td>
+</tr>
+<tr>
+<td><code>GIFT2.DAT</code></td>
+<td>The optional second music disk (<code>DANDYADD.IMG</code>)</td>
+</tr>
+<tr>
+<td><code>.DTV</code></td>
+<td>Animations for the living-room TV</td>
+</tr>
+<tr>
+<td><code>.DGA</code></td>
+<td>Adventure games for the Dandy PC</td>
+</tr>
+</tbody>
+</table>
+<p>Details: <a href="https://github.com/synchrite/xmas2026/blob/xmas-program/docs/CONTENT_IMPORT.md">docs/CONTENT_IMPORT.md</a>.</p>
+<h2>6. Menu and settings</h2>
+<p><strong>Esc</strong> (or F10) opens the menu. Arrow keys and Enter, or the mouse.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Graphics mode</td>
+<td>SVGA 800×600, VGA 320×200, EGA 640×350</td>
+</tr>
+<tr>
+<td>Sound</td>
+<td>Sound Blaster port, IRQ and DMA; tape music on FM, General MIDI (SC-55), MT-32 or XG</td>
+</tr>
+<tr>
+<td>Mouse</td>
+<td>Mouse driver, or arrow keys with Enter/Space to click</td>
+</tr>
+<tr>
+<td>Screenshot</td>
+<td>Saves <code>XMASnnnn.BMP</code></td>
+</tr>
+<tr>
+<td>Reset / Quit</td>
+<td>Restart or exit</td>
+</tr>
+</tbody>
+</table>
+<p>Settings are saved in <code>XMAS.CFG</code> next to the program.</p>
+<h2>7. Other pages</h2>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="player.html">Song player</a></td>
+<td>Play every tape in the browser</td>
+</tr>
+<tr>
+<td><a href="tunes.html">Tune test</a></td>
+<td>Hear tunes on AdLib, Sound Blaster, SC-55 or MT-32</td>
+</tr>
+<tr>
+<td><a href="XMAS2026.IMG">Disk image</a></td>
+<td>The 1.44 MB floppy</td>
+</tr>
+<tr>
+<td><a href="DANDYADD.IMG">Second disk</a></td>
+<td>Optional extra tunes and content</td>
+</tr>
+</tbody>
+</table>
+<h2>8. Building from source</h2>
+<p>Requires DJGPP (<code>C:\djgpp</code>) and Python 3 with Pillow and numpy.</p>
+<pre><code class="language-sh">sh build.sh              # convert art and compile
+sh build.sh --no-assets  # compile only
+</code></pre>
+<p>Output goes to <code>dist/</code>, and the web version to <code>docs/</code>. Full specification:
+<a href="https://github.com/synchrite/xmas2026/blob/xmas-program/docs/SPEC.md">docs/SPEC.md</a>.</p>
+<!-- /manual -->
+</div>
+<p><button id="printbtn" disabled>Print the letter (PDF)</button>
 <span class="keys" id="printmsg">Write a letter on the Dandy PC and choose Print: your browser's print window opens, where you can save it as a PDF.</span></p>
 <iframe id="printframe" style="position:absolute;width:0;height:0;border:0;visibility:hidden" title="letter"></iframe>
 <script>
@@ -76,10 +699,15 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
     const img = c.getContext("2d").createImageData(w, h), d = img.data, row = (w + 3) & ~3;
+    // the paper is whichever colour covers most of the page: it prints as nothing at all (white), not cream
+    const count = new Uint32Array(256);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) count[b[off + y * row + x]]++;
+    let paper = 0; for (let i = 1; i < 256; i++) if (count[i] > count[paper]) paper = i;
     for (let y = 0; y < h; y++) {
       const src = off + (h - 1 - y) * row, dst = y * w * 4;
       for (let x = 0; x < w; x++) {
-        const p = pal + b[src + x] * 4, q = dst + x * 4;
+        const ix = b[src + x], p = pal + ix * 4, q = dst + x * 4;
+        if (ix === paper) { d[q] = d[q + 1] = d[q + 2] = 255; d[q + 3] = 255; continue; }
         d[q] = b[p + 2]; d[q + 1] = b[p + 1]; d[q + 2] = b[p]; d[q + 3] = 255;
       }
     }
@@ -91,9 +719,10 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
     if (!c) { msg.textContent = "The letter did not come out as a picture."; return; }
     const doc = document.getElementById("printframe").contentWindow.document;
     doc.open();
-    doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Letter to Santa</title><style>' +
-      '@page { size: letter portrait; margin: 14mm; } body { margin: 0; text-align: center; }' +
-      'img { width: 100%; image-rendering: pixelated; }' +
+    // portrait, a quarter of an inch clear all round so no printer cuts the border off
+    doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Christmas letter</title><style>' +
+      '@page { size: letter portrait; margin: 0.25in; } html, body { margin: 0; background: #fff; }' +
+      'body { display: flex; justify-content: center; } img { width: 8in; max-height: 10.5in; object-fit: contain; image-rendering: pixelated; }' +
       '</style></head><body><img src="' + c.toDataURL("image/png") + '"></body></html>');
     doc.close();
     // no focus() on the frame: it would keep the keyboard and the demo would stop hearing keys
@@ -182,6 +811,53 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
     ci.sendKeyEvent(k, true);
     setTimeout(() => ci.sendKeyEvent(k, false), 90);
   });
+  /* The game pad: each finger owns the keys it is holding down, so steering with one thumb and turbo
+     with the other works, and sliding a thumb round the cross changes direction (diagonals hold two
+     arrows).  Codes are js-dos's: arrows 262-265, Space 32, Z 90. */
+  (function gamePad() {
+    const RIGHT = 262, LEFT = 263, DOWN = 264, UP = 265, held = new Map(), count = new Map();
+    const dpad = document.getElementById("dpad"), arrow = { 262: ".r", 263: ".l", 264: ".d", 265: ".u" };
+    function set(id, keys) {
+      const old = held.get(id) || [];
+      old.filter((k) => !keys.includes(k)).forEach((k) => {
+        const n = (count.get(k) || 1) - 1; count.set(k, n);
+        if (!n) { if (ci) ci.sendKeyEvent(k, false); light(k, false); }
+      });
+      keys.filter((k) => !old.includes(k)).forEach((k) => {
+        const n = (count.get(k) || 0) + 1; count.set(k, n);
+        if (n === 1) { if (ci) ci.sendKeyEvent(k, true); light(k, true); if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {} }
+      });
+      if (keys.length) held.set(id, keys); else held.delete(id);
+    }
+    function light(k, on) {
+      const el = arrow[k] ? dpad.querySelector(arrow[k]) : document.querySelector('#joy .ab [data-k="' + k + '"]');
+      if (el) el.classList.toggle("on", on);
+    }
+    function cross(e) {
+      const r = dpad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5, k = [];
+      if (Math.hypot(x, y) < .1) return k;                        /* the middle: nothing */
+      const a = Math.atan2(y, x) * 180 / Math.PI;                 /* eight ways, each arrow 112 degrees wide */
+      if (a > -56 && a < 56) k.push(RIGHT);
+      if (a > 124 || a < -124) k.push(LEFT);
+      if (a > 34 && a < 146) k.push(DOWN);
+      if (a < -34 && a > -146) k.push(UP);
+      return k;
+    }
+    const grab = (e) => { e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} };
+    dpad.addEventListener("pointerdown", (e) => { grab(e); set(e.pointerId, cross(e)); });
+    dpad.addEventListener("pointermove", (e) => { if (held.has(e.pointerId) || e.buttons) set(e.pointerId, cross(e)); });
+    document.querySelectorAll("#joy .ab button").forEach((b) => {
+      b.addEventListener("pointerdown", (e) => { grab(e); set(e.pointerId, [+b.dataset.k]); });
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => addEventListener(n, (e) => { if (held.has(e.pointerId)) set(e.pointerId, []); }, true));
+    document.getElementById("joy").addEventListener("contextmenu", (e) => e.preventDefault());
+    addEventListener("blur", () => [...held.keys()].forEach((id) => set(id, [])));
+    /* on a phone on its side the pad floats beside the monitor: put it away while the monitor is scrolled off */
+    if (window.IntersectionObserver) new IntersectionObserver((es) => es.forEach((e) => {
+      document.getElementById("joy").classList.toggle("away", !e.isIntersecting);
+      if (!e.isIntersecting) [...held.keys()].forEach((id) => set(id, []));
+    }), { threshold: .25 }).observe(document.querySelector(".mon"));
+  })();
   function followMouse(ci) {
     var tx = 0, ty = 0, lw = 0, lh = 0, touched = -1e9;
 
@@ -281,7 +957,7 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=2fccfd53" };
+  const src = { url: "xmas.jsdos?v=4e8a3ec6" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
@@ -308,6 +984,44 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
     speed = 0;
     return src.url;
   }
+  /* The Dandy PC's keyboard, drawn once: a 101-key board in key units (main block, arrows and
+     the number pad), each key a darker skirt under a lighter cap, the grey keys as on the desk. */
+  (function keyboard() {
+    const svg = document.getElementById("kbd"), U = 10, out = [];
+    const key = (x, y, w, h, grey) => {
+      const X = x * U + .6, Y = y * U + .6, W = w * U - 1.2, H = (h || 1) * U - 1.2;
+      out.push('<rect x="' + X + '" y="' + Y + '" width="' + W + '" height="' + H + '" rx="1.4" fill="' + (grey ? "#8d836c" : "#9d937b") + '"/>' +
+        '<rect x="' + (X + 1) + '" y="' + (Y + .5) + '" width="' + (W - 2) + '" height="' + (H - 2.6) + '" rx="1.2" fill="' + (grey ? "#b3a98e" : "#e2dac2") + '"/>');
+    };
+    const row = (x, y, ws, grey) => ws.forEach((w) => { key(x, y, Math.abs(w), 1, grey || w < 0); x += Math.abs(w); });
+    const ones = (n) => Array(n).fill(1);
+    key(0, 0, 1, 1, 1);                                            /* Esc and the function keys */
+    [2, 6.5, 11].forEach((x) => row(x, 0, ones(4), 1));
+    row(0, 1.5, ones(13).concat(-2));
+    row(0, 2.5, [-1.5].concat(ones(12), -1.5));
+    row(0, 3.5, [-1.75].concat(ones(11), -2.25));
+    row(0, 4.5, [-2.25].concat(ones(10), -2.75));
+    row(0, 5.5, [-1.5, -1, -1.5, 7, -1.5, -1, -1.5]);
+    row(15.5, 0, ones(3), 1); row(15.5, 1.5, ones(3), 1); row(15.5, 2.5, ones(3), 1);
+    key(16.5, 4.5, 1, 1, 1); row(15.5, 5.5, ones(3), 1);                       /* arrows */
+    row(19, 1.5, ones(4), 1); row(19, 2.5, ones(3)); key(22, 2.5, 1, 2, 1);    /* number pad */
+    row(19, 3.5, ones(3)); row(19, 4.5, ones(3)); key(22, 4.5, 1, 2, 1); row(19, 5.5, [2, 1]);
+    [19.6, 20.9, 22.2].forEach((x, i) => out.push('<rect x="' + x * U + '" y="3" width="6" height="2.6" rx="1" fill="' + (i ? "#3c4636" : "#6dff4a") + '"/>'));
+    svg.setAttribute("viewBox", "-9 -9 248 83");
+    svg.innerHTML = '<rect x="-8" y="-8" width="246" height="81" rx="6" fill="#beb398"/><rect x="-8" y="-8" width="246" height="78" rx="6" fill="#d3c9ae"/>' +
+      '<rect x="-3" y="-3" width="236" height="71" rx="3" fill="#7d735c"/>' + out.join("") +
+      '<text x="-4" y="71" font-family="Georgia, serif" font-style="italic" font-weight="900" font-size="4.6" letter-spacing=".6" fill="#6e6553">DANDY</text>';
+  })();
+  /* Its lamps: power on with the start tap, the floppy lamp flickers while the program loads, the hard
+     disk lamp now and then once it runs, and the speed display shows the clock (half on a phone). */
+  const pc = document.getElementById("pc");
+  function lamps(running) {
+    if (!running) { pc.classList.add("on", "load"); document.getElementById("mhz").textContent = "--"; return; }
+    pc.classList.remove("load");
+    document.getElementById("mhz").textContent = speed ? Math.round(66 * speed / 60000) : 66;
+    const hdd = document.getElementById("hdd");
+    setInterval(() => { if (Math.random() < .3) { hdd.classList.add("lit"); setTimeout(() => hdd.classList.remove("lit"), 60 + Math.random() * 180); } }, 700);
+  }
   function start() {
   bundle().then((url) => Dos(document.getElementById("dos"), { url: url, backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
@@ -316,12 +1030,14 @@ Pentium with a VESA card, mouse and Sound Blaster, and run XMAS.EXE.</p>
       if (event === "ci-ready") {
         ci = arg; stage = "Running" + (speed ? " at phone speed " + speed : "");
         followMouse(arg);
+        lamps(true);
         document.getElementById("pad").hidden = false;
+        if (phone || matchMedia("(pointer: coarse)").matches || /[?&]pad=1/.test(location.search)) document.getElementById("joy").hidden = false;
         readLetter().then((b) => { lastLetter = stamp(b); if (b) btn.disabled = false; setInterval(watch, 2000); });
       }
     } }));
   }
-  document.getElementById("start").onclick = function () { unlockSound(); this.remove(); stage = "Loading (about 10 MB the first time)"; start(); };
+  document.getElementById("start").onclick = function () { unlockSound(); this.remove(); lamps(false); stage = "Loading (about 10 MB the first time)"; start(); };
 })();
 </script>
 </body>

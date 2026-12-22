@@ -60,9 +60,11 @@ typedef struct {float x,y,vx,vy,age,life;unsigned char hue,rocket;} NeedleSpark;
 #define NFW 300                 /* sparks in the air at once */
 #define NBURST 44
 static NeedleSpark fireworks[NFW];
+static unsigned char spk[NFW];      /* how a spark behaves: 0 plain, 3 twinkles out, 4 a falling shower, 5 crackles */
+static int burst_kind;
 static int launch_left;
 static float launch_at;
-static int aim_on,aim_fire,aim_x,aim_y,aim_hold;     /* [G]: the player's own rockets, sent where the mouse points */
+static int aim_on,aim_fire,aim_x,aim_y,aim_hold,resc_sight;   /* [G]: the player's own rockets, sent where the mouse points */
 static void fireworks_add(int n){launch_left+=n;if(launch_left>32)launch_left=32;}
 /* The closing show: nineteen seconds of it, one or two at a time, and then a handful together. */
 static void __attribute__((noinline, optimize("Os"))) fireworks_show(float age)
@@ -77,12 +79,14 @@ static float burst_x,burst_y;static int burst_new;      /* the last one to go of
 static void __attribute__((noinline, optimize("Os"))) firework_burst(float x,float y,int hue)
 {
     burst_x=x;burst_y=y;burst_new|=1;
-    int j,slot=0,kind=light_rand()%3,two=light_rand()%5;       /* a double ring, a full ball, or a willow in two colours */
+    int j,slot=0,kind=light_rand()%6,two=light_rand()%5;       /* a double ring, a ball, a willow in two colours, a twinkler, a falling shower, a crackler */
+    burst_kind=kind;
     for(j=0;j<NBURST;j++) {
-        float a=j*6.2831853f/NBURST,vel=kind==1?8+light_rand()%40:(j%3?38:20)+(light_rand()%(kind?120:30))*.1f;
+        float a=j*6.2831853f/NBURST,vel=kind==1||kind==5?8+light_rand()%40:kind==4?10+light_rand()%22:(j%3?38:20)+(light_rand()%(kind==0?30:120))*.1f;
         while(slot<NFW && fireworks[slot].life>0)slot++;
         if(slot==NFW)break;
-        fireworks[slot++]=(NeedleSpark){x,y,cosf(a)*vel,sinf(a)*vel-(kind==2?14:3),0,1.5f+(light_rand()%90)*.01f,kind==2 && (j&1)?two:hue,0};
+        spk[slot]=kind>2?kind:0;
+        fireworks[slot++]=(NeedleSpark){x,y,cosf(a)*vel,sinf(a)*vel-(kind==2||kind==4?14:3),0,(kind==4?2.4f:kind==3?2.0f:1.5f)+(light_rand()%90)*.01f,kind==4?4:kind==2 && (j&1)?two:hue,0};
     }
 }
 static void __attribute__((noinline, optimize("Os"))) fireworks_draw(float t,float dt,float off,int note)
@@ -115,14 +119,23 @@ static void __attribute__((noinline, optimize("Os"))) fireworks_draw(float t,flo
                 p->vx=p->vy=0;
                 if(!note && p->rocket!=2)continue;      /* an aimed one goes off where it was sent, at once */
                 {int free=0,k;for(k=0;k<NFW;k++)if(fireworks[k].life<=0)free++;if(free<NBURST-1)continue;}
-                {float bx=p->x,by=p->y;int hue=p->hue;p->life=0;if(p->rocket==2){audio_sfx(SFX_FIREWORK);burst_new=2;}else note--;firework_burst(bx,by,hue);}
+                {float bx=p->x,by=p->y;int hue=p->hue;p->life=0;if(p->rocket==2){audio_sfx(SFX_FIREWORK);burst_new=2;}else note--;firework_burst(bx,by,hue);
+                 if(burst_kind==5)audio_sfx_at(SFX_CRACKLE,audio_rate()*2/5);}
             }else p->life=0;
             continue;
         }
-        if(!p->rocket)p->vy+=13*dt;
+        if(!p->rocket){
+            if(spk[i]==4){p->vy+=30*dt;p->vx*=1-dt*1.4f;if(p->vy>34)p->vy=34;}     /* a shower: it slows, and pours down */
+            else p->vy+=13*dt;
+        }
         px=(int)p->x;py=(int)p->y;
-        {float q=p->age/p->life;c=P_BAUBLE+p->hue*6+(p->rocket||q<.12f?5:q<.6f?4:q<.8f?3:2);}
+        {float q=p->age/p->life;c=P_BAUBLE+p->hue*6+(p->rocket||q<.12f?5:q<.6f?4:q<.8f?3:2);
+         if(!p->rocket && spk[i]==4)c=q<.5f?P_STAR+22:q<.8f?P_STAR+16:P_STAR+9;
+         if(!p->rocket && spk[i]==3 && q>.35f){if(light_rand()%3)continue;c=P_BAUBLE+p->hue*6+5;}      /* winks on and off as it fades */
+         if(!p->rocket && spk[i]==5 && q>.6f && px>1 && px<TW-2 && py>1 && py<TH-4 && light_rand()%4==0){  /* pops of white as it crackles */
+             int ox=(int)(light_rand()%5)-2,oy=(int)(light_rand()%5)-2;fb[(py+oy)*TW+px+ox]=P_SNOW+11;continue;}}
         if(px>0 && px<TW-1 && py>0 && py<TH-4) {
+            if(!p->rocket && spk[i]==4 && py<TH-8){fb[(py+2)*TW+px]=P_STAR+6;if(light_rand()&1)fb[(py+4)*TW+px]=P_STAR+3;}
             fb[py*TW+px]=c;
             if(!p->rocket){                     /* the streak behind it */
                 int bx=(int)(p->x-p->vx*.07f),by=(int)(p->y-p->vy*.07f);
