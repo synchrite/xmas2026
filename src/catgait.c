@@ -888,6 +888,18 @@ static short order[F_ALL]; static int norder;
 static int job = 0, step = 0;           /* job: which frame of the order; step: how far through it */
 static Pose jp;
 static int nsteps(int f) { return f >= F_FRONT ? 1 : NSTEP; }
+/* her mouth (the corner of the painted muzzle, 151,26) and the tilt of her head, carried with the body like
+   every other painted pixel: what she carries is held there, frame by frame */
+static float mouth_x[F_ALL], mouth_y[F_ALL], head_a[F_ALL];
+static void head_at(int f, const Pose *ps)
+{
+    Carry c;
+    float X1, Y1, X2, Y2, W;
+    carry_setup(ps, &c); carry_cols(&c);
+    carry(ps, &c, 151, 26, &X1, &Y1, &W); carry(ps, &c, 138, 16, &X2, &Y2, &W);
+    mouth_x[f] = X1 - 79; mouth_y[f] = Y1 - 73;
+    head_a[f] = atan2f(Y1 - Y2, X1 - X2) - atan2f(10, 13);
+}
 static int make_begin(int f)
 {
     Asset *a = &set[f];
@@ -902,6 +914,7 @@ static int make_begin(int f)
     if (f < F_RUN) pose(&WALK, (float)(f - F_WALK) / CG_N, &jp);
     else if (f < F_STILL) pose(&RUN, (float)(f - F_RUN) / CG_N, &jp);
     else if (f < F_FRONT) { Spec sp; spec_at(f - F_STILL, &sp); pose_still(&sp, &jp); }
+    if (f < F_FRONT) head_at(f, &jp);
     return 1;
 }
 static void make_step(int f, int st)
@@ -1008,14 +1021,18 @@ int catgait_kind(const Asset *a)
     return 1;
 }
 int catgait_is(const Asset *a) { return catgait_kind(a) != 0; }
-/* where her mouth is, from the feet point, facing right */
+/* where her mouth is, from the feet point, facing right, and how far her head is tipped (radians, + = nose down) */
 void catgait_mouth(const Asset *a, int *dx, int *dy)
 {
+    float x, y, t;
+    catgait_mouthf(a, &x, &y, &t);
+    *dx = (int)floorf(x + .5f); *dy = (int)floorf(y + .5f);
+}
+void catgait_mouthf(const Asset *a, float *dx, float *dy, float *tilt)
+{
     int f = (int)(a - &set[0]);
-    *dx = 63; *dy = -45;
+    *dx = 72; *dy = -47; *tilt = 0;
+    if (a < &set[0] || a >= &set[F_ALL + 2]) return;
     if (f >= F_ALL) f = F_STILL;                 /* the melt: as the sphinx */
-    if (f >= F_STILL && f < F_FRONT) {
-        Spec sp; spec_at(f - F_STILL, &sp);
-        *dx = 63 + (int)(sp.sx - 112); *dy = -45 + (int)(sp.sy - 33.8f + sp.head);
-    }
+    if (f < F_FRONT && ready[f]) { *dx = mouth_x[f]; *dy = mouth_y[f]; *tilt = head_a[f]; }
 }

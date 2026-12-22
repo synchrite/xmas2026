@@ -139,7 +139,7 @@ static void orn_draw(int i, double now)
 }
 
 /* ========================================================= wall items ==== */
-enum { W_WALL, W_FALL, W_FLOOR, W_BACK, W_CARRIED };
+enum { W_WALL, W_FALL, W_FLOOR, W_BACK, W_CARRIED, W_EMPTY };     /* W_EMPTY: a bare tack, waiting for its photo */
 #define NWALL 7
 static const char *wall_names[NWALL] = {"card0", "card1", "card2", "card3", "card4", "card5", "frame"};
 #define NIMG 12
@@ -197,6 +197,15 @@ static Rect wall_rect(int i)
     return rc;
 }
 
+/* Santa Mario is one photo (owner, 22 December): his place on the garland is bare until the cat brings
+   him on her first snack run and he is sent up; then he hangs there like any card */
+static int mario_slot = -1;
+static int wall_full(void)          /* how many slots have something to come down */
+{
+    int i, n = 0;
+    for (i = 0; i < NWALL; i++) if (wall_state[i] != W_EMPTY) n++;
+    return n;
+}
 static int floor_count(void)
 {
     int i, n = 0;
@@ -291,6 +300,13 @@ static void undies_on(const Asset *a, int x, int y, int face, int view)
     else if (is_gait(a)) { int mx, my; catgait_mouth(a, &mx, &my); draw_undies(x + face * mx, y + my, 24); }    /* at her mouth */
     else draw_undies(x + face * (a->w * 2 / 5), y - a->h * 3 / 5, 24);
 }
+/* a photo held in her jaws on a drawn side-on frame: drawn before her, so her muzzle closes over its top */
+static void held_in_jaws(const Asset *a, const Asset *c, int x, int y, int face)
+{
+    float mx, my, tl, sn, cs, ox = 3, oy = c->h * 0.45f * 0.40f;
+    catgait_mouthf(a, &mx, &my, &tl); sn = sinf(tl); cs = cosf(tl);
+    gfx_blit_xform(c, x + face * (int)(mx + ox * cs - oy * sn), y + (int)(my + ox * sn + oy * cs), face * (0.18f + tl), 0.45f, 0.45f);
+}
 static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
 {
     const Asset **set = carrying >= 0 && ncc ? cc_art : cw_art;
@@ -310,16 +326,28 @@ static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
         }
         if (set == cw_art && ph != 0 && gait_on) {      /* side on: the drawn gait, a gallop when she is dashing */
             const Asset *g = NULL;
-            if (snack_run || cat_state == CS_ZOOM || cat_state == CS_CHASE) g = catgait_get(1, (int)(walk_dist * CG_FRAMES / CG_RUN_PX));
+            if (snack_run || cat_state == CS_ZOOM || cat_state == CS_CHASE || cat_state == CS_EXIT) g = catgait_get(1, (int)(walk_dist * CG_FRAMES / CG_RUN_PX));
             if (!g) g = catgait_get(0, (int)(walk_dist * CG_FRAMES / CG_WALK_PX));
             if (g) a = g;
         }
-        gfx_blit_xform(a, x, y, 0, (float)face, 1);
-        if (undies_state == 2) undies_on(a, x, y, face, view);
-        if (carrying >= 0 && !ncc) {
-            const Asset *c = img_spr[carrying];
-            if (is_gait(a)) { int mx, my; catgait_mouth(a, &mx, &my); gfx_blit_xform(c, x + face * (mx + 10), y + my, face * 0.5f, 0.45f, 0.45f); }
-            else gfx_blit_xform(c, x + face * (a->w / 2 - 6), y - a->h * 6 / 10, face * 0.5f, 0.45f, 0.45f);
+        {
+            /* What she carries is held in her jaws: on a drawn side-on frame it hangs from the mouth of that frame,
+               tipped with her head and bobbing with her stride, and is drawn first so her muzzle closes over its
+               top.  Going away it is behind her head; coming towards us it hangs under her chin. */
+            const Asset *c = carrying >= 100 ? xp_art[carrying - 100] : (carrying >= 0 && !ncc) ? img_spr[carrying] : NULL;
+            int side = is_gait(a);
+            if (side) {
+                float mx, my, tl, sn, cs;
+                catgait_mouthf(a, &mx, &my, &tl); sn = sinf(tl); cs = cosf(tl);
+                if (c) held_in_jaws(a, c, x, y, face);
+                if (undies_state == 2) draw_undies(x + face * (int)(mx + 2 * cs - 6 * sn), y + (int)(my + 2 * sn + 6 * cs), 24);
+            } else if (view == 2 && c) gfx_blit_xform(c, x + face * 10, y - a->h + 22, face * 0.2f, 0.45f, 0.45f);
+            gfx_blit_xform(a, x, y, 0, (float)face, 1);
+            if (!side) {
+                if (undies_state == 2) undies_on(a, x, y, face, view);
+                if (c && view == 1) gfx_blit_xform(c, x + 2, y - a->h * 47 / 85 + (int)(c->h * 0.45f * 0.42f), 0.12f, 0.45f, 0.45f);    /* its top edge in her mouth, under the chin */
+                else if (c && view == 0) gfx_blit_xform(c, x + face * (a->w / 2 - 6), y - a->h * 6 / 10, face * 0.5f, 0.45f, 0.45f);
+            }
         }
         return;
     }
@@ -475,12 +503,14 @@ static void xp_pose(int k, double now, float *x, float *y, float *ang, float *sy
 {
     float fx = cat_paw.x + 18.0f, fy = cat_paw.y + 12.0f, p;
     *x = fx; *y = fy; *ang = 0.3f; *sy = 0.5f;
-    if (xp_state[k] == XP_WALL) { *x = xp_wall[k][0]; *y = xp_wall[k][1]; *ang = xp_ang[k]; *sy = 1; }
+    float wx = xp_wall[k][0], wy = xp_wall[k][1], wa = xp_ang[k];
+    if (k == 0 && mario_slot >= 0) { const Asset *a = wall_spr[mario_slot]; wx = (float)(a->x + a->px); wy = (float)(a->y + a->py); wa = 0; }
+    if (xp_state[k] == XP_WALL) { *x = wx; *y = wy; *ang = wa; *sy = 1; }
     else if (xp_state[k] == XP_BACK) {
         p = (float)(now - xp_t[k]) / 0.9f; if (p > 1) p = 1;
         p = 1 - (1 - p) * (1 - p);
-        *x = fx + (xp_wall[k][0] - fx) * p; *y = fy + (xp_wall[k][1] - fy) * p - 60 * sinf(p * 3.14159f);
-        *ang = 0.3f * (1 - p) + (6.2832f + xp_ang[k]) * p; *sy = 0.5f + 0.5f * p;
+        *x = fx + (wx - fx) * p; *y = fy + (wy - fy) * p - 60 * sinf(p * 3.14159f);
+        *ang = 0.3f * (1 - p) + (6.2832f + wa) * p; *sy = 0.5f + 0.5f * p;
     }
 }
 static Rect xp_rect(int k, double now)
@@ -590,6 +620,7 @@ void props_init(void)
     if (img_spr[7]) spare_img[spare_count++] = 7;
     /* Hang the polaroids immediately, keeping the old cards in the queue. */
     if (img_spr[8]) { spare_img[spare_count++] = slot_img[1]; slot_img[1] = 8; }
+    if (img_spr[8] && xp_art[0] == img_spr[8]) { mario_slot = 1; wall_state[1] = W_EMPTY; }    /* until she brings him */
     if (img_spr[9]) { spare_img[spare_count++] = slot_img[2]; slot_img[2] = 9; }
     stash_img = spare_count ? spare_img[0] : -1;
     star_tint_init();
@@ -640,8 +671,14 @@ void props_update(double t, double dt)
            the rug only changes when what she is doing does. */
         if (cat_state != CS_SLEEP && cat_state != CS_GUARD && cat_state != CS_INBOX) { Rect wr = walk_rect(); dirty_addr(&wr); }
         if (cat_state != was_state) { was_state = cat_state; cat_dirty(); }
-        walk_vmax = cat_state == CS_CHASE ? 230 : snack_run ? 170 : 75;
-        { int k; for (k = 0; k < 2; k++) if (xp_state[k] == XP_BACK) { Rect q = xp_rect(k, t); q.x -= 12; q.y -= 12; q.w += 24; q.h += 24; dirty_addr(&q); if (t - xp_t[k] > 0.9) xp_state[k] = XP_WALL; } }
+        walk_vmax = cat_state == CS_CHASE ? 230 : (snack_run || cat_state == CS_EXIT) ? 170 : 75;      /* off the screen she always runs */
+        { int k; for (k = 0; k < 2; k++) if (xp_state[k] == XP_BACK) { Rect q = xp_rect(k, t); q.x -= 12; q.y -= 12; q.w += 24; q.h += 24; dirty_addr(&q); if (t - xp_t[k] > 0.9) {
+                xp_state[k] = XP_WALL;
+                if (k == 0 && mario_slot >= 0) {       /* he is on his own tack again: one of the garland's cards */
+                    xp_state[0] = XP_NONE; wall_state[mario_slot] = W_WALL; wall_pose(mario_slot, t);
+                    q = wall_rect(mario_slot); dirty_addr(&q); mario_slot = -1;
+                }
+            } } }
         switch (cat_state) {
         case CS_SLEEP:
             if (!overlay && rect_hit(&r_present, mouse.x, mouse.y) && !present_open) want_eyes = 1;
@@ -650,7 +687,7 @@ void props_update(double t, double dt)
             if (bag_state == 1) want_eyes = 1;              /* guarding her snacks, wide awake */
             if (!content && n >= 3) want_eyes = ((int)(t * 0.7) % 4) ? 1 : 0;
             if (!content && n >= 5) want_eyes = 1;
-            if (n == NWALL && !content) {
+            if (n == wall_full() && !content) {
                 cat_state = CS_RISE; cat_t0 = (float)t; walk_x = spot_x(); walk_y = spot_y(); walk_dx = 1; walk_dy = 0;
                 audio_sfx(SFX_PURR); room_toast(cat_box, "Mrrrp?");
                 cat_dirty();
@@ -788,7 +825,7 @@ void props_update(double t, double dt)
         case CS_INBOX: {
             int fr = (int)(fmod(t, 3.2) / 3.2 * 4); fr = fr == 3 ? 1 : fr;
             if (fr != last_breath) { Rect b = box_in(); last_breath = fr; dirty_addr(&b); }
-            if (n == NWALL && !content) props_cat_box(0);          /* every picture is down: she comes out to deal with it */
+            if (n == wall_full() && !content) props_cat_box(0);          /* every picture is down: she comes out to deal with it */
             break; }
         case CS_BOXLIE:
             if (t - cat_t0 > LIE_T) { Rect wr = walk_rect(); cat_state = CS_SLEEP; eyes_mode = 0; dirty_addr(&wr); cat_dirty(); }
@@ -826,6 +863,31 @@ void props_draw(const Rect *clip, int layer)
         for (i = 0; i < NWALL; i++) {
             /* the wall behind is plain painted wall: whatever hangs in a slot is drawn on top */
             if (wall_state[i] == W_WALL) gfx_blit_xform(SPR(i), (int)wx_[i], (int)wy_[i], 0, 1, 1);
+            if (wall_state[i] == W_EMPTY) {         /* the bare tack his photo hangs from */
+                /* Where he hung the wallpaper has kept its colour: under his place each wall pixel of the room's picture
+                   is drawn a shade lighter, the corner of the painted card there becomes wall, and the garland
+                   string is left as it is. */
+                static const Asset *rm;
+                static int wc[4] = {-1, -1, -1, -1};
+                const Asset *a = wall_spr[i], *m = SPR(i);
+                int tx = a->x + a->px, ty = a->y + a->py - m->h / 2 + 2, px, py;
+                if (wc[0] < 0) { wc[0] = pal_nearest(238, 120, 67); wc[1] = pal_nearest(229, 111, 62); wc[2] = pal_nearest(221, 104, 60); wc[3] = pal_nearest(208, 97, 57); rm = dat_find("room"); }
+                if (rm) for (py = 1; py < m->h - 1; py++) for (px = 1; px < m->w - 1; px++) {
+                    int X = tx - m->w / 2 + px, Y = ty - 2 + py, c, k;
+                    if (X < 0 || Y < 0 || X >= rm->w || Y >= rm->h) continue;
+                    c = rm->pix[Y * rm->w + X];
+                    if (wall_state[0] == W_WALL) {      /* the poinsettia card's cut-out took a corner of the photo under him with it */
+                        const Asset *n = SPR(0);
+                        int sx = X - (int)wx_[0] + n->px, sy = Y - (int)wy_[0] + n->py;
+                        if (sx >= 0 && sy >= 0 && sx < n->w && sy < n->h && n->pix[sy * n->w + sx]
+                            && !(n == wall_spr[0] && sx >= 40 && sy * 100 > 4700 - (sx - 20) * 69)) continue;    /* the card itself stays */
+                    }
+                    k = c == wc[1] ? 0 : c == wc[2] ? 1 : c == wc[3] ? 2 : -1;
+                    if (k < 0) { gfx_pixel(X, Y, c); continue; }    /* string, peg, the wall's lightest dots: as painted */
+                    gfx_pixel(X, Y, wc[k]);
+                }
+                gfx_fill(tx - 1, ty, 3, 3, PAL_RED); gfx_pixel(tx - 1, ty, PAL_WHITE);
+            }
         }
         for (i = 0; i < NORN; i++) orn_draw(i, now);
         if (treestar) {
@@ -930,6 +992,10 @@ void props_draw(const Rect *clip, int layer)
                 const Asset *c = cat_frame[0];
                 const Asset *f = catgait_rise(!rising, k, box ? NULL : c, c->x - (int)spot_x(), c->y - (int)spot_y());
                 if (f) {
+                    /* lying down with what she brought: still in her mouth until she curls round it */
+                    const Asset *h = snack_run ? (snack_runs < 2 ? xp_art[snack_runs] : NULL)
+                                   : (cat_state == CS_LIEDOWN && carried >= 0) ? img_spr[stash_img >= 0 ? stash_img : carried_img] : NULL;
+                    if (!rising && h && k < CG_LIE_N - 2 && is_gait(f)) held_in_jaws(f, h, (int)spot_x(), (int)spot_y(), 1);
                     gfx_blit_xform(f, (int)spot_x(), (int)spot_y(), 0, 1, 1);
                     if (undies_state == 2) undies_on(f, (int)spot_x(), (int)spot_y(), 1, 0);
                 }
@@ -941,7 +1007,7 @@ void props_draw(const Rect *clip, int layer)
         } else if (cat_state >= CS_TO_CARD && cat_state <= CS_CIRCLE && cat_state != CS_AWAY) {
             float ph = cat_state == CS_PICK ? 0 : 1;
             int carry = (cat_state == CS_EXIT) ? carried_img : (cat_state == CS_RETURN || cat_state == CS_CIRCLE) ? (stash_img >= 0 ? stash_img : carried_img) : -1;
-            if (snack_run) carry = cat_state == CS_EXIT ? -1 : (carry < 0 ? 0 : carry);      /* out with nothing, back with a photo */
+            if (snack_run) carry = cat_state == CS_EXIT ? -1 : snack_runs < 2 && xp_art[snack_runs] ? 100 + snack_runs : (carry < 0 ? 0 : carry);    /* out with nothing, back with the photo she brings */
             draw_walk_cat((int)walk_x, (int)walk_y, walk_face, ph, carry);
         } else if (cat_state >= CS_CHASE) draw_walk_cat((int)walk_x, (int)walk_y, walk_face, cat_state == CS_STARE ? 0 : 1, -1);
         if (!(vis_on && vis.who == CR_SQUIRREL && vis.y < walk_y && cat_state >= CS_CHASE)) visitors_draw(now, 1);

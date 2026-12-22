@@ -359,7 +359,15 @@ stretches with her rump up, then stands (`catgait_rise`, `CG_RISE_N` steps of `C
 the curl. Head-on and tail-on she is `cf_0` / `cb_0` cut into body, legs and tail (`views.py`, `view_frame`), moved by
 the gait clock, `CG_VIEW_PX` a cycle; a lifted hind paw going away shows drawn pads. Only cw_0, cf_0 and cb_0 are
 packed; the sleeping curl (`cat_0`-`cat_3`) stays painted. The Codex tabby on `origin/codex/christmas-cat-replacement`
-was tried and taken out on 15 December at the owner's word; do not bring it back for this. The reference and the Python preview
+was tried and taken out on 15 December at the owner's word; do not bring it back for this.
+
+Later on 22 December (owner): Santa Mario is one photo. His garland slot (card1) starts as a bare tack (`W_EMPTY`,
+`mario_slot` in props.c; a shade-lighter patch of the room's own wall pixels, which also hides the corner of him that
+the poinsettia card's cut-out carries) until the cat brings him on her first snack run and he is sent up; then he is an
+ordinary card there. `wall_full()` counts the slots that can come down. Whatever she carries is held in her jaws:
+`catgait_mouthf()` gives each drawn frame's mouth and head tilt (the painted muzzle corner, 151,26, carried like every
+other pixel) and `held_in_jaws()` draws it first so her muzzle closes over its top; head-on it hangs under her chin; she
+keeps it while lying down. Every exit off screen (`CS_EXIT`) is the drawn gallop at 170 px/s. The reference and the Python preview
 it was copied from are in `assets/source/cat_code/gait/` (gait.py, dress.py, check.py: paw slip 0 px).
 
 ### Title greeting and key ticker (21 December 2026, night)
