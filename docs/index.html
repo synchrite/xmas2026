@@ -221,7 +221,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-21.1928.2c43792+</span></p>
+<p class="build">build <span id="build">2026-12-21.1933.867767d</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games: the keys are listed under the picture. Only Enter goes inside.</p>
@@ -572,7 +572,7 @@ Santa now and then drops a present: click it while it falls for a bonus, before 
 </tr>
 <tr>
 <td>Window</td>
-<td>Open the sashes; snow blows in</td>
+<td>Open the sashes; snow blows in. Now and then a cardinal or a squirrel comes in: it swaps a wall picture for its own photo, makes mischief, leaves a cassette and is chased out by the cat</td>
 </tr>
 <tr>
 <td>Tree</td>
@@ -612,6 +612,7 @@ Santa now and then drops a present: click it while it falls for a bonus, before 
 <li>The tape's insert card lists its tracks. Click a title to wind to it.</li>
 <li>A tape turns over by itself at the end of a side.</li>
 <li>The XMAS TALK tape speaks; its words appear on the Dandy PC's screen.</li>
+<li>SECRET BONUS appears in the rack once the cassette a visitor leaves on the carpet is clicked (until the program is closed).</li>
 </ul>
 <h3>4.4 Game console (4-in-1 cartridge)</h3>
 <table>
@@ -1125,7 +1126,7 @@ sh build.sh --no-assets  # compile only
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=805c34c3" };
+  const src = { url: "xmas.jsdos?v=281aff42" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
