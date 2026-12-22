@@ -320,3 +320,9 @@ turbo simply stops helping. Coins (kind 5, and coin arcs after ramps) add 2 to t
 Z or X rolls (`race.roll`, drawn by squashing with `bsq`); a level, upright landing boosts per roll, mid-roll is a splash. The
 ferry is not drawn during the boat race (`ferry_at` -999) except the last heat's finale: ramps in all four lanes at
 `FERRY_AT - 40`, the ferry beyond, an orca and five fish leaping (`leap`). Fish also leap beside some jumps; landing throws spray.
+
+### README is the manual (21 December 2026)
+
+`README.md` is an operator's manual: requirements, starting, every key and feature, short and technical. `tools/readme_page.py`
+(run by `tools/package.py` on every build) copies it into `docs/index.html` between `<!-- manual -->` and `<!-- /manual -->`, so
+the web page shows it at the foot. Edit the README, not the page. The HTML5 port at xmas2026-web should show the same manual.

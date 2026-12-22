@@ -359,6 +359,10 @@ XMAS.EXE
                            '<span id="build">%s</span>' % open(ver, encoding='utf8').read().strip(), html2)
         if html2 != html:
             open(page, 'w', encoding='utf8', newline='\n').write(html2)
+        # and README.md, the manual, at the foot of the page
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import readme_page
+        readme_page.main([page])
 
 
 if __name__ == '__main__':
