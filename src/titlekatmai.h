@@ -243,6 +243,7 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
     } else if (team.crash == 2 && !kat.st) for (i = 0; i < NITEM; i++) {     /* lying about until someone comes */
         int nx, ny;
         if (item_at(i, off, t, &nx, &ny)) { if (nx > -10 && nx < TW + 10) draw_survivor(nx, ny, 0, 1, t); continue; }
+        if (resc.sleigh && resc.game && i != 5) continue;       /* the saucer's elves have the pieces (and the Needle its hat) */
         if (nx > -10 && nx < TW + 10) draw_item(i, nx, ny, t);
     }
     if (!kat.st) return;

@@ -422,3 +422,16 @@ XMAS.CFG). Its tunes are the `#SECRET` lines in gift/tunes.txt (the owner's list
 module already on the floppy, so it costs only a table line; the placeholder is the 4-Mat Jingle Bells.
 `-DVIS_FIRST=1` makes the squirrel come first, for tests.
 
+### Rescue without a shot, sleigh rebuilt, saucer depth (21 December 2026, night)
+
+Owner: never shoot the sleigh down for [R]; scaring off the last reindeer is the only crash; rescuing the elves rebuilds the
+sleigh; the saucer flies behind and in front of the towers. `titlerescue.h`: R with the team flying waits for Santa's crossing
+(`resc.need`) and five elves jump from it (`rescue_drop` at `santa_at`, Santa stays aboard); with `team.crash == 2` it is
+`resc.sleigh` mode: elves and one sleigh piece a lot (`s[].pc`, `draw_item` kinds 0-3) come down from the sky. Aboard (st 4)
+they must be flown to the first pier (`resc_dock`, Katmai's spot) out in front, where they get off (st 5, `crew`, `built`
+bits) and the pier shows the sleigh as built so far (`draw_rig`); after level 4 it rises with Santa, the reindeer fly in, and
+`team_mend()` clears the crash (deer st 3, coming home). title.c answers `team_down/keep/mend` because titlekatmai.h comes
+later. `resc.layer` (E or Tab): 0 behind, drawn by `rescue_back()` before `draw_front`, as low as CITY_Y-6; 1 in front, drawn
+by `rescue_fore()` after the waterfront, down to TH-8; no roof collision either way. The beams, flashes, sparks and the kick
+are drawn in `rescue_fore`. `resc_auto` / `resc_autopilot()` flies it by computer (test, screen saver). While the rescue
+rebuilds, Katmai's scattered pieces and hat are not drawn. `-DRESC_TEST` now runs both rescues on the autopilot (R*.BMP, RESC.LOG).

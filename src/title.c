@@ -1324,43 +1324,66 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 static double man_t=-99;         /* the last [F]: fireworks by hand wait for the drums */
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
 #include "titlerescue.h"
-#ifdef RESC_TEST
-/* Test build only: start the rescue, fly with W A S D, aim the mouse at a real foe and fire, and save pictures. */
-static const char *rt_shot;
-static int resc_test(float t)
-{
-    static int step; static FILE *lg; float tt = t - resc.start_t; int i, f = -1;
-    if (!lg) lg = fopen("RESC.LOG", "w");
-    static float again; if (!resc.game && step < 2 && t > 4 && t > again) { resc_key = 1; step = 1; again = t + 3; }
-    if (resc.game != 2) return step > 9;
-    key_state[SC_W] = tt > .5f && tt < 1.6f; key_state[SC_D] = tt > .5f && tt < 2.6f; key_state[SC_S] = tt > 1.8f && tt < 2.4f; key_state[SC_A] = tt > 5.7f && tt < 6.3f;
-    key_state[SC_SPACE] = 0;
-    if (step == 1 && tt > 2.5f) { rt_shot = "RWASD.BMP"; step = 2; fprintf(lg, "wasd: saucer at %.0f,%.0f vx %.0f vy %.0f\n", resc.x, resc.y, resc.vx, resc.vy); }
-    for (i = 0; i < NFOE; i++) if (resc.e[i].kind == 3 || resc.e[i].kind == 1) { f = i; if (resc.e[i].kind == 3) break; }
-    if ((step == 2 || step == 3) && tt > (step == 2 ? 4.5f : 5.5f) && f >= 0) {
-        int sc = resc.score, k = resc.e[f].kind;
-        mouse.x = (int)resc.e[f].x * 2 + 1; mouse.y = (int)resc.e[f].y * 2 + 1; mouse.pressed = 1; mouse.buttons = 1;
-        rescue_step(t, 0, fly_z); mouse.pressed = mouse.buttons = 0;
-        fprintf(lg, "click at %d,%d on foe %d kind %d: now kind %d, score %d -> %d\n", mouse.x / 2, mouse.y / 2, f, k, resc.e[f].kind, sc, resc.score);
-        rt_shot = step == 2 ? "RAIM.BMP" : "RAIM2.BMP"; step++;
-    }
-    if (step == 4 && tt > 6.5f) { key_state[SC_SPACE] = 1; rt_shot = "RBEAM.BMP"; step = 5; fprintf(lg, "space beam towards %d,%d\n", resc.fx, resc.fy); }
-    if (step == 5 && tt > 7.5f && f >= 0) {
-        mouse.x = (int)resc.e[f].x * 2; mouse.y = (int)resc.e[f].y * 2; mouse.pressed = 2; resc.mort_t = 0;
-        rescue_step(t, 0, fly_z); mouse.pressed = 0; step = 6; fprintf(lg, "right click mortar at %d,%d\n", mouse.x / 2, mouse.y / 2);
-    }
-    for (i = 0; i < 4; i++) if (step == 6 && resc.b[i].life > 0 && resc.b[i].m == 2) mouse.x = (int)resc.b[i].tx * 2, mouse.y = (int)resc.b[i].ty * 2;
-    { static float bt; int live = 0; for (i = 0; i < 4; i++) live |= resc.b[i].life > 0;
-      if (step == 6 && !live) { rt_shot = "RMORT1.BMP"; step = 7; bt = tt; fprintf(lg, "burst at %.2f s, score %d\n", tt, resc.score); }
-      if (step == 7 && tt > bt + .15f) { rt_shot = "RMORT2.BMP"; step = 8; } }
-    if (step == 8 && tt > 9) { step = 10; fclose(lg); }
-    return step > 9;
-}
-#endif
 #include "titlerace.h"
 #include "titlekatmai.h"
+static int team_down(void) { return team.crash; }
+static void team_keep(void) { team.crashed_t = 0; }
+static void team_mend(float t) { int g; memset(&team, 0, sizeof team); for (g = 1; g <= NDEER; g++) { team.st[g] = 3; team.at[g] = t; } }
 #include "titlegifts.h"
 #include "titleicons.h"
+#if defined RESC_TEST || defined RACE_TEST
+static const char *rt_shot;
+#endif
+#ifdef RACE_TEST
+/* Test build only: the car race on the computer's wheel, with pictures each second and a half and at every step of
+   the shortcut (V*.BMP), and RACE.LOG. */
+static int race_test(float t)
+{
+    static int via = -1, n, heat = -1; static FILE *lg; static float next_shot = 6, at = 4;
+    static char nm[16];
+    if (!lg) lg = fopen("RACE.LOG", "w");
+    race_auto = 1;
+    if (!race_on && t > at && heat < 0) { race_key = 1; at = t + 2; }
+    if (!race_on) return heat >= 0 && t > at + 4;
+    if (t > next_shot || race.via != via) {
+        sprintf(nm, "V%03d.BMP", n++); rt_shot = nm; next_shot = t + 1.5f;
+        fprintf(lg, "%.1f s: heat %d via %d lane %d pos %.0f/%.0f v %.0f y %.0f world %.0f tune %s\n", t, race.heat, race.via, race.lane, race.pos, race.len, race.v, race.y, race_world(race.pos), music_song_title());
+        via = race.via; fflush(lg);
+    }
+    if (race.heat != heat) { heat = race.heat; fprintf(lg, "%.1f s: heat %d starts\n", t, heat); }
+    if (race.heat >= 1 && race.st == 3) { race_key = 1; at = t; fclose(lg); lg = 0; return 0; }
+    return 0;
+}
+#endif
+#ifdef RESC_TEST
+/* Test build only: the rescue twice, flown by the autopilot.  First with the team flying (the elves jump from the
+   sleigh), then after every reindeer is scared off (the elves and the pieces come down and the sleigh is built at
+   the pier).  A picture every three seconds and at each event, R*.BMP, and RESC.LOG. */
+static int resc_test(float t)
+{
+    static int step, n, was_out, was_layer = -1, was_crew, was_built; static FILE *lg; static float at, next_shot = 4;
+    static char nm[16];
+    if (!lg) lg = fopen("RESC.LOG", "w");
+    resc_auto = 1;
+    if (t > next_shot) { sprintf(nm, "R%03d.BMP", n++); rt_shot = nm; next_shot = t + 3; }
+    if (resc.out != was_out || resc.layer != was_layer || resc.crew != was_crew || resc.built != was_built) {
+        fprintf(lg, "%.1f s: game %d sleigh %d out %d layer %d level %d crew %d built %x saved %d saucer %.0f,%.0f dock %d crash %d\n",
+                t, resc.game, resc.sleigh, resc.out, resc.layer, resc.level, resc.crew, resc.built, resc.saved, resc.x, resc.y, resc_dock(fly_z), team.crash);
+        was_out = resc.out; was_layer = resc.layer; was_crew = resc.crew; was_built = resc.built; fflush(lg);
+    }
+    if ((step == 0 && t > 4) || (step == 1 && !resc.game && t - at > 2)) { resc_key = 1; step = 1; at = t; fprintf(lg, "%.1f s: R, team flying\n", t); }
+    if (step == 1 && resc.game == 2 && t - resc.start_t > 40) { resc_key = 1; step = 2; at = t; fprintf(lg, "%.1f s: R again, quit\n", t); }
+    if (step == 2 && !resc.game && t - at > 2 && !pan_y && !camera.phase) { team.kick = 1; resc.need = 1; step = 3; fprintf(lg, "%.1f s: every reindeer scared off\n", t); }
+    if (step == 3 && team.kick == 2) team.kick = 0;           /* not Katmai's game, this time */
+    if (step == 4 && !resc.game && t - at > 2) step = 3;
+    if (step == 3 && team.crash == 2) { resc_key = 1; step = 4; at = t; fprintf(lg, "%.1f s: sleigh down, R\n", t); }
+    if (step == 4 && resc.game == 3) { step = 5; at = t; fprintf(lg, "%.1f s: over, won %d\n", t, resc.won); next_shot = t + 1; }
+    if (step == 5 && !resc.game) { fprintf(lg, "%.1f s: done, team crash %d, deer st %d %d\n", t, team.crash, team.st[1], team.st[6]); step = 6; at = t; }
+    if (step == 6 && t - at > 6) { fclose(lg); return 1; }
+    if (t > 420) { fprintf(lg, "timed out at step %d\n", step); fclose(lg); return 1; }
+    return 0;
+}
+#endif
 static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
 static int song_key = 0;                /* M was pressed: the other title song, please */
 static int __attribute__((noinline, optimize("Os"))) title_key(int k, double t)
@@ -1368,7 +1391,8 @@ static int __attribute__((noinline, optimize("Os"))) title_key(int k, double t)
         if(k=='t'||k=='T')show_text=!show_text;
         else if(k=='f'||k=='F'){fire_key+=show_fire;man_t=t;}
         else if(k=='c'||k=='C')show_tree=!show_tree;
-        else if(resc.game&&k&&strchr("wasdWASD",k));      /* in the rescue W A S D fly the saucer, nothing else */
+        else if(resc.game&&k&&strchr("wasdWASD",k));
+        else if(resc.game&&(k=='e'||k=='E'||k==9))resc_layer_key=1;   /* the saucer behind the towers, or in front */      /* in the rescue W A S D fly the saucer, nothing else */
         else if(k=='a'||k=='A')show_aurora=!show_aurora;
         else if(k=='x'||k=='X')show_fire=!show_fire;
         else if(k=='o'||k=='O')opts=!opts;
@@ -1766,6 +1790,7 @@ PT(3)
         fireworks_draw((float)t,(float)dt,fly_z,note_poll(now_seconds()));
 PT(4)
                 if(camera.zoom>1.001f)memcpy(cam_back,fb,sizeof cam_back);
+        rescue_back((float)t);          /* the saucer, when it has gone behind the front towers */
         draw_front(fly_z, (float)t);
         draw_street(fly_z, (float)t);
 
@@ -1807,20 +1832,15 @@ PT(5)
                 float sy0 = 46 + PAN(50) + sinf(f * 9.4f) * 7 - f * 10;
                 float tilt = sinf(f * 6.2832f) * 0.13f;
                 int pass = (int)((t + 3.0 + santa_ph) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
-                static int shot = -1; static float shot_at;
                 int gone = deer_gone(), crash_sc;     /* crash_sc: the rig's size, 1024 whole; it shrinks going away into the mountain */
                 if (gone && !team.crash) { tilt += gone * .045f + sinf((float)t * 1.1f) * gone * .006f; sy0 += gone * 4 + f * gone * 6 + sinf((float)t * .8f) * gone * .7f; }    /* fewer to pull: it hangs off them, sinking, only just aloft; before the hit tests, so a rocket finds it where it is */
                 if (t < team.spook && !team.crash) santa_ph += dt * 1.3;          /* spooked: they bolt */
-                if (burst_new && shot != pass && !team.crash && resc.game == 1 && fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30) {     /* the rescue's opening shot brings him down */
-                    shot = pass; shot_at = (float)t;
-                    if (!pan_y) rescue_drop(sx0, sy0, (float)t, fly_z);
-                    if (burst_new & 2) { aim_hits++; aim_what = "SANTA!"; aim_said = (float)t; }
-                } else if (burst_new && !team.crash && resc.game != 1 && fabsf(burst_x - sx0 - 3) < 30 && fabsf(burst_y - sy0 + 4) < 18) {
+                if (burst_new && !team.crash && fabsf(burst_x - sx0 - 3) < 30 && fabsf(burst_y - sy0 + 4) < 18) {
                     /* a rocket on Santa himself never brings him down (owner, 21 Dec): it only makes the team bolt.
                        Only the reindeer can be scared off, and the last of them going is what sends the sleigh down. */
                     team.spook = (float)t + 3;
                     if (burst_new & 2) { aim_hits++; aim_what = "SANTA DUCKS!"; aim_said = (float)t; }
-                } else if (burst_new && !team.crash && resc.game != 1 && team_burst(burst_x, burst_y, sx0, sy0, (float)t) && (burst_new & 2)) {
+                } else if (burst_new && !team.crash && team_burst(burst_x, burst_y, sx0, sy0, (float)t) && (burst_new & 2)) {
                     aim_hits++; aim_what = "A REINDEER!"; aim_said = (float)t;
                 }
                 crash_sc = 1024;
@@ -1858,13 +1878,11 @@ PT(5)
                     float wx = fmodf(team.wrx - fly_z * 0.025f + MTNW * 64, (float)MTNW);
                     int k;
                     if (wx > TW + 20) wx -= MTNW;
-                    if (kat.st >= 2 || wx < -20 || pan_y) goto no_santa;
+                    if (kat.st >= 2 || (resc.sleigh && resc.game == 3 && resc.won) || wx < -20 || pan_y) goto no_santa;   /* or it has been built again at the pier */
                     sx0 = wx; sy0 = team.ty; crash_sc = 266; tilt = team.mir ? .16f : -.16f;
                     for (k = -8; k <= 8; k++) { int h = (64 - k * k) / 24; vfill((int)sx0 + k, (int)sx0 + k + 1, (int)sy0 - h + 1, (int)sy0 + 2, k & 1 ? C_ROCK : P_CITY + 1); }  /* the crater */
                     for (k = 0; k < 7; k++) gpx((int)sx0 - 10 + k * 3 + (k & 1), (int)sy0 - 1 - (k % 3), P_SNOW + 11);      /* thrown snow */
                 }
-                if (shot == pass) { float q = (float)t - shot_at; sy0 += q * q * 70; tilt += q * 4; }
-                else if (resc.out) goto no_santa;         /* he is on a roof */
                 santa_at[0] = (int)sx0; santa_at[1] = (int)sy0;
                 /* One pixel a voxel, not a 2x2 block: the rig carries real detail now -- six
                    reindeer, antlers, a face -- and blocks turned all of it to porridge.  The
@@ -1917,6 +1935,9 @@ PT(5)
 #ifdef RESC_TEST
         { int q = resc_test((float)t); if (q) fade0 = t; }   /* a scripted run of the rescue, for its screenshots */
 #endif
+#ifdef RACE_TEST
+        { int q = race_test((float)t); if (q) fade0 = t; }
+#endif
         if (!camera.phase) rescue_step((float)t, (float)dt, fly_z);
         if (race_on != 2) race_step((float)t, (float)dt, fly_z);     /* the boats go on the water, once it is drawn */
 
@@ -1937,6 +1958,7 @@ PT(6)
                 draw_waterfront(fly_z, (float)t);
         if (race_on == 2) race_step((float)t, (float)dt, fly_z);
         if (!camera.phase) katmai_step((float)t, (float)dt, fly_z);
+        if (!camera.phase) rescue_fore((float)t, (float)dt, fly_z);      /* the saucer in front, the pier, the guns' light */
         if(camera.zoom>1.001f){          /* the front by itself, then both, each at its own size */
             int sea=SEA_Y<TH?SEA_Y*TW:TW*TH;
             memcpy(cam_front+sea,fb+sea,TW*TH-sea);
@@ -2111,9 +2133,10 @@ PT(8)
             static const char *const key[13] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "D  CAR RACE", "B  BOAT RACE", "K  KATMAI (TEAM ALL GONE)", "F  FIREWORK", "X  FIREWORKS OFF",
                                                "C  TREE", "A  AURORA", "T  NO TEXT"};
             if (opts) for (i = 0; i < 13; i++) small_text(12, 122 + i * 12, key[i], P_SNOW + 11);
-            else if (kat.st || team.crash == 2) katmai_text((float)t);
+            else if (resc.game) rescue_text((float)t);
+            else if (kat.st || team.crash == 2) { katmai_text((float)t); if (!kat.st && ((int)(t * 3) & 1)) small_text(TW / 2 - 132, TH - 30, "OR [R] BUILD THE SLEIGH AGAIN BY SAUCER", P_STAR + 20); }
             else if (race_on) race_text((float)t);
-            else if (resc.game || resc.out) rescue_text((float)t);
+            else if (resc.out) rescue_text((float)t);
             else if (aim_on) {
                 char line[40];
                 sprintf(line, "HITS %d   CLICK TO FIRE   [G] STOP", aim_hits);
@@ -2150,7 +2173,7 @@ PT(11)
 #ifdef GIFT_TEST
         { static double ns = 5; static int sn; if (t >= ns) { char nm[16]; sprintf(nm, "G%03d.BMP", sn++); ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(nm); ns = t + (t > 8 && t < 22 ? .5 : 1); } }
 #endif
-#ifdef RESC_TEST
+#if defined RESC_TEST || defined RACE_TEST
         if (rt_shot) { ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(rt_shot); rt_shot = NULL; }
 #endif
                 sb_update();
