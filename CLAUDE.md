@@ -481,3 +481,13 @@ Owner: "cat seems to disappear when you press k". She was there, but nine dark p
 top centre (TW/2, 46) with "KATMAI" flashing by her for 5 s, and the big MERRY CHRISTMAS text is not drawn while her game runs.
 `docs/index.html`: the notebook pages sit beside the PC whenever the gap holds them at 5/8 size or more (`--ns`, `data-sided`
 on `#pc`; not a class, the TURBO button rewrites `className`), about 1270 px of window; narrower, they go under the keys.
+
+### Keyboard template and closed manual on the web page (22 December 2026)
+
+Owner: controls as a keyboard overlay "like old lotus 123", less clutter round the monitor, the manual near the monitor "but not
+always show". `docs/index.html`: the notebook sheets are gone (this replaces the note above about them). A cream template card
+(`.tpl`) lies over the drawn keyboard with each command above its key; three cards picked by the bands along its top (opening
+scene and games, living room, Dandy PC); Enter in the opening scene turns it to LIVING ROOM. The manual (`#manual`, still the
+README between the manual marks) is closed by default: a red spiral book beside the monitor (`#mbook`) from 1240 px, a slim bar
+under the PC when narrower; a click slides the page in, the book, the cross or Esc closes it, `#manual` in the address opens it.
+On phones the desk stays hidden; the key row and game pad carry the controls.

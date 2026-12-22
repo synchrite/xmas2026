@@ -120,33 +120,6 @@
   .spec { display: table; max-width: 92%; margin: 10px auto 6px; padding: 7px 16px; font: bold 14px/1.45 Arial, Helvetica, sans-serif; letter-spacing: .03em;
           color: #2e281f; background: linear-gradient(#efe6cc, #cdbf9c); border: 1px solid #8a7d5e; border-radius: 4px; box-shadow: inset 0 1px 0 #fff8e4, 0 2px 6px rgba(0,0,0,.5); }
   .spec b { display: block; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #7a1f1f; }
-  /* Two pages torn out of a spiral notebook, written by hand: the opening scene's keys left of the PC, the living
-     room's right of it, on a wide window; under the key row on a narrow one.  Handwriting from the system's own
-     fonts, nothing fetched.  Kept plain: torn holes, faint rules, a margin, the words. */
-  .notes { width: 240px; filter: drop-shadow(2px 4px 5px rgba(0,0,0,.5)); text-align: left; }
-  .notes.l .sheet { transform: rotate(-1.6deg); } .notes.r .sheet { transform: rotate(1.4deg); }
-  .notes .sheet { position: relative; padding: 22px 12px 18px 44px; color: #1d2f6e;
-    font: 15px/24px "Segoe Print", "Bradley Hand", "Noteworthy", "Comic Sans MS", "Chalkboard SE", cursive;
-    background: linear-gradient(90deg, transparent 34px, rgba(214,60,60,.55) 34px 35px, transparent 35px),
-                repeating-linear-gradient(transparent 0 23px, rgba(90,140,210,.35) 23px 24px), #fbfaf3;
-    background-position: 0 2px;
-    -webkit-mask: radial-gradient(circle at 0 12px, transparent 6px, #000 6.5px) 0 0 / 100% 24px repeat-y;
-            mask: radial-gradient(circle at 0 12px, transparent 6px, #000 6.5px) 0 0 / 100% 24px repeat-y; }
-  .notes h3 { margin: 0; font: inherit; font-size: 18px; color: #b3261e; }
-  .notes p { margin: 0; max-width: none; font: inherit; }
-  .notes .gap { height: 24px; }
-  .notes kbd { display: inline; padding: 0 4px; margin-right: 2px; font: inherit; font-size: 13px; line-height: 1; white-space: nowrap;
-    color: #12205a; border: 1.3px solid #3a4a86; border-radius: 4px; }
-  .notes .big { color: #b3261e; }
-  .notes .in { padding-left: 12px; text-indent: -4px; } .notes .g { color: #0e1a52; }
-  .notes .sheet + .sheet { margin-top: 18px; }
-  .notes.l .sheet + .sheet { transform: rotate(.7deg); } .notes.r .sheet + .sheet { transform: rotate(-1.2deg); }
-  #notes-slot { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; }
-  #notes-slot .notes { margin: 16px 0 8px; width: min(300px, 88vw); }
-  #pc[data-sided] { position: relative; }
-  #pc[data-sided] > .notes { position: absolute; top: 34px; width: 252px; z-index: 2; transform: scale(var(--ns, 1)); }
-  #pc[data-sided] > .notes.l { right: calc(100% + 12px); transform-origin: 100% 0; }
-  #pc[data-sided] > .notes.r { left: calc(100% + 12px); transform-origin: 0 0; }
   /* the desk's mouse: on a mat, following the pointer on the screen, its buttons going down with the clicks */
   /* The mouse mat: blue neoprene, as tall as the keyboard beside it, stitched round the edge, printed with a mid-century
      computer screen among boomerangs and starbursts and DAN'S COMPUTERS, every shape outlined in black. */
@@ -158,6 +131,55 @@
   .mouse .mb.l { left: 3px; border-radius: 19px 0 0 0; } .mouse .mb.r { right: 3px; border-radius: 0 19px 0 0; }
   .mouse .mb.dn { background: rgba(70,60,40,.28); box-shadow: inset 0 2px 3px rgba(0,0,0,.35); }
   #kbd g.dn { transform: translateY(1.3px); filter: brightness(.72); } #kbd g.dn .cap { transform: translateY(.8px); }
+  /* The keyboard template over the drawn keyboard (see keyboard()): the desk is made wider than the machine for it,
+     so the words over the keys stay about 10 px high. */
+  #pc { position: relative; }
+  .desk { --dw: min(1140px, calc(100vw - 40px)); margin: 0 calc((100% - var(--dw)) / 2); align-items: flex-end; }
+  @supports (width: 1cqw) { .desk { --dw: min(1140px, calc(100cqw - 24px)); } }
+  .tpl { flex: 1; min-width: 0; }
+  #kbd { width: 100%; height: auto; }
+  #kbd .tab { cursor: pointer; } #kbd .tab:focus { outline: none; } #kbd .tab:focus-visible rect { stroke: #ffcf6a; stroke-width: 1.2; }
+  #kbd text { pointer-events: none; }
+  /* The operator's manual: a spiral-bound book beside the monitor, shut until it is clicked; open, it is a page that slides
+     in at the left, over the space beside the machine, and shut again by the book, the cross or Esc.  The words are
+     README.md, copied in by tools/readme_page.py between the manual marks. */
+  #mbook { display: block; width: max-content; max-width: calc(100% - 24px); margin: 12px auto 0; padding: 7px 16px 7px 30px; position: relative; text-align: left; cursor: pointer;
+           font: 13px/1.3 Georgia, "Times New Roman", serif; color: #f3e6c4; background: linear-gradient(100deg, #8a2a22, #6a1c17); border: 0; border-radius: 3px 6px 6px 3px;
+           box-shadow: inset -3px 0 0 rgba(0,0,0,.25), 0 3px 0 #3c0f0c, 0 6px 10px rgba(0,0,0,.5); }
+  #mbook .ring { position: absolute; left: 6px; top: 4px; bottom: 4px; width: 12px;
+                 background: radial-gradient(circle at 50% 50%, #1a1410 2.2px, transparent 2.6px) 0 0 / 12px 9px repeat-y,
+                             repeating-linear-gradient(#e9e0c8 0 2px, #8d8471 2px 3px, transparent 3px 9px) 2px 2px / 9px 100% no-repeat; }
+  #mbook small, #mbook b, #mbook i { display: inline; margin-right: .6em; } #mbook small { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+  #mbook b { font-size: 14px; letter-spacing: .12em; color: #ffd98a; } #mbook i { font-size: 12px; opacity: .85; }
+  #mbook:hover, #mbook[aria-expanded="true"] { filter: brightness(1.12); }
+  #mbook:focus-visible { outline: 2px solid #ffcf6a; outline-offset: 3px; }
+  @media (min-width: 1240px) {
+    #mbook { position: absolute; right: calc(100% + 26px); top: 120px; margin: 0; width: 150px; height: 206px; padding: 26px 12px 12px 28px; text-align: center;
+             transform: rotate(-4deg); transition: transform .2s; }
+    #mbook:hover { transform: rotate(-2deg) translateY(-4px); }
+    #mbook small, #mbook b, #mbook i { display: block; margin: 0 0 10px; }
+    #mbook small { padding: 6px 4px; color: #3d2a16; background: #efe2bd; border-radius: 2px; box-shadow: inset 0 0 0 1px #b39a62; }
+    #mbook b { font-size: 19px; margin-top: 22px; } #mbook i { font-size: 13px; }
+    #mbook .ring { left: 5px; width: 14px; background-size: 14px 11px, 10px 100%; }
+  }
+  #manual { position: fixed; z-index: 60; top: 0; bottom: 0; left: 0; width: min(100vw, clamp(440px, calc((100vw - 880px) / 2 + 80px), 660px));
+            display: flex; flex-direction: column; text-align: left; color: #2b241b; background: #f4ecd6; visibility: hidden; transform: translateX(-104%);
+            transition: transform .28s ease, visibility 0s .28s; box-shadow: 6px 0 22px rgba(0,0,0,.6); }
+  #manual::after { content: ""; position: absolute; top: 0; bottom: 0; right: -9px; width: 14px;
+                   background: radial-gradient(circle at 50% 50%, #120d0a 2.6px, transparent 3px) 0 6px / 14px 16px repeat-y,
+                               repeating-linear-gradient(#e9e0c8 0 3px, #8d8471 3px 4px, transparent 4px 16px) 0 4px / 14px 100%; }
+  #manual[data-open] { visibility: visible; transform: none; transition: transform .28s ease; }
+  #manual:focus { outline: none; }
+  .mhead { display: flex; align-items: center; justify-content: space-between; padding: 10px 22px 8px 26px; border-bottom: 2px solid #b3261e;
+           font: bold 15px Georgia, "Times New Roman", serif; letter-spacing: .1em; text-transform: uppercase; color: #7a1f1f; }
+  #mclose { font-size: 16px; padding: 2px 10px; color: #7a1f1f; background: none; border: 1px solid #b39a62; border-radius: 4px; }
+  #manual .help { flex: 1; min-width: 0; margin: 0; box-sizing: border-box; align-self: stretch; min-height: 0; overflow-wrap: anywhere; overflow-y: auto; padding: 4px 26px 30px; max-width: none; overscroll-behavior: contain; }
+  #manual .help h2 { color: #7a1f1f; border-bottom: 1px solid #d5c69d; padding-bottom: 2px; }
+  #manual .help h3 { color: #3d2a16; } #manual .help th { color: #7a1f1f; }
+  #manual .help td { border-top-color: #d9cca8; } #manual .help td:first-child { color: #7a1f1f; }
+  #manual .help p, #manual .help li { color: #2b241b; } #manual .help .keys { color: #6a5a40; }
+  #manual .help code, #manual .help pre { background: #e6dab8; color: #2b241b; }
+  #manual .help a { color: #8a2a22; }
   /* narrower than the whole machine: a thin bezel, no desk; on a phone just the monitor and a slim case */
   @media (max-width: 979px) {
     #pc { --b: 8px; --g: 3px; margin-top: 8px; }
@@ -178,12 +200,11 @@
     .ctl { width: auto; grid-template-columns: none; grid-template-rows: none; grid-auto-flow: column; padding: 3px 6px; gap: 0 7px; }
     .seg { width: 26px; height: 16px; font-size: 12px; line-height: 16px; }
     .desk { margin: 0; padding: 14px 10px 10px; gap: 14px; }
-    #kbd { width: 72%; }
     .mouse { width: 34px; height: 52px; border-radius: 15px 15px 17px 17px; }
     .mat, .mat > svg { width: 124px; height: 108px; border-radius: 10px; } .mat .mouse { left: calc(50% - 17px); top: calc(50% - 26px); } .mouse .mb { width: 14px; height: 17px; }
     .mouse::before { left: 16px; height: 17px; } .mouse::after { left: 16px; }
   }
-  @media (max-width: 599px) { .desk, .neck, .case .brand { display: none; } .vents { width: 14%; } .bays { flex: 1; } }
+  @media (max-width: 599px) { #mbook i { display: none; } .desk, .neck, .case .brand { display: none; } .vents { width: 14%; } .bays { flex: 1; } }
   /* the page's own width, not the window's: 100vw counts a desktop scroll bar and the bezel would hang off the edge */
   @supports (width: 1cqw) {
     body { container-type: inline-size; }
@@ -226,73 +247,8 @@
 <p class="build">build <span id="build">2026-12-21.2202.989571e+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
-The opening scene is a toy of its own, with games: the keys are listed under the picture. Only Enter goes inside.</p>
+The opening scene is a toy of its own, with games. Their keys are printed on the template over the keyboard, and the operator's manual lies beside the computer. Only Enter goes inside.</p>
 <div id="pc">
-<aside class="notes l" id="notes" aria-label="Keys for the opening scene"><div class="sheet">
-<h3>Opening scene</h3>
-<p class="big"><kbd>Enter</kbd> go inside</p>
-<p><kbd>F</kbd> fireworks <kbd>X</kbd> off</p>
-<p><kbd>M</kbd> song <kbd>C</kbd> tree</p>
-<p><kbd>A</kbd> aurora <kbd>T</kbd> text</p>
-<p><kbd>O</kbd> all the keys</p>
-<p><kbd>S</kbd> saver plays games</p>
-<p>move mouse: icons</p>
-<p class="big">Click Santa's presents!</p>
-</div><div class="sheet">
-<h3>Games</h3>
-<p>same key again quits</p>
-<p class="g"><kbd>G</kbd> aim fireworks</p>
-<p class="in">click or <kbd>Space</kbd> fires</p>
-<p class="in">moon, plane, reindeer</p>
-<p class="in">all six gone: crash!</p>
-<p class="g"><kbd>R</kbd> saucer rescue</p>
-<p class="in">arrows or <kbd>WASD</kbd> fly</p>
-<p class="in">hover: beam elves up</p>
-<p class="in">click: beam there</p>
-<p class="in"><kbd>Space</kbd> beam ahead</p>
-<p class="in">right click: mortar</p>
-<p class="in"><kbd>E</kbd> behind / in front</p>
-<p class="in">pieces to the pier</p>
-<p class="g"><kbd>D</kbd> car race</p>
-<p class="in"><kbd>&rarr;</kbd>go <kbd>&larr;</kbd>slow <kbd>&uarr;</kbd><kbd>&darr;</kbd>lane</p>
-<p class="in">top lane tunnel: viaduct!</p>
-<p class="g"><kbd>B</kbd> boat race</p>
-<p class="in"><kbd>&larr;</kbd><kbd>&rarr;</kbd> pick, <kbd>Space</kbd> go</p>
-<p class="in"><kbd>Space</kbd> turbo</p>
-<p class="in">in the air: <kbd>&uarr;</kbd><kbd>&darr;</kbd> tip</p>
-<p class="in"><kbd>Z</kbd><kbd>X</kbd> roll</p>
-<p class="g"><kbd>K</kbd> play as Katmai</p>
-<p class="in">touch to pick up</p>
-<p class="in">drop at the flashing pier</p>
-<p class="in"><kbd>Space</kbd> cookies!</p>
-<p class="g"><kbd>R</kbd><kbd>K</kbd> edges scroll</p>
-</div></aside>
-<aside class="notes r" id="notes2" aria-label="Keys for the living room"><div class="sheet">
-<h3>Living room</h3>
-<p class="big">Click anything!</p>
-<p><kbd>C</kbd> Dandy PC</p>
-<p><kbd>D</kbd> deck <kbd>T</kbd> tapes</p>
-<p><kbd>Esc</kbd> menu or close</p>
-<p>fire: stoke it</p>
-<p>tree, star: lights</p>
-<p>cards: knock down</p>
-<p>TV: 28 channels</p>
-<p>presents: open</p>
-<p>cat: wake, feed, dress</p>
-<p>window: open it!</p>
-<p class="in">a bird or squirrel visits</p>
-<p class="in">and leaves a tape:</p>
-<p class="big in">click it! SECRET BONUS</p>
-<p>tape card: click a title</p>
-<p>game: arrows <kbd>Z</kbd><kbd>X</kbd></p>
-</div><div class="sheet">
-<h3>Dandy PC</h3>
-<p><kbd>1</kbd> poems <kbd>2</kbd> stories</p>
-<p><kbd>3</kbd> paint <kbd>4</kbd> sing</p>
-<p><kbd>5</kbd> letter <kbd>6</kbd> Zak</p>
-<p><kbd>I</kbd> import <kbd>M</kbd> manual</p>
-<p><kbd>F2</kbd> print a letter</p>
-</div></aside>
 <div class="mon plastic">
 <div class="glass"><div id="dos"><button id="start">TAP TO START<small>turn your sound up</small></button></div></div>
 <div class="mfoot" aria-hidden="true"><span class="plaque">DANDY VGA</span><span class="grow"></span><i class="wheel"></i><i class="wheel"></i><span class="pbtn">&#9211;</span><i class="led pled"></i></div>
@@ -328,7 +284,7 @@ The opening scene is a toy of its own, with games: the keys are listed under the
 <span class="kl" aria-hidden="true"><i class="lock"></i><small>LOCK</small></span>
 </div>
 </div>
-<div class="desk" aria-hidden="true"><svg id="kbd"></svg><div class="mat"><svg viewBox="0 0 230 200"><defs>
+<div class="desk"><div class="tpl"><svg id="kbd" aria-label="Keyboard template: the commands printed over the keys"></svg></div><div class="mat" aria-hidden="true"><svg viewBox="0 0 230 200"><defs>
 <filter id="neo" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 .08  0 0 0 0 .2  0 0 0 0 .45  0 0 0 .55 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
 </defs>
 <rect width="230" height="200" rx="14" fill="#2557a3"/>
@@ -357,6 +313,7 @@ The opening scene is a toy of its own, with games: the keys are listed under the
 </g>
 <rect x="5" y="5" width="220" height="190" rx="10" fill="none" stroke="#9fbce6" stroke-width="1" stroke-dasharray="3 2.4" opacity=".75"/>
 </svg><div class="mouse" id="dmouse"><i class="mb l"></i><i class="mb r"></i></div></div></div>
+<button id="mbook" type="button" aria-label="Operator's manual" aria-controls="manual" aria-expanded="false"><span class="ring" aria-hidden="true"></span><small>Operator's manual</small><b>XMAS 2026</b><i>for the Dandy PC</i></button>
 </div>
 <div id="joy" hidden aria-label="game controller">
 <div class="dpad" id="dpad"><i class="u">&#9650;</i><i class="l">&#9664;</i><i class="r">&#9654;</i><i class="d">&#9660;</i><i class="c"></i></div>
@@ -375,8 +332,8 @@ The opening scene is a toy of its own, with games: the keys are listed under the
 <button data-k="83">S screen saver</button>
 </p>
 <p class="keys" id="status"></p>
-<div id="notes-slot"></div>
 <p class="spec"><b>Designed to run on</b> a Pentium 200&nbsp;MHz with 32&nbsp;MB RAM, from a 1.44&nbsp;MB floppy, in MS-DOS&nbsp;6.2</p>
+<aside id="manual" aria-label="Operator's manual" tabindex="-1"><div class="mhead"><b>Operator's manual</b><button id="mclose" type="button" aria-label="Close the manual">&#10005;</button></div>
 <div class="help">
 <p class="keys">Phones: use the buttons under the picture. For the races, the rescue and Katmai there is a game pad: the cross is the arrow keys, <b>A</b> is Space and <b>B</b> is Z.
 The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.</p>
@@ -841,7 +798,7 @@ sh build.sh --no-assets  # compile only
 <p>Output goes to <code>dist/</code>, and the web version to <code>docs/</code>. Full specification:
 <a href="https://github.com/synchrite/xmas2026/blob/xmas-program/docs/SPEC.md">docs/SPEC.md</a>.</p>
 <!-- /manual -->
-</div>
+</div></aside>
 <p><button id="printbtn" disabled>Print the letter (PDF)</button>
 <span class="keys" id="printmsg">Write a letter on the Dandy PC and choose Print: your browser's print window opens, where you can save it as a PDF.</span></p>
 <iframe id="printframe" style="position:absolute;width:0;height:0;border:0;visibility:hidden" title="letter"></iframe>
@@ -983,6 +940,7 @@ sh build.sh --no-assets  # compile only
      over the screen, its buttons going down with each click.  Watching only: nothing here is swallowed. */
   function deskKey(code, on) {
     if (code) document.querySelectorAll('#kbd g[data-c="' + code + '"]').forEach((g) => g.classList.toggle("dn", on));
+    if (on && ci && code === "Enter" && tplSet === "scene") tplTurn("room");     /* only Enter leaves the opening scene */
   }
   const jsdosCode = (k) => k === 257 ? "Enter" : k === 32 ? "Space" : k >= 65 && k <= 90 ? "Key" + String.fromCharCode(k) :
     ({ 262: "ArrowRight", 263: "ArrowLeft", 264: "ArrowDown", 265: "ArrowUp" })[k];
@@ -1002,21 +960,6 @@ sh build.sh --no-assets  # compile only
   addEventListener("pointerdown", (e) => { if (e.target.closest && e.target.closest("#dos")) deskButton(e.button, true); }, true);
   addEventListener("pointerup", (e) => { deskButton(0, false); deskButton(2, false); }, true);
   addEventListener("pointercancel", () => { deskButton(0, false); deskButton(2, false); }, true);
-  /* The torn-out pages of keys: either side of the PC when there is room, under the key row when not. */
-  (function notes() {
-    /* beside it whenever the gap at each side holds a page at 5/8 size or more (a window about 1270 px wide), made smaller to fit */
-    const l = document.getElementById("notes"), r = document.getElementById("notes2"), pc = document.getElementById("pc");
-    let was = null;
-    const place = () => {
-      const k = Math.min(1, (pc.getBoundingClientRect().left - 22) / 262), side = k >= .62;
-      if (side !== was) {
-        was = side; pc.toggleAttribute("data-sided", side);
-        side ? pc.prepend(l, r) : document.getElementById("notes-slot").append(l, r);
-      }
-      pc.style.setProperty("--ns", k.toFixed(3));
-    };
-    place(); addEventListener("resize", place);
-  })();
   /* On-screen keys: a phone has no keyboard, and they show anyone that the opening scene can be played with. */
   document.getElementById("pad").addEventListener("click", (e) => {
     const k = +(e.target.dataset && e.target.dataset.k || 0);
@@ -1200,36 +1143,128 @@ sh build.sh --no-assets  # compile only
   }
   /* The Dandy PC's keyboard, drawn once: a 101-key board in key units (main block, arrows and
      the number pad), each key a darker skirt under a lighter cap, the grey keys as on the desk. */
-  (function keyboard() {
-    const svg = document.getElementById("kbd"), U = 10, out = [];
-    /* each key a group named by the key's code (KeyboardEvent.code), so it can go down when that key is held */
-    const key = (x, y, w, h, grey, code) => {
-      const X = x * U + .6, Y = y * U + .6, W = w * U - 1.2, H = (h || 1) * U - 1.2;
-      out.push('<g data-c="' + (code || "") + '"><rect x="' + X + '" y="' + Y + '" width="' + W + '" height="' + H + '" rx="1.4" fill="' + (grey ? "#8d836c" : "#9d937b") + '"/>' +
-        '<rect class="cap" x="' + (X + 1) + '" y="' + (Y + .5) + '" width="' + (W - 2) + '" height="' + (H - 2.6) + '" rx="1.2" fill="' + (grey ? "#b3a98e" : "#e2dac2") + '"/></g>');
+  /* The keyboard template, as Lotus 1-2-3 and WordPerfect came with: a printed card laid over the keyboard, cut out
+     round the keys, with each command printed just above its key.  Three cards, by the bands on its top edge: the
+     opening scene and its games (red for the scene, green for the games), the living room (blue) and the Dandy PC
+     (violet).  Leaving the opening scene with Enter turns to the living-room card; a click on a band turns to it.
+     Each key is a group named by its KeyboardEvent.code, so it goes down while that key is held. */
+  const R = "#b3261e", G = "#1f6a2c", B = "#1d3f8a", V = "#6a2a7a";
+  const TPL = {
+    scene: { name: "OPENING SCENE & GAMES", col: R, keys: {
+      Enter: [["GO", R], ["INSIDE", R]], KeyF: [["FIRE-", R], ["WORKS", R]], KeyX: [["FW OFF", R], ["ROLL", G]],
+      KeyM: [["NEXT", R], ["SONG", R]], KeyC: [["TREE", R]], KeyA: [["AURORA", R]], KeyT: [["TEXT", R]],
+      KeyO: [["ALL", R], ["KEYS", R]], KeyS: [["SAVER", R]], KeyW: [["WASD", G], ["FLY", G]],
+      KeyD: [["CAR", G], ["RACE", G]], KeyG: [["AIM", G]], KeyR: [["SAUCER", G]],
+      KeyB: [["BOAT", G], ["RACE", G]], KeyK: [["KATMAI", G]], KeyE: [["BACK /", G], ["FRONT", G]], Tab: [["BEHIND /", G], ["IN FRONT", G]],
+      KeyZ: [["MORTAR", G]], ControlLeft: [["MORTAR", G]],
+      Space: [["FIRE \u00b7 TURBO \u00b7 COOKIES \u00b7 START A BOAT", G]],
+      ArrowUp: [["FLY", G], ["LANE", G]], ArrowLeft: [["SLOW", G]], ArrowRight: [["GO", G]], ArrowDown: [["LANE", G]] },
+      foot: [["CLICK SANTA'S PRESENTS \u2003 ", R], ["MOUSE: AIM, BEAM \u00b7 RIGHT CLICK: MORTAR \u00b7 SAME KEY AGAIN QUITS A GAME", G]] },
+    room: { name: "LIVING ROOM", col: B, keys: {
+      KeyC: [["DANDY", B], ["PC", B]], KeyD: [["TAPE DECK", B]], KeyT: [["TAPE", B], ["RACK", B]],
+      Escape: [["MENU /", B], ["CLOSE", B]], F10: [["MENU", B]],
+      ArrowUp: [["GAME", B]], ArrowLeft: [["GAME", B]], ArrowRight: [["GAME", B]], ArrowDown: [["GAME", B]],
+      KeyZ: [["GAME", B]], KeyX: [["GAME", B]], Enter: [["GAME", B], ["PAUSE", B]] },
+      foot: [["CLICK ANYTHING \u00b7 OPEN THE WINDOW FOR VISITORS \u00b7 CLICK THE TAPE ONE LEAVES \u00b7 FEED THE CAT", B]] },
+    pc: { name: "DANDY PC", col: V, keys: {
+      Digit1: [["POEMS", V]], Digit2: [["STORIES", V]], Digit3: [["PAINT", V]], Digit4: [["SING", V]], Digit5: [["LETTER", V]],
+      Digit6: [["ZAK", V]], KeyI: [["IMPORT", V]], KeyM: [["MANUAL", V]], KeyS: [["VOICE", V], ["ON/OFF", V]],
+      F2: [["PRINT", V]], F3: [["MAIL", V]], F4: [["SANTA /", V], ["ANYONE", V]], Escape: [["CLOSE", V]],
+      BracketLeft: [["BRUSH", V]], BracketRight: [["BRUSH", V]] },
+      foot: [["CLICK THE KEYS ON ITS SCREEN TOO \u00b7 PRINT A LETTER WITH THE BUTTON UNDER THE PAGE", V]] } };
+  let tplSet = "scene", tplFs = 0;
+  const capName = (c) => ({ Enter: "\u21b5", Escape: "Esc", Tab: "Tab", Space: "", ControlLeft: "Ctrl", BracketLeft: "[", BracketRight: "]",
+    ArrowUp: "\u25b2", ArrowDown: "\u25bc", ArrowLeft: "\u25c4", ArrowRight: "\u25ba" })[c] ?? c.replace(/^(Key|Digit)/, "");
+  function keyboard() {
+    const svg = document.getElementById("kbd"), U = 10, set = TPL[tplSet], keys = [], cuts = [], labs = [], items = [];
+    const px = (svg.parentNode.clientWidth || 800) / 248;              /* screen pixels to one unit of the drawing */
+    const fs = Math.min(4.4, Math.max(2.9, 10.5 / px)), band = fs * 2.15 + 1, top = fs * 2.2 + 5;
+    tplFs = fs;
+    const rowY = (r) => top + band + r * (U + band) + (r > 0 ? 2 : 0);
+    const font = 'font-family="\'Arial Narrow\', \'Roboto Condensed\', \'Helvetica Neue\', Arial, sans-serif" font-weight="bold"';
+    const key = (x, r, w, rows, grey, code) => {
+      const X = x * U + .6, Y = rowY(r) + .6, W = w * U - 1.2, H = rows === 2 ? 2 * U + band - 1.2 : U - 1.2, lab = set.keys[code];
+      cuts.push('<rect x="' + (X - 1) + '" y="' + (Y - 1) + '" width="' + (W + 2) + '" height="' + (H + 2) + '" rx="1.8" fill="#5b5244"/>');
+      keys.push('<g data-c="' + (code || "") + '"><rect x="' + X + '" y="' + Y + '" width="' + W + '" height="' + H + '" rx="1.4" fill="' + (grey ? "#8d836c" : "#9d937b") + '"/>' +
+        '<rect class="cap" x="' + (X + 1) + '" y="' + (Y + .5) + '" width="' + (W - 2) + '" height="' + (H - 2.6) + '" rx="1.2" fill="' + (grey ? "#b3a98e" : "#e2dac2") + '"/>' +
+        (lab ? '<text class="cap" x="' + (X + 2.2) + '" y="' + (Y + 4.6) + '" font-family="Arial, sans-serif" font-size="3.6" fill="#3d362b">' + capName(code) + '</text>' : "") + '</g>');
+      if (lab) items.push({ x: X + W / 2, w: W, y: Y, lab });
     };
-    /* a row: widths (negative = a grey key) and the codes that go with them */
-    const row = (x, y, ws, codes, grey) => ws.forEach((w, i) => { key(x, y, Math.abs(w), 1, grey || w < 0, codes[i]); x += Math.abs(w); });
+    const row = (x, r, ws, codes, grey) => ws.forEach((w, i) => { key(x, r, Math.abs(w), 1, grey || w < 0, codes[i]); x += Math.abs(w); });
     const ones = (n) => Array(n).fill(1), C = (t) => t.split(" "), L = (t) => t.split("").map((c) => /\d/.test(c) ? "Digit" + c : "Key" + c);
-    key(0, 0, 1, 1, 1, "Escape");                                  /* Esc and the function keys */
+    key(0, 0, 1, 1, 1, "Escape");
     [2, 6.5, 11].forEach((x, g) => row(x, 0, ones(4), [1, 2, 3, 4].map((n) => "F" + (n + g * 4)), 1));
-    row(0, 1.5, ones(13).concat(-2), ["Backquote"].concat(L("1234567890"), C("Minus Equal Backspace")));
-    row(0, 2.5, [-1.5].concat(ones(12), -1.5), ["Tab"].concat(L("QWERTYUIOP"), C("BracketLeft BracketRight Backslash")));
-    row(0, 3.5, [-1.75].concat(ones(11), -2.25), ["CapsLock"].concat(L("ASDFGHJKL"), C("Semicolon Quote Enter")));
-    row(0, 4.5, [-2.25].concat(ones(10), -2.75), ["ShiftLeft"].concat(L("ZXCVBNM"), C("Comma Period Slash ShiftRight")));
-    row(0, 5.5, [-1.5, -1, -1.5, 7, -1.5, -1, -1.5], C("ControlLeft MetaLeft AltLeft Space AltRight MetaRight ControlRight"));
+    row(0, 1, ones(13).concat(-2), ["Backquote"].concat(L("1234567890"), C("Minus Equal Backspace")));
+    row(0, 2, [-1.5].concat(ones(12), -1.5), ["Tab"].concat(L("QWERTYUIOP"), C("BracketLeft BracketRight Backslash")));
+    row(0, 3, [-1.75].concat(ones(11), -2.25), ["CapsLock"].concat(L("ASDFGHJKL"), C("Semicolon Quote Enter")));
+    row(0, 4, [-2.25].concat(ones(10), -2.75), ["ShiftLeft"].concat(L("ZXCVBNM"), C("Comma Period Slash ShiftRight")));
+    row(0, 5, [-1.5, -1, -1.5, 7, -1.5, -1, -1.5], C("ControlLeft MetaLeft AltLeft Space AltRight MetaRight ControlRight"));
     row(15.5, 0, ones(3), C("PrintScreen ScrollLock Pause"), 1);
-    row(15.5, 1.5, ones(3), C("Insert Home PageUp"), 1); row(15.5, 2.5, ones(3), C("Delete End PageDown"), 1);
-    key(16.5, 4.5, 1, 1, 1, "ArrowUp"); row(15.5, 5.5, ones(3), C("ArrowLeft ArrowDown ArrowRight"), 1);       /* arrows */
-    row(19, 1.5, ones(4), C("NumLock NumpadDivide NumpadMultiply NumpadSubtract"), 1);                        /* number pad */
-    row(19, 2.5, ones(3), C("Numpad7 Numpad8 Numpad9")); key(22, 2.5, 1, 2, 1, "NumpadAdd");
-    row(19, 3.5, ones(3), C("Numpad4 Numpad5 Numpad6")); row(19, 4.5, ones(3), C("Numpad1 Numpad2 Numpad3"));
-    key(22, 4.5, 1, 2, 1, "NumpadEnter"); row(19, 5.5, [2, 1], C("Numpad0 NumpadDecimal"));
-    [19.6, 20.9, 22.2].forEach((x, i) => out.push('<rect x="' + x * U + '" y="3" width="6" height="2.6" rx="1" fill="' + (i ? "#3c4636" : "#6dff4a") + '"/>'));
-    svg.setAttribute("viewBox", "-9 -9 248 83");
-    svg.innerHTML = '<rect x="-8" y="-8" width="246" height="81" rx="6" fill="#beb398"/><rect x="-8" y="-8" width="246" height="78" rx="6" fill="#d3c9ae"/>' +
-      '<rect x="-3" y="-3" width="236" height="71" rx="3" fill="#7d735c"/>' + out.join("") +
-      '<text x="-4" y="71" font-family="Georgia, serif" font-style="italic" font-weight="900" font-size="4.6" letter-spacing=".6" fill="#6e6553">DANDY</text>';
+    row(15.5, 1, ones(3), C("Insert Home PageUp"), 1); row(15.5, 2, ones(3), C("Delete End PageDown"), 1);
+    key(16.5, 4, 1, 1, 1, "ArrowUp"); row(15.5, 5, ones(3), C("ArrowLeft ArrowDown ArrowRight"), 1);
+    row(19, 1, ones(4), C("NumLock NumpadDivide NumpadMultiply NumpadSubtract"), 1);
+    row(19, 2, ones(3), C("Numpad7 Numpad8 Numpad9")); key(22, 2, 1, 2, 1, "NumpadAdd");
+    row(19, 3, ones(3), C("Numpad4 Numpad5 Numpad6")); row(19, 4, ones(3), C("Numpad1 Numpad2 Numpad3"));
+    key(22, 4, 1, 2, 1, "NumpadEnter"); row(19, 5, [2, 1], C("Numpad0 NumpadDecimal"));
+    /* the words over the keys: a two-line label takes both lines; a one-line label takes whichever line leaves it more
+       room beside the labels already set to its left in that row, and may then spread over the next key, as the
+       printed templates staggered their words where keys were crowded */
+    items.sort((a, b) => a.y - b.y || a.x - b.x);
+    const placed = [];
+    items.forEach((it) => {
+      const row = placed.filter((p) => Math.abs(p.y - it.y) < 1), room = (ln) => {
+        let l = -1e9; row.forEach((p) => { if (p.lines.includes(ln)) l = Math.max(l, p.x + p.half); });
+        return it.x - l;
+      };
+      it.lines = it.lab.length > 1 ? [0, 1] : [room(1) >= room(0) - .5 ? 1 : 0];
+      it.half = it.w / 2; placed.push(it);
+    });
+    placed.forEach((it) => {
+      const row = placed.filter((p) => p !== it && Math.abs(p.y - it.y) < 1);
+      let max = it.lab.length > 1 ? it.w - .6 : 2.1 * it.w;
+      it.lines.forEach((ln) => row.forEach((p) => { if (p.lines.includes(ln)) { const d = Math.abs(p.x - it.x); max = Math.min(max, p.lab.length > 1 ? 2 * (d - p.w / 2) - 1.2 : d - 1.2); } }));
+      it.lab.forEach(([t, c], i) => labs.push('<text data-w="' + Math.max(it.w - .6, max) + '" x="' + it.x + '" y="' + (it.y - 1.4 - (1 - it.lines[i]) * fs * 1.05) +
+        '" text-anchor="middle" font-size="' + fs + '" ' + font + ' fill="' + c + '">' + t + '</text>'));
+    });
+    const bot = rowY(5) + U, foot = bot + fs * 1.25 + 2.4, h = foot + 4;
+    /* the bands along the top: the title, then one tab for each card, the one in use filled in */
+    let tabs = "", tx = 230;
+    ["pc", "room", "scene"].forEach((k) => {
+      const t = TPL[k], w = t.name.length * fs * .5 + 5, on = k === tplSet;
+      tx -= w + 1.5;
+      tabs += '<g class="tab" role="button" tabindex="0" aria-pressed="' + on + '" data-set="' + k + '" aria-label="Keys for the ' + t.name.toLowerCase() + '">' +
+        '<rect x="' + tx + '" y="1" width="' + w + '" height="' + (top - 3) + '" rx="1.5" fill="' + (on ? t.col : "#f3ead0") + '" stroke="' + t.col + '" stroke-width=".6"/>' +
+        (k === "scene" ? '<rect x="' + (tx + w * .62) + '" y="' + (on ? 1 : top - 4.2) + '" width="' + (w * .38 - .3) + '" height="' + (on ? top - 3 : 1.2) + '" rx="1" fill="' + G + '"/>' : "") +
+        '<text data-w="' + (w - 3) + '" x="' + (tx + w / 2) + '" y="' + (top / 2 + fs * .35) + '" text-anchor="middle" font-size="' + fs + '" ' + font + ' fill="' + (on ? "#f8f1dc" : t.col) + '">' + t.name + '</text></g>';
+    });
+    const footer = set.foot.map(([t, c]) => '<tspan fill="' + c + '">' + t + '</tspan>').join("");
+    svg.setAttribute("viewBox", "-9 -2 248 " + (h + 8));
+    svg.innerHTML =
+      '<rect x="-8" y="' + (top - 6) + '" width="246" height="' + (h - top + 12) + '" rx="6" fill="#beb398"/><rect x="-8" y="' + (top - 6) + '" width="246" height="' + (h - top + 9) + '" rx="6" fill="#d3c9ae"/>' +
+      '<rect x="-4" y="-1" width="238" height="' + (h + 1) + '" rx="2.5" fill="#f3ead0" stroke="#a99a74" stroke-width=".5"/>' +
+      '<text data-w="' + (tx - 2) + '" x="-1" y="' + (top / 2 + fs * .35) + '" font-size="' + fs + '" ' + font + ' fill="#3d362b" letter-spacing=".3">DANDY \u00b7 XMAS 2026 \u00b7 KEYBOARD TEMPLATE</text>' +
+      tabs + cuts.join("") + keys.join("") + labs.join("") +
+      '<text data-w="232" x="115" y="' + foot + '" text-anchor="middle" font-size="' + fs * .92 + '" ' + font + '>' + footer + '</text>';
+    /* too long for its key: squeezed, as a printer would set it in a condensed face */
+    svg.querySelectorAll("text[data-w]").forEach((t) => { const w = +t.dataset.w; try { if (t.getComputedTextLength() > w) { t.setAttribute("textLength", w); t.setAttribute("lengthAdjust", "spacingAndGlyphs"); } } catch (e) {} });
+  }
+  function tplTurn(k) { if (k !== tplSet && TPL[k]) { tplSet = k; keyboard(); } }
+  keyboard();
+  const kbdSvg = document.getElementById("kbd");
+  kbdSvg.addEventListener("click", (e) => { const t = e.target.closest(".tab"); if (t) tplTurn(t.dataset.set); });
+  kbdSvg.addEventListener("keydown", (e) => { const t = e.target.closest(".tab"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); tplTurn(t.dataset.set); kbdSvg.querySelector('.tab[data-set="' + t.dataset.set + '"]').focus(); } });
+  addEventListener("resize", () => { const px = (kbdSvg.parentNode.clientWidth || 800) / 248; if (Math.abs(Math.min(4.4, Math.max(2.9, 10.5 / px)) - tplFs) > .15) keyboard(); });
+  /* the manual: shut until the book is clicked, then a page slid in beside the machine; the book, the cross or Esc shuts it */
+  (function manual() {
+    const m = document.getElementById("manual"), book = document.getElementById("mbook"), x = document.getElementById("mclose");
+    const show = (on) => {
+      m.toggleAttribute("data-open", on); book.setAttribute("aria-expanded", on);
+      if (on) m.focus({ preventScroll: true }); else if (m.contains(document.activeElement)) book.focus({ preventScroll: true });
+    };
+    book.addEventListener("click", () => show(!m.hasAttribute("data-open")));
+    x.addEventListener("click", () => show(false));
+    m.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); show(false); } });
+    if (location.hash === "#manual") show(true);
   })();
   /* Its lamps: power on with the start tap, the floppy lamp flickers while the program loads, the hard
      disk lamp now and then once it runs, and the speed display shows the clock (half on a phone). */
