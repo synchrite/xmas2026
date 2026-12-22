@@ -353,3 +353,10 @@ in the room a slice a pass (`catgait_step`, seven steps a frame, about 5 s in al
 order that gives a usable stride after 0.7 s); until a frame is made the nearest made one is used. Head-on and
 tail-on walks (`cf_`, `cb_`), rising and lying down are still the painted frames. The reference and the Python preview
 it was copied from are in `assets/source/cat_code/gait/` (gait.py, dress.py, check.py: paw slip 0 px).
+
+### Title greeting and key ticker (21 December 2026, night)
+
+Owner: less "Press Enter", Merry Christmas sooner, scroll every key. MERRY CHRISTMAS 2026 now rises at bar 2 (about 2.3 s,
+`title_in`) and stays 30 s; the big rippling PRESS ENTER plane is gone (`build_press`, `pe[]` removed). The alternating
+hint line is replaced by one ticker along the foot (`tick[]` in title.c, 55 px/s) listing every key, Enter last among them.
+This reverses the 17 Dec "scrolling key line is gone" note at the owner's word.

@@ -12,7 +12,7 @@
  *   bars  5-8   4.5 -  9.0s  the snow gathers itself into a turning fir
  *   bars  9-12  9.0 - 13.5s  plasma floods in behind it; the baubles start to wink
  *   bars 13-16 13.5 - 18.0s  the star catches at the top and throws out rays
- *   bars 17-20 18.0 - 22.5s  MERRY CHRISTMAS 2026 rises, with a greet scrolling under it
+ *   bars 3-4   2.3 -  4.0s  MERRY CHRISTMAS 2026 rises (moved early on 21 Dec 2026; was bar 17)
  *
  * Any key or a click cuts it short.  Nothing here is kept afterwards: the buffers are static
  * (so they cost the floppy nothing, only memory), and the room resets the palette on entry.
@@ -56,7 +56,6 @@ static int pan_y = 0;
 #define AUR_H 148               /* the lights hang above this and stop short of the roofs */
 #define STRIP 900               /* how long each layer's loop of skyline is, in pixels */
 
-#define NPE  700                /* the pixels of PRESS ENTER, carried into 3D */
 #define NVOX 2400                /* the voxels Santa, his sleigh and his team are built from.
                                    put() drops silently once this fills, so it has to have room:
                                    the model needs 461 and at 420 the lead reindeer lost its
@@ -82,10 +81,8 @@ static int pan_y = 0;
 
 static unsigned char fb[TW * TH];
 static unsigned char pal[768];
-static unsigned char msk[128 * 16], msk2[256 * 32], pemsk[96 * 16];
+static unsigned char msk[128 * 16], msk2[256 * 32];
 static unsigned char msk2o[256 * 32], mskb3o[256 * 64];     /* the same, grown by a pixel */
-static struct { float x, y; } pe[NPE];
-static int npe = 0;
 static unsigned char mskb[64 * 16], mskb2[128 * 32], mskb3[256 * 64];
 static unsigned char rowcol[64];
 static unsigned char far_pic[400 * 300];        /* sky, mountains and far city, for a slow machine */
@@ -1105,19 +1102,6 @@ static void dilate(unsigned char *dst, const unsigned char *src, int w, int h)
         }
 }
 
-static void __attribute__((optimize("Os"))) build_press(void)
-{
-    int r, b;
-    mask_text(pemsk, 96, 96, 16, "PRESS ENTER");
-    for (r = 0; r < 16; r++)
-        for (b = 0; b < 96; b++)
-            if (pemsk[r * 96 + b] && npe < NPE) {
-                pe[npe].x = b - 48.0f;
-                pe[npe].y = r - 8.0f;
-                npe++;
-            }
-}
-
 /* The big letters, the same way: the runs of ink and of letter on each line, once, and then filled. */
 typedef struct { unsigned short at[65]; unsigned char (*run)[3]; int h; } Words;      /* x, length, is it letter */
 static Words w_merry, w_year;
@@ -1466,7 +1450,6 @@ void title_run(int shots)
     for (i = 0; i < 1024; i++) sintab[i] = (short)(sinf(i * 6.2831853f / 1024) * 1024);
     mask_text(msk, 128, 128, 16, "MERRY CHRISTMAS");
     ta_zoom2(msk2, 256, msk, 128, 16);                  /* 256x32 of chunky 2x pixels */
-    build_press();
     build_city();
     build_mountains();
     build_aurora();
@@ -1526,7 +1509,7 @@ void title_run(int shots)
     note_watch(1);mod_note_hook=note_emit;mod_drum_hook=note_drum;mid_note_hook=note_live;man_t=-99;
 
     { unsigned last_loop=0; int fm_round=0,show=0,next=0;double loop_seen=-1;
-      float tree_on=1,aur_on=1,lvl=1;const float size=1;int disk=0,fired=0;     /* disk: the tapes' tunes are on, between two rounds of the title songs */
+      float tree_on=1,aur_on=1,lvl=1;int disk=0,fired=0;     /* disk: the tapes' tunes are on, between two rounds of the title songs */
     while (running) {
         float bright = 1, ang, formed, plasma_in, star_in, title_in;
         int ox, oy, np = 0, nb = 0, nbulb = 0, starx = -1, stary = -1;
@@ -1558,7 +1541,7 @@ PT(0)
             aur_on=CLAMP01(aur_on+(show_aurora?d:-d)*.6f);
             {   /* The big letters are the title: there for twenty seconds, gone at the first touch, gone for
                    good once the fireworks have been.  After that the picture is left clean. */
-                float tl=saver||text_gone||fired||(float)(t-camera.restart)-17.5f*BAR>20?0:1;
+                float tl=saver||text_gone||fired||(float)(t-camera.restart)-3.5f*BAR>30?0:1;
                 lvl+=tl<lvl-d?-d:tl>lvl+d?d:tl-lvl;
             }
         }
@@ -1640,7 +1623,7 @@ PT(0)
         formed    = (float)((t-camera.restart - 4.0 * BAR) / (4.0 * BAR));         /* the fir gathers */
         plasma_in = (float)((t-camera.restart - 8.0 * BAR) / (2.0 * BAR));         /* the colour floods in */
         star_in   = (float)((t-camera.restart - 12.0 * BAR) / (1.0 * BAR));        /* the star catches */
-        title_in  = (float)((t-camera.restart - 16.0 * BAR) / (1.5 * BAR));        /* the letters rise */
+        title_in  = (float)((t-camera.restart - 2.0 * BAR) / (1.5 * BAR));         /* the letters rise, early: the greeting comes first */
         formed = CLAMP01(formed);
         plasma_in = CLAMP01(plasma_in);
         star_in = CLAMP01(star_in);
@@ -2052,49 +2035,14 @@ PT(8)
                 small_text(12, TH - 18, line, P_SNOW + 11);
                 if (t - aim_said < 1.5) small_text(TW / 2 - 40, 120, aim_what, P_SNTA + 6);
             }
-            else if (fmodf((float)t, 12) > 4) {             /* by turns: the way in, the games, and where the rest of the keys are */
-                static const char *const hint[4] = {"PRESS ENTER TO COME IN", "GAMES:  [D] CAR RACE   [B] BOAT RACE",
-                                                    "[R] SAUCER RESCUE   [G] AIM FIREWORKS", "[O] ALL THE KEYS"};
-                const char *h = hint[(int)(t / 12) & 3];
-                small_text(TW / 2 - (int)strlen(h) * 4, TH - 18, h, P_SNOW + 11);
+            else {      /* every key, scrolling along the foot; the way in is only one of them (owner, 21 Dec) */
+                static const char tick[] = "MERRY CHRISTMAS 2026!     [F] FIREWORKS    [G] AIM FIREWORKS    "
+                    "[R] SAUCER RESCUE    [D] CAR RACE    [B] BOAT RACE    [K] KATMAI, ONCE THE REINDEER ARE SCATTERED    "
+                    "[M] NEXT SONG    [S] SCREEN SAVER    [C] TREE    [A] AURORA    [X] FIREWORKS OFF    "
+                    "[T] NO TEXT    [O] KEY LIST    [ENTER] COME INSIDE         ";
+                int w = (int)(sizeof tick - 1) * 8 + TW;
+                small_text(TW - (int)fmodf((float)t * 55, (float)w), TH - 18, tick, P_SNOW + 11);
             }
-        }
-
-        /* ---- PRESS ENTER, a plane of points turned and rippled the old way ---- */
-        if (show_text && title_in >= 1 && lvl > 0.02f) {
-            float a = sinf((float)t * 0.85f) * 0.32f, ca = cosf(a), sa = sinf(a);
-            int k, n2 = 0;
-            /* everything but a point's height depends on its column alone, so work it out by column */
-            static short csx[512], ccol[512];
-            static float cscale[512];
-            static unsigned char cset[512];
-            memset(cset, 0, sizeof cset);
-            for (k = 0; k < npe; k++) {
-                int c = (int)pe[k].x + 256;
-                if (c < 0 || c > 511) continue;
-                if (!cset[c]) {
-                    float wx = pe[k].x * 0.0145f, wz = sinf(pe[k].x * 0.17f + (float)t * 3.4f) * 0.055f;
-                    float rx = wx * ca - wz * sa, rz = wx * sa + wz * ca, d = 3.40f + rz;
-                    cset[c] = d < 0.40f ? 2 : 1;
-                    if (cset[c] == 2) continue;
-                    csx[c] = (short)(TW / 2 + (int)(rx * 440 / d * size));
-                    cscale[c] = 0.0145f * 440 / d;
-                    /* lit by how near it leans: the face turning towards you catches the bar */
-                    ccol[c] = (short)BARC((int)(t * 70) + (int)((0.12f - rz) * 260));
-                }
-                if (cset[c] == 2 || (k * 37 & 63) >= lvl * 64) continue;
-                projb[n2 * 3] = csx[c] + ox;
-                projb[n2 * 3 + 1] = 190 + oy + (int)((62 + pe[k].y * cscale[c]) * size);
-                projb[n2 * 3 + 2] = ccol[c];
-                n2++;
-            }
-            for (k = 0; k < n2; k++) {          /* the ink behind it, so it reads off the sky */
-                projb[(n2 + k) * 3] = projb[k * 3] + 1;
-                projb[(n2 + k) * 3 + 1] = projb[k * 3 + 1] + 1;
-                projb[(n2 + k) * 3 + 2] = 0;
-            }
-            ta_points(fb, TW, TW - 1, TH - 1, projb + n2 * 3, n2);
-            ta_points(fb, TW, TW - 1, TH - 1, projb, n2);
         }
 
 PT(9)
