@@ -1341,17 +1341,18 @@ static int race_test(float t)
 {
     static int via = -1, n, heat = -1; static FILE *lg; static float next_shot = 6, at = 4;
     static char nm[16];
-    if (!lg) lg = fopen("RACE.LOG", "w");
+    static int opened;
+    if (!opened) { lg = fopen("RACE.LOG", "w"); opened = 1; }
     race_auto = 1;
     if (!race_on && t > at && heat < 0) { race_key = 1; at = t + 2; }
     if (!race_on) return heat >= 0 && t > at + 4;
     if (t > next_shot || race.via != via) {
         sprintf(nm, "V%03d.BMP", n++); rt_shot = nm; next_shot = t + 1.5f;
-        fprintf(lg, "%.1f s: heat %d via %d lane %d pos %.0f/%.0f v %.0f y %.0f world %.0f tune %s\n", t, race.heat, race.via, race.lane, race.pos, race.len, race.v, race.y, race_world(race.pos), music_song_title());
-        via = race.via; fflush(lg);
+        if (lg) fprintf(lg, "%.1f s: heat %d via %d lane %d pos %.0f/%.0f v %.0f y %.0f world %.0f tune %s\n", t, race.heat, race.via, race.lane, race.pos, race.len, race.v, race.y, race_world(race.pos), music_song_title());
+        via = race.via; if (lg) fflush(lg);
     }
-    if (race.heat != heat) { heat = race.heat; fprintf(lg, "%.1f s: heat %d starts\n", t, heat); }
-    if (race.heat >= 1 && race.st == 3) { race_key = 1; at = t; fclose(lg); lg = 0; return 0; }
+    if (race.heat != heat && lg) { heat = race.heat; fprintf(lg, "%.1f s: heat %d starts\n", t, heat); }
+    if (race.heat >= 1 && race.st == 3 && lg) { race_key = 1; at = t; fclose(lg); lg = 0; return 0; }
     return 0;
 }
 #endif

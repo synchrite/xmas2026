@@ -435,3 +435,14 @@ later. `resc.layer` (E or Tab): 0 behind, drawn by `rescue_back()` before `draw_
 by `rescue_fore()` after the waterfront, down to TH-8; no roof collision either way. The beams, flashes, sparks and the kick
 are drawn in `rescue_fore`. `resc_auto` / `resc_autopilot()` flies it by computer (test, screen saver). While the rescue
 rebuilds, Katmai's scattered pieces and hat are not drawn. `-DRESC_TEST` now runs both rescues on the autopilot (R*.BMP, RESC.LOG).
+
+### Car race shortcut over the viaduct (21 December 2026, night)
+
+Owner: a tunnel entered left to right brings the car out on the Alaskan Way Viaduct, which stretches farther across the
+skyline, with Mario Kart bonus music. `titletraffic.h`: `VIA0` 120, `VIA_N` 24 spans of 18 px in every LOOPW (was 7 from
+210). `titlerace.h`: a race position is a fixed column of the waterfront (`race_world()`: pos + 110 + off0 - camera.lost),
+so in every third stretch (`via_here(k)`, k % 3 == 1) `race_tunnels()` draws a mouth on the inner lane VIA_T (54) px before
+the viaduct, a covered ramp up, a portal on the deck and a ramp down at its far end. `race.via`: 1 in the tunnel (car not
+drawn), 2 on the deck (y CITY_Y-16, top speed x1.5, no traffic, no lane changes), 3 down the ramp. `race_music()` gives set 6
+(Koopa Beach, not otherwise in the car race) for via 1-2; entering and leaving set `resc_tune = 1`. `race_auto` /
+`race_pilot()` drive either race by computer. `-DRACE_TEST` drives two heats and writes V*.BMP and RACE.LOG.

@@ -221,7 +221,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-21.1950.5c217d6</span></p>
+<p class="build">build <span id="build">2026-12-21.1957.16f1481</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games: the keys are listed under the picture. Only Enter goes inside.</p>
@@ -511,7 +511,7 @@ stars and fireworks from the Space Needle.</p>
 <tr>
 <td>D</td>
 <td>Car race</td>
-<td>→ faster, ← slower, ↑ ↓ change lane. 3 heats</td>
+<td>→ faster, ← slower, ↑ ↓ change lane. 3 heats. Shortcut: now and then a tunnel mouth stands in the inner (upper) lane, marked by a flashing arrow; drive into it and you come out on the upper deck of the Alaskan Way Viaduct, faster and free of traffic, to a Mario Kart bonus tune (Koopa Beach), and a ramp brings you down at its far end</td>
 </tr>
 <tr>
 <td>B</td>
@@ -1126,7 +1126,7 @@ sh build.sh --no-assets  # compile only
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=d5e4fa59" };
+  const src = { url: "xmas.jsdos?v=ec0807bb" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;

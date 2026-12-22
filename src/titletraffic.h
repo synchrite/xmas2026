@@ -49,12 +49,16 @@ static void __attribute__((optimize("Os"))) airplane(float t)
     h=5*c>>10;vfill(x+10,x+11,y-h,y-h+1,P_BAUBLE+4);vfill(x+10,x+11,y+h,y+h+1,P_BAUBLE+16);
     if(fmodf(t,1.3f)<.1f)vfill(x+17,x+18,y-1,y+1,P_SNOW+11);
 }
+/* The Alaskan Way Viaduct: VIA_N spans from VIA0 in every LOOPW of the waterfront, most of the way across
+   the skyline (owner, 21 Dec).  The car race's shortcut runs on its upper deck (titlerace.h). */
+#define VIA0 120
+#define VIA_N 24
 static void __attribute__((optimize("Os"))) viaduct(float off)
 {
     int first=(int)(off-camera.lost)/LOOPW-1,k,j;
     if(first<0)first=0;
-    for(k=first;k<first+3;k++)for(j=0;j<7;j++){
-        int world=k*LOOPW+210+j*18,x=front_x(world,off),y=CITY_Y-12;
+    for(k=first;k<first+3;k++)for(j=0;j<VIA_N;j++){
+        int world=k*LOOPW+VIA0+j*18,x=front_x(world,off),y=CITY_Y-12;
         if(front_x(world+18,off)-x!=18 || x>=TW || x+18<=0)continue;
         vfill(x,x+18,y-1,y,C_KERB);vfill(x,x+18,y,y+2,C_WALLD);
         vfill(x,x+18,y+4,y+5,C_KERB);vfill(x,x+18,y+5,y+7,C_WALLD);
