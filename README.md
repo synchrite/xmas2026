@@ -33,7 +33,7 @@ On a phone, use the buttons under the picture. A game pad appears for the games.
 1. Download [`XMAS2026.IMG`](docs/XMAS2026.IMG) and write it to a 1.44 MB floppy
    (Rufus, WinImage or `dd`).
 2. Boot DOS, insert the disk, type `A:` then `XMAS`.
-   Without DOS: start the computer from disk 2. It loads FreeDOS, memory and mouse drivers, asks for disk 1 and runs it
+   Without DOS: write [`DANDYADD.IMG`](docs/DANDYADD.IMG) to a second floppy and start the computer from it (disk 2). It loads FreeDOS, memory and mouse drivers, asks for disk 1 and runs it
    (from B: by itself on a two-drive machine). Sound settings are the `SET BLASTER` line in its `AUTOEXEC.BAT`.
 3. Optional: run `INSTALL.BAT` to copy the program to `C:\XMAS2026`.
 4. The first start opens the setup screen. Choose video mode, sound card and music device.
