@@ -187,16 +187,21 @@ static void __attribute__((noinline, optimize("Os"))) draw_item(int k, int x, in
     }
 }
 
+static int kq_x, kq_y, kq_f;
+static void kq(int dx, int dy, int c) { int x = kq_x + dx * kq_f * 2 - (kq_f < 0), y = kq_y + dy * 2; vfill(x, x + 2, y, y + 2, c); }
 static void __attribute__((noinline, optimize("Os"))) draw_katmai(int x, int y, int f, float t)
-{   /* a small charcoal-striped grey cat with a red scarf, flying; f: 1 right, -1 left */
+{   /* a striped grey cat with a red scarf, flying; f: 1 right, -1 left.  Twice her first size and lighter: at
+       nine dark pixels she was lost among the stars (owner, 22 Dec: "cat seems to disappear when you press k") */
     int k, w = (int)(t * 10) & 1;
-    for (k = -4; k <= 4; k++) { gpx(x + k * f, y, k % 3 ? P_SNOW + 5 : P_SNOW + 1); gpx(x + k * f, y - 1, k % 3 ? P_SNOW + 5 : P_SNOW + 1); gpx(x + k * f, y + 1, P_SNOW + 4); }
-    vfill(f > 0 ? x + 4 : x - 7, f > 0 ? x + 8 : x - 3, y - 3, y, P_SNOW + 5);              /* head */
-    gpx(x + 5 * f, y - 4, P_SNOW + 1); gpx(x + 7 * f, y - 4, P_SNOW + 1); gpx(x + 7 * f, y - 2, P_STAR + 20);     /* ears, an eye */
-    for (k = 0; k < 4; k++) gpx(x - (5 + k / 2) * f, y - 1 - k, P_SNOW + 1);                  /* tail up */
-    gpx(x - 3 * f, y + 2 + w, P_SNOW + 1); gpx(x + 3 * f, y + 2 + !w, P_SNOW + 1);           /* paws paddling */
-    vfill(f > 0 ? x + 3 : x - 3, f > 0 ? x + 4 : x - 2, y - 2, y + 1, P_SNTA);              /* the scarf, and its end flying */
-    for (k = 1; k < 5; k++) gpx(x + (3 - k) * f, y - 2 + (int)(sinf(t * 9 + k) * 1.2f), P_SNTA + (k & 1));
+    kq_x = x; kq_y = y; kq_f = f;
+    for (k = 1; k < 6; k++) if (((int)(t * 12) + k) & 1) gpx(x - f * (12 + k * 3), y + (int)(sinf(t * 7 + k) * 2.5f), P_STAR + 23 - k * 3);    /* a little sparkle behind her */
+    for (k = -4; k <= 4; k++) { kq(k, -1, k % 3 ? P_SNOW + 9 : P_SNOW + 4); kq(k, 0, k % 3 ? P_SNOW + 9 : P_SNOW + 4); kq(k, 1, P_SNOW + 7); }
+    for (k = 4; k < 8; k++) { kq(k, -3, P_SNOW + 9); kq(k, -2, P_SNOW + 9); kq(k, -1, P_SNOW + 9); }       /* head */
+    kq(5, -4, P_SNOW + 4); kq(7, -4, P_SNOW + 4); kq(7, -2, P_STAR + 20); kq(5, -2, P_STAR + 20);         /* ears, eyes */
+    for (k = 0; k < 4; k++) kq(-(5 + k / 2), -1 - k, P_SNOW + 4);                                         /* tail up */
+    kq(-3, 2 + w, P_SNOW + 4); kq(3, 2 + !w, P_SNOW + 4);                                                  /* paws paddling */
+    kq(3, -2, P_SNTA); kq(3, -1, P_SNTA); kq(3, 0, P_SNTA);                                                /* the scarf, and its end flying */
+    for (k = 1; k < 5; k++) kq(3 - k, -2 + (int)(sinf(t * 9 + k) * 1.2f), P_SNTA + (k & 1));
 }
 
 static int kat_auto, kat_space;          /* the screen saver flies her (titlepilot.h) */
@@ -224,7 +229,7 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
         if (kat.st) { kat.st = 0; game_want = NO_GAME; }
         else if (team.crash == 2 && !resc.game && !race_on && !camera.phase && !camera.plan && !pan_y) {
             memset(kat.ck, 0, sizeof kat.ck);
-            kat.st = 1; kat.x = 60; kat.y = 60; kat.vx = kat.vy = 0; kat.face = 1; kat.t0 = t; kat.won = kat.carried = kat.docked = 0; kat.th = 0;
+            kat.st = 1; kat.x = TW / 2; kat.y = 46; kat.vx = kat.vy = 0; kat.face = 1; kat.t0 = t; kat.won = kat.carried = kat.docked = 0; kat.th = 0;
             for (i = 0; i < 48; i++) { kat.tx[i] = kat.x; kat.ty[i] = kat.y; }
             aim_on = 0; opts = 0; resc_tune = 1; audio_sfx(SFX_JINGLE);
         }
@@ -317,6 +322,10 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
         draw_survivor(sx, sy - 3, 0, 0, t);
     }
     draw_katmai((int)kat.x, (int)kat.y, kat.face, t);
+    if (kat.st == 1 && t - kat.t0 < 5 && ((int)(t * 4) & 1)) {       /* here she is */
+        int ly = kat.y > 30 ? (int)kat.y - 22 : (int)kat.y + 16;
+        small_text((int)kat.x - 24, ly, "KATMAI", P_STAR + 20);
+    }
 }
 
 static void __attribute__((noinline, optimize("Os"))) katmai_text(float t)

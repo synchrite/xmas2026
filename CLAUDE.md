@@ -473,3 +473,11 @@ saucer flying home, no elves left); a quit sets `resc.won = -1` (no words). The 
 (`ic_hover`). If the team is scared off while R waits, it becomes the wreck's rescue. The text line order is rescue, race,
 aiming, then Katmai's call (shown whenever the sleigh is down). The gun sight is hidden in the saver. `-DMIX_TEST`
 presses the keys through `title_key()` across all of this, the closing camera show included, and writes MIX.LOG checks.
+
+### Katmai easier to see; notebook pages beside the PC (22 December 2026)
+
+Owner: "cat seems to disappear when you press k". She was there, but nine dark pixels at the top left among the stars.
+`draw_katmai` now draws her at twice the size (`kq()`, 2x2 blocks), in lighter greys, with a gold sparkle behind; she starts
+top centre (TW/2, 46) with "KATMAI" flashing by her for 5 s, and the big MERRY CHRISTMAS text is not drawn while her game runs.
+`docs/index.html`: the notebook pages sit beside the PC whenever the gap holds them at 5/8 size or more (`--ns`, `data-sided`
+on `#pc`; not a class, the TURBO button rewrites `className`), about 1270 px of window; narrower, they go under the keys.

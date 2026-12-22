@@ -143,11 +143,10 @@
   .notes.l .sheet + .sheet { transform: rotate(.7deg); } .notes.r .sheet + .sheet { transform: rotate(-1.2deg); }
   #notes-slot { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; }
   #notes-slot .notes { margin: 16px 0 8px; width: min(300px, 88vw); }
-  @media (min-width: 1440px) {
-    #pc { position: relative; }
-    #pc > .notes { position: absolute; top: 34px; width: 252px; z-index: 2; }
-    #pc > .notes.l { right: calc(100% + 12px); } #pc > .notes.r { left: calc(100% + 12px); }
-  }
+  #pc[data-sided] { position: relative; }
+  #pc[data-sided] > .notes { position: absolute; top: 34px; width: 252px; z-index: 2; transform: scale(var(--ns, 1)); }
+  #pc[data-sided] > .notes.l { right: calc(100% + 12px); transform-origin: 100% 0; }
+  #pc[data-sided] > .notes.r { left: calc(100% + 12px); transform-origin: 0 0; }
   /* the desk's mouse: on a mat, following the pointer on the screen, its buttons going down with the clicks */
   /* The mouse mat: blue neoprene, as tall as the keyboard beside it, stitched round the edge, printed with a mid-century
      computer screen among boomerangs and starbursts and DAN'S COMPUTERS, every shape outlined in black. */
@@ -224,7 +223,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-21.2121.1d1056b</span></p>
+<p class="build">build <span id="build">2026-12-21.2202.989571e+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games: the keys are listed under the picture. Only Enter goes inside.</p>
@@ -1005,9 +1004,18 @@ sh build.sh --no-assets  # compile only
   addEventListener("pointercancel", () => { deskButton(0, false); deskButton(2, false); }, true);
   /* The torn-out pages of keys: either side of the PC when there is room, under the key row when not. */
   (function notes() {
-    const l = document.getElementById("notes"), r = document.getElementById("notes2"), wide = matchMedia("(min-width: 1440px)");
-    const place = () => wide.matches ? document.getElementById("pc").prepend(l, r) : document.getElementById("notes-slot").append(l, r);
-    place(); (wide.addEventListener ? wide.addEventListener("change", place) : wide.addListener(place));
+    /* beside it whenever the gap at each side holds a page at 5/8 size or more (a window about 1270 px wide), made smaller to fit */
+    const l = document.getElementById("notes"), r = document.getElementById("notes2"), pc = document.getElementById("pc");
+    let was = null;
+    const place = () => {
+      const k = Math.min(1, (pc.getBoundingClientRect().left - 22) / 262), side = k >= .62;
+      if (side !== was) {
+        was = side; pc.toggleAttribute("data-sided", side);
+        side ? pc.prepend(l, r) : document.getElementById("notes-slot").append(l, r);
+      }
+      pc.style.setProperty("--ns", k.toFixed(3));
+    };
+    place(); addEventListener("resize", place);
   })();
   /* On-screen keys: a phone has no keyboard, and they show anyone that the opening scene can be played with. */
   document.getElementById("pad").addEventListener("click", (e) => {
@@ -1163,7 +1171,7 @@ sh build.sh --no-assets  # compile only
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=02405420" };
+  const src = { url: "xmas.jsdos?v=7e11108d" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
