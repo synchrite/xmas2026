@@ -1275,7 +1275,8 @@ def main():
                 if b_: bb = b_ if bb is None else (min(bb[0], b_[0]), min(bb[1], b_[1]), max(bb[2], b_[2]), max(bb[3], b_[3]))
             k_ = SCALE * CAT_SET_K.get(tag, 1.0)
             for k, im in enumerate(ims):
-                if tag == 'cw' and k: continue     # only the first step: src/catgait.c draws her walk and gallop from it
+                if tag in ('cr', 'cl'): continue   # src/catgait.c draws her getting up and lying down
+                if k: continue                     # only the first picture: catgait.c draws the rest of each walk from it
                 im = im.crop(bb)
                 im = im.resize((max(1, int(round(im.size[0] * k_))), max(1, int(round(im.size[1] * k_)))), Image.LANCZOS)
                 add_rgba('%s_%d' % (tag, k), im, px=im.size[0] // 2, py=im.size[1] - 1)
@@ -1283,7 +1284,7 @@ def main():
         # cat_eyesopen.png and cat_headturn.png are deliberately not built: they were separate
         # drawings of the cat, a different shape and height from the sleeping frames, and swapping
         # one in to wake her made her change size.  She opens her eyes in place now (props.c).
-        for fn, nm in (('cat_stand.png', 'cat_standp'),):
+        for fn, nm in ():      # cat_stand.png: catgait.c draws her standing
             fp = os.path.join(room_dir, fn)
             if not os.path.exists(fp): continue
             im = match_colours([load_rgba(fp)])[0]

@@ -349,9 +349,17 @@ floppy, about 16 KB). A jointed skeleton puts the paws down and keeps them still
 `CG_WALK_PX` (71.9 px) walking or `CG_RUN_PX` (274.1 px) galloping, and props.c picks the frame from `walk_dist` by those.
 The trunk is her painting carried by the pelvis, spine, thigh and upper arm; legs are strips round the bones with fur
 read from the painted legs. She gallops whenever she dashes after a snack (`snack_run`, CS_ZOOM). The frames are made
-in the room a slice a pass (`catgait_step`, seven steps a frame, about 5 s in all at 60000 cycles, walk first in an
-order that gives a usable stride after 0.7 s); until a frame is made the nearest made one is used. Head-on and
-tail-on walks (`cf_`, `cb_`), rising and lying down are still the painted frames. The reference and the Python preview
+in the room a slice a pass (`catgait_step`, seven steps a frame, walk first in an order that gives a usable stride
+after 0.7 s); until a frame is made the nearest made one is used.
+
+Since 22 December (owner: "integrate the newer cat animations and drawing into all of her animations") everything
+she does awake is drawn too. Standing, getting up and lying down are held poses on the same skeleton (`Spec`,
+`STILLS[]` in catgait.c; `poses.py`): getting up, her painted curl melts by ordered dither into a sphinx, she
+stretches with her rump up, then stands (`catgait_rise`, `CG_RISE_N` steps of `CG_POSE_T`); lying down runs back to
+the curl. Head-on and tail-on she is `cf_0` / `cb_0` cut into body, legs and tail (`views.py`, `view_frame`), moved by
+the gait clock, `CG_VIEW_PX` a cycle; a lifted hind paw going away shows drawn pads. Only cw_0, cf_0 and cb_0 are
+packed; the sleeping curl (`cat_0`-`cat_3`) stays painted. The Codex tabby on `origin/codex/christmas-cat-replacement`
+was tried and taken out on 15 December at the owner's word; do not bring it back for this. The reference and the Python preview
 it was copied from are in `assets/source/cat_code/gait/` (gait.py, dress.py, check.py: paw slip 0 px).
 
 ### Title greeting and key ticker (21 December 2026, night)
