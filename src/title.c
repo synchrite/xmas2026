@@ -1421,8 +1421,16 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
         else if (title_key(k, t)) return 1;
     }
     mouse_poll();
+#ifdef __wasm__
+    {   /* on a phone a tap is the move and the press at once: a tap on the hidden grid only shows it, a second one acts */
+        int shown = !saver && (t - ic_seen <= 4 || opts);
+#endif
     if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; text_gone = 1; ic_seen = (float)t; }
     ic_hover = saver || (t - ic_seen > 4 && !opts) ? -1 : ic_at(mouse.x / 2, mouse.y / 2);
+#ifdef __wasm__
+        if (!shown && ic_hover >= 0 && mouse.pressed) armed = 0;
+    }
+#endif
     if (ic_hover >= 0 && mouse.pressed && armed) { armed = 0; return title_key(ic_key[ic_hover], t); }    /* a click on an icon is its key */
     if (!aim_hold) { aim_x = mouse.x / 2; aim_y = mouse.y / 2; }
     if (resc.game || race_on || kat.st) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
