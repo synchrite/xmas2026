@@ -1941,7 +1941,9 @@ PT(5)
               if (lg) { fprintf(lg, "%.0f boats %d,%d %d,%d %d,%d:", t, boat_bx[0], boat_by[0], boat_bx[1], boat_by[1], boat_bx[2], boat_by[2]);
                 for (g = 1; g <= NDEER; g++) { int v = deer_at(g, fly_z, &x, &y, &h); fprintf(lg, " [%d st%d sp%d %s %d,%d]", g, team.st[g], team.spot[g], v ? "SEEN" : "-", x, y); }
                 fprintf(lg, "\n"); fclose(lg); } } }
+#ifndef K_PLAY
             if (t > 9 && kat.st) { kat.st = 0; game_want = NO_GAME; }     /* leave the game unstarted, to watch the scene */
+#endif
 #endif
         }
 #endif
@@ -2245,7 +2247,7 @@ PT(8)
 
         ox = oy = 0;
         /* ---- the title, filled with bars that slide up it ---- */
-        if (show_text && title_in > 0 && lvl > 0.02f) {
+        if (show_text && title_in > 0 && lvl > 0.02f && !kat.st) {     /* not over Katmai's game: it hid the things she fetches */
             int tx = (TW - 256) / 2;
             int ty = (int)(140 + (1 - title_in) * 160);
             int yy = (int)(176 + (1 - title_in) * 220);
