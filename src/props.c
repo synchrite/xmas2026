@@ -6,6 +6,7 @@
 #include <string.h>
 #include <math.h>
 #include "xmas.h"
+#include "catgait.h"
 
 
 int pal_nearest(int r, int g, int b)
@@ -274,10 +275,15 @@ static void draw_undies(int cx, int cy, int w);
 /* The briefs in her mouth on a drawn frame.  Her head is at the leading edge of the
    frame, about two thirds of the way up; walking away from us they are out of sight
    behind her. */
+/* Her side-on walk and gallop are drawn by the program from the painted step cw_0 (catgait.c), a slice
+   a pass while the room runs.  The feet are planted: she has to move exactly CG_WALK_PX / CG_RUN_PX a cycle. */
+static int gait_on = 0;
+static int is_gait(const Asset *a) { return gait_on && catgait_is(a); }
 static void undies_on(const Asset *a, int x, int y, int face, int view)
 {
     if (view == 2) return;                                  /* tail on: her head is away from us */
     if (view == 1) draw_undies(x, y - a->h * 2 / 5, 24);    /* head on: under her chin */
+    else if (is_gait(a)) draw_undies(x + face * 63, y - 45, 24);    /* where the painted step has her mouth */
     else draw_undies(x + face * (a->w * 2 / 5), y - a->h * 3 / 5, 24);
 }
 static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
@@ -292,11 +298,18 @@ static void draw_walk_cat(int x, int y, int face, float ph, int carrying)
     if (n) {
         const Asset *a = (ph == 0 && stand_art && carrying < 0) ? stand_art : set[((int)(walk_dist / 7.0f) % n + n) % n];
         int view = set == cf_art ? 1 : set == cb_art ? 2 : 0;
+        if (set == cw_art && ph != 0 && gait_on) {      /* side on: the drawn gait, a gallop when she is dashing */
+            const Asset *g = NULL;
+            if (snack_run || cat_state == CS_ZOOM) g = catgait_get(1, (int)(walk_dist * CG_FRAMES / CG_RUN_PX));
+            if (!g) g = catgait_get(0, (int)(walk_dist * CG_FRAMES / CG_WALK_PX));
+            if (g) a = g;
+        }
         gfx_blit_xform(a, x, y, 0, (float)face, 1);
         if (undies_state == 2) undies_on(a, x, y, face, view);
         if (carrying >= 0 && !ncc) {
             const Asset *c = img_spr[carrying];
-            gfx_blit_xform(c, x + face * (a->w / 2 - 6), y - a->h * 6 / 10, face * 0.5f, 0.45f, 0.45f);
+            if (is_gait(a)) gfx_blit_xform(c, x + face * 73, y - 45, face * 0.5f, 0.45f, 0.45f);
+            else gfx_blit_xform(c, x + face * (a->w / 2 - 6), y - a->h * 6 / 10, face * 0.5f, 0.45f, 0.45f);
         }
         return;
     }
@@ -542,6 +555,11 @@ void props_init(void)
         sprintf(nm, "cf_%d", i); if ((cf_art[ncf] = dat_find(nm)) != NULL) ncf++;
         sprintf(nm, "cb_%d", i); if ((cb_art[ncb] = dat_find(nm)) != NULL) ncb++;
     }
+    if (ncw && catgait_begin(cw_art[0])) {
+        Asset f;                            /* her drawn frames all have one size and pivot */
+        memset(&f, 0, sizeof f); catgait_size(&f.w, &f.h, &f.px, &f.py);
+        reach_add(&f); gait_on = 1;
+    }
     for (i = 0; i < 8; i++) { reach_add(cw_art[i]); reach_add(cc_art[i]); reach_add(cr_art[i]); reach_add(cl_art[i]); reach_add(cf_art[i]); reach_add(cb_art[i]); }
     if (!ncw) { reach_x = 90; reach_up = 110; reach_dn = 6; }
     for (i = 0; i < NWALL; i++) {
@@ -574,6 +592,7 @@ void props_update(double t, double dt)
 {
     int i, n;
     (void)dt;
+    if (gait_on) catgait_step();        /* her walk and gallop, a slice at a time until both are made */
     for (i = 0; i < NORN; i++)
         if (orn_t[i] > -50) {
             Rect r = orn_area(i);

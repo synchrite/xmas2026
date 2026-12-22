@@ -339,3 +339,16 @@ W A S D scan codes, clicks on a real invader, fires Space and a right-click mort
 `README.md` is an operator's manual: requirements, starting, every key and feature, short and technical. `tools/readme_page.py`
 (run by `tools/package.py` on every build) copies it into `docs/index.html` between `<!-- manual -->` and `<!-- /manual -->`, so
 the web page shows it at the foot. Edit the README, not the page. The HTML5 port at xmas2026-web should show the same manual.
+
+### The cat's walk and gallop, drawn by the program (21 December 2026)
+
+At the owner's request ("push our cat in engine drawn graphics") her side-on walk and gallop are no longer painted
+frames: `src/catgait.c` draws 16 of each from the one painted step `cw_0` (the other seven `cw_` frames left the
+floppy, about 16 KB). A jointed skeleton puts the paws down and keeps them still while down; one cycle carries her
+`CG_WALK_PX` (71.9 px) walking or `CG_RUN_PX` (274.1 px) galloping, and props.c picks the frame from `walk_dist` by those.
+The trunk is her painting carried by the pelvis, spine, thigh and upper arm; legs are strips round the bones with fur
+read from the painted legs. She gallops whenever she dashes after a snack (`snack_run`, CS_ZOOM). The frames are made
+in the room a slice a pass (`catgait_step`, seven steps a frame, about 5 s in all at 60000 cycles, walk first in an
+order that gives a usable stride after 0.7 s); until a frame is made the nearest made one is used. Head-on and
+tail-on walks (`cf_`, `cb_`), rising and lying down are still the painted frames. The reference and the Python preview
+it was copied from are in `assets/source/cat_code/gait/` (gait.py, dress.py, check.py: paw slip 0 px).
