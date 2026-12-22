@@ -72,7 +72,7 @@ Press the key again to quit a game.
 | Key | Game | Controls |
 |---|---|---|
 | G | Aim fireworks | Mouse aims; click or Space fires. Hit the moon, Santa or the plane |
-| R | Saucer rescue | Arrows fly; hover over a roof to beam people up; Space fires; Z, Ctrl or right-click lobs a mortar. 4 levels |
+| R | Saucer rescue | Arrows or W A S D fly; hover over a roof to beam people up. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z or Ctrl: a mortar lobbed upwards. 4 levels |
 | D | Car race | → faster, ← slower, ↑ ↓ change lane. 3 heats |
 | B | Boat race | ← → choose a boat, Space to start. Space turbo, ↑ ↓ tilt in the air, Z roll. 3 heats |
 | K | Play as Katmai the cat | Available after fireworks scatter all six reindeer. Arrows fly; collect Santa and the sleigh, then Space drops cookies on each hidden reindeer |

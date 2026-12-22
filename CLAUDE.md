@@ -234,9 +234,8 @@ to its bottom edge. The ferry eases off the pier and leaves at a steady 0.6 px p
 ### Rescue game, longer (19 December 2026, evening)
 
 `titlerescue.h`: four levels (`NLEVEL`); when everyone is aboard a new lot parachutes in farther along (`rescue_drop`
-again), with more rocks, more and faster invaders and quicker snowballs. The gun is a gold barrel on the side the
-saucer last flew towards (`resc.face`); Space fires that way only. Z, Ctrl or the right mouse button lobs a mortar
-shell (`b[].m`) that bursts at the top of its arc or on a hit and takes everything near it. Instructions show for
+again), with more rocks, more and faster invaders and quicker snowballs. Weapons as of 21 December are below
+("Rescue guns"). Instructions show for
 10 s, "ALL SAVED! LEVEL n" and the win line flash. `music_game()` in music.c queues Metroid - Kraid, Mario Kart -
 Battle Mode and Metroid from the disk; `resc_tune` asks title.c for it and hands back to the title song afterwards.
 The whole expansion cost about 512 bytes of floppy, so no tune had to move for it (Singing Mountain went to disk 2
@@ -245,7 +244,7 @@ for an hour and came back at the owner's word).
 ### 20 December 2026
 
 The rescue game's saucer is drawn from the Needle's own top rows (`ndl`, `ndl_cut` in `draw_saucer`), not a separate
-graphic (owner's instruction); only the small gold gun barrel is added. The owner removed Xmas - Goto80 and Christmas
+graphic (owner's instruction); since 21 December no gun is drawn on it at all. The owner removed Xmas - Goto80 and Christmas
 Tune - unknown ("bad"): commented out in gift/tunes.txt, on no disk, so SLEIGH BELLS is off the rack without disk 2.
 Deck: a click on a title on the card switches the deck on if it was off, winds there and plays; winding back to the
 first title used to stop at the start of the tape instead of playing.
@@ -321,8 +320,35 @@ Z or X rolls (`race.roll`, drawn by squashing with `bsq`); a level, upright land
 ferry is not drawn during the boat race (`ferry_at` -999) except the last heat's finale: ramps in all four lanes at
 `FERRY_AT - 40`, the ferry beyond, an orca and five fish leaping (`leap`). Fish also leap beside some jumps; landing throws spray.
 
+### Rescue guns (21 December 2026)
+
+Owner: W A S D fly the saucer like the arrows, no visible gun, guns that cross the whole screen, mouse aiming "missile
+command style". In `titlerescue.h`: `resc_beam()` is a hitscan beam (white core, gold glow, `z[]`, 0.14 s) from the
+saucer's rim; Space sends it to the screen edge the way last flown (`fx`,`fy`, diagonals too), a left click or tap
+exactly to `mouse/2` (held: repeats). Everything within its radius along the line is hit (`foe_hit`), so the sight's
+dot can never miss. Muzzle and hit flashes (`fl[]`), sparks (`sp[]`) and a kick that shifts the picture drawn so far
+(`kick`, before text and sight). Mortar: Z/Ctrl lob up as before; a right click sends a shell straight to the spot with
+a Missile Command trail (`b[].m` 2) and it bursts there: 36x30 reach, two firework bursts, big flash, 3 px kick.
+While the rescue runs, title.c ignores W A S D (no aurora, saver or car race); `resc_sight` shows the gun sight.
+No bitmaps or samples; FM/synth SFX only.
+Checked with a test build: compile title.c with `-DRESC_TEST` (`resc_test()`): it starts the rescue, flies with the
+W A S D scan codes, clicks on a real invader, fires Space and a right-click mortar, and writes RESC.LOG and R*.BMP.
+
 ### README is the manual (21 December 2026)
 
 `README.md` is an operator's manual: requirements, starting, every key and feature, short and technical. `tools/readme_page.py`
 (run by `tools/package.py` on every build) copies it into `docs/index.html` between `<!-- manual -->` and `<!-- /manual -->`, so
 the web page shows it at the foot. Edit the README, not the page. The HTML5 port at xmas2026-web should show the same manual.
+
+### The cat's walk and gallop, drawn by the program (21 December 2026)
+
+At the owner's request ("push our cat in engine drawn graphics") her side-on walk and gallop are no longer painted
+frames: `src/catgait.c` draws 16 of each from the one painted step `cw_0` (the other seven `cw_` frames left the
+floppy, about 16 KB). A jointed skeleton puts the paws down and keeps them still while down; one cycle carries her
+`CG_WALK_PX` (71.9 px) walking or `CG_RUN_PX` (274.1 px) galloping, and props.c picks the frame from `walk_dist` by those.
+The trunk is her painting carried by the pelvis, spine, thigh and upper arm; legs are strips round the bones with fur
+read from the painted legs. She gallops whenever she dashes after a snack (`snack_run`, CS_ZOOM). The frames are made
+in the room a slice a pass (`catgait_step`, seven steps a frame, about 5 s in all at 60000 cycles, walk first in an
+order that gives a usable stride after 0.7 s); until a frame is made the nearest made one is used. Head-on and
+tail-on walks (`cf_`, `cb_`), rising and lying down are still the painted frames. The reference and the Python preview
+it was copied from are in `assets/source/cat_code/gait/` (gait.py, dress.py, check.py: paw slip 0 px).

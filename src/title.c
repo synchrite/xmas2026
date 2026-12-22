@@ -1315,7 +1315,8 @@ static void __attribute__((noinline, optimize("Os"))) draw_pointer(float t)
     static float until;
     int x = mouse.x / 2, y = mouse.y / 2, r, c, ink = P_SNOW + 11;
     if (t < 1.3f) { wx = x; wy = y; until = 0; return; }
-    if (aim_on) {                       /* a gun sight instead, always shown */
+    if (aim_on || resc_sight) {         /* a gun sight instead, always shown, with a dot just where the shot goes */
+        if (x > 0 && x < TW && y > 0 && y < TH) fb[y * TW + x] = P_STAR + 23;
         for (r = -6; r <= 6; r++) if (r < -1 || r > 1) {
             if (x + r > 0 && x + r < TW && y > 0 && y < TH) fb[y * TW + x + r] = P_SNTA + 6;
             if (y + r > 0 && y + r < TH && x > 0 && x < TW) fb[(y + r) * TW + x] = P_SNTA + 6;
@@ -1339,6 +1340,39 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 static double man_t=-99;         /* the last [F]: fireworks by hand wait for the drums */
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
 #include "titlerescue.h"
+#ifdef RESC_TEST
+/* Test build only: start the rescue, fly with W A S D, aim the mouse at a real foe and fire, and save pictures. */
+static const char *rt_shot;
+static int resc_test(float t)
+{
+    static int step; static FILE *lg; float tt = t - resc.start_t; int i, f = -1;
+    if (!lg) lg = fopen("RESC.LOG", "w");
+    static float again; if (!resc.game && step < 2 && t > 4 && t > again) { resc_key = 1; step = 1; again = t + 3; }
+    if (resc.game != 2) return step > 9;
+    key_state[SC_W] = tt > .5f && tt < 1.6f; key_state[SC_D] = tt > .5f && tt < 2.6f; key_state[SC_S] = tt > 1.8f && tt < 2.4f; key_state[SC_A] = tt > 5.7f && tt < 6.3f;
+    key_state[SC_SPACE] = 0;
+    if (step == 1 && tt > 2.5f) { rt_shot = "RWASD.BMP"; step = 2; fprintf(lg, "wasd: saucer at %.0f,%.0f vx %.0f vy %.0f\n", resc.x, resc.y, resc.vx, resc.vy); }
+    for (i = 0; i < NFOE; i++) if (resc.e[i].kind == 3 || resc.e[i].kind == 1) { f = i; if (resc.e[i].kind == 3) break; }
+    if ((step == 2 || step == 3) && tt > (step == 2 ? 4.5f : 5.5f) && f >= 0) {
+        int sc = resc.score, k = resc.e[f].kind;
+        mouse.x = (int)resc.e[f].x * 2 + 1; mouse.y = (int)resc.e[f].y * 2 + 1; mouse.pressed = 1; mouse.buttons = 1;
+        rescue_step(t, 0, fly_z); mouse.pressed = mouse.buttons = 0;
+        fprintf(lg, "click at %d,%d on foe %d kind %d: now kind %d, score %d -> %d\n", mouse.x / 2, mouse.y / 2, f, k, resc.e[f].kind, sc, resc.score);
+        rt_shot = step == 2 ? "RAIM.BMP" : "RAIM2.BMP"; step++;
+    }
+    if (step == 4 && tt > 6.5f) { key_state[SC_SPACE] = 1; rt_shot = "RBEAM.BMP"; step = 5; fprintf(lg, "space beam towards %d,%d\n", resc.fx, resc.fy); }
+    if (step == 5 && tt > 7.5f && f >= 0) {
+        mouse.x = (int)resc.e[f].x * 2; mouse.y = (int)resc.e[f].y * 2; mouse.pressed = 2; resc.mort_t = 0;
+        rescue_step(t, 0, fly_z); mouse.pressed = 0; step = 6; fprintf(lg, "right click mortar at %d,%d\n", mouse.x / 2, mouse.y / 2);
+    }
+    for (i = 0; i < 4; i++) if (step == 6 && resc.b[i].life > 0 && resc.b[i].m == 2) mouse.x = (int)resc.b[i].tx * 2, mouse.y = (int)resc.b[i].ty * 2;
+    { static float bt; int live = 0; for (i = 0; i < 4; i++) live |= resc.b[i].life > 0;
+      if (step == 6 && !live) { rt_shot = "RMORT1.BMP"; step = 7; bt = tt; fprintf(lg, "burst at %.2f s, score %d\n", tt, resc.score); }
+      if (step == 7 && tt > bt + .15f) { rt_shot = "RMORT2.BMP"; step = 8; } }
+    if (step == 8 && tt > 9) { step = 10; fclose(lg); }
+    return step > 9;
+}
+#endif
 #include "titlerace.h"
 #include "titlekatmai.h"
 static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
@@ -1376,6 +1410,7 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
         if(k=='t'||k=='T')show_text=!show_text;
         else if(k=='f'||k=='F'){fire_key+=show_fire;man_t=t;}
         else if(k=='c'||k=='C')show_tree=!show_tree;
+        else if(resc.game&&k&&strchr("wasdWASD",k));      /* in the rescue W A S D fly the saucer, nothing else */
         else if(k=='a'||k=='A')show_aurora=!show_aurora;
         else if(k=='x'||k=='X')show_fire=!show_fire;
         else if(k=='o'||k=='O')opts=!opts;
@@ -1822,6 +1857,9 @@ PT(5)
             }
             no_santa:;
         }
+#ifdef RESC_TEST
+        { int q = resc_test((float)t); if (q) fade0 = t; }   /* a scripted run of the rescue, for its screenshots */
+#endif
         if (!camera.phase) rescue_step((float)t, (float)dt, fly_z);
         if (race_on != 2) race_step((float)t, (float)dt, fly_z);     /* the boats go on the water, once it is drawn */
 
@@ -2086,6 +2124,9 @@ PT(10)
             else { ta_zoom2(back, SCR_W, fb, TW, TH); vid_present(&full); }
         }
 PT(11)
+#ifdef RESC_TEST
+        if (rt_shot) { ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(rt_shot); rt_shot = NULL; }
+#endif
                 sb_update();
 
         PT(12)
