@@ -118,6 +118,10 @@ void kb_shutdown(void);
 #define SC_Z 0x2C
 #define SC_X 0x2D
 #define SC_P 0x19
+#define SC_W 0x11
+#define SC_A 0x1E
+#define SC_S 0x1F
+#define SC_D 0x20
 #define SC_UP 0x48
 #define SC_DOWN 0x50
 #define SC_LEFT 0x4B

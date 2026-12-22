@@ -64,7 +64,7 @@ static unsigned char spk[NFW];      /* how a spark behaves: 0 plain, 3 twinkles 
 static int burst_kind;
 static int launch_left;
 static float launch_at;
-static int aim_on,aim_fire,aim_x,aim_y,aim_hold;     /* [G]: the player's own rockets, sent where the mouse points */
+static int aim_on,aim_fire,aim_x,aim_y,aim_hold,resc_sight;   /* [G]: the player's own rockets, sent where the mouse points */
 static void fireworks_add(int n){launch_left+=n;if(launch_left>32)launch_left=32;}
 /* The closing show: nineteen seconds of it, one or two at a time, and then a handful together. */
 static void __attribute__((noinline, optimize("Os"))) fireworks_show(float age)
