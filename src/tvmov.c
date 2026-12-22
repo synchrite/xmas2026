@@ -1801,26 +1801,38 @@ static void mov_yule(int shot, float s, double t)
 /* ---- 19: the advert break ---- */
 static void mov_ads(int shot, float s, double t)
 {
+    static const unsigned char night[] = {K, NAVY, NAVY, BLUE};
     int i;
     if (shot == 0) {                    /* the big red lorry, all lit up */
         int x = -40 + (int)(s * 22);
-        R(0, 0, W, 74, NAVY); Stars(18, WHITE); R(0, 74, W, 16, WHITE); R(0, 90, W, H - 90, DGREY);
-        for (i = 0; i < 5; i++) { Tri(10 + i * 27, 44, 9, 30, DGREEN); R(9 + i * 27, 72, 3, 4, BROWN); }
+        Ramp(0, 74, night, 4); Stars(18, WHITE);
+        R(0, 74, W, 16, WHITE); Dth(0, 74, W, 4, BLUE, WHITE, 2);
+        R(0, 90, W, H - 90, DGREY); Dth(0, 90, W, 3, DGREY, K, 2);
+        for (i = 0; i < 5; i++) { Tri(10 + i * 27, 44, 9, 30, DGREEN);
+            Dth(10 + i * 27, 58, 9, 16, DGREEN, K, 1); R(9 + i * 27, 72, 3, 4, BROWN); }
         for (i = 0; i < 7; i++) R((i * 20 - (int)(t * 50) % 20 + 20) % 140 - 12, 100, 12, 2, YELLOW);
-        R(x, 56, 58, 28, RED); R(x + 58, 64, 18, 20, RED); R(x + 62, 66, 11, 8, SKY);
+        Dth(x - 6, 74, 76, 16, WHITE, YELLOW, 1);                        /* all those bulbs on the snow */
+        R(x, 56, 58, 28, RED); R(x, 56, 58, 2, ORANGE); Dth(x, 78, 58, 6, RED, K, 1);
+        R(x + 58, 64, 18, 20, RED); R(x + 62, 66, 11, 8, SKY);
         R(x + 4, 62, 50, 12, WHITE); R(x + 8, 65, 42, 6, RED);
-        for (i = 0; i < 20; i++) R(x + 2 + i * 3, 54 + (i & 1) * 32, 2, 2, ((int)(t * 4) + i) & 3 ? YELLOW : WHITE);
+        for (i = 0; i < 20; i++) { int lx = x + 2 + i * 3, ly = 54 + (i & 1) * 32;
+            int on = ((int)(t * 4) + i) & 3;
+            Glow(lx, ly, 3, on ? YELLOW : WHITE, RED); R(lx, ly, 2, 2, on ? YELLOW : WHITE); }
         Ci(x + 12, 86, 5, K); Ci(x + 46, 86, 5, K); Ci(x + 68, 86, 5, K);
         Snow(t, 16, WHITE);
         if (((int)(s * 2) & 1)) Txc(8, "HOLIDAYS ARE COMING", RED);
     } else if (shot == 1) {             /* the bottle and the white bear */
-        R(0, 0, W, H, NAVY); Stars(20, WHITE); R(0, 84, W, H - 84, WHITE); Hill(88, 3, WHITE);
+        Ramp(0, 84, night, 4); Stars(20, WHITE);
+        R(0, 84, W, H - 84, WHITE); Dth(0, 84, W, 4, BLUE, WHITE, 2); Hill(88, 3, WHITE);
         { int bx = 34, by = 92;
-          R(bx - 9, by - 42, 19, 36, RED); Ov(bx, by - 6, 10, 5, RED);
+          R(bx - 9, by - 42, 19, 36, RED); Dth(bx + 4, by - 42, 6, 36, RED, K, 1);  /* glass, dark at one edge */
+          Dth(bx - 9, by - 42, 4, 36, RED, ORANGE, 1);                   /* and a highlight down the other */
+          Ov(bx, by - 6, 10, 5, RED);
           R(bx - 5, by - 52, 11, 11, RED); R(bx - 6, by - 56, 13, 5, LGREY);
           R(bx - 7, by - 34, 15, 12, WHITE); R(bx - 5, by - 31, 11, 2, RED); R(bx - 5, by - 27, 11, 2, RED);
           for (i = 0; i < 7; i++) R(bx - 6 + (int)(hs(i) % 12), by - 40 + ((int)(t * 20 + i * 5) % 30), 2, 2, WHITE); }
-        { int cx = 84; Ov(cx, 94, 15, 11, WHITE); Ov(cx - 2, 76, 9, 9, WHITE);
+        { int cx = 84; Ov(cx, 94, 15, 11, WHITE); Dth(cx + 4, 86, 11, 17, WHITE, LGREY, 1);
+          Ov(cx - 2, 76, 9, 9, WHITE); Dth(cx + 2, 70, 5, 13, WHITE, LGREY, 1);
           Ci(cx - 9, 70, 3, WHITE); Ci(cx + 5, 70, 3, WHITE);
           R(cx - 5, 74, 2, 2, K); R(cx + 1, 74, 2, 2, K); R(cx - 3, 79, 3, 2, K);
           R(cx - 8, 82, 17, 3, RED); Ln(cx + 12, 88, cx + 20, 84, WHITE); }
@@ -1828,15 +1840,17 @@ static void mov_ads(int shot, float s, double t)
         if (((int)(s * 2) & 1)) Txc(8, "SHARE ONE", RED);
     } else if (shot == 2) {             /* a toy going round, and a delighted face */
         int sp = (int)(t * 9) % 4;
-        R(0, 0, W, H, YELLOW);
+        R(0, 0, W, H, YELLOW); Dth(0, 0, W, 20, YELLOW, ORANGE, 1);
         for (i = 0; i < 20; i++) R((int)(hs(i) % 120), (int)(hs(i + 5) % 109), 3, 3, i & 1 ? RED : SKY);
-        R(20, 40, 44, 44, WHITE); Fr(20, 40, 44, 44, RED);
-        { int rx = 42; R(rx - 10, 62, 20, 16, SKY); R(rx - 6, 50, 13, 12, SKY);
+        R(20, 40, 44, 44, WHITE); Dth(20, 40, 44, 8, WHITE, LGREY, 1); Fr(20, 40, 44, 44, RED);
+        { int rx = 42; R(rx - 10, 62, 20, 16, SKY); Dth(rx + 4, 62, 6, 16, SKY, BLUE, 1);
+          R(rx - 6, 50, 13, 12, SKY); Dth(rx + 3, 50, 4, 12, SKY, BLUE, 1);
           R(rx - 4, 53, 3, 3, sp & 1 ? RED : K); R(rx + 1, 53, 3, 3, sp & 1 ? RED : K);
           R(rx - 3, 58, 7, 2, K); R(rx - 1, 44, 2, 6, GREY); R(rx - 3, 41, 6, 3, RED);
           Ln(rx - 10, 66, rx - 16 - sp, 58, SKY); Ln(rx + 10, 66, rx + 16 + sp, 58, SKY);
           R(rx - 8, 78, 6, 5, DGREY); R(rx + 3, 78, 6, 5, DGREY); }
-        { int fx = 90; Ci(fx, 60, 18, SKIN); R(fx - 9, 54, 5, 5, K); R(fx + 4, 54, 5, 5, K);
+        { int fx = 90; Ci(fx, 60, 18, SKIN); CiSh(fx, 60, 18, fx + 6, SKIN, BROWN, 1);
+          R(fx - 9, 54, 5, 5, K); R(fx + 4, 54, 5, 5, K);
           Ov(fx, 68, 9, 5, K); R(fx - 7, 66, 15, 2, WHITE);
           R(fx - 18, 42, 36, 6, BROWN); }
         if (((int)(s * 2) & 1)) Txc(100, "BATTERIES NOT INCLUDED", RED);
@@ -1846,46 +1860,73 @@ static void mov_ads(int shot, float s, double t)
         for (i = 0; i < 40; i++) { int gx = (int)(hs(i) % 120), gy = (int)(hs(i + 9) % 109);
             if (((int)(t * 3) + i) & 1) R(gx, gy, 2, 2, PURPLE); }
         for (i2 = 0; i2 < 30; i2++) R(60 - 24 + i2, 109 - i2 * 2, 48 - i2 * 2 + i2, 2, NAVY);
+        Glow(60, 64, 34, NAVY, K);                                       /* the one soft light on it */
         { int bx = 60, by = 70;
-          R(bx - 13, by - 26, 27, 30, SKY); R(bx - 5, by - 34, 11, 9, LGREY); R(bx - 7, by - 38, 15, 5, YELLOW);
+          R(bx - 13, by - 26, 27, 30, SKY); Dth(bx + 5, by - 26, 9, 30, SKY, BLUE, 1);
+          Dth(bx - 13, by - 26, 4, 30, SKY, WHITE, 1);                   /* the edge of the glass */
+          R(bx - 5, by - 34, 11, 9, LGREY); R(bx - 7, by - 38, 15, 5, YELLOW);
           R(bx - 9, by - 20, 19, 10, WHITE); R(bx - 6, by - 17, 13, 4, PURPLE);
-          for (i = 0; i < 8; i++) { float a = i * 0.785f + (float)t; R(bx + (int)(cosf(a) * 26), by - 12 + (int)(sinf(a) * 22), 2, 2, WHITE); } }
+          for (i = 0; i < 8; i++) { float a = i * 0.785f + (float)t;
+            R(bx + (int)(cosf(a) * 26), by - 12 + (int)(sinf(a) * 22), 2, 2, WHITE); } }
         Snow(t, 14, WHITE);
         if (((int)(s * 2) & 1)) Txc(14, "FOR HER. FOR HIM.", WHITE);
     } else if (shot == 4) {             /* breakfast, and a very cheerful sun */
+        static const unsigned char morn[] = {SKY, SKY, WHITE};
         int sp = (int)(sinf((float)t * 3) * 7);
-        R(0, 0, W, 60, SKY); R(0, 60, W, H - 60, YELLOW);
+        Ramp(0, 60, morn, 3);
+        R(0, 60, W, H - 60, YELLOW); Dth(0, 60, W, 5, WHITE, YELLOW, 2);
+        Glow(96, 22, 20, YELLOW, SKY);
         Ci(96, 22, 14, YELLOW); R(90, 18, 3, 3, K); R(99, 18, 3, 3, K); Ov(96, 26, 6, 3, K);
-        for (i = 0; i < 12; i++) { float a = i * 0.52f + (float)t; R(96 + (int)(cosf(a) * 19), 22 + (int)(sinf(a) * 19), 3, 3, YELLOW); }
-        Ov(44, 86, 30, 14, WHITE); Ov(44, 82, 26, 10, BROWN); Ov(44, 96, 18, 4, LGREY);
+        for (i = 0; i < 12; i++) { float a = i * 0.52f + (float)t;
+            R(96 + (int)(cosf(a) * 19), 22 + (int)(sinf(a) * 19), 3, 3, YELLOW); }
+        Ov(44, 86, 30, 14, WHITE); Dth(44, 86, 30, 14, WHITE, LGREY, 1);
+        Ov(44, 86, 28, 12, WHITE);
+        Ov(44, 82, 26, 10, BROWN); Dth(44, 84, 26, 8, BROWN, K, 1);
+        Ov(44, 96, 18, 4, LGREY);
         for (i = 0; i < 9; i++) Ci(30 + (int)(hs(i) % 30), 80 + (int)(hs(i + 3) % 6), 2, ORANGE);
         Ln(70, 66 + sp, 86, 50 + sp, LGREY); Ov(68, 68 + sp, 7, 4, LGREY);
-        R(8, 50, 20, 30, RED); R(11, 54, 14, 10, WHITE); R(11, 68, 14, 4, YELLOW);
+        R(8, 50, 20, 30, RED); Dth(23, 50, 5, 30, RED, K, 1);
+        R(11, 54, 14, 10, WHITE); R(11, 68, 14, 4, YELLOW);
         if (((int)(s * 2) & 1)) Txc(100, "PART OF A COMPLETE BREAKFAST", RED);
     } else if (shot == 5) {             /* a dog and the only toy that matters */
+        static const unsigned char lawn[] = {GREEN, GREEN, DGREEN};
         int b = ((int)(t * 4) & 1);
-        R(0, 0, W, 70, GREEN); R(0, 70, W, H - 70, DGREEN);
-        for (i = 0; i < 4; i++) { R(6 + i * 32, 10, 20, 40, BROWN); Ci(16 + i * 32, 10, 13, DGREEN); }
+        Ramp(0, 70, lawn, 3);
+        R(0, 70, W, H - 70, DGREEN); Dth(0, 86, W, 24, DGREEN, GREEN, 1);
+        for (i = 0; i < 4; i++) { R(6 + i * 32, 10, 20, 40, BROWN); Dth(20 + i * 32, 10, 6, 40, BROWN, K, 1);
+            Ci(16 + i * 32, 10, 13, DGREEN); CiSh(16 + i * 32, 10, 13, 18 + i * 32, DGREEN, K, 1); }
         Dog(40, 96, (float)t * 10); R(48, 86, 9, 5, RED);
         R(76, 92 - b * 4, 12, 7, RED); Ci(82, 92 - b * 4, 3, YELLOW);
         for (i = 0; i < 6; i++) R(60 + i * 5, 92 + (int)(hs(i) % 6), 3, 2, LGREY);
-        R(6, 46, 22, 26, YELLOW); R(9, 50, 16, 8, RED); R(9, 60, 16, 8, WHITE);
+        R(6, 46, 22, 26, YELLOW); Dth(23, 46, 5, 26, YELLOW, ORANGE, 1);
+        R(9, 50, 16, 8, RED); R(9, 60, 16, 8, WHITE);
         if (((int)(s * 2) & 1)) Txc(8, "HE KNOWS BEST", YELLOW);
     } else if (shot == 6) {             /* everything must go, says the loud man */
         int sh = ((int)(t * 6) & 1) * 2;
-        R(0, 0, W, H, YELLOW);
-        for (i = 0; i < 3; i++) { R(4 + i * 40, 76, 34, 18, (int)(hs(i) % 5) + RED); R(2 + i * 40, 70, 38, 8, BROWN);
+        R(0, 0, W, H, YELLOW); Dth(0, 0, W, 24, YELLOW, ORANGE, 1);
+        for (i = 0; i < 3; i++) { int c = (int)(hs(i) % 5) + RED;
+            R(4 + i * 40, 76, 34, 18, c); Dth(4 + i * 40, 88, 34, 6, c, K, 1);
+            R(2 + i * 40, 70, 38, 8, BROWN); R(2 + i * 40, 70, 38, 1, ORANGE);
             R(4 + i * 40, 94, 5, 8, BROWN); R(33 + i * 40, 94, 5, 8, BROWN); }
-        R(0, 102, W, 7, BROWN);
-        Man(60, 76 - sh, 34, RED, NAVY, SKIN, 2, 0); Ci(60, 46 - sh, 8, SKIN); Ov(60, 49 - sh, 4, 3, K);
-        R(6, 6, 48, 18, RED); Tx(10, 10, "SALE", WHITE); Tx(10, 17, "SALE", YELLOW);
+        R(0, 102, W, 7, BROWN); Dth(0, 102, W, 2, BROWN, K, 2);
+        Man(60, 76 - sh, 34, RED, NAVY, SKIN, 2, 0);
+        Ci(60, 46 - sh, 8, SKIN); CiSh(60, 46 - sh, 8, 62, SKIN, BROWN, 1); Ov(60, 49 - sh, 4, 3, K);
+        R(6, 6, 48, 18, RED); Dth(6, 20, 48, 4, RED, K, 1);
+        Tx(10, 10, "SALE", WHITE); Tx(10, 17, "SALE", YELLOW);
         for (i = 0; i < 7; i++) if (((int)(t * 5) + i) & 1) R(70 + i * 7, 10 + (i & 1) * 10, 5, 5, RED);
         if (((int)(s * 2) & 1)) Txc(96, "EVERYTHING MUST GO!", RED);
     } else {                            /* a car with a bow on it, in the drive */
         int x = -30 + (int)(s * 10), bob = (int)(sinf((float)t * 3) * 2);
-        R(0, 0, W, 50, NAVY); Stars(14, WHITE); R(0, 50, W, 30, WHITE); R(0, 80, W, H - 80, LGREY);
-        R(60, 14, 56, 40, RED); Tri(88, 2, 32, 13, DGREY); R(68, 24, 13, 13, YELLOW); R(92, 24, 13, 13, YELLOW);
-        R(x, 68, 50, 14, BLUE); R(x + 10, 56, 28, 13, BLUE); R(x + 13, 59, 22, 9, SKY);
+        Ramp(0, 50, night, 4); Stars(14, WHITE);
+        R(0, 50, W, 30, WHITE); Dth(0, 50, W, 4, BLUE, WHITE, 2);
+        R(0, 80, W, H - 80, LGREY); Dth(0, 80, W, 3, WHITE, LGREY, 2);
+        R(60, 14, 56, 40, RED); Dth(60, 14, 56, 5, RED, K, 2);
+        Tri(88, 2, 32, 13, DGREY); R(59, 13, 58, 2, WHITE);
+        Dth(65, 22, 19, 17, RED, YELLOW, 1); R(68, 24, 13, 13, YELLOW);
+        Dth(89, 22, 19, 17, RED, YELLOW, 1); R(92, 24, 13, 13, YELLOW);
+        Dth(56, 50, 60, 10, WHITE, YELLOW, 1);                           /* the windows on the drive */
+        R(x, 68, 50, 14, BLUE); R(x, 68, 50, 2, SKY); Dth(x, 78, 50, 4, BLUE, NAVY, 1);
+        R(x + 10, 56, 28, 13, BLUE); R(x + 13, 59, 22, 9, SKY); Dth(x + 29, 59, 6, 9, SKY, BLUE, 1);
         Ci(x + 11, 83, 5, K); Ci(x + 39, 83, 5, K); R(x + 46, 70, 4, 3, YELLOW);
         R(x + 18, 48 + bob, 12, 8, RED); Tri(x + 18, 44 + bob, 5, 6, RED); Tri(x + 30, 44 + bob, 5, 6, RED);
         Man(96, 96, 28, GREEN, DGREY, SKIN, 1, 0);
@@ -1899,61 +1940,85 @@ static void mov_ads(int shot, float s, double t)
 /* ---- 22: the man in the office tower at Christmas ---- */
 static void mov_tower(int shot, float s, double t)
 {
+    static const unsigned char night[] = {K, NAVY, NAVY, BLUE};
     int i;
     if (shot == 0) {                    /* the tower at night; one floor goes up */
         int bang = s > 3.2f && s < 5.4f;
-        R(0, 0, W, H, NAVY); Stars(16, LGREY);
-        R(28, 6, 64, 103, BLUE);
+        Ramp(0, 100, night, 4); Stars(16, LGREY);
+        R(28, 6, 64, 103, BLUE); Dth(80, 6, 12, 103, BLUE, NAVY, 1);     /* the tower's shaded face */
+        Dth(28, 6, 6, 103, BLUE, SKY, 1);
         for (i = 0; i < 48; i++) { int wx = 32 + (i % 6) * 10, wy = 12 + (i / 6) * 12;
-            R(wx, wy, 7, 8, (bang && wy > 50 && wy < 66) ? WHITE : (hs(i) & 3) ? NAVY : YELLOW); }
-        if (bang) { for (i = 0; i < 16; i++) { float a = i * 0.39f;
+            int lit = !(hs(i) & 3);
+            if (bang && wy > 50 && wy < 66) { R(wx, wy, 7, 8, WHITE); continue; }
+            R(wx, wy, 7, 8, lit ? YELLOW : NAVY);
+            if (lit) { R(wx, wy + 5, 7, 3, ORANGE);                      /* the room deeper in, warmer */
+                       Dth(wx - 1, wy - 1, 9, 1, BLUE, YELLOW, 1); } }
+        if (bang) {
+            Glow(60, 58, 34, ORANGE, NAVY);                              /* the fireball out of the floor */
+            for (i = 0; i < 16; i++) { float a = i * 0.39f;
                 R(60 + (int)(cosf(a) * (14 + (s - 3.2f) * 26)), 58 + (int)(sinf(a) * (10 + (s - 3.2f) * 20)), 3, 3, i & 1 ? ORANGE : YELLOW); }
-            R(30, 50, 60, 16, ORANGE); R(34, 54, 52, 9, YELLOW); }
-        R(0, 100, W, H - 100, DGREY);
-        for (i = 0; i < 3; i++) { R(2 + i * 40, 96, 22, 8, i == 1 ? RED : BLUE); Ci(7 + i * 40, 104, 3, K); Ci(19 + i * 40, 104, 3, K);
-            if (((int)(t * 4) + i) & 1) R(8 + i * 40, 92, 5, 4, i == 1 ? RED : SKY); }
+            R(30, 50, 60, 16, ORANGE); Dth(26, 48, 68, 20, ORANGE, YELLOW, 2); R(34, 54, 52, 9, YELLOW); }
+        R(0, 100, W, H - 100, DGREY); Dth(0, 100, W, 3, DGREY, K, 2);
+        for (i = 0; i < 3; i++) { R(2 + i * 40, 96, 22, 8, i == 1 ? RED : BLUE);
+            R(2 + i * 40, 96, 22, 1, LGREY);
+            Ci(7 + i * 40, 104, 3, K); Ci(19 + i * 40, 104, 3, K);
+            if (((int)(t * 4) + i) & 1) { Glow(10 + i * 40, 94, 6, i == 1 ? RED : SKY, DGREY);
+                R(8 + i * 40, 92, 5, 4, i == 1 ? RED : SKY); } }
         { int hx = 10 + (int)(s * 5), r = (int)(t * 20) & 3;
           R(hx, 14, 14, 5, DGREY); R(hx + 12, 16, 7, 3, DGREY); Ln(hx + 2, 11, hx + 12, 11, LGREY);
           if (r & 1) Ln(hx - 6, 11, hx + 20, 11, LGREY); }
     } else if (shot == 1) {             /* along the duct with a little flame */
         int x = (int)(s * 12) - 10, fl = ((int)(t * 8) & 1);
         R(0, 0, W, H, K);
-        R(0, 34, W, 44, DGREY); R(0, 34, W, 3, GREY); R(0, 74, W, 4, GREY);
+        R(0, 34, W, 44, DGREY);                                          /* the duct, lit only by the lighter */
+        Dth(0, 34, W, 8, DGREY, K, 1); Dth(0, 68, W, 10, DGREY, K, 1);
+        R(0, 34, W, 3, GREY); R(0, 74, W, 4, GREY);
         for (i = 0; i < 9; i++) { R(i * 14, 34, 2, 44, GREY); R(i * 14 + 6, 38, 3, 3, LGREY); }
-        { R(x - 10, 62, 22, 10, WHITE); R(x + 10, 58, 9, 9, SKIN);
+        if (fl) Glow(x + 22, 56, 22, ORANGE, DGREY);
+        { R(x - 10, 62, 22, 10, WHITE); Dth(x - 10, 68, 22, 4, WHITE, LGREY, 1);
+          R(x + 10, 58, 9, 9, SKIN); Dth(x + 15, 58, 4, 9, SKIN, BROWN, 1);
           Ln(x - 10, 66, x - 18, 70, WHITE); Ln(x - 8, 72, x - 16, 76, BLUE);
           R(x + 14, 56, 2, 2, K); if (fl) { Tri(x + 22, 52, 3, 6, YELLOW); R(x + 21, 58, 4, 4, LGREY); } }
         for (i = 0; i < 5; i++) R(10 + i * 26, 78 + (int)(hs(i) % 6), 4, 2, GREY);
         if (((int)(s * 2) & 1)) Txc(100, "COME OUT TO THE COAST", WHITE);
     } else if (shot == 2) {             /* on the glass, in bare feet */
         int st = ((int)(t * 2) & 1);
-        R(0, 0, W, H, DGREY); R(0, 72, W, H - 72, GREY);
-        for (i = 0; i < 4; i++) { R(4 + i * 32, 10, 24, 40, NAVY); Fr(4 + i * 32, 10, 24, 40, LGREY); }
+        R(0, 0, W, H, DGREY); Dth(0, 0, W, 16, DGREY, K, 1);
+        R(0, 72, W, H - 72, GREY); Dth(0, 72, W, 4, DGREY, GREY, 2);
+        for (i = 0; i < 4; i++) { R(4 + i * 32, 10, 24, 40, NAVY); Dth(4 + i * 32, 10, 24, 10, NAVY, BLUE, 1);
+            Fr(4 + i * 32, 10, 24, 40, LGREY); }
         for (i = 0; i < 26; i++) { int gx = (int)(hs(i) % 110), gy = 76 + (int)(hs(i + 5) % 28);
             Tri(gx, gy, 2, 4, SKY); R(gx - 1, gy + 3, 3, 1, WHITE); }
         Man(56, 92, 34, WHITE, BLUE, SKIN, 1, (float)t * 3);
         R(50 - st, 92, 5, 3, SKIN); R(60 + st, 92, 5, 3, SKIN);
         for (i = 0; i < 4; i++) R(48 + i * 5, 96 + (int)(hs(i) % 6), 2, 2, RED);
-        R(88, 50, 26, 22, GREEN); for (i = 0; i < 5; i++) R(90 + i * 5, 54 + (int)(hs(i) % 12), 3, 3, RED);
+        R(88, 50, 26, 22, GREEN); Dth(106, 50, 8, 22, GREEN, DGREEN, 1);
+        for (i = 0; i < 5; i++) Glow(91 + i * 5, 55 + (int)(hs(i) % 12), 3, RED, GREEN);
         if (((int)(s * 2) & 1)) Txc(6, "OW. OW. OW.", WHITE);
     } else if (shot == 3) {             /* the lift opens on a present nobody wanted */
         int o = s < 3 ? 0 : (int)((s - 3) * 11);
         if (o > 26) o = 26;
-        R(0, 0, W, H, BROWN); R(0, 92, W, H - 92, DGREY);
-        R(24, 10, 72, 82, LGREY); Fr(24, 10, 72, 82, GREY);
+        R(0, 0, W, H, BROWN); Dth(0, 0, W, 18, BROWN, K, 1);
+        R(0, 92, W, H - 92, DGREY); Dth(0, 92, W, 3, DGREY, K, 2);
+        R(24, 10, 72, 82, LGREY); Dth(24, 10, 72, 6, LGREY, WHITE, 1); Fr(24, 10, 72, 82, GREY);
         R(28, 14, 64, 74, K);
-        if (o) { Gift(44, 72, 32, 34, RED, WHITE); R(50, 36, 20, 4, GREEN);
+        if (o) { Dth(28, 14, 64, 74, K, DGREY, 1);                       /* the car's dim interior */
+            Gift(44, 72, 32, 34, RED, WHITE); R(50, 36, 20, 4, GREEN);
             Man(76, 76, 22, GREEN, DGREY, SKIN, 1, 0); Tri(76, 50, 5, 9, RED); R(78, 50, 4, 3, WHITE); }
-        R(28 - o, 14, 32, 74, GREY); R(60 + o, 14, 32, 74, GREY);
+        R(28 - o, 14, 32, 74, GREY); Dth(28 - o, 14, 32, 74, GREY, LGREY, 1);
+        R(60 + o, 14, 32, 74, GREY); Dth(60 + o, 14, 32, 74, GREY, DGREY, 1);
         R(28 - o + 28, 14, 3, 74, DGREY); R(60 + o, 14, 3, 74, DGREY);
-        R(40, 2, 40, 7, DGREY); for (i = 0; i < 5; i++) R(44 + i * 7, 3, 5, 5, i == (int)(t) % 5 ? RED : K);
+        R(40, 2, 40, 7, DGREY);
+        for (i = 0; i < 5; i++) R(44 + i * 7, 3, 5, 5, i == (int)(t) % 5 ? RED : K);
         if (((int)(s * 2) & 1)) Txc(100, "NOW I HAVE A MACHINE GUN", WHITE);
     } else if (shot == 4) {             /* off the roof, with a hose round his middle */
         int y = 10 + (int)(s * 11), sw = (int)(sinf((float)t * 4) * 7);
-        R(0, 0, W, H, NAVY); Stars(12, LGREY);
-        R(14, 0, 92, H, BLUE);
-        for (i = 0; i < 40; i++) { int wx = 18 + (i % 5) * 18, wy = 4 + (i / 5) * 14;
-            R(wx, wy, 12, 9, (hs(i) & 3) ? NAVY : YELLOW); }
+        Ramp(0, H, night, 4); Stars(12, LGREY);
+        R(14, 0, 92, H, BLUE); Dth(90, 0, 16, H, BLUE, NAVY, 1); Dth(14, 0, 8, H, BLUE, SKY, 1);
+        for (i = 0; i < 40; i++) { int wx = 18 + (i % 5) * 18, wy = 4 + (i / 5) * 14, lit = !(hs(i) & 3);
+            R(wx, wy, 12, 9, lit ? YELLOW : NAVY);
+            if (lit) { R(wx, wy + 6, 12, 3, ORANGE);
+                       Dth(wx - 1, wy - 1, 14, 1, BLUE, YELLOW, 1); } }
         R(10, 0, 6, H, DGREY); R(104, 0, 6, H, DGREY);
         for (i = 0; i < y; i += 4) Ln(60 + (int)(sinf(i * 0.1f) * 4), i, 60 + (int)(sinf((i + 4) * 0.1f) * 4), i + 4, WHITE);
         Man(60 + sw, y + 22, 24, WHITE, BLUE, SKIN, 1, (float)t * 6);
@@ -1962,13 +2027,16 @@ static void mov_tower(int shot, float s, double t)
         if (((int)(s * 2) & 1)) Txc(100, "DOWN WE GO", WHITE);
     } else if (shot == 5) {             /* the last lock gives way */
         int open = s > 3.6f, g = open ? (int)((s - 3.6f) * 30) : 0;
-        R(0, 0, W, H, DGREY); R(0, 94, W, H - 94, BROWN);
-        R(22, 10, 76, 84, GREY); Fr(22, 10, 76, 84, LGREY);
+        R(0, 0, W, H, DGREY); Dth(0, 0, W, 14, DGREY, K, 1);
+        R(0, 94, W, H - 94, BROWN); Dth(0, 94, W, 3, BROWN, K, 2);
+        R(22, 10, 76, 84, GREY); Dth(22, 10, 76, 6, GREY, LGREY, 1); Fr(22, 10, 76, 84, LGREY);
+        if (open) Glow(60, 50, 44, YELLOW, GREY);                        /* the vault letting go its light */
         R(30, 18, 60, 68, open ? YELLOW : DGREY);
         if (open) { for (i = 0; i < 14; i++) R(34 + (i % 7) * 8, 60 + (i / 7) * 12, 6, 10, ORANGE);
             for (i = 0; i < 10; i++) { float a = i * 0.628f + (float)t * 2;
                 R(60 + (int)(cosf(a) * (14 + g / 3)), 50 + (int)(sinf(a) * (10 + g / 4)), 3, 3, WHITE); } }
-        Ci(60, 50, 13, LGREY); Ci(60, 50, 9, GREY);
+        else Dth(30, 18, 60, 68, DGREY, K, 1);
+        Ci(60, 50, 13, LGREY); CiSh(60, 50, 13, 62, LGREY, GREY, 1); Ci(60, 50, 9, GREY);
         for (i = 0; i < 4; i++) { float a = i * 1.57f + (float)t * (open ? 0.4f : 2.2f);
             Ln(60, 50, 60 + (int)(cosf(a) * 12), 50 + (int)(sinf(a) * 12), LGREY); }
         Man(108, 94, 30, DGREY, DGREY, SKIN, open ? 1 : 0, 0);
@@ -1976,24 +2044,34 @@ static void mov_tower(int shot, float s, double t)
     } else if (shot == 6) {             /* two voices, a long way apart */
         int talk = ((int)(t * 3) & 1);
         R(0, 0, W, H, NAVY);
-        R(0, 0, 58, H, DGREY); R(62, 0, 58, H, BROWN); R(58, 0, 4, H, K);
-        for (i = 0; i < 4; i++) { R(4 + (i % 2) * 26, 10 + (i / 2) * 44, 22, 34, K); R(7 + (i % 2) * 26, 13 + (i / 2) * 44, 16, 28, BLUE); }
+        R(0, 0, 58, H, DGREY); Dth(0, 0, 58, 14, DGREY, K, 1);
+        R(62, 0, 58, H, BROWN); Dth(62, 0, 58, 14, BROWN, K, 1);
+        R(58, 0, 4, H, K);
+        for (i = 0; i < 4; i++) { int wx = 4 + (i % 2) * 26, wy = 10 + (i / 2) * 44;
+            R(wx, wy, 22, 34, K); R(wx + 3, wy + 3, 16, 28, BLUE); Dth(wx + 3, wy + 3, 16, 28, BLUE, NAVY, 1); }
         R(66, 20, 50, 40, DGREY); R(70, 24, 42, 32, K);
-        for (i = 0; i < 8; i++) R(72 + (i % 4) * 10, 28 + (i / 4) * 14, 7, 10, ((int)(t * 3) + i) & 3 ? NAVY : GREEN);
+        for (i = 0; i < 8; i++) { int gx = 72 + (i % 4) * 10, gy = 28 + (i / 4) * 14, on = !(((int)(t * 3) + i) & 3);
+            if (on) Glow(gx + 3, gy + 5, 7, GREEN, K);
+            R(gx, gy, 7, 10, on ? GREEN : NAVY); }
         Man(26, 100, 30, WHITE, BLUE, SKIN, 1, 0); R(32, 76, 5, 9, K); R(33, 70, 2, 6, K);
         Man(92, 100, 30, DGREY, DGREY, SKIN, 1, 0); R(84, 76, 5, 9, K); R(85, 70, 2, 6, K);
         if (talk) { for (i = 0; i < 3; i++) { R(38 + i * 4, 70 - i * 3, 3, 3, SKY); R(78 - i * 4, 70 - i * 3, 3, 3, RED); } }
         if (((int)(s * 2) & 1)) Txc(100, "WELCOME TO THE PARTY, PAL!", WHITE);
     } else {                            /* the office party, before all that */
         int i2;
-        R(0, 0, W, 94, BROWN); R(0, 94, W, H - 94, DGREY);
+        R(0, 0, W, 94, BROWN); Dth(0, 0, W, 12, BROWN, K, 1); Dth(0, 60, W, 34, BROWN, ORANGE, 1);
+        R(0, 94, W, H - 94, DGREY); Dth(0, 94, W, 3, DGREY, K, 2);
         R(0, 10, W, 3, DGREY);
-        for (i = 0; i < 4; i++) { R(4 + i * 30, 44, 24, 50, LGREY); R(7 + i * 30, 48, 18, 22, GREY); }
-        for (i = 0; i < W; i += 6) { R(i, 16 + (int)(sinf(i * 0.12f) * 4), 5, 2, DGREEN); R(i + 2, 18 + (int)(sinf(i * 0.12f) * 4), 2, 2, (i / 6) & 1 ? RED : YELLOW); }
+        for (i = 0; i < 4; i++) { R(4 + i * 30, 44, 24, 50, LGREY); Dth(22 + i * 30, 44, 6, 50, LGREY, GREY, 1);
+            R(7 + i * 30, 48, 18, 22, GREY); }
+        for (i = 0; i < W; i += 6) { R(i, 16 + (int)(sinf(i * 0.12f) * 4), 5, 2, DGREEN);
+            Glow(i + 3, 19 + (int)(sinf(i * 0.12f) * 4), 3, (i / 6) & 1 ? RED : YELLOW, BROWN);
+            R(i + 2, 18 + (int)(sinf(i * 0.12f) * 4), 2, 2, (i / 6) & 1 ? RED : YELLOW); }
         Tree(100, 94, 36, t, 1);
         for (i2 = 0; i2 < 4; i2++) { int px = 14 + i2 * 22, bob = (int)(sinf((float)t * 3 + i2) * 2);
             Man(px, 94 + bob, 28, (int)(hs(i2) % 5) + RED, DGREY, SKIN, ((int)(t * 2) + i2) & 1 ? 1 : 0, 0);
-            if (i2 == 1) { R(px + 5, 72, 5, 7, SKY); } if (i2 == 2) Tri(px, 62, 5, 8, RED); }
+            if (i2 == 1) R(px + 5, 72, 5, 7, SKY);
+            if (i2 == 2) Tri(px, 62, 5, 8, RED); }
         R(50, 36, 22, 16, DGREY); R(53, 39, 16, 10, WHITE);
         if (((int)(s * 2) & 1)) Txc(6, "YIPPEE KI YAY", YELLOW);
     }
@@ -2021,74 +2099,112 @@ static void Digits(int x, int y, int n, int d, int c, int bg)
         }
     }
 }
+/* A row of chase bulbs along a pelmet: the whole look of a 1970s game-show set. */
+static void Chase(int x, int y, int n, int pitch, double t, int back)
+{
+    int i;
+    for (i = 0; i < n; i++) {
+        int on = !(((int)(t * 4) + i) & 3), lx = x + i * pitch;
+        Glow(lx + 4, y + 3, 5, on ? WHITE : YELLOW, back);
+        R(lx, y, 8, 7, on ? WHITE : YELLOW); R(lx, y, 8, 1, WHITE);
+    }
+}
 static void mov_gameshow(int shot, float s, double t)
 {
     int i;
     R(0, 0, W, H, BLUE);
     if (shot == 0) {                    /* the big wheel */
         float a = (float)t * (s < 5 ? 3.0f - s * 0.5f : 0.2f);
-        R(0, 0, W, 12, PURPLE); R(0, 94, W, H - 94, BROWN);
-        for (i = 0; i < 10; i++) R(2 + i * 12, 3, 9, 7, ((int)(t * 4) + i) & 3 ? YELLOW : WHITE);
+        R(0, 0, W, 12, PURPLE); Dth(0, 9, W, 3, PURPLE, K, 2);
+        R(0, 12, W, 82, BLUE); Dth(0, 12, W, 24, BLUE, NAVY, 1);        /* the set falling away behind */
+        R(0, 94, W, H - 94, BROWN); Dth(0, 94, W, 3, BROWN, K, 2);
+        Chase(2, 3, 10, 12, t, PURPLE);
+        Glow(54, 56, 46, SKY, BLUE);                                     /* the light on the wheel */
         Ci(54, 56, 38, YELLOW); Ci(54, 56, 34, WHITE);
         for (i = 0; i < 20; i++) { float b = i * 0.314f + a;
             Ln(54, 56, 54 + (int)(cosf(b) * 34), 56 + (int)(sinf(b) * 34), i & 1 ? GREEN : RED);
             R(54 + (int)(cosf(b + 0.15f) * 26) - 2, 56 + (int)(sinf(b + 0.15f) * 26) - 2, 5, 5, i & 1 ? WHITE : NAVY); }
+        CiSh(54, 56, 38, 68, WHITE, LGREY, 1);                           /* the wheel turning out of the light */
         Ci(54, 56, 7, DGREY); Tri(54, 12, 4, 8, LGREY);
         Man(102, 94, 36, RED, DGREY, SKIN, 2, 0);
         if (((int)(s * 2) & 1)) Txc(100, "SPIN IT!", YELLOW);
     } else if (shot == 1) {             /* four at the podiums, calling out a price */
         int n = 100 + (int)(s * 97) * 7 % 900;
-        R(0, 0, W, 16, PURPLE); R(0, 92, W, H - 92, BROWN);
+        R(0, 0, W, 16, PURPLE); Dth(0, 12, W, 4, PURPLE, K, 2);
+        R(0, 16, W, 76, BLUE); Dth(0, 16, W, 22, BLUE, NAVY, 1);
+        R(0, 92, W, H - 92, BROWN); Dth(0, 92, W, 3, BROWN, K, 2);
         for (i = 0; i < 4; i++) {
             int px = 2 + i * 30, lit = ((int)(t * 2) % 4) == i;
-            R(px, 66, 26, 26, lit ? YELLOW : NAVY); Fr(px, 66, 26, 26, LGREY);
+            if (lit) Glow(px + 13, 78, 24, YELLOW, BLUE);
+            R(px, 66, 26, 26, lit ? YELLOW : NAVY);
+            Dth(px + 19, 66, 7, 26, lit ? YELLOW : NAVY, K, 1);          /* the podium's shaded cheek */
+            Fr(px, 66, 26, 26, LGREY);
             Digits(px + 1, 72, (n + i * 137) % 1000, 2, lit ? RED : SKY, K);
             Man(px + 13, 66, 26, (int)(hs(i) % 5) + RED, DGREY, SKIN, lit ? 1 : 0, 0);
         }
-        R(28, 20, 64, 30, DGREY); R(32, 24, 56, 22, K); Digits(40, 28, (int)(s * 211) % 10000, 4, GREEN, K);
+        R(28, 20, 64, 30, DGREY); Dth(28, 20, 64, 4, DGREY, LGREY, 1);
+        R(32, 24, 56, 22, K); Glow(60, 35, 26, GREEN, K);
+        Digits(40, 28, (int)(s * 211) % 10000, 4, GREEN, K);
         if (((int)(s * 2) & 1)) Txc(102, "WITHOUT GOING OVER", WHITE);
     } else if (shot == 2) {             /* a shiny new car on a turntable */
         float a = (float)t * 1.4f;
         int w = 20 + (int)(fabsf(cosf(a)) * 30);
-        R(0, 0, W, 14, PURPLE); R(0, 88, W, H - 88, DGREY);
-        for (i = 0; i < 14; i++) R(1 + i * 9, 4, 6, 6, ((int)(t * 5) + i) & 3 ? YELLOW : WHITE);
+        R(0, 0, W, 14, PURPLE); Dth(0, 11, W, 3, PURPLE, K, 2);
+        R(0, 14, W, 74, BLUE); Dth(0, 14, W, 22, BLUE, NAVY, 1);
+        R(0, 88, W, H - 88, DGREY); Dth(0, 88, W, 3, DGREY, K, 2);
+        Chase(1, 4, 14, 9, t, PURPLE);
         for (i = 0; i < 4; i++) Ci(60, 76, 48 - i * 11, i & 1 ? NAVY : BLUE);
-        Ov(60, 86, 46, 7, LGREY);
-        R(60 - w / 2, 62, w, 16, RED); R(60 - w / 3, 50, w * 2 / 3, 13, RED); R(60 - w / 3 + 2, 52, w * 2 / 3 - 4, 9, SKY);
+        Glow(60, 72, 44, SKY, BLUE);
+        Ov(60, 86, 46, 7, LGREY); Dth(14, 88, 92, 4, LGREY, GREY, 1);
+        R(60 - w / 2, 62, w, 16, RED); R(60 - w / 2, 62, w, 2, ORANGE);  /* the body, top-lit */
+        Dth(60 + w / 6, 62, w / 3, 16, RED, K, 1);
+        R(60 - w / 3, 50, w * 2 / 3, 13, RED); R(60 - w / 3 + 2, 52, w * 2 / 3 - 4, 9, SKY);
+        Dth(60 + w / 9, 52, w / 4, 9, SKY, BLUE, 1);
         Ci(60 - w / 2 + 6, 80, 5, K); Ci(60 + w / 2 - 6, 80, 5, K);
-        for (i = 0; i < 7; i++) { float b = i * 0.9f + (float)t * 3; R(60 + (int)(cosf(b) * 42), 64 + (int)(sinf(b) * 26), 3, 3, WHITE); }
+        for (i = 0; i < 7; i++) { float b = i * 0.9f + (float)t * 3;
+            R(60 + (int)(cosf(b) * 42), 64 + (int)(sinf(b) * 26), 3, 3, WHITE); }
         if (((int)(s * 2) & 1)) Txc(100, "A NEW CAR!", YELLOW);
     } else if (shot == 3) {             /* the climber goes up the slope */
         int st = (int)(s * 3), over = st > 15;
-        R(0, 0, W, 90, NAVY); R(0, 90, W, H - 90, BROWN);
-        for (i = 0; i < 20; i++) R(6 + i * 5, 88 - i * 4, 7, 4, i & 1 ? WHITE : LGREY);
+        R(0, 0, W, 90, NAVY); Dth(0, 40, W, 50, NAVY, BLUE, 1);
+        R(0, 90, W, H - 90, BROWN); Dth(0, 90, W, 3, BROWN, K, 2);
+        for (i = 0; i < 20; i++) { R(6 + i * 5, 88 - i * 4, 7, 4, i & 1 ? WHITE : LGREY);
+            R(6 + i * 5, 88 - i * 4, 7, 1, WHITE); }
         Ln(4, 92, 104, 12, DGREY);
         { int cx = 8 + (over ? 18 : st) * 5, cy = 84 - (over ? 18 : st) * 4;
           Man(cx, cy, 14, RED, BLUE, SKIN, 1, (float)t * 8);
           Tri(cx, cy - 20, 4, 5, GREEN); R(cx - 4, cy - 16, 9, 2, GREEN); }
-        if (over) for (i = 0; i < 8; i++) R(100 + (int)(hs(i) % 18), 6 + (int)(hs(i + 3) % 20), 2, 2, YELLOW);
+        if (over) { Glow(108, 14, 18, YELLOW, NAVY);
+            for (i = 0; i < 8; i++) R(100 + (int)(hs(i) % 18), 6 + (int)(hs(i + 3) % 20), 2, 2, YELLOW); }
         for (i = 0; i < 4; i++) { float u = fmodf((float)t * 1.1f + i * 0.25f, 1);
             R(20 + i * 20, 40 - (int)(u * 24), 2, 5, WHITE); R(22 + i * 20, 38 - (int)(u * 24), 3, 2, WHITE); }
         Digits(90, 94, st * 37 % 1000, 3, GREEN, K);
         if (((int)(s * 2) & 1)) Txc(6, over ? "OH NO, THE TOP" : "UP AND UP", YELLOW);
     } else if (shot == 4) {             /* the disc comes down the pegboard */
         int i2, dy = (int)(s * 13), dx = 60 + (int)(sinf((float)s * 3) * 26);
-        R(0, 0, W, 12, PURPLE); R(0, 96, W, H - 96, BROWN);
-        R(14, 12, 92, 84, NAVY); Fr(14, 12, 92, 84, LGREY);
+        R(0, 0, W, 12, PURPLE); Dth(0, 9, W, 3, PURPLE, K, 2);
+        R(0, 12, W, 84, BLUE);
+        R(0, 96, W, H - 96, BROWN); Dth(0, 96, W, 3, BROWN, K, 2);
+        R(14, 12, 92, 84, NAVY); Dth(14, 12, 92, 14, NAVY, BLUE, 1); Fr(14, 12, 92, 84, LGREY);
         for (i = 0; i < 7; i++) for (i2 = 0; i2 < 6; i2++) R(20 + i2 * 15 + (i & 1) * 7, 20 + i * 11, 3, 3, LGREY);
-        for (i = 0; i < 5; i++) { R(16 + i * 18, 88, 2, 8, LGREY); Digits(19 + i * 18, 88, (i == 2 ? 5 : i) * 11 % 10, 1, GREEN, K); }
-        if (dy < 84) Ci(dx, 16 + dy, 5, YELLOW);
-        else { Ci(dx, 100, 5, YELLOW); for (i = 0; i < 8; i++) { float b = i * 0.785f + (float)t * 3;
+        for (i = 0; i < 5; i++) { R(16 + i * 18, 88, 2, 8, LGREY);
+            Digits(19 + i * 18, 88, (i == 2 ? 5 : i) * 11 % 10, 1, GREEN, K); }
+        if (dy < 84) { Glow(dx, 16 + dy, 8, YELLOW, NAVY); Ci(dx, 16 + dy, 5, YELLOW);
+                       CiSh(dx, 16 + dy, 5, dx + 1, YELLOW, ORANGE, 1); }
+        else { Glow(dx, 100, 12, YELLOW, BROWN); Ci(dx, 100, 5, YELLOW);
+            for (i = 0; i < 8; i++) { float b = i * 0.785f + (float)t * 3;
                 R(dx + (int)(cosf(b) * 14), 100 + (int)(sinf(b) * 8), 2, 2, WHITE); } }
         Man(112, 96, 28, RED, DGREY, SKIN, 2, 0);
         if (((int)(s * 2) & 1)) Txc(2, "PLINKO!", YELLOW);
     } else if (shot == 5) {             /* called down from the seats */
         int x = 10 + (int)(s * 13);
-        R(0, 0, W, 14, PURPLE); R(0, 14, W, 54, NAVY); R(0, 68, W, H - 68, BROWN);
-        for (i = 0; i < 10; i++) R(2 + i * 12, 4, 9, 7, ((int)(t * 5) + i) & 3 ? YELLOW : WHITE);
-        for (i = 0; i < 18; i++) { int cx = 4 + (i % 9) * 13, cy = 30 + (i / 9) * 16;
-            R(cx, cy, 9, 10, (int)(hs(i) % 5) + RED); Ci(cx + 4, cy - 2, 3, SKIN);
-            if (((int)(t * 3) + i) & 1) { R(cx - 2, cy - 6, 3, 5, (int)(hs(i) % 5) + RED); R(cx + 8, cy - 6, 3, 5, (int)(hs(i) % 5) + RED); } }
+        R(0, 0, W, 14, PURPLE); Dth(0, 11, W, 3, PURPLE, K, 2);
+        R(0, 14, W, 54, NAVY); Dth(0, 52, W, 16, NAVY, K, 1);            /* the house, dark at the front */
+        R(0, 68, W, H - 68, BROWN); Dth(0, 68, W, 4, BROWN, ORANGE, 1);
+        Chase(2, 3, 10, 12, t, PURPLE);
+        for (i = 0; i < 18; i++) { int cx = 4 + (i % 9) * 13, cy = 30 + (i / 9) * 16, c = (int)(hs(i) % 5) + RED;
+            R(cx, cy, 9, 10, c); R(cx, cy, 9, 1, WHITE); Ci(cx + 4, cy - 2, 3, SKIN);
+            if (((int)(t * 3) + i) & 1) { R(cx - 2, cy - 6, 3, 5, c); R(cx + 8, cy - 6, 3, 5, c); } }
         R(0, 64, W, 4, DGREY);
         Man(x, 100, 30, YELLOW, BLUE, SKIN, 1, (float)t * 12);
         Man(108, 100, 30, RED, DGREY, SKIN, 2, 0);
@@ -2097,13 +2213,20 @@ static void mov_gameshow(int shot, float s, double t)
     } else {                            /* the doors open on the showcase */
         int o = s < 2.6f ? 0 : (int)((s - 2.6f) * 12);
         if (o > 30) o = 30;
-        R(0, 0, W, 16, PURPLE); R(0, 96, W, H - 96, BROWN);
-        for (i = 0; i < 10; i++) R(2 + i * 12, 4, 9, 8, ((int)(t * 4) + i) & 3 ? YELLOW : WHITE);
+        R(0, 0, W, 16, PURPLE); Dth(0, 12, W, 4, PURPLE, K, 2);
+        R(0, 16, W, 80, BLUE);
+        R(0, 96, W, H - 96, BROWN); Dth(0, 96, W, 3, BROWN, K, 2);
+        Chase(2, 4, 10, 12, t, PURPLE);
         R(16, 20, 88, 76, NAVY);
-        if (o) { R(34, 60, 52, 16, WHITE); Tri(60, 48, 16, 13, RED); R(58, 36, 3, 14, BROWN);
-            Ov(60, 82, 34, 7, BLUE); for (i = 0; i < 9; i++) { float b = i * 0.7f + (float)t * 2;
+        if (o) { Glow(60, 60, 42, SKY, NAVY);
+            R(34, 60, 52, 16, WHITE); Dth(34, 70, 52, 6, WHITE, LGREY, 1);
+            Tri(60, 48, 16, 13, RED); R(58, 36, 3, 14, BROWN);
+            Ov(60, 82, 34, 7, BLUE); Dth(28, 84, 64, 4, BLUE, SKY, 1);
+            for (i = 0; i < 9; i++) { float b = i * 0.7f + (float)t * 2;
                 R(60 + (int)(cosf(b) * 36), 60 + (int)(sinf(b) * 24), 3, 3, YELLOW); } }
-        R(16 - o, 20, 44, 76, RED); R(60 + o, 20, 44, 76, RED);
+        R(16 - o, 20, 44, 76, RED); Dth(16 - o, 20, 44, 76, RED, K, 1);  /* velour, folded */
+        R(60 + o, 20, 44, 76, RED); Dth(60 + o, 20, 44, 76, RED, K, 1);
+        for (i = 0; i < 5; i++) { R(20 - o + i * 9, 20, 2, 76, ORANGE); R(64 + o + i * 9, 20, 2, 76, ORANGE); }
         R(56 - o, 20, 4, 76, YELLOW); R(60 + o, 20, 4, 76, YELLOW);
         Crowd(104, 5, 12, t);
         if (((int)(s * 2) & 1)) Txc(100, o ? "A BOAT!" : "BEHIND THE DOORS", YELLOW);
@@ -2112,7 +2235,12 @@ static void mov_gameshow(int shot, float s, double t)
 
 /* ---- 25: the parade ---- */
 /* ---- 26: the cat and the mouse ---- */
-/* ---- 27: the games channel ---- */
+/* ---- 27: the games channel ----
+ * These screens stay flat on purpose.  A Pac-Man maze or an Invaders field with a
+ * graduated sky would look less like the real thing, not more: the machines had flat
+ * colour and that is what the eye recognises.  The only shading here is shading those
+ * machines themselves did - a bevel on a falling block, the two-tone grass the NES
+ * drew with its own checker, and a banded road running to a dithered horizon. */
 static void mov_games(int shot, float s, double t)
 {
     int i, k;
@@ -2122,7 +2250,11 @@ static void mov_games(int shot, float s, double t)
         R(0, 0, W, H, SKY);
         for (i = 0; i < 4; i++) { int cx = (int)(14 + i * 34 - t * 6) % 160 - 20;
             Ov(cx, 16 + (i & 1) * 10, 9, 4, WHITE); Ov(cx + 7, 15 + (i & 1) * 10, 6, 4, WHITE); }
-        R(0, 92, W, H - 92, ORANGE); for (i = 0; i < W; i += 8) { R(i, 92, 7, 7, BROWN); R(i + 4, 99, 7, 7, BROWN); }
+        for (i = 0; i < 3; i++) { int hx = (int)(10 + i * 48 - t * 3) % 170 - 25;   /* the hills along the back */
+            Tri(hx, 72, 20, 20, DGREEN); R(hx - 4, 88, 9, 4, DGREEN); }
+        R(0, 92, W, H - 92, ORANGE);
+        for (i = 0; i < W; i += 8) { R(i, 92, 7, 7, BROWN); R(i + 4, 99, 7, 7, BROWN);
+            R(i, 92, 7, 1, ORANGE); R(i + 4, 99, 7, 1, ORANGE); }
         for (i = 0; i < 3; i++) { R(24 + i * 30, 52, 11, 11, ORANGE); Fr(24 + i * 30, 52, 11, 11, BROWN);
             if (i == 1) Tx(27 + i * 30, 55, "?", WHITE); }
         R(84, 72, 13, 20, DGREEN); R(82, 68, 17, 6, GREEN);
@@ -2145,9 +2277,12 @@ static void mov_games(int shot, float s, double t)
         int fy = (int)(fmodf(s, 2.6f) * 26);
         R(44, 2, 68, 105, NAVY); Fr(42, 0, 72, 109, LGREY);
         for (i = 0; i < 8; i++) for (k = 0; k < 3; k++)
-            if (k < (int)(hs(i) % 4)) { R(46 + i * 8, 100 - k * 8, 7, 7, (int)(hs(i + k) % 5) + RED); Fr(46 + i * 8, 100 - k * 8, 7, 7, K); }
+            if (k < (int)(hs(i) % 4)) { int bx = 46 + i * 8, by = 100 - k * 8, c = (int)(hs(i + k) % 5) + RED;
+                R(bx, by, 7, 7, c); R(bx, by, 7, 1, WHITE); R(bx, by, 1, 7, WHITE);
+                R(bx, by + 6, 7, 1, K); R(bx + 6, by, 1, 7, K); }
         for (i = 0; i < 4; i++) { int bx = 70 + (i % 2) * 8, by = fy + (i / 2) * 8;
-            R(bx, by, 7, 7, SKY); Fr(bx, by, 7, 7, K); }
+            R(bx, by, 7, 7, SKY); R(bx, by, 7, 1, WHITE); R(bx, by, 1, 7, WHITE);
+            R(bx, by + 6, 7, 1, NAVY); R(bx + 6, by, 1, 7, NAVY); }
         Tx(4, 8, "SCORE", LGREY); Digits(2, 16, (int)(s * 740) % 1000, 3, GREEN, K);
         Tx(4, 44, "NEXT", LGREY); R(4, 52, 7, 7, PURPLE); R(11, 52, 7, 7, PURPLE); R(11, 59, 7, 7, PURPLE);
         if (((int)(s * 2) & 1)) Tx(4, 80, "LINE!", SKY);
@@ -2174,7 +2309,9 @@ static void mov_games(int shot, float s, double t)
     } else if (shot == 5) {             /* two ducks, one dog */
         int hit = ((int)(s) & 3) == 2, dx = 20 + (int)(s * 11) % 90;
         R(0, 0, W, 72, SKY); R(0, 72, W, 16, GREEN); R(0, 88, W, H - 88, DGREEN);
+        Dth(0, 86, W, 4, GREEN, DGREEN, 2);                              /* the console's own checker */
         for (i = 0; i < 5; i++) { Tri(8 + i * 26, 48, 7, 24, DGREEN); R(7 + i * 26, 70, 3, 3, BROWN); }
+        for (i = 0; i < 14; i++) R(2 + i * 9, 90 + (i & 1) * 7, 5, 3, GREEN);
         if (!hit) { int by = 24 + (int)(sinf((float)t * 2) * 10);
             Ov(dx, by, 7, 5, SKY); Ov(dx + 6, by - 4, 4, 4, SKY); R(dx + 9, by - 4, 3, 2, ORANGE);
             Ln(dx - 2, by - 4, dx - 8, by - 9 - ((int)(t * 8) & 1) * 3, WHITE); }
@@ -2186,7 +2323,9 @@ static void mov_games(int shot, float s, double t)
         if (((int)(s * 2) & 1) && hit) Txc(100, "HE IS LAUGHING", WHITE);
     } else if (shot == 6) {             /* round the bend at speed */
         int i2, bend = (int)(sinf((float)t * 0.7f) * 26);
-        R(0, 0, W, 40, PURPLE); R(0, 40, W, H - 40, GREEN);
+        R(0, 0, W, 40, PURPLE); Dth(0, 30, W, 10, PURPLE, GREEN, 1);     /* haze at the horizon */
+        R(0, 40, W, H - 40, GREEN);
+        for (i = 0; i < 34; i++) if (((i + (int)(t * 12)) / 5) & 1) R(0, 40 + i * 2, W, 2, DGREEN);
         for (i = 0; i < 34; i++) {
             int w = 4 + i * 3, cx = 60 + bend * (34 - i) / 34;
             R(cx - w, 40 + i * 2, w * 2, 2, DGREY);
