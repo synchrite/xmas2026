@@ -47,5 +47,7 @@ for n in ("XMAS.DAT", "PC.DAT", "GIFT.DAT", "GIFT2.DAT", "CHIME.MOD", "DISKTV.DT
 PY
 rm -f web/site/data/TALK.BIN web/site/data/TALK.IDX
 cp web/data/FONTS.BIN web/data/XMAS.CFG web/site/data/
+# README.md, the operator's manual, at the foot of the page (as tools/package.py does for docs/index.html)
+python web/tools/manual.py web/site/index.html
 printf '%s' "$STAMP" > web/site/data/BUILD.TXT
 ls -l web/site/xmas.wasm
