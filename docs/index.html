@@ -124,7 +124,7 @@
      room's right of it, on a wide window; under the key row on a narrow one.  Handwriting from the system's own
      fonts, nothing fetched.  Kept plain: torn holes, faint rules, a margin, the words. */
   .notes { width: 240px; filter: drop-shadow(2px 4px 5px rgba(0,0,0,.5)); text-align: left; }
-  .notes.l { transform: rotate(-1.6deg); } .notes.r { transform: rotate(1.4deg); }
+  .notes.l .sheet { transform: rotate(-1.6deg); } .notes.r .sheet { transform: rotate(1.4deg); }
   .notes .sheet { position: relative; padding: 22px 12px 18px 44px; color: #1d2f6e;
     font: 15px/24px "Segoe Print", "Bradley Hand", "Noteworthy", "Comic Sans MS", "Chalkboard SE", cursive;
     background: linear-gradient(90deg, transparent 34px, rgba(214,60,60,.55) 34px 35px, transparent 35px),
@@ -135,14 +135,17 @@
   .notes h3 { margin: 0; font: inherit; font-size: 18px; color: #b3261e; }
   .notes p { margin: 0; max-width: none; font: inherit; }
   .notes .gap { height: 24px; }
-  .notes kbd { display: inline-block; min-width: .9em; padding: 0 3px; margin-right: 2px; line-height: 17px; font: inherit; font-size: 13px; text-align: center;
+  .notes kbd { display: inline; padding: 0 4px; margin-right: 2px; font: inherit; font-size: 13px; line-height: 1; white-space: nowrap;
     color: #12205a; border: 1.3px solid #3a4a86; border-radius: 4px; }
   .notes .big { color: #b3261e; }
+  .notes .in { padding-left: 12px; text-indent: -4px; } .notes .g { color: #0e1a52; }
+  .notes .sheet + .sheet { margin-top: 18px; }
+  .notes.l .sheet + .sheet { transform: rotate(.7deg); } .notes.r .sheet + .sheet { transform: rotate(-1.2deg); }
   #notes-slot { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; }
   #notes-slot .notes { margin: 16px 0 8px; width: min(300px, 88vw); }
   @media (min-width: 1440px) {
     #pc { position: relative; }
-    #pc > .notes { position: absolute; top: 34px; }
+    #pc > .notes { position: absolute; top: 34px; width: 252px; z-index: 2; }
     #pc > .notes.l { right: calc(100% + 12px); } #pc > .notes.r { left: calc(100% + 12px); }
   }
   /* the desk's mouse: on a mat, following the pointer on the screen, its buttons going down with the clicks */
@@ -230,23 +233,40 @@ The opening scene is a toy of its own, with games: the keys are listed under the
 <h3>Opening scene</h3>
 <p class="big"><kbd>Enter</kbd> go inside</p>
 <p><kbd>F</kbd> fireworks <kbd>X</kbd> off</p>
-<p><kbd>M</kbd> next song <kbd>S</kbd> saver</p>
-<p><kbd>C</kbd> tree <kbd>A</kbd> aurora</p>
-<p><kbd>T</kbd> text <kbd>O</kbd> all keys</p>
-<div class="gap"></div>
+<p><kbd>M</kbd> song <kbd>C</kbd> tree</p>
+<p><kbd>A</kbd> aurora <kbd>T</kbd> text</p>
+<p><kbd>O</kbd> all the keys</p>
+<p><kbd>S</kbd> saver plays games</p>
+<p>move mouse: icons</p>
+<p class="big">Click Santa's presents!</p>
+</div><div class="sheet">
 <h3>Games</h3>
-<p><kbd>G</kbd> aim fireworks: moon, plane; Santa frees a reindeer</p>
-<p><kbd>R</kbd> saucer rescue</p>
-<p><kbd>D</kbd> car race</p>
-<p><kbd>B</kbd> boat race</p>
-<p><kbd>K</kbd> crash the sleigh, play Katmai</p>
-<p>arrows or <kbd>WASD</kbd> move</p>
-<p><kbd>Space</kbd> fire, turbo</p>
-<p><kbd>Z</kbd> mortar or roll</p>
 <p>same key again quits</p>
-<div class="gap"></div>
-<p class="big">Click Santa's falling presents!</p>
-<p><kbd>R</kbd> / <kbd>K</kbd>: fly to an edge to scroll</p>
+<p class="g"><kbd>G</kbd> aim fireworks</p>
+<p class="in">click or <kbd>Space</kbd> fires</p>
+<p class="in">moon, plane, reindeer</p>
+<p class="in">all six gone: crash!</p>
+<p class="g"><kbd>R</kbd> saucer rescue</p>
+<p class="in">arrows or <kbd>WASD</kbd> fly</p>
+<p class="in">hover: beam elves up</p>
+<p class="in">click: beam there</p>
+<p class="in"><kbd>Space</kbd> beam ahead</p>
+<p class="in">right click: mortar</p>
+<p class="in"><kbd>E</kbd> behind / in front</p>
+<p class="in">pieces to the pier</p>
+<p class="g"><kbd>D</kbd> car race</p>
+<p class="in"><kbd>&rarr;</kbd>go <kbd>&larr;</kbd>slow <kbd>&uarr;</kbd><kbd>&darr;</kbd>lane</p>
+<p class="in">top lane tunnel: viaduct!</p>
+<p class="g"><kbd>B</kbd> boat race</p>
+<p class="in"><kbd>&larr;</kbd><kbd>&rarr;</kbd> pick, <kbd>Space</kbd> go</p>
+<p class="in"><kbd>Space</kbd> turbo</p>
+<p class="in">in the air: <kbd>&uarr;</kbd><kbd>&darr;</kbd> tip</p>
+<p class="in"><kbd>Z</kbd><kbd>X</kbd> roll</p>
+<p class="g"><kbd>K</kbd> play as Katmai</p>
+<p class="in">touch to pick up</p>
+<p class="in">drop at the flashing pier</p>
+<p class="in"><kbd>Space</kbd> cookies!</p>
+<p class="g"><kbd>R</kbd><kbd>K</kbd> edges scroll</p>
 </div></aside>
 <aside class="notes r" id="notes2" aria-label="Keys for the living room"><div class="sheet">
 <h3>Living room</h3>
@@ -254,10 +274,19 @@ The opening scene is a toy of its own, with games: the keys are listed under the
 <p><kbd>C</kbd> Dandy PC</p>
 <p><kbd>D</kbd> deck <kbd>T</kbd> tapes</p>
 <p><kbd>Esc</kbd> menu or close</p>
-<p>the fire, tree, TV,</p>
-<p>presents and the cat</p>
-<p>game: arrows <kbd>Z</kbd> <kbd>X</kbd></p>
-<div class="gap"></div>
+<p>fire: stoke it</p>
+<p>tree, star: lights</p>
+<p>cards: knock down</p>
+<p>TV: 28 channels</p>
+<p>presents: open</p>
+<p>cat: wake, feed, dress</p>
+<p>window: open it!</p>
+<p class="in">a bird or squirrel visits</p>
+<p class="in">and leaves a tape:</p>
+<p class="big in">click it! SECRET BONUS</p>
+<p>tape card: click a title</p>
+<p>game: arrows <kbd>Z</kbd><kbd>X</kbd></p>
+</div><div class="sheet">
 <h3>Dandy PC</h3>
 <p><kbd>1</kbd> poems <kbd>2</kbd> stories</p>
 <p><kbd>3</kbd> paint <kbd>4</kbd> sing</p>
