@@ -27,6 +27,7 @@ static struct {
     struct { float x, y, vx, vy, life; } sp[48];        /* sparks */
     struct { float x, y, life, r; } fl[6];              /* flashes: at the muzzle, on a hit, a shell's burst */
 } resc;
+static int ic_hover;            /* titleicons.h: the icon under the mouse, whose click is its key and not a shot */
 static int resc_key, resc_layer_key, resc_tune;        /* resc_tune: 1 asks the title for the game's music, 2 it is on */
 static double santa_ph;         /* puts Santa's crossing where the rescue needs it */
 /* the team and its sleigh live in titlekatmai.h, which comes later: title.c answers these */
@@ -260,7 +261,8 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
     needle_top(off, &hx, &hy);
     if (resc_key) {
         resc_key = 0;
-        if (resc.game) { if (resc.game < 3) { resc.game = 3; resc.won = 0; resc.end_t = t - 2; } }
+        if (resc.game == 1) { resc.game = resc.out = resc.need = 0; game_want = NO_GAME; }      /* quit before the saucer is up: nothing to fly home */
+        else if (resc.game == 2) { resc.game = 3; resc.won = -1; resc.end_t = t - 2; }           /* quit: home, no words */
         else if (!camera.phase && !camera.plan && !pan_y) {
             resc.game = 1; resc.try_t = t; resc.out = 0; resc.level = 1; resc.crew = resc.built = 0; resc.said = 0;
             resc.sleigh = team_down() != 0; resc.need = !resc.sleigh; aim_on = 0; opts = 0;
@@ -274,6 +276,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
     if (resc.out && !resc.game && t - resc.out_t > 45) resc.out = 0;            /* nobody came: they find their own way */
     if (resc.sleigh && resc.game && team_down() == 2) team_keep();
     if (resc.game == 1) {
+        if (!resc.out && team_down() && !resc.sleigh) { resc.sleigh = 1; resc.need = 0; }   /* the team was scared off meanwhile: the wreck's rescue, then */
         if (!resc.out) {                        /* out they jump: from the sleigh as it crosses the town, or from the sky over the wreck */
             if (resc.sleigh ? team_down() == 2 : santa_at[0] > 90 && santa_at[0] < TW - 30) {
                 if (resc.sleigh) rescue_drop(TW / 2, -14, t, off); else rescue_drop((float)santa_at[0] + 6, (float)santa_at[1] + 4, t, off);
@@ -339,12 +342,12 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
                 resc.score += 25 * n; resc.said = "ON THE PIER!  THE ELVES GET BUILDING"; resc.said_t = t; audio_sfx(SFX_POWER);
             } else if (n && !resc.layer && fabsf(resc.x - dock) < 60 && t - resc.said_t > 4) { resc.said = "[E] COME OUT IN FRONT TO REACH THE PIER"; resc.said_t = t; }
         }
-        if ((mouse.pressed & 1) || ((mouse.buttons & 1) && t > resc.shot_t + .12f)) {     /* a click: a beam to just that spot */
+        if (ic_hover < 0 && ((mouse.pressed & 1) || ((mouse.buttons & 1) && t > resc.shot_t + .12f))) {     /* a click: a beam to just that spot */
             resc_beam(t, (float)(mouse.x / 2), (float)(mouse.y / 2), 0); resc.shot_t = t + .1f;
         } else if (key_state[SC_SPACE] && t > resc.shot_t) {
             resc_beam(t, resc.x + resc.fx * 100, resc.y + resc.fy * 100, 1); resc.shot_t = t + .2f;
         }
-        if (((mouse.pressed & 2) || key_state[SC_Z] || key_state[SC_CTRL]) && t > resc.mort_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
+        if ((((mouse.pressed & 2) && ic_hover < 0) || key_state[SC_Z] || key_state[SC_CTRL]) && t > resc.mort_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
             resc.b[i].x = resc.b[i].sx = resc.x; resc.b[i].y = resc.b[i].sy = resc.y - 9; resc.b[i].life = 3;
             if (mouse.pressed & 2) {            /* right click: straight to the spot, and it goes off there */
                 float dx, dy, l;
@@ -367,8 +370,8 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         float q = 1 - expf(-dt * 2.5f);
         if (hx < 10 || hx > TW - 10) { hx = (int)resc.x; hy = -30; }
         resc.x += (hx - resc.x) * q; resc.y += (hy - resc.y) * q;
-        if (t - resc.end_t > (resc.won ? 8 : 4.5f)) {
-            if (resc.won && resc.sleigh && team_down() == 2) team_mend(t);     /* built again: the team comes home to it */
+        if (t - resc.end_t > (resc.won > 0 ? 8 : 4.5f)) {
+            if (resc.won > 0 && resc.sleigh && team_down() == 2) team_mend(t);     /* built again: the team comes home to it */
             resc.game = 0; resc.out = 0; ndl_gone = 0; game_want = NO_GAME; return;
         }
     }
@@ -449,7 +452,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_fore(float t, float
     if (dt > .08f) dt = .08f;
     if (resc.sleigh) {
         int dock = resc_dock(off), sy = SEA_Y - 1;
-        float q = resc.game == 3 && resc.won ? t - resc.end_t : 0;
+        float q = resc.game == 3 && resc.won > 0 ? t - resc.end_t : 0;
         for (j = 0; j < NSURV; j++) n += resc.s[j].st == 4;
         if (n && resc.game == 2) for (i = 0; i < 4; i++) vfill(dock - 30 + i * 18, dock - 22 + i * 18, SEA_Y - 2, SEA_Y, ((int)(t * 3) + i) & 1 ? P_STAR + 20 : P_SNTA);
         if (q > 2) {                            /* done: up it goes with Santa aboard, and the team flies in to pull it */
@@ -524,7 +527,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_text(float t)
             sprintf(line, "ALL SAVED!  LEVEL %d: MORE ELVES AHEAD", resc.level);
             small_text(TW / 2 - (int)strlen(line) * 4, 100, line, P_SNTA + 6);
         } else if (resc.said && t - resc.said_t < 2.5f) small_text(TW / 2 - (int)strlen(resc.said) * 4, 100, resc.said, P_SNTA + 6);
-    } else if (resc.game == 3 && t - resc.end_t > 0) {
+    } else if (resc.game == 3 && t - resc.end_t > 0 && resc.won >= 0) {
         if (!resc.won) strcpy(line, "OH NO!  [R] TO TRY AGAIN");
         else if (resc.sleigh) strcpy(line, "THE SLEIGH IS BUILT!  SANTA IS OFF AGAIN!");
         else sprintf(line, "ALL THE ELVES ARE SAVED!  SCORE %d", resc.score);

@@ -65,7 +65,7 @@ static void sv_stop(void)
     if (race_on) { race_on = 0; game_want = NO_GAME; }
     if (resc.game == 1 || resc.game == 2) resc_key = 1;
     if (kat.st) kat.key = 1;
-    if (team.kick == 1) team.kick = 0;
+    team.kick = 0;                              /* nor a Katmai game waiting for the crash */
     aim_on = 0; race_auto = resc_auto = kat_auto = 0;
 }
 static void __attribute__((noinline, optimize("Os"))) saver_play(float t)

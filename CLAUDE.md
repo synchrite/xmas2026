@@ -463,3 +463,13 @@ on (`race_auto`, `resc_auto`, `kat_auto`); `aim_pilot()` fires at the team (lead
 `kat_autopilot()` flies Katmai to what lies about, to the pier and over each reindeer with a cookie. `sv_stop()` ends the
 game when the turn or the saver ends. `if (saver) resc_tune = 0` keeps the saver's own music round. A Katmai turn that times
 out leaves the sleigh down; the rescue turn then builds it again. `-DSAVER_TEST` runs the saver for 640 s (S*.BMP, SAVER.LOG).
+
+### One game at a time (21 December 2026, late)
+
+Owner: no game mode may glitch another. `title_key()`: G R D B are refused while another game runs or while K's crash is
+under way (`team.kick`); K during a crash already falling sets `team.kick = 2`, so Katmai starts once it is down. A game key
+in the screen saver calls `sv_stop()` at once and the key then works. R quit before the saucer is up ends at once (no
+saucer flying home, no elves left); a quit sets `resc.won = -1` (no words). The rescue ignores clicks on the icon grid
+(`ic_hover`). If the team is scared off while R waits, it becomes the wreck's rescue. The text line order is rescue, race,
+aiming, then Katmai's call (shown whenever the sleigh is down). The gun sight is hidden in the saver. `-DMIX_TEST`
+presses the keys through `title_key()` across all of this, the closing camera show included, and writes MIX.LOG checks.

@@ -229,6 +229,7 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
             aim_on = 0; opts = 0; resc_tune = 1; audio_sfx(SFX_JINGLE);
         }
         else if (!team.crash && !team.kick && !resc.game && !race_on && !camera.phase && !pan_y) { team.kick = 1; resc.need = 1; }   /* [K] at once: every reindeer bolts, the sleigh goes down (owner, 21 Dec) */
+        else if (team.crash == 1 && !resc.game && !race_on) team.kick = 2;     /* coming down already: she starts once it is down */
     }
     if (team.crash != 2 && !kat.st) return;
     /* ---- the things to fetch ---- */

@@ -67,7 +67,8 @@ stars and fireworks from the Space Needle.
 | O | Show all keys on screen |
 
 ### 3.2 Games in the opening scene
-Press the key again to quit a game.
+Press the key again to quit a game. One game at a time: another game's key does nothing while one runs, nor while the
+sleigh is coming down after K, nor while the closing camera show is on its way or panned up to the sky.
 
 | Key | Game | Controls |
 |---|---|---|
@@ -86,7 +87,8 @@ S, or the scene left alone (a whole title song, or 5 minutes), or `XMAS /S`, tur
 itself, one at a time with a short quiet look at the town between: the car race, aiming fireworks (at the team, the plane and
 the moon), Katmai saving Christmas (if the sleigh is still flying, the whole team bolts first), the boat race and the saucer
 rescue (which builds the sleigh again if it is down). The music stays the screen saver's own round of tunes. Any key or the
-mouse ends the screen saver and the game it was playing, as before.
+mouse ends the screen saver and the game it was playing, as before; a game's own key (G R D B K) ends it and starts that
+game for you.
 
 ## 4. The living room
 
