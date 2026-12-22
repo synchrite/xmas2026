@@ -23,10 +23,24 @@ static const Rect R = {8, 364, 784, TH};
 #define K_W 360
 #define K_Y 8
 #define K_HEAD 47
-#define PITCH 15            /* ten ruled lines, two to a track: what it is from, and what it is */
+#define PITCH cpitch        /* ten ruled lines, two to a track: what it is from, and what it is */
+static int cpitch = 15, lpitch = 15;        /* how far apart this tape's card, and its label, are ruled */
 #define COL(s) (K_X + 5 + (s) * (K_W / 2))
 #define COL_W (K_W / 2 - 10)
-#define LINE0 48            /* the cassette's own first line */
+#define LINE0 28            /* where the little figure on the label hangs from (linerart.h) */
+#define L_TITLE 46          /* the label's rules: one for the name, and the last of those under it */
+#define L_LAST 80
+#define L_INK 36            /* where the writing on the label starts, and how far the short rules run */
+#define L_SHORT (TW - 112)
+
+/* Who wrote this tape out, and with what: a blue ballpoint, a black felt marker, a pencil, a green
+   ballpoint, a black fine-liner held leaning backwards.  Ink; lean, in hundredths of a letter's
+   width for each unit of height; whether the point is broad; the width of the hand, per cent. */
+static const struct { unsigned char ink[3]; signed char lean; unsigned char heavy, wide; } pens[] = {
+    {{ 30, 44,132}, 22, 0, 93}, {{ 24, 22, 26}, 6, 1, 112}, {{ 72, 72, 78}, 30, 0, 88},
+    {{ 20,104, 64}, 14, 0, 97}, {{ 40, 36, 60}, -10, 0, 90}};
+static const unsigned char pen_of[NUM_TAPES] = {0, 1, 2, 3, 4, 2, 1, 0, 3, 4, 1, 2, 0, 3};
+static int pn, c_pen;
 
 /* The pen font: each glyph is strokes of points "xy" on a 5 x 9 grid (x 0-4; y 0 = top of a
    capital, 6 = the line, 8 = below it).  A space separates strokes. */
@@ -84,16 +98,20 @@ static int cut_len(char c) { return c >= 'A' ? c - 'A' + 10 : c - '0'; }
 /* width of a string in grid units (title case is applied when drawing, not here) */
 static int pen_units(const char *s) { int n = 0; for (; *s; s++) n += *s == ' ' ? 4 : 6; return n; }
 
-/* write s with the pen: (x, y) is the start of the baseline; ux, uy pixels per grid unit */
-static void pen_text(int x, int y, const char *s, float ux, float uy, int ink, int heavy, unsigned seed, int titlecase)
+/* write s with the pen on the rule at y, starting at x, in at most w pixels, the rules being row
+   apart.  The letters stand gap pixels above the rule and their tails stop just short of it; the
+   capitals are as tall as leaves the rule above clear too, and the hand only ever wanders upwards. */
+static void pen_text(int x, int y, const char *s, int w, int row, int ink, int heavy, unsigned seed, int titlecase)
 {
-    float cx = (float)x, drift = 0;
-    int first = 1, caps = 0;
+    int first = 1, caps = 0, gap = row > 17 ? 4 : 3, u = pen_units(s);
+    float cx = (float)x, drift = 0, uy = (row - gap - 2.6f) / 6, ux = uy * pens[pn].wide / 100, lean = pens[pn].lean / 100.0f;
+    if (u * ux > w) ux = w / (float)u;
+    y -= gap; heavy |= pens[pn].heavy;
     rs = seed * 2654435761u + 99;
     for (; *s; s++) {
         int ch = (unsigned char)*s, pi = 0;
         const char *g, *cut;
-        float jx = rnd1() * 0.5f, jy = rnd1() * 0.55f;
+        float jx = rnd1() * 0.5f, jy = rnd1() * 0.2f - 0.2f;
         if (ch == ' ') { cx += 4 * ux; first = 1; continue; }
         if (first) { int n = (int)strcspn(s, " -/()"); caps = (int)strcspn(s, "AEIOUY") >= n || (n == 2 && s[0] == 'I' && s[1] == 'I'); }      /* DKC, II: initials and numerals stay as they are */
         if (titlecase && ch >= 'A' && ch <= 'Z' && !first && !caps) ch += 32;
@@ -101,13 +119,13 @@ static void pen_text(int x, int y, const char *s, float ux, float uy, int ink, i
         if (ch < 32 || ch > 127) continue;
         g = pen[ch - 32]; cut = pen_cut[ch - 32];
         drift += rnd1() * 0.18f;                     /* the line of writing wanders a little */
-        if (drift > 1.2f) drift = 1.2f;
-        if (drift < -1.2f) drift = -1.2f;
+        if (drift > 0) drift = 0;
+        if (drift < -0.8f) drift = -0.8f;
         while (*cut) {
             int n = cut_len(*cut++), k, px = 0, py = 0;
             for (k = 0; k < n && g[0] && g[1]; k++) {
                 int gx = g[0] - '0', gy = g[1] - '0';
-                int qx = (int)(cx + (gx + (6 - gy) * 0.22f) * ux + jx + 0.5f), qy = (int)(y - (6 - gy) * uy + jy + drift + 0.5f);
+                int qx = (int)(cx + (gx + (6 - gy) * lean) * ux + jx + 0.5f), qy = (int)(y - (6 - gy) * (gy > 6 ? (gap - 1) * 0.5f : uy) + jy + drift + 0.5f);
                 if (k) { line(px, py, qx, qy, ink); if (heavy) line(px + 1, py, qx + 1, qy, ink); }
                 else if (n == 1 || (g[2] == ' ' || !g[2])) gfx_pixel(qx, qy, ink);
                 px = qx; py = qy;
@@ -125,7 +143,7 @@ static Rect line_rect(int side, int i)
 {
     Rect q;
     q.x = CARD_X + COL(side); q.w = COL_W;
-    q.y = R.y + K_HEAD + i * 2 * PITCH + 2; q.h = 2 * PITCH - 1;
+    q.y = R.y + K_HEAD + i * 2 * PITCH + 1; q.h = 2 * PITCH - 1;
     return q;
 }
 
@@ -207,14 +225,14 @@ static const unsigned char look_of[NUM_TAPES] = {0, 1, 2, 9, 0, 0, 5, 8, 3, 4, 5
 #define L_Y 12
 #define L_W (TW - 36)
 #define L_H 166
-#define ZONE 116                    /* where its written half ends and the printed half begins */
-#define HUB_Y 141
+#define ZONE 87                     /* where its written half ends and the printed half begins */
+#define HUB_Y 112                   /* the reels: half way down the shell, as on a real one */
 static void build_face(int tape, int side)
 {
     int k = look_of[tape < 0 || tape >= NUM_TAPES ? 0 : tape], i, x, y, end = L_Y + L_H;
     int sh = RGB(look[k].sh), hi = MIX(look[k].sh, 135), lo = MIX(look[k].sh, 62), dk = MIX(look[k].sh, 38);
     int pa = RGB(look[k].pa), low = RGB(look[k].lo), ac = RGB(look[k].ac), in = RGB(look[k].in);
-    int rule = pal_nearest(96, 88, 84), gl = pal_nearest(226, 226, 222), gm = pal_nearest(150, 150, 150), brown = pal_nearest(70, 46, 34);
+    int rule = MIX(look[k].pa, 74), gl = pal_nearest(226, 226, 222), gm = pal_nearest(150, 150, 150), brown = pal_nearest(70, 46, 34);
     fp = face[side]; fw = TW;
     memset(fp, 0, TW * TH);
     rnd_box(0, 0, TW, TH, 9, lo);
@@ -244,7 +262,7 @@ static void build_face(int tape, int side)
     for (y = 0; y < L_H; y++) { int c = y < 12 ? 12 - y : 0; bx(L_X + c, L_Y + y, L_W - 2 * c, 1, L_Y + y < ZONE ? pa : low); }
     switch (look[k].deco) {
     case D_STRIPES:
-        for (i = 0; i < 5; i++) bx(L_X, ZONE + i * 9, L_W, 9, i & 1 ? low : ac);
+        for (i = 0; i < 8; i++) bx(L_X, ZONE + i * 9, L_W, 9, i & 1 ? low : ac);
         break;
     case D_BAND: bx(L_X, end - 19, L_W, 19, ac); break;
     case D_RINGS:
@@ -252,7 +270,7 @@ static void build_face(int tape, int side)
         for (i = 0; i < 2; i++) { int c = i ? TW - 120 : 120, q; for (q = 0; q < 8; q++) rg(c, HUB_Y, 24 + q * 7, 28 + q * 7, q & 1 ? ac : MIX(look[k].ac, 60), ZONE + 1, end - 19); }
         break;
     case D_BARS:
-        for (i = 0; i < 6; i++) bx(L_X, ZONE + 2 + i * 7, L_W, 1 + i * 2 / 3 + (i > 3), ac);
+        for (i = 0; i < 6; i++) bx(L_X, ZONE + 2 + i * 11, L_W, 1 + i * 2 / 3 + (i > 3), ac);
         bx(L_X, end - 19, L_W, 19, ac);
         break;
     case D_SLANT:
@@ -266,7 +284,7 @@ static void build_face(int tape, int side)
         for (y = ZONE; y < end - 18; y += 5) bx(L_X, y, L_W, 1, pal_nearest(204, 208, 220));
         for (x = L_X + 4; x < L_X + L_W; x += 5) bx(x, ZONE, 1, end - 18 - ZONE, pal_nearest(204, 208, 220));
         break;
-    default: bx(L_X, ZONE, L_W, 1, look[k].deco == D_BLOCK ? MIX(look[k].lo, 60) : rule); break;
+    default: bx(L_X, ZONE, L_W, 1, look[k].deco == D_BLOCK ? MIX(look[k].lo, 60) : pal_nearest(96, 88, 84)); break;
     }
     /* the window: a black lozenge, two hubs, and the tape seen between them */
     rnd_box(TW / 2 - 114, HUB_Y - 22, 228, 44, 21, MIX(look[k].sh, 70));
@@ -286,8 +304,9 @@ static void build_face(int tape, int side)
         for (q = 0; q < 6; q++) { float a = q * 1.0472f + 0.3f; int px = c + (int)floorf(cosf(a) * 10 + 0.5f), py = HUB_Y + (int)floorf(sinf(a) * 10 + 0.5f); bx(px - 1, py - 1, 3, 3, gl); }
     }
     /* what is printed on it */
-    for (i = 0; i < 5; i++) bx(L_X + 12, LINE0 + 2 + i * PITCH, L_W - 24, 1, rule);
-    bx(L_X + 14, L_Y + 6, 17, 17, in == pa || look[k].deco == D_BARS || k >= 6 ? rule : in); bx(L_X + 15, L_Y + 7, 15, 15, pa);
+    bx(L_X + 12, L_TITLE, L_W - 24, 1, rule);               /* the short ones leave the corner for the little figure */
+    for (y = L_LAST; y >= L_TITLE + 12; y -= lpitch) bx(L_X + 12, y, L_SHORT - L_X - 12, 1, rule);
+    bx(L_X + 14, L_Y + 6, 17, 17, in == pa || look[k].deco == D_BARS || k >= 6 ? pal_nearest(96, 88, 84) : in); bx(L_X + 15, L_Y + 7, 15, 15, pa);
     tx(L_X + 19, L_Y + 11, side ? "B" : "A", 1, 0, c_marker);
     i = tx(L_X + 12, end - 17, look[k].brand, 2, 1, in);
     x = L_X + L_W - 14 - 16 * (int)strlen(look[k].type);
@@ -337,9 +356,9 @@ static void build_card(int tape)
         for (i = 0; i < 60; i++) { bx(K_X + K_W - 66 + i, end - 4 - i / 2 - (i % 9 > 5), 2, 1, dim); bx(K_X + K_W - 66 + i, end - 5 - i / 2 - (i % 9 > 5), 1, 1, PAL_WHITE); }
     }
     if (kind[k].head == H_ORANGE) for (s = 0; s < 2; s++) bx(COL(s) - 5, K_HEAD, 20, end - K_HEAD, MIX(kind[k].pa, k == 8 ? 90 : 93));
-    for (i = 1; i <= 11; i++) {                             /* ruled */
+    for (i = 1;; i++) {                                     /* ruled, with room left at the foot */
         y = K_HEAD + i * PITCH;
-        if (y > end - 5) break;
+        if (y > end - 9) break;
         if (kind[k].dots) { for (x = K_X + 2; x < K_X + K_W - 2; x += 2) fp[y * CW + x] = (unsigned char)ru; for (s = 0; s < 2; s++) bx(K_X + K_W / 2 - 2 + s * (K_W / 2 - 10), y - 1, 2, 2, dark); }
         else for (s = 0; s < 2; s++) bx(COL(s) - (kind[k].head == H_PLAIN || kind[k].head == H_TAB ? 5 : 1), y, kind[k].head == H_PLAIN || kind[k].head == H_TAB ? K_W / 2 : COL_W + 2, 1, ru);
     }
@@ -386,14 +405,12 @@ static void build_card(int tape)
 }
 
 /* a title on a card line: s up to n letters of it, squeezed if it must be */
-static void pen_fit(int x, int y, const char *t, int n, int w, int c, int heavy, unsigned seed)
+static void pen_fit(int x, int y, const char *t, int n, int w, int row, int c, int heavy, unsigned seed)
 {
     char b[64];
-    int u;
     if (n > 63) n = 63;
     memcpy(b, t, n); b[n] = 0;
-    u = pen_units(b);
-    pen_text(x, y, b, u * 1.4f > w ? w / (float)u : 1.4f, 1.45f, c, heavy, seed, 1);
+    pen_text(x, y, b, w, row, c, heavy, seed, 1);
 }
 
 #include "linerart.h"
@@ -403,28 +420,31 @@ void liner_draw(const Rect *clip, int tape, const char *title, int side, int tra
 {
     int s, i;
     static Asset a;
+    int k = tape < 0 || tape >= NUM_TAPES ? 0 : tape;
     shown_tape = tape;
+    cpitch = 14 + "102120210"[kind_of[k]] - '0';
+    lpitch = 15 + "0121020112"[look_of[k]] - '0';
+    pn = pen_of[k];
     if (!rect_overlap(clip, &R)) return;
     if (!inited) {
         inited = 1;
         c_ink = pal_nearest(30, 44, 132); c_red = pal_nearest(196, 30, 30);
         c_marker = pal_nearest(24, 22, 26); c_hi = pal_nearest(250, 226, 110);
     }
-    if (face_tape != tape) { face_tape = tape; build_face(tape, 0); build_face(tape, 1); build_card(tape); }
+    if (face_tape != tape) { face_tape = tape; c_pen = RGB(pens[pn].ink); build_face(tape, 0); build_face(tape, 1); build_card(tape); }
     gfx_clip(clip);
     if (clip->x < R.x + TW) {                                /* the cassette, the side that is in the deck uppermost */
         const char *t = track >= 0 ? music_side_title(tape, side, track) : NULL;
-        int n = pen_units(title);
         const char *playing_title=music_song_title();
         if(playing_title && *playing_title)t=playing_title;
         a.pix = face[side]; a.w = TW; a.h = TH;
         gfx_blit(&a, R.x, R.y);
-        pen_text(R.x + 58, R.y + LINE0 + PITCH, title, n * 2.6f > 280 ? 280 / (float)n : 2.6f, 2.9f, c_marker, 1, 7 + tape + side * 50, 0);
+        pen_text(R.x + L_INK + 20, R.y + L_TITLE, title, 226, 20, c_pen, 1, 7 + tape + side * 50, 0);
         if (t && *t) {
             const char *d = strstr(t, " - ");
             int m = d ? (int)(d - t) : (int)strlen(t);
-            pen_fit(R.x + 58, R.y + LINE0 + 3 * PITCH - 1, t, m, 165, c_ink, 0, 900 + tape * 7 + track);
-            if (d) pen_fit(R.x + 58, R.y + LINE0 + 4 * PITCH - 1, d + 3, (int)strlen(d + 3), 165, c_ink, 0, 950 + tape * 7 + track);
+            pen_fit(R.x + L_INK, R.y + L_LAST - lpitch, t, m, L_SHORT - L_INK - 6, lpitch, c_pen, 0, 900 + tape * 7 + track);
+            if (d) pen_fit(R.x + L_INK + 10, R.y + L_LAST, d + 3, (int)strlen(d + 3), L_SHORT - L_INK - 16, lpitch, c_pen, 0, 950 + tape * 7 + track);
         }
         if(t && *t)cassette_doodle(R.x+TW-120,R.y+LINE0+67,t);
         gfx_fill(R.x + TW - 98, R.y + 20, 66, 11, c_red);
@@ -436,13 +456,13 @@ void liner_draw(const Rect *clip, int tape, const char *title, int side, int tra
     for (s = 0; s < 2; s++) for (i = 0; i < 5; i++) {
         const char *t = music_side_title(tape, s, i), *d;
         Rect q = line_rect(s, i);
-        int by = R.y + K_HEAD + (i * 2 + 1) * PITCH - 2, here = s == side && i == track, c = here ? c_red : c_ink, x = CARD_X + COL(s);
+        int by = R.y + K_HEAD + (i * 2 + 1) * PITCH, here = s == side && i == track, c = here ? c_red : c_pen, x = CARD_X + COL(s);
         char num[3] = {(char)('1' + i), '.', 0};
         if (!t || !*t) continue;                            /* ruled lines with nothing written on them */
-        if (hover == s * 5 + i) { gfx_fill(q.x, q.y, q.w, PITCH - 3, c_hi); if (strstr(t, " - ")) gfx_fill(q.x, q.y + PITCH, q.w, PITCH - 3, c_hi); }    /* highlighter under the pointer */
-        pen_text(x + 2, by, num, 1.3f, 1.4f, c, here, 400 + tape * 10 + s * 5 + i, 0);
+        if (hover == s * 5 + i) { gfx_fill(q.x, q.y, q.w, PITCH - 1, c_hi); if (strstr(t, " - ")) gfx_fill(q.x, q.y + PITCH, q.w, PITCH - 1, c_hi); }    /* highlighter under the pointer */
+        pen_text(x + 3, by, num, 99, PITCH, c, here, 400 + tape * 10 + s * 5 + i, 0);
         d = strstr(t, " - ");
-        pen_fit(x + 19, by, t, d ? (int)(d - t) : (int)strlen(t), COL_W - 21, c, here, 1000 + tape * 97 + s * 31 + i * 7);
-        if (d) pen_fit(x + 27, by + PITCH, d + 3, (int)strlen(d + 3), COL_W - 29, c, here, 1500 + tape * 97 + s * 31 + i * 7);
+        pen_fit(x + 20, by, t, d ? (int)(d - t) : (int)strlen(t), COL_W - 24, PITCH, c, here, 1000 + tape * 97 + s * 31 + i * 7);
+        if (d) pen_fit(x + 30, by + PITCH, d + 3, (int)strlen(d + 3), COL_W - 34, PITCH, c, here, 1500 + tape * 97 + s * 31 + i * 7);
     }
 }
