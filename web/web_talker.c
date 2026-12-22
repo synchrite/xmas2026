@@ -63,6 +63,16 @@ static void talk_list(void)
         } else printf("live voice: %s\n", sbt_error());
         if (f) fclose(f);
         { extern void web_sing_timing(void); ok = 1; web_sing_timing(); }
+        {   /* the cat's walk and gallop (src/catgait.c): made a slice a frame in the room; how long each slice takes */
+            extern int catgait_begin(const Asset *); extern int catgait_step(void);
+            const Asset *cw = dat_find("cw_0");
+            double t0 = now_seconds(), worst = 0, all; int steps = 0;
+            if (cw && catgait_begin(cw)) {
+                for (;;) { double a = now_seconds(); int more = catgait_step(); double d = now_seconds() - a; if (d > worst) worst = d; steps++; if (!more) break; }
+                all = now_seconds() - t0;
+                printf("cat gait: %d slices, %.0f ms in all, %.2f ms each on average, worst %.2f ms\n", steps, all * 1000, all * 1000 / steps, worst * 1000);
+            } else printf("cat gait: no cw_0\n");
+        }
     }
     exit(0);
 }
