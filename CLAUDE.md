@@ -446,3 +446,14 @@ the viaduct, a covered ramp up, a portal on the deck and a ramp down at its far 
 drawn), 2 on the deck (y CITY_Y-16, top speed x1.5, no traffic, no lane changes), 3 down the ramp. `race_music()` gives set 6
 (Koopa Beach, not otherwise in the car race) for via 1-2; entering and leaving set `resc_tune = 1`. `race_auto` /
 `race_pilot()` drive either race by computer. `-DRACE_TEST` drives two heats and writes V*.BMP and RACE.LOG.
+
+### The screen saver plays the games (21 December 2026, night)
+
+Owner: in screen-saver mode the races, Katmai saving Christmas, the fireworks and the saucer take turns playing themselves.
+`src/titlepilot.h`: `saver_play()` (called every frame) alternates a 14 s quiet look with the next game (`sv_game` 1-5: car
+race 80 s, aiming fireworks 40 s, Katmai 220 s, boat race 90 s, rescue 120 s; a game that ends sooner ends its turn). It
+starts each by its key (`race_key`, `aim_on`, `kat.key`, `resc_key`, retried while the camera is busy) with the pilot flag
+on (`race_auto`, `resc_auto`, `kat_auto`); `aim_pilot()` fires at the team (leading it), the plane or the moon, and
+`kat_autopilot()` flies Katmai to what lies about, to the pier and over each reindeer with a cookie. `sv_stop()` ends the
+game when the turn or the saver ends. `if (saver) resc_tune = 0` keeps the saver's own music round. A Katmai turn that times
+out leaves the sleigh down; the rescue turn then builds it again. `-DSAVER_TEST` runs the saver for 640 s (S*.BMP, SAVER.LOG).

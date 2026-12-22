@@ -199,6 +199,8 @@ static void __attribute__((noinline, optimize("Os"))) draw_katmai(int x, int y, 
     for (k = 1; k < 5; k++) gpx(x + (3 - k) * f, y - 2 + (int)(sinf(t * 9 + k) * 1.2f), P_SNTA + (k & 1));
 }
 
+static int kat_auto, kat_space;          /* the screen saver flies her (titlepilot.h) */
+static void kat_autopilot(float t, float off, int *ax, int *ay, int *sp);
 static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float dt, float off)
 {
     int i, g, x, y, how, dock = pier_sx(off) + 37, left = 0;
@@ -251,6 +253,7 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
     if (kat.st < 3) {
         int ax = key_state[SC_RIGHT] - key_state[SC_LEFT], ay = key_state[SC_DOWN] - key_state[SC_UP];
         float drag = 1 - dt * 2.2f;
+        if (kat_auto) kat_autopilot(t, off, &ax, &ay, &kat_space); else kat_space = 0;
         if (ax) kat.face = ax;
         kat.vx = (kat.vx + ax * 320 * dt) * drag; kat.vy = (kat.vy + ay * 320 * dt) * drag;
         kat.x += kat.vx * dt; kat.y += kat.vy * dt;
@@ -269,7 +272,7 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
         for (i = 0; i < 4; i++) vfill(dock - 30 + i * 18, dock - 22 + i * 18, SEA_Y - 2, SEA_Y, ((int)(t * 3) + i) & 1 ? P_STAR + 20 : P_SNTA);   /* the place to bring them */
         for (i = 0, x = 0; i < NITEM; i++) if (kat.it[i].st == 2) { draw_item(i, dock - 30 + x * 10, SEA_Y - 1, t); x++; }
     } else if (kat.st == 2) {
-        if (key_state[SC_SPACE] && t > kat.drop_t) for (i = 0; i < 3; i++) if (kat.ck[i].life <= 0) {
+        if ((key_state[SC_SPACE] || kat_space) && t > kat.drop_t) for (i = 0; i < 3; i++) if (kat.ck[i].life <= 0) {
             kat.ck[i].x = kat.x; kat.ck[i].y = kat.y + 4; kat.ck[i].vy = 20 + kat.vy * .5f; kat.ck[i].life = 2; kat.drop_t = t + .4f; audio_sfx(SFX_WHOOSH); break;
         }
         for (i = 0; i < 3; i++) if (kat.ck[i].life > 0) {

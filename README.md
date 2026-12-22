@@ -60,7 +60,7 @@ stars and fireworks from the Space Needle.
 | F | Fireworks now |
 | X | Fireworks off |
 | M | Next song |
-| S | Screen saver |
+| S | Screen saver: the tree and text go, and the scene plays its games by itself, in turn (see below) |
 | C | Tree on / off |
 | A | Aurora on / off |
 | T | Text on / off |
@@ -80,6 +80,13 @@ Press the key again to quit a game.
 Move the mouse and a grid of icons appears in the bottom right corner: what is on and off (a red cross), which game is running; click one for its key.
 In the games R and K, flying against either side of the screen scrolls the town that way.
 Santa now and then drops a present: click it while it falls for a bonus, before a seagull takes it or it lands in the bay.
+
+### 3.3 Screen saver
+S, or the scene left alone (a whole title song, or 5 minutes), or `XMAS /S`, turns on the screen saver. It plays the games
+itself, one at a time with a short quiet look at the town between: the car race, aiming fireworks (at the team, the plane and
+the moon), Katmai saving Christmas (if the sleigh is still flying, the whole team bolts first), the boat race and the saucer
+rescue (which builds the sleigh again if it is down). The music stays the screen saver's own round of tunes. Any key or the
+mouse ends the screen saver and the game it was playing, as before.
 
 ## 4. The living room
 

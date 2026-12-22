@@ -1331,8 +1331,26 @@ static void team_keep(void) { team.crashed_t = 0; }
 static void team_mend(float t) { int g; memset(&team, 0, sizeof team); for (g = 1; g <= NDEER; g++) { team.st[g] = 3; team.at[g] = t; } }
 #include "titlegifts.h"
 #include "titleicons.h"
-#if defined RESC_TEST || defined RACE_TEST
+#include "titlepilot.h"
+#if defined RESC_TEST || defined RACE_TEST || defined SAVER_TEST
 static const char *rt_shot;
+#endif
+#ifdef SAVER_TEST
+/* Test build only: the screen saver from the start, playing the games by turns; S*.BMP every 5 s and SAVER.LOG */
+static int saver_test(float t)
+{
+    static int n, turn = -2, opened; static FILE *lg; static float next_shot = 6;
+    static char nm[16];
+    if (!opened) { lg = fopen("SAVER.LOG", "w"); opened = 1; }
+    if (t > 3 && !saver) saver = 1;
+    if (t > next_shot) { sprintf(nm, "S%03d.BMP", n++); rt_shot = nm; next_shot = t + 5; }
+    if (sv_turn != turn && lg) {
+        fprintf(lg, "%.1f s: turn %d (game %d) race %d heat %d resc %d/%d lvl %d kat %d won %d crash %d tune %s\n", t, sv_turn, sv_game, race_on, race.heat, resc.game, resc.sleigh, resc.level, kat.st, kat.won, team.crash, music_song_title());
+        turn = sv_turn; fflush(lg);
+    }
+    if (t > 640 && lg) { fclose(lg); lg = 0; return 1; }
+    return 0;
+}
 #endif
 #ifdef RACE_TEST
 /* Test build only: the car race on the computer's wheel, with pictures each second and a half and at every step of
@@ -1597,6 +1615,7 @@ PT(0)
             last_loop = 0; fm_round = 0; song0 = t;
         }
         if (song_key && !show && (saver || fired || disk)) { song_key = 0; next = 1; }       /* [M] there: on to the next tunes of the disk */
+        if (saver) resc_tune = 0;       /* the saver's games keep the saver's own round of music */
         if (resc_tune == 1 || (resc_tune == 2 && (resc.game || race_on || kat.st) && disk > 0 && music_ended())) {       /* the rescue has its own music, round and round */
             resc_tune = 2; next = 0;
             if (use_mod) music_title_stop();
@@ -1933,11 +1952,15 @@ PT(5)
             no_santa:;
         }
         if (!camera.phase) gifts_step((float)t, (float)dt, fly_z);
+        saver_play((float)t);           /* the screen saver plays the games itself, by turns */
 #ifdef RESC_TEST
         { int q = resc_test((float)t); if (q) fade0 = t; }   /* a scripted run of the rescue, for its screenshots */
 #endif
 #ifdef RACE_TEST
         { int q = race_test((float)t); if (q) fade0 = t; }
+#endif
+#ifdef SAVER_TEST
+        { int q = saver_test((float)t); if (q) fade0 = t; }
 #endif
         if (!camera.phase) rescue_step((float)t, (float)dt, fly_z);
         if (race_on != 2) race_step((float)t, (float)dt, fly_z);     /* the boats go on the water, once it is drawn */
@@ -2174,7 +2197,7 @@ PT(11)
 #ifdef GIFT_TEST
         { static double ns = 5; static int sn; if (t >= ns) { char nm[16]; sprintf(nm, "G%03d.BMP", sn++); ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(nm); ns = t + (t > 8 && t < 22 ? .5 : 1); } }
 #endif
-#if defined RESC_TEST || defined RACE_TEST
+#if defined RESC_TEST || defined RACE_TEST || defined SAVER_TEST
         if (rt_shot) { ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(rt_shot); rt_shot = NULL; }
 #endif
                 sb_update();
