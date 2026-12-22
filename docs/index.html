@@ -76,7 +76,7 @@
   .tbtn .pbtn { transition: transform 60ms; }
   .tbtn[aria-pressed="true"] .pbtn, .tbtn:active .pbtn { transform: translateY(2px); box-shadow: 0 0 0 #8f846b; background: linear-gradient(#ddd4bb, #c6bba0); }
   .ctl .tl, .ctl .kl { display: flex; align-items: center; gap: 4px; }
-  #pc.turbo #tled { background: #ffb43a; box-shadow: 0 0 6px #ffb43a; }
+  #pc.on.turbo #tled { background: #ffb43a; box-shadow: 0 0 6px #ffb43a; }
   .ctl .led { --b: 26px; }
   .seg { grid-row: span 1; width: 38px; height: 22px; background: #0d0b09; border: 2px solid #8f846b; border-radius: 2px; color: #ff4a26;
          font: bold 17px/22px "Courier New", monospace; text-align: center; text-shadow: 0 0 5px #ff3a14; }
@@ -120,32 +120,30 @@
   .spec { display: table; max-width: 92%; margin: 10px auto 6px; padding: 7px 16px; font: bold 14px/1.45 Arial, Helvetica, sans-serif; letter-spacing: .03em;
           color: #2e281f; background: linear-gradient(#efe6cc, #cdbf9c); border: 1px solid #8a7d5e; border-radius: 4px; box-shadow: inset 0 1px 0 #fff8e4, 0 2px 6px rgba(0,0,0,.5); }
   .spec b { display: block; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #7a1f1f; }
-  /* The opening scene's keys, written by hand on a page torn out of a spiral notebook, left of the PC on a wide
-     window and under the key row on a narrow one.  Handwriting from the system's own fonts, nothing fetched. */
-  .notes { width: 300px; filter: drop-shadow(2px 5px 6px rgba(0,0,0,.55)); transform: rotate(-2.2deg); text-align: left; }
-  .notes .sheet { position: relative; padding: 30px 16px 22px 50px; color: #1d2f6e;
-    font: 17px/26px "Segoe Print", "Bradley Hand", "Noteworthy", "Comic Sans MS", "Chalkboard SE", cursive;
-    background: linear-gradient(90deg, transparent 39px, rgba(214,60,60,.75) 39px 41px, transparent 41px),
-                repeating-linear-gradient(transparent 0 25px, rgba(90,140,210,.55) 25px 26px), #fbfaf2;
-    background-position: 0 4px;
-    /* torn off the spiral: half holes along the left edge, and a ragged strip where the paper ripped */
-    -webkit-mask: radial-gradient(circle at 0 11px, transparent 7px, #000 7.5px) 0 0 / 100% 26px repeat-y;
-            mask: radial-gradient(circle at 0 11px, transparent 7px, #000 7.5px) 0 0 / 100% 26px repeat-y; }
-  .notes .sheet::before { content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 5px;
-    background: repeating-linear-gradient(170deg, rgba(0,0,0,.08) 0 3px, transparent 3px 7px); }
-  .notes .tape { position: absolute; top: -12px; left: 50%; width: 92px; height: 26px; margin-left: -40px; transform: rotate(4deg);
-    background: rgba(240,232,200,.6); box-shadow: 0 1px 2px rgba(0,0,0,.2); z-index: 1; }
-  .notes h3 { margin: 0 0 0; font: inherit; font-size: 21px; color: #b3261e; text-decoration: underline wavy rgba(179,38,30,.6); text-underline-offset: 5px; }
-  .notes p { margin: 0; max-width: none; font: inherit; line-height: 26px; }
-  .notes .gap { height: 26px; }
-  .notes kbd { display: inline-block; min-width: 1.05em; padding: 0 4px; margin-right: 3px; line-height: 19px; font: inherit; font-size: 15px; text-align: center;
-    color: #12205a; border: 1.6px solid #1d2f6e; border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+  /* Two pages torn out of a spiral notebook, written by hand: the opening scene's keys left of the PC, the living
+     room's right of it, on a wide window; under the key row on a narrow one.  Handwriting from the system's own
+     fonts, nothing fetched.  Kept plain: torn holes, faint rules, a margin, the words. */
+  .notes { width: 240px; filter: drop-shadow(2px 4px 5px rgba(0,0,0,.5)); text-align: left; }
+  .notes.l { transform: rotate(-1.6deg); } .notes.r { transform: rotate(1.4deg); }
+  .notes .sheet { position: relative; padding: 22px 12px 18px 44px; color: #1d2f6e;
+    font: 15px/24px "Segoe Print", "Bradley Hand", "Noteworthy", "Comic Sans MS", "Chalkboard SE", cursive;
+    background: linear-gradient(90deg, transparent 34px, rgba(214,60,60,.55) 34px 35px, transparent 35px),
+                repeating-linear-gradient(transparent 0 23px, rgba(90,140,210,.35) 23px 24px), #fbfaf3;
+    background-position: 0 2px;
+    -webkit-mask: radial-gradient(circle at 0 12px, transparent 6px, #000 6.5px) 0 0 / 100% 24px repeat-y;
+            mask: radial-gradient(circle at 0 12px, transparent 6px, #000 6.5px) 0 0 / 100% 24px repeat-y; }
+  .notes h3 { margin: 0; font: inherit; font-size: 18px; color: #b3261e; }
+  .notes p { margin: 0; max-width: none; font: inherit; }
+  .notes .gap { height: 24px; }
+  .notes kbd { display: inline-block; min-width: .9em; padding: 0 3px; margin-right: 2px; line-height: 17px; font: inherit; font-size: 13px; text-align: center;
+    color: #12205a; border: 1.3px solid #3a4a86; border-radius: 4px; }
   .notes .big { color: #b3261e; }
-  .notes small { font-size: 14px; color: #3a4a86; }
-  #notes-slot .notes { margin: 18px auto 10px; width: min(380px, 88vw); }
-  @media (min-width: 1300px) {
-    #pc { position: relative; left: 150px; }
-    #pc > .notes { position: absolute; right: calc(100% + 52px); top: 34px; }
+  #notes-slot { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; }
+  #notes-slot .notes { margin: 16px 0 8px; width: min(300px, 88vw); }
+  @media (min-width: 1440px) {
+    #pc { position: relative; }
+    #pc > .notes { position: absolute; top: 34px; }
+    #pc > .notes.l { right: calc(100% + 12px); } #pc > .notes.r { left: calc(100% + 12px); }
   }
   /* the desk's mouse: on a mat, following the pointer on the screen, its buttons going down with the clicks */
   .mat { position: relative; width: 120px; height: 104px; margin-bottom: 2px; border-radius: 8px; background: #2a3640;
@@ -225,23 +223,41 @@
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games: the keys are listed under the picture. Only Enter goes inside.</p>
 <div id="pc">
-<aside class="notes" id="notes" aria-label="Keys for the opening scene"><div class="tape"></div><div class="sheet">
-<h3>Opening scene keys</h3>
-<p class="big"><kbd>Enter</kbd> go inside!</p>
-<p><kbd>F</kbd> fireworks now</p>
-<p><kbd>X</kbd> fireworks off</p>
-<p><kbd>M</kbd> next song</p>
-<p><kbd>S</kbd> screen saver</p>
-<p><kbd>C</kbd> tree <kbd>A</kbd> aurora <kbd>T</kbd> text</p>
-<p><kbd>O</kbd> all keys on screen</p>
+<aside class="notes l" id="notes" aria-label="Keys for the opening scene"><div class="sheet">
+<h3>Opening scene</h3>
+<p class="big"><kbd>Enter</kbd> go inside</p>
+<p><kbd>F</kbd> fireworks <kbd>X</kbd> off</p>
+<p><kbd>M</kbd> next song <kbd>S</kbd> saver</p>
+<p><kbd>C</kbd> tree <kbd>A</kbd> aurora</p>
+<p><kbd>T</kbd> text <kbd>O</kbd> all keys</p>
 <div class="gap"></div>
 <h3>Games</h3>
-<p><small>same key again to quit</small></p>
-<p><kbd>G</kbd> aim fireworks: mouse aims, click or <kbd>Space</kbd> fires</p>
-<p><kbd>R</kbd> saucer rescue: arrows or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly, hover to beam up. Click: beam there, <kbd>Space</kbd>: beam ahead. Right-click or <kbd>Z</kbd>: mortar</p>
-<p><kbd>D</kbd> car race: &rarr; faster &larr; slower &uarr;&darr; lanes</p>
-<p><kbd>B</kbd> boat race: &larr;&rarr; pick, <kbd>Space</kbd> go &amp; turbo, &uarr;&darr; tilt, <kbd>Z</kbd> roll</p>
-<p><kbd>K</kbd> Katmai the cat, once all six reindeer are scattered: arrows fly, <kbd>Space</kbd> drops cookies</p>
+<p><kbd>G</kbd> aim fireworks</p>
+<p><kbd>R</kbd> saucer rescue</p>
+<p><kbd>D</kbd> car race</p>
+<p><kbd>B</kbd> boat race</p>
+<p><kbd>K</kbd> Katmai the cat</p>
+<p>arrows or <kbd>WASD</kbd> move</p>
+<p><kbd>Space</kbd> fire, turbo</p>
+<p><kbd>Z</kbd> mortar or roll</p>
+<p>same key again quits</p>
+</div></aside>
+<aside class="notes r" id="notes2" aria-label="Keys for the living room"><div class="sheet">
+<h3>Living room</h3>
+<p class="big">Click anything!</p>
+<p><kbd>C</kbd> Dandy PC</p>
+<p><kbd>D</kbd> deck <kbd>T</kbd> tapes</p>
+<p><kbd>Esc</kbd> menu or close</p>
+<p>the fire, tree, TV,</p>
+<p>presents and the cat</p>
+<p>game: arrows <kbd>Z</kbd> <kbd>X</kbd></p>
+<div class="gap"></div>
+<h3>Dandy PC</h3>
+<p><kbd>1</kbd> poems <kbd>2</kbd> stories</p>
+<p><kbd>3</kbd> paint <kbd>4</kbd> sing</p>
+<p><kbd>5</kbd> letter <kbd>6</kbd> Zak</p>
+<p><kbd>I</kbd> import <kbd>M</kbd> manual</p>
+<p><kbd>F2</kbd> print a letter</p>
 </div></aside>
 <div class="mon plastic">
 <div class="glass"><div id="dos"><button id="start">TAP TO START<small>turn your sound up</small></button></div></div>
@@ -911,10 +927,10 @@ sh build.sh --no-assets  # compile only
   addEventListener("pointerdown", (e) => { if (e.target.closest && e.target.closest("#dos")) deskButton(e.button, true); }, true);
   addEventListener("pointerup", (e) => { deskButton(0, false); deskButton(2, false); }, true);
   addEventListener("pointercancel", () => { deskButton(0, false); deskButton(2, false); }, true);
-  /* The torn-out page of keys: left of the PC when there is room, under the key row when not. */
+  /* The torn-out pages of keys: either side of the PC when there is room, under the key row when not. */
   (function notes() {
-    const n = document.getElementById("notes"), wide = matchMedia("(min-width: 1300px)");
-    const place = () => wide.matches ? document.getElementById("pc").prepend(n) : document.getElementById("notes-slot").append(n);
+    const l = document.getElementById("notes"), r = document.getElementById("notes2"), wide = matchMedia("(min-width: 1440px)");
+    const place = () => wide.matches ? document.getElementById("pc").prepend(l, r) : document.getElementById("notes-slot").append(l, r);
     place(); (wide.addEventListener ? wide.addEventListener("change", place) : wide.addListener(place));
   })();
   /* On-screen keys: a phone has no keyboard, and they show anyone that the opening scene can be played with. */
