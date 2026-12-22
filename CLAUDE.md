@@ -371,12 +371,19 @@ This reverses the 17 Dec "scrolling key line is gone" note at the owner's word.
 
 ### Sleigh, presents, scrolling, turbo (21 December 2026, night)
 
-Owner: a hit on Santa no longer brings him down outside the rescue's opening shot; it frees the nearest reindeer
-(`team_force` in titlekatmai.h). With all six gone the sleigh flies into Mt Rainier (`team.crash` 1: eased path from
-`team.c0x/c0y` to the mountain's screen spot, a burst there) and the pieces scatter in the city as before. The sag with
+Owner: a hit on Santa no longer brings him down outside the rescue's opening shot; it frees the two nearest reindeer
+(`team_force` in titlekatmai.h; hit boxes 30x18 on Santa, 20 px on a reindeer). With all six gone the sleigh flies into Mt Rainier (`team.crash` 1, `team.dest`: a forward glide,
+no spin, shrinking (`crash_sc`) into Rainier's flank when the mountain lies ahead, else (and one time in three) down onto
+Alaskan Way, skidding with sparks; a burst, then `team.done`) and the pieces scatter in the city as before. The sag with
 reindeer missing is slow and heavy, applied before the hit tests; Santa (vox groups 8, 9) leans to the reins and shakes
 them. `src/titlegifts.h`: presents fall off the sleigh every 16-36 s; click one (`gift_click`) for a burst, two rockets
 and a counter; else a seagull may take it, or it sinks in the bay. `game_want` may be negative now (`NO_GAME` is the
 sentinel): in the rescue and Katmai, flying at either edge scrolls that way, never left of the start. Boat turbo never
 runs out; the TURBO rating is its strength. [K] does it all at once (`team.kick`): every reindeer bolts, the crash, then the
 game starts. Test build: `-DGIFT_TEST` (add `-DK_TEST` for the K path) shoots Santa, catches a present, writes G*.BMP.
+
+Later the same night (owner): a rocket on Santa never brings him down, only spooks the team; scaring off the last reindeer
+is the only way to the crash (plus [K]). The tree hides while the aiming game [G] is on. `src/titleicons.h`: a 6x2 icon grid
+bottom right (XMAS text, tree, aurora, fireworks, cassette = next song, screen saver; aim, saucer, car, boat, Katmai, key
+list), red cross when off, gold frame on the running game, click = the key (`title_key()`, which the keyboard uses too).
+A hiding reindeer out of sight 6 s while Katmai hunts (`team.unseen`) flies to a roof in view: the ferry, boat or moon he chose may be gone.

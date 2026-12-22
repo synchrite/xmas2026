@@ -13,8 +13,10 @@
 static struct {
     int st[NDEER + 1];          /* by vox group: 0 in harness, 1 flying off, 2 hiding, 3 won back, on his way */
     int spot[NDEER + 1], fq[NDEER + 1];
+    float unseen[NDEER + 1];    /* how long a hiding one has been out of sight */
     float at[NDEER + 1], spook, crash_t, crashed_t, cx, c0x, c0y;      /* c0: where the sleigh was when the last one left */
-    int crash, boom, kick;      /* kick: [K] sent the whole team off at once (1), then starts the game when they are down (2) */            /* crash: 1 falling (into Mt Rainier), 2 down in pieces */
+    int crash, boom, kick, dest, done;   /* dest: 1 into Mt Rainier's flank, 2 down on Alaskan Way; done: the sleigh has come to rest */
+    float tx, ty, lwx;      /* kick: [K] sent the whole team off at once (1), then starts the game when they are down (2) */            /* crash: 1 falling (into Mt Rainier), 2 down in pieces */
 } team;
 static int team_force;          /* a hit on Santa himself: the nearest reindeer goes, however far */
 static struct {
@@ -85,7 +87,7 @@ static int __attribute__((noinline, optimize("Os"))) team_burst(float bx, float 
         float dx = bx - (sx - mx), dy = by - (sy - 6 + (i & 1 ? 2 : -2)), d = dx * dx + dy * dy * 2;
         if (d < bd) { bd = d; best = g; }
     }
-    if (best && (bd < 13 * 13 || team_force)) {                 /* that one has had enough */
+    if (best && (bd < 20 * 20 || team_force)) {                 /* that one has had enough */
         int used[NSPOT] = {0}, s, n = 0;
         for (g = 1; g <= NDEER; g++) if (team.st[g] && team.st[g] < 3) used[team.spot[g]] = 1;
         for (s = 0; s < NSPOT; s++) n += !used[s];
@@ -95,7 +97,7 @@ static int __attribute__((noinline, optimize("Os"))) team_burst(float bx, float 
         team.fq[best] = s == 3 ? 0 : (int)(light_rand() % LOOPW);
         if (s == 3) { int q, r, top = FARH; for (q = (int)(light_rand() % FARW), n = 0; n < FARW; n++, q = (q + 1) % FARW) { for (r = 0; r < FARH && !farb[r * FARW + q]; r++); if (r < top - 6) { top = r; team.fq[best] = q; } } }
         if (s == 2) { int c = team.fq[best]; for (n = 0; n < 60; n++, c = (c + 1) % LOOPW) if (roof_y(c) < CITY_Y - 20 && abs(roof_y(c + 2) - roof_y(c)) < 2) break; team.fq[best] = c; }
-        if (deer_gone() == NDEER) { team.crash = 1; team.crash_t = t; team.c0x = sx; team.c0y = sy; team.boom = 0; }
+        if (deer_gone() == NDEER) { team.crash = 1; team.crash_t = t; team.c0x = sx; team.c0y = sy; team.boom = team.dest = team.done = 0; }
         return 1;
     }
     if (fabsf(bx - sx + 60) < 95 && fabsf(by - sy) < 45) team.spook = t + 2.5f;      /* close enough to make them jump */
@@ -151,9 +153,14 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
     for (g = 1; g <= NDEER; g++) {
         if (team.st[g] == 1 && t - team.at[g] > 3) team.st[g] = 2;
         if (team.st[g] == 3 && t - team.at[g] > 4) team.st[g] = 0;
-        if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how)) draw_deer(x, y, how, t + g);
+        if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how)) { draw_deer(x, y, how, t + g); team.unseen[g] = 0; }
+        else if (team.st[g] == 2 && kat.st == 2 && (team.unseen[g] += dt) > 6) {      /* his ferry, boat or moon has gone: he flies to a roof in view */
+            int c = resc_wx(40 + (int)(light_rand() % (TW - 80)), off), n;
+            for (n = 0; n < 60; n++, c = (c + 1) % LOOPW) if (roof_y(c) < CITY_Y - 20 && abs(roof_y(c + 2) - roof_y(c)) < 2) break;
+            team.spot[g] = 2; team.fq[g] = c; team.unseen[g] = 0;
+        }
     }
-    if (team.crash == 1 && t - team.crash_t > 2.5f) { team_scatter(team.cx, off); if (team.kick) { team.kick = 0; kat.key = 1; } }
+    if (team.crash == 1 && (team.done || t - team.crash_t > 7)) { team_scatter(team.cx, off); if (team.kick) { team.kick = 0; kat.key = 1; } }
     if (team.crash == 2 && !kat.st && (team.crashed_t += dt) > 150) memset(&team, 0, sizeof team);     /* nobody came: they sort it out themselves */
     if (kat.key) {
         kat.key = 0;

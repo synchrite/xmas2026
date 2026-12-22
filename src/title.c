@@ -1360,8 +1360,29 @@ static int resc_test(float t)
 #include "titlerace.h"
 #include "titlekatmai.h"
 #include "titlegifts.h"
+#include "titleicons.h"
 static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
 static int song_key = 0;                /* M was pressed: the other title song, please */
+static int __attribute__((noinline, optimize("Os"))) title_key(int k, double t)
+{   /* what a key does on the scene; 1: go in */
+        if(k=='t'||k=='T')show_text=!show_text;
+        else if(k=='f'||k=='F'){fire_key+=show_fire;man_t=t;}
+        else if(k=='c'||k=='C')show_tree=!show_tree;
+        else if(resc.game&&k&&strchr("wasdWASD",k));      /* in the rescue W A S D fly the saucer, nothing else */
+        else if(k=='a'||k=='A')show_aurora=!show_aurora;
+        else if(k=='x'||k=='X')show_fire=!show_fire;
+        else if(k=='o'||k=='O')opts=!opts;
+        else if(k=='g'||k=='G'){if(!resc.game){aim_on=!aim_on;aim_hits=0;}}
+        else if(k=='r'||k=='R'){if(!race_on&&!kat.st)resc_key=1;}
+        else if(k=='d'||k=='D'||k=='b'||k=='B'){if(!resc.game&&!kat.st)race_key=(k|32)=='d'?1:2;}
+        else if(k=='k'||k=='K')kat.key=1;
+        else if(k==' '&&aim_on)aim_fire=1;
+        else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
+        else if(k=='m'||k=='M')song_key=1;
+        else if(k==13&&race_menu())race_go=1;
+        else if(k==13)return 1;
+        return 0;
+}
 static int __attribute__((noinline, optimize("Os"))) skipped(double t)
 {
     /* In the browser you have to click the canvas to start js-dos and give it focus, and that
@@ -1385,26 +1406,13 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
         int k = getch();
         idle = t; if (saver == 2) saver = 0;
         text_gone = 1;
-        if(k=='t'||k=='T')show_text=!show_text;
-        else if(k=='f'||k=='F'){fire_key+=show_fire;man_t=t;}
-        else if(k=='c'||k=='C')show_tree=!show_tree;
-        else if(resc.game&&k&&strchr("wasdWASD",k));      /* in the rescue W A S D fly the saucer, nothing else */
-        else if(k=='a'||k=='A')show_aurora=!show_aurora;
-        else if(k=='x'||k=='X')show_fire=!show_fire;
-        else if(k=='o'||k=='O')opts=!opts;
-        else if(k=='g'||k=='G'){if(!resc.game){aim_on=!aim_on;aim_hits=0;}}
-        else if(k=='r'||k=='R'){if(!race_on&&!kat.st)resc_key=1;}
-        else if(k=='d'||k=='D'||k=='b'||k=='B'){if(!resc.game&&!kat.st)race_key=(k|32)=='d'?1:2;}
-        else if(k=='k'||k=='K')kat.key=1;
-        else if(k==' '&&aim_on)aim_fire=1;
-        else if(k=='s'||k=='S'){saver=!saver;show_text=1;}
-        else if(k=='m'||k=='M')song_key=1;
-        else if(k==13&&race_menu())race_go=1;
-        else if(k==13)return 1;
-        else if(!k||k==0xE0)getch();            /* an arrow or a function key: its second half is not a letter */
+        if (!k || k == 0xE0) getch();            /* an arrow or a function key: its second half is not a letter */
+        else if (title_key(k, t)) return 1;
     }
     mouse_poll();
-    if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; text_gone = 1; }
+    if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; text_gone = 1; ic_seen = (float)t; }
+    ic_hover = saver || (!show_text && t - ic_seen > 5) ? -1 : ic_at(mouse.x / 2, mouse.y / 2);
+    if (ic_hover >= 0 && mouse.pressed && armed) { armed = 0; return title_key(ic_key[ic_hover], t); }    /* a click on an icon is its key */
     if (!aim_hold) { aim_x = mouse.x / 2; aim_y = mouse.y / 2; }
     if (resc.game || race_on || kat.st) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
     if (!mouse.pressed) { armed = 1; return 0; }
@@ -1543,7 +1551,7 @@ PT(0)
         if(!show_fire){launch_left=0;for(i=0;i<NFW;i++)if(fireworks[i].rocket)fireworks[i].life=0;}
         {   /* what the keys turn on and off comes and goes gently */
             float d=(float)dt;
-            tree_on=CLAMP01(tree_on+(show_tree&&!saver&&!resc.game&&!race_on&&!kat.st?d:-d));
+            tree_on=CLAMP01(tree_on+(show_tree&&!saver&&!resc.game&&!race_on&&!kat.st&&!aim_on?d:-d));
             aur_on=CLAMP01(aur_on+(show_aurora?d:-d)*.6f);
             {   /* The big letters are the title: there for twenty seconds, gone at the first touch, gone for
                    good once the fireworks have been.  After that the picture is left clean. */
@@ -1770,7 +1778,7 @@ PT(5)
             if (nx < 1e8) { nx = 1e9; } if (t > 8 && t < 8.05) kat.key = 1;
 #endif
             if (gift_next > t + 5) gift_next = (float)t + 5;
-            if (t > nx && santa_at[0] > 40 && santa_at[0] < TW - 40 && !team.crash) { burst_new = 1; burst_x = santa_at[0] + 3; burst_y = santa_at[1] - 4; nx = t + 2.5; { FILE *lg = fopen("GIFT.LOG", "a"); if (lg) { fprintf(lg, "%.1f shot at %d,%d gone %d crash %d\n", t, santa_at[0], santa_at[1], deer_gone(), team.crash); fclose(lg); } } }
+            if (t > nx && santa_at[0] > 40 && santa_at[0] < TW - 40 && !team.crash) { { int g, i2; for (g = 1; g <= NDEER && team.st[g]; g++); i2 = g - 1; burst_new = 1; burst_x = santa_at[0] - (24 + (i2 / 2) * 22 + (i2 & 1 ? 11 : 0) + (g == 6 ? 8 : 0) + 9); burst_y = santa_at[1] - 6 + (i2 & 1 ? 2 : -2); if (g > NDEER) burst_x = santa_at[0] + 3; } nx = t + 2.5; { FILE *lg = fopen("GIFT.LOG", "a"); if (lg) { fprintf(lg, "%.1f shot at %d,%d gone %d crash %d\n", t, santa_at[0], santa_at[1], deer_gone(), team.crash); fclose(lg); } } }
             for (i = 0; i < NGIFT; i++) if (!caught && t > 30 && gift[i].st == 1 && t - gift[i].t0 > .7) { aim_x = (int)(gift[i].wx - fly_z); aim_y = (int)gift[i].y; gift_click = 1; caught = 1; }
             if (t > 75) fade0 = t;
         }
@@ -1793,36 +1801,56 @@ PT(5)
                 float tilt = sinf(f * 6.2832f) * 0.13f;
                 int pass = (int)((t + 3.0 + santa_ph) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
                 static int shot = -1; static float shot_at;
-                int gone = deer_gone();
+                int gone = deer_gone(), crash_sc;     /* crash_sc: the rig's size, 1024 whole; it shrinks going away into the mountain */
                 if (gone && !team.crash) { tilt += gone * .045f + sinf((float)t * 1.1f) * gone * .006f; sy0 += gone * 4 + f * gone * 6 + sinf((float)t * .8f) * gone * .7f; }    /* fewer to pull: it hangs off them, sinking, only just aloft; before the hit tests, so a rocket finds it where it is */
                 if (t < team.spook && !team.crash) santa_ph += dt * 1.3;          /* spooked: they bolt */
                 if (burst_new && shot != pass && !team.crash && resc.game == 1 && fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30) {     /* the rescue's opening shot brings him down */
                     shot = pass; shot_at = (float)t;
                     if (!pan_y) rescue_drop(sx0, sy0, (float)t, fly_z);
                     if (burst_new & 2) { aim_hits++; aim_what = "SANTA!"; aim_said = (float)t; }
-                } else if (burst_new && !team.crash && resc.game != 1 && fabsf(burst_x - sx0 - 3) < 20 && fabsf(burst_y - sy0 + 4) < 14) {
-                    /* a rocket on Santa himself: the sleigh holds, but the nearest reindeer has had enough (owner, 21 Dec) */
-                    team_force = 1; team_burst(burst_x, burst_y, sx0, sy0, (float)t); team_force = 0;
-                    if (burst_new & 2) { aim_hits++; aim_what = "SANTA!"; aim_said = (float)t; }
+                } else if (burst_new && !team.crash && resc.game != 1 && fabsf(burst_x - sx0 - 3) < 30 && fabsf(burst_y - sy0 + 4) < 18) {
+                    /* a rocket on Santa himself never brings him down (owner, 21 Dec): it only makes the team bolt.
+                       Only the reindeer can be scared off, and the last of them going is what sends the sleigh down. */
+                    team.spook = (float)t + 3;
+                    if (burst_new & 2) { aim_hits++; aim_what = "SANTA DUCKS!"; aim_said = (float)t; }
                 } else if (burst_new && !team.crash && resc.game != 1 && team_burst(burst_x, burst_y, sx0, sy0, (float)t) && (burst_new & 2)) {
                     aim_hits++; aim_what = "A REINDEER!"; aim_said = (float)t;
                 }
+                crash_sc = 1024;
                 if (team.kick == 1 && !team.crash) { int k; team_force = 1; for (k = 0; k < NDEER; k++) team_burst(sx0 - 60, sy0, sx0, sy0, (float)t); team_force = 0; team.kick = 2; }
-                if (team.crash == 1) {          /* no one left to pull: down he goes, into Mt Rainier */
-                    float q = ((float)t - team.crash_t) / 2.4f, e = ease(q);
-                    int rx = 250 - (int)(fly_z * 0.025f) % MTNW, ry = MTN_BASE + PAN(70) - 62;
-                    if (fabsf(rx + MTNW - team.c0x) < fabsf(rx - team.c0x)) rx += MTNW;
-                    sx0 = team.c0x + (rx - team.c0x) * e;
-                    sy0 = team.c0y + (ry - team.c0y) * e - sinf(e * 3.1416f) * 22;
-                    tilt += q * q * 9; team.cx = sx0;
-                    if (q >= 1) {
-                        if (!team.boom) {       /* snow and sleigh all over the mountain */
+                if (team.crash == 1) {          /* no one left to pull: he glides on, down, into Mt Rainier's side or onto Alaskan Way */
+                    float q;
+                    if (!team.dest) {           /* Rainier, if it lies ahead of him; else (and now and then anyway) the highway */
+                        int k, base = 250 - (int)(fly_z * 0.025f) % MTNW, rx = -9999;
+                        for (k = -1; k <= 1; k++) { int c = base + k * MTNW; if (c < team.c0x - 60 && c > -30 && c > rx) rx = c; }
+                        if (rx > -9999 && light_rand() % 3) { team.dest = 1; team.tx = (float)rx + 34; team.ty = (float)(MTN_BASE + PAN(70) - 59); }
+                        else { team.dest = 2; team.tx = team.c0x - 150; team.ty = (float)CITY_Y + 7; }
+                    }
+                    q = ((float)t - team.crash_t) / (team.dest == 1 ? 3.0f : 2.2f);
+                    if (q < 1) {                /* forward all the way: slowing along, dropping faster, nose a little down */
+                        float qx = 1 - (1 - q) * (1 - q), qy = q * q * (3 - 2 * q);
+                        sx0 = team.c0x + (team.tx - team.c0x) * qx;
+                        sy0 = team.c0y + (team.ty - team.c0y) * qy;
+                        tilt = -.16f * (q < .3f ? q / .3f : 1) + (team.dest == 2 ? .16f * q * q : 0);
+                        if (team.dest == 1) crash_sc = (int)(1024 * (1 - .74f * qx));      /* away into the distance */
+                        team.lwx = sx0 + fly_z;
+                    } else {                    /* down */
+                        float h = ((float)t - team.crash_t) - (team.dest == 1 ? 3.0f : 2.2f);
+                        if (team.dest == 1) { sx0 = team.tx; sy0 = team.ty; crash_sc = 266; tilt = -.16f; }
+                        else {                  /* skids on along the road, sparks off the runners */
+                            float sk = h < .8f ? 40 * (h - h * h / 1.6f) : 20;
+                            int k;
+                            sx0 = team.lwx - fly_z - sk; sy0 = team.ty; tilt = 0;
+                            if (h < .8f) for (k = 0; k < 5; k++) gpx((int)sx0 + 12 + k * 3 + (int)(light_rand() % 3), (int)sy0 + 1 - (int)(light_rand() % 4), P_STAR + 16 + k);
+                        }
+                        if (!team.boom) {       /* snow (or sleigh) everywhere */
                             int was = burst_new; float bx = burst_x, by = burst_y;
-                            team.boom = 1; firework_burst((float)rx, (float)ry, 4); firework_burst((float)rx, (float)ry + 4, 1);
+                            team.boom = 1; firework_burst(sx0, sy0 - 2, 4); if (team.dest == 2) firework_burst(sx0, sy0 - 4, 1);
                             audio_sfx(SFX_FIREWORK); burst_new = was; burst_x = bx; burst_y = by;
                         }
-                        goto no_santa;
+                        if (h > (team.dest == 1 ? 1.0f : 1.2f)) { team.done = 1; goto no_santa; }
                     }
+                    team.cx = sx0;
                 }
                 else if (team.crash == 2) goto no_santa;
                 if (shot == pass) { float q = (float)t - shot_at; sy0 += q * q * 70; tilt += q * 4; }
@@ -1863,9 +1891,10 @@ PT(5)
                         }
                         if(g==6 && color==P_BAUBLE+4)color=nose;
                     }
+                    if (crash_sc != 1024) { mx = mx * crash_sc >> 10; my = my * crash_sc >> 10; }
                     if (nb2 >= NPT + 60) break;
                     projb[nb2 * 3] = ((bx + ((mx * ca2 - my * sa2) >> 10)) >> 10) + ox[g];
-                    projb[nb2 * 3 + 1] = ((by + ((mx * sa2 + my * ca2) >> 10) + vox[v].z * 358) >> 10) + oy[g];
+                    projb[nb2 * 3 + 1] = ((by + ((mx * sa2 + my * ca2) >> 10) + vox[v].z * 358 * crash_sc / 1024) >> 10) + oy[g];
                     projb[nb2 * 3 + 2] = color; nb2++;
                 }
                 ta_points1(fb, TW, TW - 1, TH - 1, projb, nb2);
@@ -2089,6 +2118,7 @@ PT(8)
             }
         }
 
+        if (!saver && !shots && (show_text || t - ic_seen < 5)) icons_draw((float)t);     /* the icon grid, bottom right */
 PT(9)
                 if (!shots) draw_pointer((float)t);
         /* ---- out to the screen ---- */
@@ -2106,7 +2136,7 @@ PT(10)
         }
 PT(11)
 #ifdef GIFT_TEST
-        { static double ns = 5; if (t >= ns) { char nm[16]; sprintf(nm, "G%03d.BMP", (int)t); ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(nm); ns = t + 1; } }
+        { static double ns = 5; static int sn; if (t >= ns) { char nm[16]; sprintf(nm, "G%03d.BMP", sn++); ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(nm); ns = t + (t > 8 && t < 16 ? .33 : 1); } }
 #endif
 #ifdef RESC_TEST
         if (rt_shot) { ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(rt_shot); rt_shot = NULL; }
