@@ -387,3 +387,24 @@ is the only way to the crash (plus [K]). The tree hides while the aiming game [G
 bottom right (XMAS text, tree, aurora, fireworks, cassette = next song, screen saver; aim, saucer, car, boat, Katmai, key
 list), red cross when off, gold frame on the running game, click = the key (`title_key()`, which the keyboard uses too).
 A hiding reindeer out of sight 6 s while Katmai hunts (`team.unseen`) flies to a roof in view: the ferry, boat or moon he chose may be gone.
+
+### Window visitors and the secret bonus tape (21 December 2026, night)
+
+Owner: an in-engine bird and squirrel come in at the open window, take a photo and leave another, do
+their own things, leave a tape, the cat chases them; the tape's music is not decided yet.
+`src/visitors.h` (included by props.c) runs them: while the window is open (both come once, alternately,
+then two openings in three, at least 30 s apart; the window is held open while one is inside) Ruby the
+cardinal flies to a wall picture, Hazel the grey squirrel climbs the chimney breast to one; each hangs
+her own polaroid there and carries the old picture off (it joins the cat's spare-picture queue, `NIMG` 12).
+Ruby then pecks the red bauble (its own swing), Hazel digs in the presents and nibbles a nut. The
+cassette drops on the carpet; the cat (`CS_CHASERISE`, `CS_CHASE`, `CS_STARE`, `CS_CHASEHOME`) gallops
+after her on the same strip of carpet she always walks (x 250-700, y 530-585; on Hazel's lap round the
+rug she keeps to the track a third of a turn behind) and stares at the window when she gets away.
+`src/critters.c` draws both animals, their photos and the cassette at start-up from primitives (Codex
+drew them, `tools/critters_preview.py` previews them on a room screenshot; no bitmaps). `SFX_CHIRP` and
+`SFX_CHITTER` are synthesized. Clicking the cassette sets `music_secret`: tape 3 (was the empty
+CHRISTMAS 80s) becomes SECRET BONUS on the rack and shelf, black and gold, for the session only (not in
+XMAS.CFG). Its tunes are the `#SECRET` lines in gift/tunes.txt (the owner's list): each names a disk-one
+module already on the floppy, so it costs only a table line; the placeholder is the 4-Mat Jingle Bells.
+`-DVIS_FIRST=1` makes the squirrel come first, for tests.
+

@@ -9,7 +9,7 @@
 #include "xmas.h"
 
 const char *tape_titles[NUM_TAPES] = {
-    "CHRISTMAS MIX", "8-BIT ARCADE", "CHRISTMAS 16-BIT", "CHRISTMAS 80s", "",
+    "CHRISTMAS MIX", "8-BIT ARCADE", "CHRISTMAS 16-BIT", "SECRET BONUS", "",     /* 3 was CHRISTMAS 80s, empty since 15 Dec: now the bird and squirrel's tape */
     "", "XMAS JAZZ", "XMAS ROCK", "XMAS TALK",      /* 4 and 5 were Chinese New Year and Restaurant: dropped 15 Dec 2026, the places stay so the numbers do not move */
     /* the shelf drawn beside the painted rack.  The first of them is a song tape like the
        painted nine - the painted rack simply has no tenth slot in the picture - and the
@@ -1358,6 +1358,9 @@ static int mod_at(int tp, int side, int i)
         if (mdt_[k].tape == tp && mdt_[k].side == side && mdt_[k].slot == i) return k;
     return -1;
 }
+/* The secret bonus tape (gift/tunes.txt, its #SECRET lines): found when the bird or the squirrel
+   drops it in the living room, and for this session only -- nothing about it goes in XMAS.CFG. */
+int music_secret = 0;
 int music_tape_used(int tp)
 {
     int side, i;
@@ -1367,6 +1370,7 @@ int music_tape_used(int tp)
        A music tape is its tracker modules and nothing else, so a tape with none is not in the
        rack.  The talking tape is speech, not songs, and stays. */
     if (tp == TALK_TAPE) return 1;
+    if (tp == SECRET_TAPE && !music_secret) return 0;   /* hidden until a visitor leaves it in the room */
     for (side = 0; side < 2; side++)
         for (i = 0; i < 5; i++) if (mod_at(tp, side, i) >= 0) return 1;
     return 0;
@@ -1547,7 +1551,7 @@ int music_shuffle(unsigned seed)
     songs_init();
     while (n < 3) {
         if (!left) {
-            for (k = 0; k < nmdt; k++) if (mdt_[k].tape != -1 && !goemon_fanfare(MODT + k)) bag[left++] = (unsigned char)k;      /* -2: a module read from the folder */
+            for (k = 0; k < nmdt; k++) if (mdt_[k].tape != -1 && mdt_[k].tape != SECRET_TAPE && !goemon_fanfare(MODT + k)) bag[left++] = (unsigned char)k;      /* -2: a module read from the folder */
             if (fm_ready()) for (k = 0; k < nfmt; k++) if (ram_fm[k]) bag[left++] = (unsigned char)(128 + k);       /* MIDI files from the folder */
         }
         if (!left) return 0;
@@ -1614,6 +1618,7 @@ const char *music_side_title(int tp, int side, int i)
     songs_init();
     if (tp < 0 || tp >= NUM_TAPES || side < 0 || side > 1 || i < 0 || i > 4) return "";
     tune = tape_list[tp][side][i];
+    if (tp == SECRET_TAPE) { int k = mod_at(tp, side, i); return k >= 0 ? mdt_[k].title : ""; }   /* only its #SECRET tunes, never the old 80s tape's FM ones */
     { const char *ft = music_fm_title(tp, side, i); if (ft) return ft; }     /* an FM tune sits in this slot */
     if (tp != TALK_TAPE) return "";                      /* a music tape: no module in this place, no line */
     if (tune >= 200) return talk[(tune - 200) % 10];

@@ -154,8 +154,13 @@ def gift_files():
                                                                          'lc': 3, 'lp': 0, 'pb': 0, 'dict_size': 1 << 20}])
             entries.append(struct.pack('<16sHhhHHhhII', name.encode(), 0, 0, 0, 256, len(raw) // 256, 0, 0, len(raw), len(comp)) + comp)
             return len(comp)
+        packed = {}                     # FILE.MOD -> its entry name on this disk
+        secret = []                     # '#SECRET ' lines: the bird and squirrel's bonus tape (tape 3)
         for line in open(lst, encoding='utf8'):
             line = line.strip()
+            if line.startswith('#SECRET '):
+                if disk == 1: secret.append(line[8:].strip())
+                continue
             if line.startswith('#DISK2 ') != (disk == 2): continue
             if disk == 2: line = line[7:].strip()
             if not line or line.startswith('#'): continue
@@ -171,7 +176,7 @@ def gift_files():
             from modloop import cut
             raw_mod = open(fp, 'rb').read()
             if f[0] in loops: raw_mod = cut(raw_mod, *loops[f[0]])      # its loop once; the player goes round
-            n = add(name, pack_mod(raw_mod))
+            n = add(name, pack_mod(raw_mod)); packed[f[0]] = name
             # How long it really runs, so the program need not unpack and play it through to find out.
             # A new tune needs a line: tools/xm/modlen.c says how.  Without one it still works, but
             # starting the program takes a little longer.
@@ -182,6 +187,19 @@ def gift_files():
             else: print('gift: no length for %s in gift/lengths.txt; it will be measured at start-up' % f[0])
             table.append('%s|%s|%s|%s|%s|%s|%s%s' % (name, f[1][:34], secs, f[3], f[4], f[5], f[6], tail))
             print('gift tune (disk %d): %-14s %6d bytes packed  %s' % (disk, f[0], n, f[1]))
+        # The secret tape takes only tunes this disk already carries: one more table line each,
+        # pointing at the module that is already packed, so it costs a few bytes and no music.
+        for line in secret:
+            f = [x.strip() for x in line.split('|')]
+            if len(f) == 5: f.append('100')
+            if len(f) != 6 or f[0] not in packed:
+                print('gift: secret tape skips', line, '(the file must be on disk one already)'); continue
+            secs, tail = f[2], ''
+            if f[0] in exact:
+                n_ = float(exact[f[0]]); lim = float(f[2])
+                secs, tail = '%.3f' % (n_ if n_ < lim or lim <= 1 else lim), '|x'
+            table.append('%s|%s|%s|3|%s|%s|%s%s' % (packed[f[0]], f[1][:34], secs, f[3], f[4], f[5], tail))
+            print('gift secret tape: %s' % f[1])
         if table:
             add('modtunes' if disk == 1 else 'modtunes2', ('\n'.join(table) + '\n').encode('ascii', 'replace'))
             data = b'XM26' + struct.pack('<HH', 2, len(entries)) + bytes(768 + 1024) + b''.join(entries)

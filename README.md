@@ -97,7 +97,7 @@ Click anything. The pointer changes to a hand over things that respond.
 | Object | Action |
 |---|---|
 | Fireplace | Stoke the fire |
-| Window | Open the sashes; snow blows in |
+| Window | Open the sashes; snow blows in. Now and then a cardinal or a squirrel comes in: it swaps a wall picture for its own photo, makes mischief, leaves a cassette and is chased out by the cat |
 | Tree | Change the lights; each ornament does something |
 | Treetop star | Lights, and a faster tape tempo |
 | Wall cards and pictures | Knock down; click on the floor to hang back up |
@@ -113,6 +113,7 @@ Click anything. The pointer changes to a hand over things that respond.
 - The tape's insert card lists its tracks. Click a title to wind to it.
 - A tape turns over by itself at the end of a side.
 - The XMAS TALK tape speaks; its words appear on the Dandy PC's screen.
+- SECRET BONUS appears in the rack once the cassette a visitor leaves on the carpet is clicked (until the program is closed).
 
 ### 4.4 Game console (4-in-1 cartridge)
 | Game | Notes |

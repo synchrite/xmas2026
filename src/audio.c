@@ -85,6 +85,21 @@ static float g_toot(float t,float d)
     a=(a<.08f?a/.08f:1)*(a>.85f?(1-a)/.15f:1);
     return (sinf(t*6.2832f*294)*.5f+sq(t*294)*.12f+sinf(t*6.2832f*441)*.18f)*a*.8f;
 }
+/* the living room's visitors: a cardinal's two down-slurred whistles, and a squirrel's scolding chatter */
+static float g_chirp(float t, float d)
+{
+    float u = t < .16f ? t : t - .2f;
+    (void)d;
+    if (u < 0 || u > .14f) return 0;
+    return sinf(6.2832f * (3900 * u - 6000 * u * u)) * sinf(3.14159f * u / .14f) * .5f;
+}
+static float g_chitter(float t, float d)
+{
+    float u = t - (int)(t / .075f) * .075f;
+    (void)d;
+    lp_state += (frand() - lp_state) * .5f;
+    return (sinf(6.2832f * 2600 * t) * .5f + lp_state * .6f) * expf(-u * 90) * .6f;
+}
 static float g_rattle(float t, float d) { (void)d; lp_state += (frand() - lp_state) * 0.5f; return lp_state * (sinf(t * 6.2832f * 9) > 0.3f ? 1.4f : 0.1f) * (1 - t / d); }
 static float g_ting(float t, float d) { (void)d; return (sinf(t * 6.2832f * 2350) * 0.5f + sinf(t * 6.2832f * 3920) * 0.25f) * expf(-t * 5); }
 static float g_bump(float t, float d) { (void)d; return sq(t * 160) * 0.4f * expf(-t * 30); }
@@ -132,6 +147,8 @@ void audio_init(int r)
     sfx[SFX_FIREWORK] = render(800,g_firework);
     sfx[SFX_CRACKLE] = render(1400,g_crackle);
     sfx[SFX_TOOT] = render(600,g_toot);
+    sfx[SFX_CHIRP] = render(360, g_chirp);
+    sfx[SFX_CHITTER] = render(450, g_chitter);
 }
 
 float fw_gain=0.75f;

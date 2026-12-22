@@ -186,13 +186,16 @@ void note_arm(int n);
 void audio_play_pcm(const short *pcm, int len, float gain);   /* mono 22050 Hz one-shot (the PC's singing) */
 enum { SFX_CLICK, SFX_KEY, SFX_CHIME, SFX_STATIC, SFX_PURR, SFX_GONG, SFX_WHOOSH, SFX_CLUNK,
        SFX_JUMP, SFX_COIN, SFX_STOMP, SFX_POWER, SFX_DIE, SFX_LINE, SFX_CHOMP, SFX_SHOOT, SFX_BOOM,
-       SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_FIREWORK, SFX_CRACKLE, SFX_TOOT, SFX_COUNT };
+       SFX_RATTLE, SFX_TING, SFX_BUMP, SFX_JINGLE, SFX_FIREWORK, SFX_CRACKLE, SFX_TOOT,
+       SFX_CHIRP, SFX_CHITTER, SFX_COUNT };          /* the cardinal's cheer-cheer, the squirrel's scold */
 
 /* music / tape transport */
 #define NUM_SHELF1 9                 /* tapes on the painted rack */
 #define NUM_TAPES 14                 /* ... and five more on the shelf drawn beside it */
 extern const char *tape_titles[NUM_TAPES];
 int  music_tape_used(int tape);     /* has this tape anything on it at all */
+#define SECRET_TAPE 3                /* SECRET BONUS: hidden until the bird or squirrel drops it (props.c) */
+extern int music_secret;            /* it has been found, this session (never saved) */
 void cass_shelf_draw(void);         /* the little shelf of tapes beside the television */
 void music_load(int tape);              /* -1 = none */
 void music_load_side(int tape, int side);
@@ -257,6 +260,7 @@ const char *cfg_label(int item);
 int  room_over_window(int x, int y);
 void window_click(void);
 int  room_window_open(void);
+void room_window_keep(void);         /* hold it open while a visitor is inside */
 void room_activity(void);
 void room_unwrap_pc(void);
 int  room_boxes_out(void);            /* the packing boxes are on the floor */
