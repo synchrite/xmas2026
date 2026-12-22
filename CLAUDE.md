@@ -491,3 +491,14 @@ scene and games, living room, Dandy PC); Enter in the opening scene turns it to 
 README between the manual marks) is closed by default: a red spiral book beside the monitor (`#mbook`) from 1240 px, a slim bar
 under the PC when narrower; a click slides the page in, the book, the cross or Esc closes it, `#manual` in the address opens it.
 On phones the desk stays hidden; the key row and game pad carry the controls.
+
+### Disk 2 is the boot disk (22 December 2026)
+
+Owner: "lets make disk 2 the boot disk. Use freedos". `tools/freedos/` holds the unchanged FreeDOS 1.3 files (386 kernel as
+KERNEL.SYS, FreeCOM, HimemX, CuteMouse, the FAT12 boot sector BOOT.BIN; provenance in its README.txt, licences in FREEDOS.TXT,
+which goes on the disk). `fat12_image(..., bootsec=)` in package.py gives disk 2 the standard two FATs and 224 root entries the
+boot sector expects and puts the system files first, then GIFT2.DAT and the content as before; the importer ignores the rest.
+AUTOEXEC.BAT sets BLASTER, loads CTMOUSE (no /Q: this version refuses it) and ends in XMASGO.COM (`xmasgo.s`, built by
+`tools/freedos/build.sh`, kept in Git): it stays in memory, asks for disk 1, runs A:\XMAS.EXE (B: at once on a two-drive
+machine, found with INT 21h 440Eh), hands its command tail on, and asks again when the program ends; Esc goes to DOS.
+Checked in DOSBox-X with disk 2 in A: and disk 1 in B: only; the one-drive swap and real hardware are untried.

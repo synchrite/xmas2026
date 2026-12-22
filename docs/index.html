@@ -244,7 +244,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-21.2202.989571e+</span></p>
+<p class="build">build <span id="build">2026-12-22.1333.b6fc225+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games. Their keys are printed on the template over the keyboard, and the operator's manual lies beside the computer. Only Enter goes inside.</p>
@@ -357,11 +357,11 @@ The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.
 </tr>
 <tr>
 <td>Operating system</td>
-<td>MS-DOS 6.2</td>
+<td>MS-DOS 6.2, or none: disk 2 boots FreeDOS</td>
 </tr>
 <tr>
 <td>Media</td>
-<td>One 1.44 MB floppy disk (a second disk is optional)</td>
+<td>One 1.44 MB floppy disk; disk 2 (optional) is a boot disk with extra tunes</td>
 </tr>
 <tr>
 <td>Video</td>
@@ -389,7 +389,9 @@ The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.
 <ol>
 <li>Download <a href="XMAS2026.IMG"><code>XMAS2026.IMG</code></a> and write it to a 1.44 MB floppy
    (Rufus, WinImage or <code>dd</code>).</li>
-<li>Boot DOS, insert the disk, type <code>A:</code> then <code>XMAS</code>.</li>
+<li>Boot DOS, insert the disk, type <code>A:</code> then <code>XMAS</code>.
+   Without DOS: start the computer from disk 2. It loads FreeDOS, memory and mouse drivers, asks for disk 1 and runs it
+   (from B: by itself on a two-drive machine). Sound settings are the <code>SET BLASTER</code> line in its <code>AUTOEXEC.BAT</code>.</li>
 <li>Optional: run <code>INSTALL.BAT</code> to copy the program to <code>C:\XMAS2026</code>.</li>
 <li>The first start opens the setup screen. Choose video mode, sound card and music device.</li>
 </ol>
@@ -717,7 +719,7 @@ Loaded items stay in memory until the program exits.</p>
 </tr>
 <tr>
 <td><code>GIFT2.DAT</code></td>
-<td>The optional second music disk (<code>DANDYADD.IMG</code>)</td>
+<td>The extra tunes on disk 2 (<code>DANDYADD.IMG</code>)</td>
 </tr>
 <tr>
 <td><code>.DTV</code></td>
@@ -786,7 +788,7 @@ Loaded items stay in memory until the program exits.</p>
 </tr>
 <tr>
 <td><a href="DANDYADD.IMG">Second disk</a></td>
-<td>Optional extra tunes and content</td>
+<td>FreeDOS boot disk, extra tunes and content</td>
 </tr>
 </tbody>
 </table>
@@ -1114,7 +1116,7 @@ sh build.sh --no-assets  # compile only
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=7e11108d" };
+  const src = { url: "xmas.jsdos?v=fb85c966" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;

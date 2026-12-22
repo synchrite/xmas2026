@@ -14,8 +14,8 @@ An interactive Christmas program for MS-DOS: an animated Seattle waterfront at n
 |---|---|
 | CPU | Pentium 200 MHz |
 | Memory | 32 MB RAM |
-| Operating system | MS-DOS 6.2 |
-| Media | One 1.44 MB floppy disk (a second disk is optional) |
+| Operating system | MS-DOS 6.2, or none: disk 2 boots FreeDOS |
+| Media | One 1.44 MB floppy disk; disk 2 (optional) is a boot disk with extra tunes |
 | Video | VESA SVGA, 800×600, 256 colours (VGA and EGA modes also provided) |
 | Sound | Sound Blaster 16 or compatible; optional MPU-401 MIDI synth (SC-55, MT-32, XG) |
 | Input | Mouse and keyboard (keyboard alone also works) |
@@ -33,6 +33,8 @@ On a phone, use the buttons under the picture. A game pad appears for the games.
 1. Download [`XMAS2026.IMG`](docs/XMAS2026.IMG) and write it to a 1.44 MB floppy
    (Rufus, WinImage or `dd`).
 2. Boot DOS, insert the disk, type `A:` then `XMAS`.
+   Without DOS: start the computer from disk 2. It loads FreeDOS, memory and mouse drivers, asks for disk 1 and runs it
+   (from B: by itself on a two-drive machine). Sound settings are the `SET BLASTER` line in its `AUTOEXEC.BAT`.
 3. Optional: run `INSTALL.BAT` to copy the program to `C:\XMAS2026`.
 4. The first start opens the setup screen. Choose video mode, sound card and music device.
 
@@ -165,7 +167,7 @@ Loaded items stay in memory until the program exits.
 |---|---|
 | `.MOD` | ProTracker music |
 | `.MID` | MIDI music |
-| `GIFT2.DAT` | The optional second music disk (`DANDYADD.IMG`) |
+| `GIFT2.DAT` | The extra tunes on disk 2 (`DANDYADD.IMG`) |
 | `.DTV` | Animations for the living-room TV |
 | `.DGA` | Adventure games for the Dandy PC |
 
@@ -192,7 +194,7 @@ Settings are saved in `XMAS.CFG` next to the program.
 | [Song player](https://synchrite.github.io/xmas2026/player.html) | Play every tape in the browser |
 | [Tune test](https://synchrite.github.io/xmas2026/tunes.html) | Hear tunes on AdLib, Sound Blaster, SC-55 or MT-32 |
 | [Disk image](docs/XMAS2026.IMG) | The 1.44 MB floppy |
-| [Second disk](docs/DANDYADD.IMG) | Optional extra tunes and content |
+| [Second disk](docs/DANDYADD.IMG) | FreeDOS boot disk, extra tunes and content |
 
 ## 8. Building from source
 
