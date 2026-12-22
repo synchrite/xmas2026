@@ -139,7 +139,7 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
     if (dt > .08f) dt = .08f;
     if (race_key) {
         int k = race_key; race_key = 0;
-        if (race_on) { race_on = 0; game_want = -1; }
+        if (race_on) { race_on = 0; game_want = NO_GAME; }
         else if (!camera.phase && !camera.plan && !pan_y && !resc.game) {
             race_on = k; memset(&race, 0, sizeof race); race.menu_held = 1;
             if (k == 1) race_heat(t); else race.st = 0;
@@ -180,7 +180,7 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
         int b = race_on == 2 ? race.sel : 0, zk = key_state[SC_Z] || key_state[SC_X];
         float top = race_on == 2 ? boat_top[b] + race.coins * 2 : 118, want;
         int ax = key_state[SC_RIGHT] - key_state[SC_LEFT], turbo = race_on == 2 && sp && race.fuel > 0 && race.z <= 0 && race.st == 2;
-        if (turbo) { top *= 1.35f; if ((race.fuel -= dt * .011f * boat_hot[b]) < 0) race.fuel = 0; }    /* empty, it simply stops helping */
+        if (turbo) top *= 1.2f + (16 - boat_hot[b]) * .02f;     /* never runs dry (owner, 21 Dec); the TURBO rating is its strength */
         if (t < race.boost) top *= 1.45f;
         if (t < race.bump) top = 40;
         want = race.st == 3 ? 50 : ax > 0 || turbo ? top : ax < 0 ? 25 : top * .55f;
@@ -229,7 +229,7 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
         }
         if (race.st == 3 && t - race.end_t > 6) {
             if (++race.heat < RC_HEATS) race_heat(t);
-            else { race_on = 0; game_want = -1; return; }
+            else { race_on = 0; game_want = NO_GAME; return; }
         }
     }
     race.y += (race_ly(race.lane) - race.y) * (1 - expf(-dt * 12));
@@ -272,7 +272,7 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
                 }
             } else if (race.z <= 6 && fabsf(d) < 12) {
                 if (kind == 2) { race.o[i].kind = 0; race.boost = t + 2.5f; audio_sfx(SFX_COIN); continue; }
-                if (kind == 4) { race.o[i].kind = 0; race.fuel = race.fuel + .5f > 1 ? 1 : race.fuel + .5f; race.said = "TURBO!"; race.said_t = t; audio_sfx(SFX_POWER); continue; }
+                if (kind == 4) { race.o[i].kind = 0; race.boost = t + 1.5f; race.said = "TURBO!"; race.said_t = t; audio_sfx(SFX_POWER); continue; }
                 if (kind == 5) { race.o[i].kind = 0; race.coins++; audio_sfx(SFX_COIN); continue; }
                 if (t > race.bump + .7f) { race.bump = t + 1; race.v = 15; audio_sfx(SFX_BUMP); }
             }
@@ -328,9 +328,7 @@ static void __attribute__((noinline, optimize("Os"))) race_text(float t)
     for (i = 0; i < RC_N; i++) { int x = 100 + (int)(race.r[i].pos * 200 / race.len); if (race.r[i].pos > race.pos) k++; if (x < 300) vfill(x, x + 2, 22, 24, P_SNOW + 6); }
     vfill(100, 302, 25, 26, P_SNOW + 5); vfill(300, 302, 19, 25, P_SNOW + 11);
     i = 100 + (int)(race.pos * 200 / race.len); if (i > 300) i = 300; vfill(i, i + 3, 21, 25, race_on == 2 ? boat_col[race.sel] : P_SNTA);
-    if (race_on == 2) {                         /* the turbo tank, and the coins */
-        small_text(8, 32, "TURBO", P_SNOW + 9);
-        vfill(52, 112, 34, 39, P_CITY + 1); vfill(52, 52 + (int)(race.fuel * 60), 34, 39, race.fuel < .2f ? P_SNTA : P_TREE + 24);
+    if (race_on == 2) {                         /* the coins */
         sprintf(line, "COINS %d", race.coins); small_text(TW - 8 - (int)strlen(line) * 8, 32, line, P_STAR + 20);
         if (race.said && t - race.said_t < 1.6f) small_text(TW / 2 - (int)strlen(race.said) * 4, 140, race.said, P_STAR + 22);
     }

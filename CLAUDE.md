@@ -360,3 +360,15 @@ Owner: less "Press Enter", Merry Christmas sooner, scroll every key. MERRY CHRIS
 `title_in`) and stays 30 s; the big rippling PRESS ENTER plane is gone (`build_press`, `pe[]` removed). The alternating
 hint line is replaced by one ticker along the foot (`tick[]` in title.c, 55 px/s) listing every key, Enter last among them.
 This reverses the 17 Dec "scrolling key line is gone" note at the owner's word.
+
+### Sleigh, presents, scrolling, turbo (21 December 2026, night)
+
+Owner: a hit on Santa no longer brings him down outside the rescue's opening shot; it frees the nearest reindeer
+(`team_force` in titlekatmai.h). With all six gone the sleigh flies into Mt Rainier (`team.crash` 1: eased path from
+`team.c0x/c0y` to the mountain's screen spot, a burst there) and the pieces scatter in the city as before. The sag with
+reindeer missing is slow and heavy, applied before the hit tests; Santa (vox groups 8, 9) leans to the reins and shakes
+them. `src/titlegifts.h`: presents fall off the sleigh every 16-36 s; click one (`gift_click`) for a burst, two rockets
+and a counter; else a seagull may take it, or it sinks in the bay. `game_want` may be negative now (`NO_GAME` is the
+sentinel): in the rescue and Katmai, flying at either edge scrolls that way, never left of the start. Boat turbo never
+runs out; the TURBO rating is its strength. [K] does it all at once (`team.kick`): every reindeer bolts, the crash, then the
+game starts. Test build: `-DGIFT_TEST` (add `-DK_TEST` for the K path) shoots Santa, catches a present, writes G*.BMP.

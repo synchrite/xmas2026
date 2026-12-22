@@ -206,7 +206,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
             resc.game = 1; resc.try_t = 0; resc.need = !resc.out; show_fire = 1; aim_on = 0; opts = 0;
         }
     }
-    game_want = resc.game ? (resc.game == 2 && resc.x > TW - 80 ? 55 : 0) : -1;
+    game_want = resc.game ? (resc.game == 2 && resc.x > TW - 80 ? 55 : resc.game == 2 && resc.x < 80 && fly_z > 0 ? -55 : 0) : NO_GAME;     /* either side scrolls */
     if (resc.out && !resc.game && t - resc.out_t > 45) resc.out = 0;            /* nobody came: they find their own way */
     if (resc.game == 1) {
         if (!resc.out) {                        /* send the rocket that starts it all */
@@ -285,7 +285,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         float q = 1 - expf(-dt * 2.5f);
         if (hx < 10 || hx > TW - 10) { hx = (int)resc.x; hy = -30; }
         resc.x += (hx - resc.x) * q; resc.y += (hy - resc.y) * q;
-        if (t - resc.end_t > (resc.won ? 8 : 4.5f)) { resc.game = 0; resc.out = 0; ndl_gone = 0; game_want = -1; return; }
+        if (t - resc.end_t > (resc.won ? 8 : 4.5f)) { resc.game = 0; resc.out = 0; ndl_gone = 0; game_want = NO_GAME; return; }
     }
 
     /* ---- what is in the sky with it ---- */

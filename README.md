@@ -71,11 +71,14 @@ Press the key again to quit a game.
 
 | Key | Game | Controls |
 |---|---|---|
-| G | Aim fireworks | Mouse aims; click or Space fires. Hit the moon, Santa or the plane |
+| G | Aim fireworks | Mouse aims; click or Space fires. Hit the moon or the plane; a hit on Santa or a reindeer frees one reindeer, and with all six gone the sleigh crashes into Mt Rainier |
 | R | Saucer rescue | Arrows or W A S D fly; hover over a roof to beam people up. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z or Ctrl: a mortar lobbed upwards. 4 levels |
 | D | Car race | → faster, ← slower, ↑ ↓ change lane. 3 heats |
 | B | Boat race | ← → choose a boat, Space to start. Space turbo, ↑ ↓ tilt in the air, Z roll. 3 heats |
-| K | Play as Katmai the cat | Available after fireworks scatter all six reindeer. Arrows fly; collect Santa and the sleigh, then Space drops cookies on each hidden reindeer |
+| K | Play as Katmai the cat | Sends all six reindeer off at once and crashes the sleigh into Mt Rainier, then starts. Arrows fly; collect Santa and the sleigh, then Space drops cookies on each hidden reindeer |
+
+In the games R and K, flying against either side of the screen scrolls the town that way.
+Santa now and then drops a present: click it while it falls for a bonus, before a seagull takes it or it lands in the bay.
 
 ## 4. The living room
 

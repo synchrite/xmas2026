@@ -1034,6 +1034,7 @@ static void __attribute__((optimize("Os"))) build_sleigh(void)
     }
     for (x = -12; x <= -7; x++)                         /* the sack of toys, aft */
         for (z = -4; z <= 4; z++) { put(x, 6, z, P_SNTA + 4); if (z == -4 || z == 4) { put(x, 4, z, P_SNTA + 4); put(x, 5, z, P_SNTA + 4); } }
+    vox_group = 8;                                      /* Santa himself: he leans to the reins when the team is short */
     for (y = 1; y <= 6; y++) for (z = -4; z <= 4; z++)  /* his coat */
         if (y > 4 || z == -4 || z == 4) put(-2, y, z, P_SNTA);
     for (z = -4; z <= 4; z++) put(-2, 4, z, P_SNTA + 2);   /* his belt */
@@ -1043,7 +1044,10 @@ static void __attribute__((optimize("Os"))) build_sleigh(void)
         put(-2, 10, z, P_SNTA); put(-3, 11, z, P_SNTA);         /* his hat */
     }
     put(-5, 11, 0, P_SNTA); put(-6, 11, 0, P_SNTA + 2);
+    vox_group = 9;
     for (x = -1; x <= 2; x++) put(x, 6, 4, P_SNTA);     /* an arm on the reins */
+    for (x = 3; x <= 9; x++) put(x, 6 - (x - 3) / 3, 4, P_SNTA + 5);   /* the reins, out to the traces */
+    vox_group = 0;
     for (i = 0; i < 6; i++) {
         int lead = (i == 5);
         vox_group=i+1;
@@ -1355,6 +1359,7 @@ static int resc_test(float t)
 #endif
 #include "titlerace.h"
 #include "titlekatmai.h"
+#include "titlegifts.h"
 static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
 static int song_key = 0;                /* M was pressed: the other title song, please */
 static int __attribute__((noinline, optimize("Os"))) skipped(double t)
@@ -1403,6 +1408,7 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     if (!aim_hold) { aim_x = mouse.x / 2; aim_y = mouse.y / 2; }
     if (resc.game || race_on || kat.st) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
     if (!mouse.pressed) { armed = 1; return 0; }
+    if (armed) gift_click = 1;                  /* a present on its way down can be caught */
     if (aim_on) { if (armed) aim_fire = 1; armed = 0; return 0; }     /* in the aiming game a click is a rocket, and only Enter goes in */
     armed = 0; return 0;        /* only Enter goes in: the moon and Santa are marks now, not doors */
 }
@@ -1502,7 +1508,7 @@ void title_run(int shots)
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
-    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=race_key=race_on=0;memset(&team,0,sizeof team);memset(&kat,0,sizeof kat);moon_dmg=0;moon_gone=-99;memset(&resc,0,sizeof resc);game_want=-1;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
+    song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=race_key=race_on=0;memset(&team,0,sizeof team);memset(&kat,0,sizeof kat);moon_dmg=0;moon_gone=-99;memset(&resc,0,sizeof resc);game_want=NO_GAME;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
     t0 = now_seconds();
@@ -1757,6 +1763,18 @@ PT(4)
 
         fm_tick();
 PT(5)
+#ifdef GIFT_TEST
+        {   /* a scripted run for screenshots: rockets on Santa till the team is gone, presents often, one caught */
+            static double nx = 9; static int caught = 0;
+#ifdef K_TEST
+            if (nx < 1e8) { nx = 1e9; } if (t > 8 && t < 8.05) kat.key = 1;
+#endif
+            if (gift_next > t + 5) gift_next = (float)t + 5;
+            if (t > nx && santa_at[0] > 40 && santa_at[0] < TW - 40 && !team.crash) { burst_new = 1; burst_x = santa_at[0] + 3; burst_y = santa_at[1] - 4; nx = t + 2.5; { FILE *lg = fopen("GIFT.LOG", "a"); if (lg) { fprintf(lg, "%.1f shot at %d,%d gone %d crash %d\n", t, santa_at[0], santa_at[1], deer_gone(), team.crash); fclose(lg); } } }
+            for (i = 0; i < NGIFT; i++) if (!caught && t > 30 && gift[i].st == 1 && t - gift[i].t0 > .7) { aim_x = (int)(gift[i].wx - fly_z); aim_y = (int)gift[i].y; gift_click = 1; caught = 1; }
+            if (t > 75) fade0 = t;
+        }
+#endif
                 /* ---- Santa, crossing the sky ---- */
         {
             float cyc;
@@ -1765,6 +1783,7 @@ PT(5)
                 if (c > 7 || c < 1.5) santa_ph += 16.8 - c;
                 resc.need = 0;
             }
+            if (team.crash == 1) santa_ph -= dt;    /* going down: his crossing waits for him */
             cyc = (float)fmod(t + 3.0 + santa_ph, 15.0);
             santa_at[0] = -999;
             if (cyc < 11.0f && !camera.phase) {
@@ -1775,18 +1794,37 @@ PT(5)
                 int pass = (int)((t + 3.0 + santa_ph) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
                 static int shot = -1; static float shot_at;
                 int gone = deer_gone();
+                if (gone && !team.crash) { tilt += gone * .045f + sinf((float)t * 1.1f) * gone * .006f; sy0 += gone * 4 + f * gone * 6 + sinf((float)t * .8f) * gone * .7f; }    /* fewer to pull: it hangs off them, sinking, only just aloft; before the hit tests, so a rocket finds it where it is */
                 if (t < team.spook && !team.crash) santa_ph += dt * 1.3;          /* spooked: they bolt */
-                if (burst_new && shot != pass && !team.crash && (resc.game == 1 ? fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30
-                                                                                : fabsf(burst_x - sx0 - 3) < 20 && fabsf(burst_y - sy0 + 4) < 14)) {     /* a rocket found him */
+                if (burst_new && shot != pass && !team.crash && resc.game == 1 && fabsf(burst_x - sx0) < 55 && fabsf(burst_y - sy0) < 30) {     /* the rescue's opening shot brings him down */
                     shot = pass; shot_at = (float)t;
                     if (!pan_y) rescue_drop(sx0, sy0, (float)t, fly_z);
+                    if (burst_new & 2) { aim_hits++; aim_what = "SANTA!"; aim_said = (float)t; }
+                } else if (burst_new && !team.crash && resc.game != 1 && fabsf(burst_x - sx0 - 3) < 20 && fabsf(burst_y - sy0 + 4) < 14) {
+                    /* a rocket on Santa himself: the sleigh holds, but the nearest reindeer has had enough (owner, 21 Dec) */
+                    team_force = 1; team_burst(burst_x, burst_y, sx0, sy0, (float)t); team_force = 0;
                     if (burst_new & 2) { aim_hits++; aim_what = "SANTA!"; aim_said = (float)t; }
                 } else if (burst_new && !team.crash && resc.game != 1 && team_burst(burst_x, burst_y, sx0, sy0, (float)t) && (burst_new & 2)) {
                     aim_hits++; aim_what = "A REINDEER!"; aim_said = (float)t;
                 }
-                if (team.crash == 1) { float q = (float)t - team.crash_t; sy0 += q * q * 80; tilt += q * 3; team.cx = sx0; if (sy0 > CITY_Y) goto no_santa; }
+                if (team.kick == 1 && !team.crash) { int k; team_force = 1; for (k = 0; k < NDEER; k++) team_burst(sx0 - 60, sy0, sx0, sy0, (float)t); team_force = 0; team.kick = 2; }
+                if (team.crash == 1) {          /* no one left to pull: down he goes, into Mt Rainier */
+                    float q = ((float)t - team.crash_t) / 2.4f, e = ease(q);
+                    int rx = 250 - (int)(fly_z * 0.025f) % MTNW, ry = MTN_BASE + PAN(70) - 62;
+                    if (fabsf(rx + MTNW - team.c0x) < fabsf(rx - team.c0x)) rx += MTNW;
+                    sx0 = team.c0x + (rx - team.c0x) * e;
+                    sy0 = team.c0y + (ry - team.c0y) * e - sinf(e * 3.1416f) * 22;
+                    tilt += q * q * 9; team.cx = sx0;
+                    if (q >= 1) {
+                        if (!team.boom) {       /* snow and sleigh all over the mountain */
+                            int was = burst_new; float bx = burst_x, by = burst_y;
+                            team.boom = 1; firework_burst((float)rx, (float)ry, 4); firework_burst((float)rx, (float)ry + 4, 1);
+                            audio_sfx(SFX_FIREWORK); burst_new = was; burst_x = bx; burst_y = by;
+                        }
+                        goto no_santa;
+                    }
+                }
                 else if (team.crash == 2) goto no_santa;
-                else if (gone) { tilt += gone * .05f + sinf((float)t * (5 + gone)) * gone * .025f; sy0 += gone * 3 + sinf((float)t * 3.3f) * gone; }    /* fewer to pull: it sags and wobbles */
                 if (shot == pass) { float q = (float)t - shot_at; sy0 += q * q * 70; tilt += q * 4; }
                 else if (resc.out) goto no_santa;         /* he is on a roof */
                 santa_at[0] = (int)sx0; santa_at[1] = (int)sy0;
@@ -1798,7 +1836,8 @@ PT(5)
                    2400 voxels a frame, and it was two sinf() and a handful of float turns for each. */
                 int ca2 = (int)(cosf(tilt) * 1024), sa2 = (int)(sinf(tilt) * 1024);
                 int bx = (int)(sx0 * 1024), by = (int)(sy0 * 1024);
-                int v, nb2 = 0, gph = (int)(t * (t < team.spook ? 19 : 11) * 162.97), ox[8] = {0}, oy[8] = {0};
+                int v, nb2 = 0, gph = (int)(t * (t < team.spook ? 19 : 11) * 162.97), ox[10] = {0}, oy[10] = {0};
+                int lean = gone * 110, shake = gone ? sintab[(int)(t * 7 * 162.97) & 1023] * (gone > 2 ? 2 : 1) : 0;
                 int bob[8], nose = P_BAUBLE+3+(sinf((float)t*2.5f)>.25f);
                 for (v = 0; v < 8; v++) bob[v] = sintab[(gph+v*130)&1023]*614>>10;
                 for (v = 1; v <= NDEER; v++) {             /* one bolting off by himself, or one coming home */
@@ -1811,7 +1850,11 @@ PT(5)
                     int color=vox[v].c,g=vox[v].group;
                     if(g==7 && (!cat || team.crash))continue;          /* the cat minds none of it */
                     if(g && g<7 && team.st[g]==2)continue;
-                    if(g){
+                    if(g>=8){           /* Santa: hunched forward over the reins, shaking them */
+                        int up=vox[v].y-3;
+                        if(up>0)mx-=lean*up;
+                        if(g==9){mx-=lean*4;my-=shake*(-vox[v].x>2?-vox[v].x-1:1)>>1;}
+                    }else if(g){
                         int joint=(g==7?3:2)-vox[v].y;
                         my-=bob[g&7];
                         if(joint>0){            /* only the legs gallop */
@@ -1821,14 +1864,15 @@ PT(5)
                         if(g==6 && color==P_BAUBLE+4)color=nose;
                     }
                     if (nb2 >= NPT + 60) break;
-                    projb[nb2 * 3] = ((bx + ((mx * ca2 - my * sa2) >> 10)) >> 10) + ox[g & 7];
-                    projb[nb2 * 3 + 1] = ((by + ((mx * sa2 + my * ca2) >> 10) + vox[v].z * 358) >> 10) + oy[g & 7];
+                    projb[nb2 * 3] = ((bx + ((mx * ca2 - my * sa2) >> 10)) >> 10) + ox[g];
+                    projb[nb2 * 3 + 1] = ((by + ((mx * sa2 + my * ca2) >> 10) + vox[v].z * 358) >> 10) + oy[g];
                     projb[nb2 * 3 + 2] = color; nb2++;
                 }
                 ta_points1(fb, TW, TW - 1, TH - 1, projb, nb2);
             }
             no_santa:;
         }
+        if (!camera.phase) gifts_step((float)t, (float)dt, fly_z);
 #ifdef RESC_TEST
         { int q = resc_test((float)t); if (q) fade0 = t; }   /* a scripted run of the rescue, for its screenshots */
 #endif
@@ -2061,6 +2105,9 @@ PT(10)
             else { ta_zoom2(back, SCR_W, fb, TW, TH); vid_present(&full); }
         }
 PT(11)
+#ifdef GIFT_TEST
+        { static double ns = 5; if (t >= ns) { char nm[16]; sprintf(nm, "G%03d.BMP", (int)t); ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(nm); ns = t + 1; } }
+#endif
 #ifdef RESC_TEST
         if (rt_shot) { ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(rt_shot); rt_shot = NULL; }
 #endif
