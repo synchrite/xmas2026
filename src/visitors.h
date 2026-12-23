@@ -34,7 +34,7 @@ static int orn_peck = -1;
 
 static Rect vis_rect(void)
 {
-    Rect r; r.x = (int)vis.x - 60; r.y = (int)vis.y - 64; r.w = 120; r.h = 100;
+    Rect r; r.x = (int)vis.x - 74; r.y = (int)vis.y - 96; r.w = 148; r.h = 160;
     return r;
 }
 static Rect tape_rect(void) { Rect r; r.x = (int)tape_x - 20; r.y = (int)tape_y - 15; r.w = 40; r.h = 30; return r; }
@@ -227,13 +227,13 @@ static void squirrel_steps(double t)
         if (!present_open) { Rect q = r_bag; present_open = 1; q.y -= 12; q.h += 12; dirty_addr(&q); dirty_addr(&r_present); }
         audio_sfx(SFX_RATTLE); room_toast(r_present, "Hazel has found the cat's Kitty Krunch!");
         break;
-    case 12: kib_n = 4; kib_x = vis.x + 20; kib_y = vis.y + 2; audio_sfx(SFX_CHITTER); vis_wait(t, 1.2f); break;   /* a few spill out: head down */
+    case 12: kib_n = 4; kib_x = vis.x + 34; kib_y = vis.y + 2; audio_sfx(SFX_CHITTER); vis_wait(t, 1.2f); break;   /* a few spill out: head down */
     case 13: kib_n--; audio_sfx(SFX_CLICK); vis_wait(t, 1.2f); break;  /* one in her paws: crunch crunch */
     case 14: vis_wait(t, 1.0f); break;                                  /* and down for another */
     case 15: kib_n--; audio_sfx(SFX_CLICK); vis_wait(t, 1.0f); break;
     case 16:                                            /* the cat has woken to the sound of her snacks */
         kib_n = 0;
-        vis_drop_tape(vis.x - 40, vis.y - 4, 500);
+        vis_drop_tape(vis.x - 44, vis.y + 8, 500);
         vis_wake_cat(t);
         vis.a = atan2f((vis.y - RUG_Y) / 32, (vis.x - RUG_X) / 125);
         vis_wait(t, vis.chase ? 0.9f : 0.3f);
@@ -316,11 +316,11 @@ static void visitors_draw(double t, int part)
         const Asset *f = vis_frame(t);
         if (vis.carry && vis.taken >= 0 && img_spr[vis.taken]) {        /* the picture she has taken */
             if (vis.who == CR_BIRD) gfx_blit_xform(img_spr[vis.taken], (int)vis.x + vis.face * 2, (int)vis.y + 8, vis.face * 0.15f, 0.42f * vis.sc, 0.42f * vis.sc);
-            else if (vis.step >= 12 && vis.step <= 17) gfx_blit_xform(img_spr[vis.taken], (int)vis.x - vis.face * 44, (int)vis.y - 4, 1.2f, 0.4f, 0.4f);
+            else if (vis.step >= 12 && vis.step <= 17) gfx_blit_xform(img_spr[vis.taken], (int)vis.x - vis.face * 58, (int)vis.y - 4, 1.2f, 0.4f, 0.4f);
         }
         if (f) gfx_blit_xform(f, (int)vis.x, (int)vis.y, 0, vis.face * vis.sc, vis.sc);
         if (vis.carry && vis.taken >= 0 && img_spr[vis.taken] && vis.who == CR_SQUIRREL && (vis.step < 12 || vis.step > 17) && vis.step != 6)
-            gfx_blit_xform(img_spr[vis.taken], (int)vis.x + vis.face * 30, (int)vis.y - 20, vis.face * 0.35f, 0.38f * vis.sc, 0.38f * vis.sc);
+            gfx_blit_xform(img_spr[vis.taken], (int)vis.x + vis.face * 40, (int)vis.y - 17, vis.face * 0.35f, 0.38f * vis.sc, 0.38f * vis.sc);
     }
 }
 

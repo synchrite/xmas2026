@@ -2,9 +2,9 @@
 #define CRITTERS_H
 enum { CR_BIRD, CR_SQUIRREL };
 #define CR_SQ_RUN_N 12
-#define CR_SQ_RUN_PX 48.0f
+#define CR_SQ_RUN_PX 60.0f
 #define CR_SQ_CLIMB_N 8
-#define CR_SQ_CLIMB_PX 24.0f
+#define CR_SQ_CLIMB_PX 32.0f
 #define CR_BIRD_FLAP_N 8
 #define CR_BIRD_HOP_N 6
 #define CR_BIRD_HOP_PX 18.0f

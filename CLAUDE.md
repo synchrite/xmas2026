@@ -409,7 +409,7 @@ their own things, leave a tape, the cat chases them; the tape's music is not dec
 draw them in the cat's style, and the squirrel eats a few cat snacks.
 `src/visitors.h` (included by props.c) runs them: while the window is open (both come once, alternately,
 then two openings in three, at least 30 s apart; the window is held open while one is inside) Ruby the
-cardinal flies to a wall picture, Hazel the grey squirrel climbs the chimney breast to one; each hangs
+cardinal flies to a wall picture, Hazel the red squirrel climbs the chimney breast to one; each hangs
 her own polaroid there (only on a slot that is `W_WALL`) and carries the old picture off (it joins the cat's
 spare-picture queue, `NIMG` 12). Ruby then pecks the red bauble (its own swing); Hazel goes to the cat's
 present, opens it if need be (`present_open`) and eats a few of the Kitty Krunch (`kib_n`, a little heap). The
@@ -417,12 +417,17 @@ cassette drops on the carpet; the cat (`CS_CHASERISE`, `CS_CHASE`, `CS_STARE`, `
 after her on the same strip of carpet she always walks (x 250-700, y 530-585; on Hazel's lap round the
 rug she keeps to the track a third of a turn behind) and stares at the window when she gets away.
 Style: like the cat, a painting posed by a skeleton. `assets/source/room/critters/` holds each animal painted
-in parts (`paint_critters.py` paints them; packed as `cr_sq`, `cr_bird` by build_assets.py, about 2 KB);
+in parts (`paint_hazel.py` paints the squirrel; the cardinal's sheet is kept as painted; packed as `cr_sq`, `cr_bird` by build_assets.py, about 2 KB);
 `src/critters.c` poses the parts on bones at start-up (two-bone legs by IK, paws planted, tail curve) into
 the bound (`CR_SQ_RUN_PX` a cycle), climb, wingbeat, hop and held poses, plus both polaroids and the cassette.
 `visitors.h` picks gait frames by the distance she has gone (`vis.dist`), so planted feet stay put. Codex
 painted and rigged them; `tools/critters_preview.py` previews on a room screenshot. The first pixel-art
-version is archived as `assets/source/archive/critters_pixel_v1.c`. `SFX_CHIRP`, `SFX_CHITTER` are synthesized.
+version is archived as `assets/source/archive/critters_pixel_v1.c`.
+On 23 December the owner said the squirrel looked bad (a small muddy brown shape). She was repainted as a bright red
+squirrel a quarter larger: flat tones of the room's warm colours lit as round volumes, a dark rim, cream belly and cheek,
+a big eye with a pale ring, tufted ears, a plume tail with a pale ragged fringe (`paint_hazel.py`, sheet 128x72; frames
+136x104; `CR_SQ_RUN_PX` 60, `CR_SQ_CLIMB_PX` 32). Her sitting poses rest on the haunches. The taupe one is in
+`assets/source/archive/critters_firelight_v2/`. Do not go back to fine fur strokes or a grey coat: neither survives the palette. `SFX_CHIRP`, `SFX_CHITTER` are synthesized.
 Clicking the cassette sets `music_secret`: tape 3 (was the empty CHRISTMAS 80s) becomes SECRET BONUS on the
 rack and shelf, black and gold, for the session only (not in XMAS.CFG). Its tunes are the `#SECRET` lines in
 gift/tunes.txt (the owner's list): each names a disk-one module already on the floppy, so it costs only a
