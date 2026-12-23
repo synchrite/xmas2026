@@ -37,13 +37,16 @@ static int race_music(void) { return race_on == 1 ? (race.via == 1 || race.via =
    its far end.  Race distance and the waterfront both move with the camera, so a race position is a fixed column of it. */
 #define VIA_T 54
 #define VIA_LEN (VIA_N * 18)
-static float race_world(float pos) { return pos + 110 + race.off0 - camera.lost; }
+static float race_world(float pos) { return front_world(pos + 110 + race.off0 - camera.lost); }
+/* W A S D as well as the arrows, but for D in the car race, which is its own way out */
+#define RK_R (key_state[SC_RIGHT] || (race_on == 2 && key_state[SC_D]))
+#define RK_L (key_state[SC_LEFT] || key_state[SC_A])
 static int via_here(int k) { return k >= 0 && k % 3 == 1; }
 static void __attribute__((noinline, optimize("Os"))) race_tunnels(float t, float off)
 {   /* the mouth on Alaskan Way, the covered ramp up, its portal on the deck, and the ramp down at the far end */
     int k = (int)floorf((off - camera.lost - VIA0) / LOOPW) - 1, n, c;
     for (n = 0; n < 3; n++, k++) if (via_here(k)) {
-        int x = front_x(k * LOOPW + VIA0 - VIA_T, off), xd = front_x(k * LOOPW + VIA0, off), xe = xd + VIA_LEN, y = CITY_Y;
+        int x = front_x(k * LOOPW + VIA0 - VIA_T, off), xd = front_x(k * LOOPW + VIA0, off), xe = front_x(k * LOOPW + VIA0 + VIA_LEN, off), y = CITY_Y;
         if (xe + 44 < 0 || x - 6 > TW) continue;
         for (c = x + 14; c < xd - 6; c++) {     /* the covered ramp, climbing to the deck */
             int top = y - 11 - (c - x - 14) * 16 / (xd - x - 20);
@@ -201,15 +204,15 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
     if (race_key) {
         int k = race_key; race_key = 0;
         if (race_on) { race_on = 0; game_want = NO_GAME; }
-        else if (!camera.phase && !camera.plan && !pan_y && !resc.game) {
-            race_on = k; memset(&race, 0, sizeof race); race.menu_held = 1;
+        else if (!camera.phase && !pan_y && !resc.game) {
+            camera_free(off); race_on = k; memset(&race, 0, sizeof race); race.menu_held = 1;
             if (k == 1) race_heat(t); else race.st = 0;
             aim_on = 0; opts = 0; resc_tune = 1;
         }
     }
     if (!race_on) return;
     if (race.st == 0) {                         /* choosing a boat */
-        int ax = key_state[SC_RIGHT] - key_state[SC_LEFT];
+        int ax = RK_R - RK_L;
         if (race_auto) { int a, u, d, z; race_pilot(t, &a, &u, &d, &sp, &z); ax = 0; sp = 0; }
         game_want = 0; race.off0 = off;
         if (ax && !(race.menu_held & 2)) { race.sel = (race.sel + ax + NBOAT) % NBOAT; audio_sfx(SFX_TING); }
@@ -241,9 +244,9 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
     if (race.st >= 2) {
         int b = race_on == 2 ? race.sel : 0, zk = key_state[SC_Z] || key_state[SC_X];
         float top = race_on == 2 ? boat_top[b] + race.coins * 2 : 118, want;
-        int ax = key_state[SC_RIGHT] - key_state[SC_LEFT], turbo;
+        int ax = RK_R - RK_L, turbo;
         if (race_auto) race_pilot(t, &ax, &up, &dn, &sp, &zk);
-        else { up = key_state[SC_UP]; dn = key_state[SC_DOWN]; }
+        else { up = key_state[SC_UP] || key_state[SC_W]; dn = key_state[SC_DOWN] || key_state[SC_S]; }
         turbo = race_on == 2 && sp && race.fuel > 0 && race.z <= 0 && race.st == 2;
         if (turbo) top *= 1.2f + (16 - boat_hot[b]) * .02f;     /* never runs dry (owner, 21 Dec); the TURBO rating is its strength */
         if (t < race.boost) top *= 1.45f;

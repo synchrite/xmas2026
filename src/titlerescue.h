@@ -43,10 +43,26 @@ static void gpx(int x, int y, int c) { if ((unsigned)x < TW && (unsigned)y < TH)
 /* where this column of the waterfront is on the screen, and the other way */
 static int resc_sx(int wx, float off)
 {
-    int x = ((wx - (int)(off - camera.lost)) % LOOPW + LOOPW) % LOOPW;
+    int x = ((wx - (int)(off - camera.lost)) % LOOPW + LOOPW) % LOOPW, k;
+    if (camera.cut >= 0) for (k = ((int)(off - camera.lost) - (int)(GAP_W + camera.back)) / LOOPW - 2; ; k++)      /* with the empty lot in it */
+        if ((x = front_x(wx + k * LOOPW, off)) >= -60) return x;
     return x > LOOPW - 60 ? x - LOOPW : x;
 }
-static int resc_wx(int sx, float off) { return ((sx + (int)(off - camera.lost)) % LOOPW + LOOPW) % LOOPW; }
+static int resc_wx(int sx, float off) { return ((int)front_world((float)(sx + (int)(off - camera.lost))) % LOOPW + LOOPW) % LOOPW; }
+
+/* Which way to fly for something at x (as resc_sx gives it): 0 it is on the screen, else -1 or 1, the nearer way there is */
+static int edge_dir(int x, float off)
+{
+    if (x >= 4 && x < TW - 4) return 0;
+    if (x < 4 || x > LOOPW - 60 - 60) { int far = x < 4 ? 24 - x : LOOPW + 24 - x; if (far < off - camera.lost) return -1; }
+    return 1;
+}
+static void __attribute__((noinline, optimize("Os"))) edge_sign(int dir, int row, const char *w, float t)
+{   /* a gold arrow at that edge of the picture, and what lies that way */
+    int i, y = 124 + row * 11, x = dir < 0 ? 3 + ((int)(t * 4) & 1) : TW - 4 - ((int)(t * 4) & 1);
+    for (i = 0; i < 4; i++) vfill(x - dir * i, x - dir * i + 1, y + 3 - i, y + 4 + i, P_STAR + 20);
+    small_text(dir < 0 ? 10 : TW - 10 - (int)strlen(w) * 8, y, w, P_STAR + 20);
+}
 
 /* the top of whatever stands in that column: a house of the town, or a landmark in front of it */
 static int __attribute__((noinline, optimize("Os"))) roof_y(int c)
@@ -256,15 +272,15 @@ static void __attribute__((noinline, optimize("Os"))) resc_autopilot(float t, fl
 
 static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float dt, float off)
 {
-    int i, j, hx, hy, left = 0;
+    int i, j, hx, hy, left = 0, signs = 0;
     if (dt > .08f) dt = .08f;
     needle_top(off, &hx, &hy);
     if (resc_key) {
         resc_key = 0;
         if (resc.game == 1) { resc.game = resc.out = resc.need = 0; game_want = NO_GAME; }      /* quit before the saucer is up: nothing to fly home */
         else if (resc.game == 2) { resc.game = 3; resc.won = -1; resc.end_t = t - 2; }           /* quit: home, no words */
-        else if (!camera.phase && !camera.plan && !pan_y) {
-            resc.game = 1; resc.try_t = t; resc.out = 0; resc.level = 1; resc.crew = resc.built = 0; resc.said = 0;
+        else if (!camera.phase && !pan_y) {
+            camera_free(off); resc.game = 1; resc.try_t = t; resc.out = 0; resc.level = 1; resc.crew = resc.built = 0; resc.said = 0;
             resc.sleigh = team_down() != 0; resc.need = !resc.sleigh; aim_on = 0; opts = 0;
         }
     }
@@ -313,6 +329,10 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         if (st < 4 && x > -8 && x < TW + 8) {
             if (resc.s[j].pc < 0) draw_survivor(x, (int)resc.s[j].y, j + 1, st == 1, t);
             else { if (st == 1) draw_chute(x, (int)resc.s[j].y); draw_item(resc.s[j].pc, x, (int)resc.s[j].y, t); }
+        }
+        if (st < 4 && resc.game == 2 && show_text && !saver) {                  /* out of the picture: which way */
+            int d = edge_dir(x, off);
+            if (d && !(signs & (d < 0 ? 1 : 2))) { signs |= d < 0 ? 1 : 2; edge_sign(d, 0, resc.s[j].pc < 0 ? "ELF" : "SLEIGH", t); }
         }
     }
     if (resc.game < 2) return;

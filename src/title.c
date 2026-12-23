@@ -1333,11 +1333,13 @@ static void team_mend(float t) { int g; memset(&team, 0, sizeof team); for (g = 
 #include "titlegifts.h"
 #include "titleicons.h"
 #include "titlepilot.h"
-#if defined RESC_TEST || defined RACE_TEST || defined SAVER_TEST || defined MIX_TEST
+#if defined RESC_TEST || defined RACE_TEST || defined SAVER_TEST || defined MIX_TEST || defined HUNT_TEST
 static const char *rt_shot;
 #endif
+#if defined MIX_TEST || defined HUNT_TEST
+static int title_key(int k, double t); static int wait_key;
+#endif
 #ifdef MIX_TEST
-static int title_key(int k, double t);
 /* Test build only: every game's key pressed while each other game is running or has just ended, the closing camera show
    arriving, the sleigh flying / coming down / down, the moon shot away, and the screen saver handing over.  Keys go through
    title_key(), as typed.  MIX.LOG: a CHECK line for each expectation (ok / FAIL) and the state at each step; M*.BMP. */
@@ -1364,13 +1366,13 @@ static int mix_test(float t)
     switch (step) {
     case 0:     /* the opening pan down, then the closing show: every game's key while panned, planned and showing */
         if (pan_y > 10 && t > 1.5f && !panned) { KEY('d'); KEY('r'); KEY('k'); KEY('b'); KEY('g'); panned = 1; }
-        if (panned == 1 && t > 3) { mx_state(t, "keys while panned down from the sky"); MX_CHECK(!race_on && !resc.game && !resc_key && !kat.st && !kat.key && !team.kick && !aim_on, "no game starts while panned, none waits"); panned = 2; }
-        if (camera.plan && !keys) { mx_state(t, "show planned"); KEY('d'); KEY('r'); KEY('b'); KEY('g'); KEY('g'); keys = 1; at = t; }
-        if (keys == 1 && t - at > 1) { mx_state(t, "keys while planned"); MX_CHECK(!race_on && !resc.game && !kat.st && !team.kick, "no game starts while the show is planned"); keys = 2; }
-        if (camera.phase == 2 && keys < 3) { KEY('d'); KEY('r'); KEY('k'); KEY('b'); KEY('g'); keys = 3; at = t; }
-        if (keys == 3 && t - at > 1) { mx_state(t, "keys during the show"); MX_CHECK(!race_on && !resc.game && !resc_key && !kat.key && !kat.st && !team.kick && !aim_on, "no game starts during the show, none waits"); keys = 4; }
-        if (keys == 4 && free_ && t - at > 1) { mx_state(t, "just after the show"); MX_CHECK(!resc.game && !kat.st && !race_on && !team.kick, "nothing started by itself after the show"); keys = 5; }
-        if ((keys == 5 && free_) || t > 420) { mx_state(t, "show over"); MX_CHECK(free_ && game_want == NO_GAME, "after the show: camera free, no game pace"); GO(1); }
+        if (panned == 1 && t > 3) { mx_state(t, "keys while panned down from the sky"); MX_CHECK(!race_on && !resc.game && !resc_key && !kat.st && !kat.key && !team.kick && !aim_on && wait_key == 'g', "nothing starts while panned; the last key waits"); KEY('g'); MX_CHECK(!wait_key, "the same key again calls it off"); panned = 2; }
+        if (camera.plan && !keys) { mx_state(t, "show planned"); MX_CHECK(!race_on && !aim_on, "nothing had started"); KEY('d'); keys = 1; at = t; }
+        if (keys == 1 && t - at > 1) { mx_state(t, "D while the show is planned"); MX_CHECK(race_on == 1 && !camera.plan, "the race starts at once, the show is called off"); KEY('d'); keys = 2; at = t; }
+        if (camera.phase == 2 && keys == 2) { KEY('r'); KEY('b'); keys = 3; at = t; }
+        if (keys == 3 && t - at > 1) { mx_state(t, "keys during the show"); MX_CHECK(!race_on && !resc.game && !resc_key && wait_key == 'b', "no game over the show; the last key waits"); keys = 4; }
+        if (keys == 4 && free_ && t - at > 1 && race_on) { mx_state(t, "just after the show"); MX_CHECK(race_on == 2 && !resc.game, "the boat race starts after the show"); KEY('b'); keys = 5; at = t; }
+        if ((keys == 5 && free_ && t - at > 1) || t > 700) { mx_state(t, "show over"); MX_CHECK(free_ && game_want == NO_GAME && keys == 5, "after the show: camera free, no game pace"); GO(1); }
         break;
     case 1:     /* G on; shoot the moon five times */
         if (!keys && free_) { KEY('g'); keys = 1; fire_t = t + 1; }
@@ -1440,6 +1442,46 @@ static int mix_test(float t)
                           if (mx_lg) { fprintf(mx_lg, "%d ok, %d FAIL\n", mx_ok, mx_fail); fclose(mx_lg); mx_lg = 0; } return 1; }
     }
     if (step && t - at > 150) { mx_state(t, "step timed out"); MX_CHECK(0, "step finished in time"); GO(step + 1); }
+    return 0;
+}
+#endif
+#ifdef HUNT_TEST
+/* Test build only: Katmai's whole game, flown by the autopilot, from awkward beginnings: late in the evening (the town has
+   gone round many times), the moon set, the empty lot in view, left half way and taken up again.  HUNT.LOG, H*.BMP. */
+static int hunt_test(float t)
+{
+    static const float from[6] = {90, 5000, 9300, 27500, 700, 60000};
+    static int c = -1, n, quits, was, won = -1, st = -1; static float at, shot = 5, seen_t[NDEER + 1], worst;
+    static FILE *lg; static char nm[16];
+    int g, x, y, h, i;
+    if (!lg) lg = fopen("HUNT.LOG", "w");
+    if (t > shot) { sprintf(nm, "H%03d.BMP", n++); rt_shot = nm; shot = t + 5; }
+    if (pan_y || camera.phase) return 0;
+    if (was == 0) {                             /* set the scene, and K */
+        if (++c > 5) { fprintf(lg, "done\n"); fclose(lg); return 1; }
+        fly_z = from[c]; camera.speed = 26; camera.lost = c == 5 ? 380 : 0; camera.cut = -1;
+        if (c == 4) { camera.back = 20; camera.cut = lot_split((int)fly_z + 260); }      /* the lot stands in the picture */
+        kat_auto = 1; title_key('k', t); was = 1; at = t; quits = 0; worst = 0; won = st = -1; for (g = 0; g <= NDEER; g++) seen_t[g] = t;
+        fprintf(lg, "%.1f case %d: off %.0f moon_x %d cut %.0f lost %.0f\n", t, c, fly_z, moon_x(fly_z), camera.cut, camera.lost); fflush(lg);
+        return 0;
+    }
+    if (kat.st != st || kat.won != won) {
+        st = kat.st; won = kat.won;
+        fprintf(lg, "  %.1f st %d won %d docked %d carried %d off %.0f:", t - at, st, won, kat.docked, kat.carried, fly_z);
+        for (g = 1; g <= NDEER; g++) { int v = deer_at(g, fly_z, &x, &y, &h); fprintf(lg, " %s%d%s%d,%d/%d", deer_where[team.spot[g]], team.st[g], v ? "+" : "-", v ? x : 0, v ? y : 0, deer_dir(g, fly_z)); }
+        for (i = 0; i < NITEM; i++) fprintf(lg, " i%d", kat.it[i].st);
+        fprintf(lg, "\n"); fflush(lg);
+    }
+    if (kat.st == 2) for (g = 1; g <= NDEER; g++) {
+        int v = team.st[g] != 2 || deer_at(g, fly_z, &x, &y, &h);
+        if (team.st[g] == 2 && v && (y - 6 > SEA_Y + 34 || y < 20)) fprintf(lg, "  BAD out of reach %d at %d,%d\n", g, x, y);
+        if (v || t - seen_t[g] > 1e4) seen_t[g] = t; else if (t - seen_t[g] > worst) worst = t - seen_t[g];
+    } else for (g = 0; g <= NDEER; g++) seen_t[g] = t;
+    if (c == 1 && quits == 0 && kat.st == 1 && kat.carried > 1) { title_key('k', t); quits = 1; fprintf(lg, "  quit carrying %d\n", kat.carried); }
+    if (c == 1 && quits == 2 && kat.st == 2 && kat.won >= 3) { title_key('k', t); quits = 3; fprintf(lg, "  quit with %d won\n", kat.won); }
+    if ((quits == 1 || quits == 3) && !kat.st && !kat.key) { title_key('k', t); quits++; }
+    if (kat.st == 0 && !team.crash && !team.kick && t - at > 10 && !(quits & 1)) { fprintf(lg, "  SAVED in %.0f s, longest out of sight %.1f s\n", t - at, worst); fflush(lg); was = 0; }
+    else if (t - at > 180) { fprintf(lg, "  STUCK st %d won %d crash %d kick %d\n", kat.st, kat.won, team.crash, team.kick); fflush(lg); memset(&team, 0, sizeof team); kat.st = 0; game_want = NO_GAME; was = 0; }
     return 0;
 }
 #endif
@@ -1513,19 +1555,22 @@ static int resc_test(float t)
 #endif
 static int aim_hits;static float aim_said=-9,moon_hit=-9;static const char *aim_what="";
 static int song_key = 0;                /* M was pressed: the other title song, please */
+static int wait_key;            /* a game's key pressed while the camera is away: it starts when the camera is back */
 static int __attribute__((noinline, optimize("Os"))) title_key(int k, double t)
 {   /* what a key does on the scene; 1: go in */
         if(saver&&k&&strchr("gGrRdDbBkK",k)){saver=0;sv_stop();sv_turn=-1;}     /* a game's key: the player takes over from the screen saver, whose game ends now */
-        if((camera.phase||camera.plan||pan_y)&&k&&strchr("gGrRdDbBkK",k)&&!aim_on)return 0;   /* no game starts with the camera busy, nor waits to start after it */
+        if((camera.phase||pan_y)&&k&&strchr("gGrRdDbBkK",k)&&!aim_on){k|=32;wait_key=wait_key==k?0:k;return 0;}   /* the camera is busy: it says so, and the game starts after (again: no, it does not) */
+        if(!saver&&race_on&&k&&strchr(race_on==2?"wasdxWASDX":"wasWAS",k))return 0;       /* these steer; they are not the scene's switches now */
+        if(!saver&&kat.st&&k&&strchr("wasdWASD",k))return 0;
         if(k=='t'||k=='T')show_text=!show_text;
         else if(k=='f'||k=='F'){fire_key+=show_fire;man_t=t;}
         else if(k=='c'||k=='C')show_tree=!show_tree;
-        else if(resc.game&&k&&strchr("wasdWASD",k));      /* in the rescue W A S D fly the saucer, nothing else */
+        else if(!saver&&resc.game&&k&&strchr("wasdWASD",k));      /* in the rescue W A S D fly the saucer, nothing else */
         else if(resc.game&&(k=='e'||k=='E'||k==9))resc_layer_key=1;   /* the saucer behind the towers, or in front */
         else if(k=='a'||k=='A')show_aurora=!show_aurora;
         else if(k=='x'||k=='X')show_fire=!show_fire;
         else if(k=='o'||k=='O')opts=!opts;
-        else if(k=='g'||k=='G'){if(!resc.game&&!race_on&&!kat.st&&!team.kick){aim_on=!aim_on;aim_hits=0;}}     /* not over another game, nor K's crash */
+        else if(k=='g'||k=='G'){if(!resc.game&&!race_on&&!kat.st&&!team.kick){aim_on=!aim_on;aim_hits=0;if(aim_on)show_fire=1;}}     /* not over another game, nor K's crash */
         else if(k=='r'||k=='R'){if(!race_on&&!kat.st&&!team.kick)resc_key=1;}
         else if(k=='d'||k=='D'||k=='b'||k=='B'){if(!resc.game&&!kat.st&&!team.kick)race_key=(k|32)=='d'?1:2;}
         else if(k=='k'||k=='K')kat.key=1;
@@ -1601,6 +1646,9 @@ static int __attribute__((noinline, optimize("Os"))) chip_tune_start(void)
 int title_saver_only;
 int title_half = 1;             /* /nohalf on the command line turns it off, for a card or a monitor that will not have it */
 
+/* With no sound card the module never moves on, and the show at the end of its round would never come: not taken then */
+static double title_module(void) { return sb_present() ? music_title_start() : 0; }
+
 void title_run(int shots)
 {
     double t0, t, tshot = 0, fade0 = -1, tprev = 0, song0 = 0;      /* song0: when this song began */
@@ -1664,12 +1712,13 @@ void title_run(int shots)
            machinery, and that cost very nearly four kilobytes -- enough to push the tape music
            off the floppy entirely. */
         if (cfg.lasttune < 0) turn = (int)((_farpeekl(_dos_ds, 0x46CUL) >> 2) & 1);
-        use_mod = turn ? music_title_start() : 0;   /* 0 when the module is not on this disk */
+        use_mod = turn ? title_module() : 0;   /* 0 when the module is not on this disk */
         cfg.lasttune = use_mod ? 1 : 0;
         cfg_save();
     }
     tune_secs = tune_seconds("fm_title");
     use_fm = use_mod ? 0 : chip_tune_start();
+    wait_key=camera_hold=0;
     song_key=fire_key=saver=text_gone=opts=aim_on=aim_fire=resc_key=race_key=race_on=0;memset(&team,0,sizeof team);memset(&kat,0,sizeof kat);moon_dmg=0;moon_gone=-99;memset(&resc,0,sizeof resc);game_want=NO_GAME;ndl_gone=0;saver=title_saver_only;show_text=show_tree=show_aurora=show_fire=1;
     for (i = 0; i < 4; i++) sb_update();
     now_reset();
@@ -1701,6 +1750,8 @@ PT(0)
         }
         tprev = t;
         if (fade0 < 0 && !shots && skipped(t)) fade0 = t;         /* pressed: fade down and go in */
+        if(wait_key && !camera.phase && !pan_y){int k=wait_key;wait_key=0;if(!saver)title_key(k,t);}
+        camera_hold=aim_on || team.kick || team.crash==1 || kat.st || (team.crash==2 && team.crashed_t<20);     /* no closing show over these */
         while(fire_key>0){fireworks_add(1);fire_key--;}
         if(!show_fire){launch_left=0;for(i=0;i<NFW;i++)if(fireworks[i].rocket)fireworks[i].life=0;}
         {   /* what the keys turn on and off comes and goes gently */
@@ -1740,11 +1791,11 @@ PT(0)
             if (use_fm) fm_service(0, 0, 1.0);
             gmus_stop();
             disk = music_shuffle(light_rand()); camera.plan = 0;
-            if (!disk) disk = -1;
+            if (!disk || !sb_present()) disk = -1;
         }
         if (disk && (disk < 0 || music_ended())) {
             disk = 0; music_load(-1); music_fm_service();
-            use_mod = use_mod ? 0 : music_title_start();
+            use_mod = use_mod ? 0 : title_module();
             use_fm = use_mod ? 0 : chip_tune_start();
             last_loop = 0; fm_round = 0; handed = 0; song0 = t;
         }
@@ -1753,7 +1804,7 @@ PT(0)
             if (use_mod) {
                 music_title_stop();
                 use_mod = 0; use_fm = chip_tune_start(); changed = 1;
-            } else if ((use_mod = music_title_start()) != 0) {
+            } else if ((use_mod = title_module()) != 0) {
                 if (use_fm) fm_service(0, 0, 1.0);
                 gmus_stop();
                 use_fm = 0; changed = 1;
@@ -1985,7 +2036,8 @@ PT(5)
                 int gone = deer_gone(), crash_sc;     /* crash_sc: the rig's size, 1024 whole; it shrinks going away into the mountain */
                 if (gone && !team.crash) { tilt += gone * .045f + sinf((float)t * 1.1f) * gone * .006f; sy0 += gone * 4 + f * gone * 6 + sinf((float)t * .8f) * gone * .7f; }    /* fewer to pull: it hangs off them, sinking, only just aloft; before the hit tests, so a rocket finds it where it is */
                 if (t < team.spook && !team.crash) santa_ph += dt * .5;           /* spooked: they bolt (a little: he has to stay hittable) */
-                if (burst_new && !team.crash && fabsf(burst_x - sx0 - 3) < 30 && fabsf(burst_y - sy0 + 4) < 18) {
+                if (race_on || resc.game > 1) ;     /* a winner's fireworks frighten nobody */
+                else if (burst_new && !team.crash && fabsf(burst_x - sx0 - 3) < 30 && fabsf(burst_y - sy0 + 4) < 18) {
                     /* a rocket on Santa himself never brings him down (owner, 21 Dec): it only makes the team bolt.
                        Only the reindeer can be scared off, and the last of them going is what sends the sleigh down. */
                     team.spook = (float)t + 3;
@@ -2089,6 +2141,9 @@ PT(5)
 #endif
 #ifdef RACE_TEST
         { int q = race_test((float)t); if (q) fade0 = t; }
+#endif
+#ifdef HUNT_TEST
+        { int q = hunt_test((float)t); if (q) fade0 = t; }
 #endif
 #ifdef SAVER_TEST
         { int q = saver_test((float)t); if (q) fade0 = t; }
@@ -2311,7 +2366,13 @@ PT(8)
                 int w = (int)(sizeof tick - 1) * 8 + TW;
                 small_text(TW - (int)fmodf((float)t * 55, (float)w), TH - 18, tick, P_SNOW + 11);
             }
-            if (team.crash == 2 && !kat.st && !resc.game && !race_on && !opts) katmai_ask((float)t);     /* over the aiming game's line too */
+            if (team.crash == 2 && !kat.st && !resc.game && !race_on && !opts && !camera.phase) katmai_ask((float)t);     /* over the aiming game's line too */
+            if (wait_key) {                     /* heard, and coming */
+                static const char *const wk[5] = {"AIM FIREWORKS", "SAUCER RESCUE", "CAR RACE", "BOAT RACE", "KATMAI"};
+                char line[40]; const char *at = strchr("grdbk", wait_key);
+                sprintf(line, "GET READY!  NEXT: %s", wk[at ? at - "grdbk" : 0]);
+                small_text(TW / 2 - (int)strlen(line) * 4, TH - 34, line, P_STAR + 20);
+            }
         }
 
         if (!saver && !shots && (t - ic_seen < 4 || opts)) icons_draw((float)t);     /* the icon grid, bottom right */
@@ -2341,7 +2402,7 @@ PT(11)
 #endif
             } }
 #endif
-#if defined RESC_TEST || defined RACE_TEST || defined SAVER_TEST || defined MIX_TEST
+#if defined RESC_TEST || defined RACE_TEST || defined SAVER_TEST || defined MIX_TEST || defined HUNT_TEST
         if (rt_shot) { ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(rt_shot); rt_shot = NULL; }
 #endif
                 sb_update();

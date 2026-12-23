@@ -514,3 +514,20 @@ reindeer a burst (`team.hit_t`); K's kick is `team_force` 2. Spooked, they speed
 front building hides his tower. `katmai_ask()`: with the sleigh down a framed panel asks for K (15 s, then one line at the
 top); a click on it is K (`ask_box`, tested in `skipped()`), and it shows over the aiming game's line too.
 `-DGIFT_TEST -DK_TEST -DK_PLAY -DASK_TEST` scatters the team with near misses, takes the prompt and plays the hunt (GIFT.LOG).
+
+### Reindeer that could not be found, and a pass over all the games (23 December 2026)
+
+Owner: "the reindeer cant be collected because some cant be found". Causes: the Kingdome and market ones were looked for in
+the first six rounds of the town only (`lm_sx`, gone: nothing after 2 1/2 minutes); the moon one after the moon had set
+(`moon_up`, else `deer_to_roof`); and K left half way and pressed again counted from 0 with some already home, so 6/6 never
+came, and a carried piece was lost (`kat_drop`, `it[].ord`; won is now counted from `team.st`). Use `resc_sx`/`resc_wx` for
+anything on the waterfront: they know the empty lot and any number of rounds. Anything wanted but out of the picture gets a gold
+arrow at that edge (`edge_dir`, `edge_sign`, `deer_dir`; pieces, Santa, hat, pier, reindeer, and elves in the rescue). One unseen
+40 s in the hunt moves to a roof in view. Katmai's lines are at the top: at the foot they hid the skier and Santa's boat.
+Games and the camera: a show only planned no longer blocks a game (`camera_free` calls it off); `camera_hold` keeps shows away
+from aiming, a crash and Katmai; a game key during the show or the opening pan waits in `wait_key` with "GET READY!  NEXT: ..."
+(the same key again cancels). W A S D fly Katmai and steer the races (D still quits the car race; X no longer turns the
+fireworks off in the boat race); in the screen saver they keep their own meanings. G turns fireworks on, an aimed rocket never waits
+for room, race and rescue fireworks scare no reindeer. With no sound card the title module is not used (`title_module`): its
+clock never moves, so the show never came. `-DHUNT_TEST`: six awkward starts, HUNT.LOG must say SAVED six times. `-silent`
+DOSBox-X has no sound card.

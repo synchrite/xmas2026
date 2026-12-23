@@ -82,7 +82,7 @@ static void __attribute__((noinline, optimize("Os"))) saver_play(float t)
         sv_t = t; sv_started = 0; sv_try = 0;
         return;
     }
-    if (!sv_turn || sv_started || t < sv_try || camera.phase || camera.plan || pan_y) { if (sv_turn == 2) aim_pilot(t); return; }
+    if (!sv_turn || sv_started || t < sv_try || camera.phase || pan_y) { if (sv_turn == 2) aim_pilot(t); return; }
     sv_try = t + 1.5f;                          /* (again, if the camera was busy) */
     switch (sv_turn) {
     case 1: race_auto = 1; race_key = 1; break;
