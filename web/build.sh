@@ -13,7 +13,7 @@ if [ -n "$(git status --porcelain -- src web 2>/dev/null)" ]; then STAMP="$STAMP
 # The memory is shared with the page (the screen, the input and the sound ring are read and written
 # there directly), which needs atomics and bulk memory in every object, the C library included.
 CFLAGS="-target wasm32-wasi -mcpu=generic+atomics+bulk_memory+mutable_globals+sign_ext+nontrapping_fptoint -O2 -ffast-math \
- -Iweb/shim -include webcompat.h -D_WASI_EMULATED_SIGNAL -DMID_FULL_GM -DXMAS_BUILD=\"$STAMP\" \
+ -Iweb/shim -include webcompat.h -D_WASI_EMULATED_SIGNAL -DMID_FULL_GM $WEB_EXTRA -DXMAS_BUILD=\"$STAMP\" \
  -Wall -Wno-unused -Wno-unused-result -Wno-pointer-sign -Wno-unused-but-set-variable -Wno-misleading-indentation -Wno-parentheses -Wno-format-truncation"
 SRC=""
 for f in src/*.c; do
