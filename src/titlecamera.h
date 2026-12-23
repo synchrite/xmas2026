@@ -26,6 +26,19 @@ static int front_x(int world,float off)
 {
     return world-(int)(off-camera.lost)+(camera.cut>=0 && world>=(int)camera.cut?(int)(GAP_W+camera.back):0);
 }
+/* the other way: a place on the screen (as x + off - lost) to its piece of the waterfront; in the empty lot, the lot's edge */
+static float front_world(float w)
+{
+    if(camera.cut>=0){float g=GAP_W+camera.back;if(w>=camera.cut+g)return w-g;if(w>camera.cut)return camera.cut;}
+    return w;
+}
+/* A game wants the camera: a closing show only planned is called off, and its empty lot goes if nobody has seen it yet */
+static int camera_hold;
+static void camera_free(float off)
+{
+    camera.plan=0;
+    if(camera.cut>=0 && camera.cut-(off-camera.lost)>=TW+30)camera.cut=-1;
+}
 static void __attribute__((noinline, optimize("Os"))) camera_step(float t,float dt,float remaining,float *off,int active)
 {
     float age=t-camera.start,want=0,q;
@@ -34,7 +47,7 @@ static void __attribute__((noinline, optimize("Os"))) camera_step(float t,float 
     if(!camera.phase){
         if(t-camera.restart>=7.2f)want=26;
         if(game_want>NO_GAME)want=game_want;
-        if(!show_fire || game_want>NO_GAME)camera.plan=0;
+        if(!show_fire || game_want>NO_GAME || camera_hold){if(camera.plan)camera_free(*off);}
         else if(!camera.plan && camera.speed>20 && remaining>20 && remaining<75 && camera.cut<0){
             float first=(170+ndl_px-TW/2)/.6f,step=520/.6f,far=26*(remaining-6),at=first;
             int x,s;
@@ -58,7 +71,7 @@ static void __attribute__((noinline, optimize("Os"))) camera_step(float t,float 
         if(age>=9.5f || (camera.due && age>=8)){camera.phase=2;camera.start=t;age=0;}
     }else{
         camera.speed+=(want-camera.speed)*(1-expf(-dt));
-        if(!camera.phase){*off+=camera.speed*dt;if(*off<0){*off=0;if(camera.speed<0)camera.speed=0;}}   /* back left only as far as the start */
+        if(!camera.phase){*off+=camera.speed*dt;if(*off<camera.lost){*off=camera.lost;if(camera.speed<0)camera.speed=0;}}   /* back left only as far as the start */
     }
     if(camera.phase==2){
         camera.due=0;camera.up=30*ease(age/3);

@@ -118,7 +118,10 @@ static void __attribute__((noinline, optimize("Os"))) fireworks_draw(float t,flo
                 /* Hold the apex until an audible note; one burst per onset. */
                 p->vx=p->vy=0;
                 if(!note && p->rocket!=2)continue;      /* an aimed one goes off where it was sent, at once */
-                {int free=0,k;for(k=0;k<NFW;k++)if(fireworks[k].life<=0)free++;if(free<NBURST-1)continue;}
+                {int free=0,k,q;for(k=0;k<NFW;k++)if(fireworks[k].life<=0)free++;
+                 if(p->rocket==2)for(q=7;q>=0 && free<NBURST-1;q-=2)for(k=0;k<NFW && free<NBURST-1;k++)     /* an aimed one never waits: the oldest sparks make room */
+                     if(!fireworks[k].rocket && fireworks[k].life>0 && fireworks[k].age*10>=fireworks[k].life*q){fireworks[k].life=0;free++;}
+                 if(free<NBURST-1)continue;}
                 {float bx=p->x,by=p->y;int hue=p->hue;p->life=0;if(p->rocket==2){audio_sfx(SFX_FIREWORK);burst_new=2;}else note--;firework_burst(bx,by,hue);
                  if(burst_kind==5)audio_sfx_at(SFX_CRACKLE,audio_rate()*2/5);}
             }else p->life=0;
