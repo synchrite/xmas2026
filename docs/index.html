@@ -219,6 +219,7 @@
   }
   a { color: #ffcf6a; }
   .keys { color: #b9a07a; font-size: 13px; }
+  .disks a { color: #8a1c14; }
   #pad button { font: inherit; font-size: 15px; margin: 3px; padding: 9px 12px; background: #2a1c12; color: #f0d9a8; border: 1px solid #7a5a30; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
   #pad button.go { background: #7a1f1f; border-color: #d9b45a; font-weight: bold; }
 .build { margin: -10px 0 10px; font-size: 12px; opacity: .55; letter-spacing: 1px; }
@@ -244,7 +245,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-21.2202.989571e+</span></p>
+<p class="build">build <span id="build">2026-12-23.0239.cc663fa+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games. Their keys are printed on the template over the keyboard, and the operator's manual lies beside the computer. Only Enter goes inside.</p>
@@ -333,6 +334,7 @@ The opening scene is a toy of its own, with games. Their keys are printed on the
 </p>
 <p class="keys" id="status"></p>
 <p class="spec"><b>Designed to run on</b> a Pentium 200&nbsp;MHz with 32&nbsp;MB RAM, from a 1.44&nbsp;MB floppy, in MS-DOS&nbsp;6.2</p>
+<p class="spec disks"><b>Floppy images</b> <a href="XMAS2026.IMG" download>Disk 1: the program</a> &middot; <a href="DANDYADD.IMG" download>Disk 2: FreeDOS boot disk and extra tunes</a> (1.44&nbsp;MB each)</p>
 <aside id="manual" aria-label="Operator's manual" tabindex="-1"><div class="mhead"><b>Operator's manual</b><button id="mclose" type="button" aria-label="Close the manual">&#10005;</button></div>
 <div class="help">
 <p class="keys">Phones: use the buttons under the picture. For the races, the rescue and Katmai there is a game pad: the cross is the arrow keys, <b>A</b> is Space and <b>B</b> is Z.
@@ -357,11 +359,11 @@ The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.
 </tr>
 <tr>
 <td>Operating system</td>
-<td>MS-DOS 6.2</td>
+<td>MS-DOS 6.2, or none: disk 2 boots FreeDOS</td>
 </tr>
 <tr>
 <td>Media</td>
-<td>One 1.44 MB floppy disk (a second disk is optional)</td>
+<td>One 1.44 MB floppy disk; disk 2 (optional) is a boot disk with extra tunes</td>
 </tr>
 <tr>
 <td>Video</td>
@@ -389,7 +391,9 @@ The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.
 <ol>
 <li>Download <a href="XMAS2026.IMG"><code>XMAS2026.IMG</code></a> and write it to a 1.44 MB floppy
    (Rufus, WinImage or <code>dd</code>).</li>
-<li>Boot DOS, insert the disk, type <code>A:</code> then <code>XMAS</code>.</li>
+<li>Boot DOS, insert the disk, type <code>A:</code> then <code>XMAS</code>.
+   Without DOS: write <a href="DANDYADD.IMG"><code>DANDYADD.IMG</code></a> to a second floppy and start the computer from it (disk 2). It loads FreeDOS, memory and mouse drivers, asks for disk 1 and runs it
+   (from B: by itself on a two-drive machine). Sound settings are the <code>SET BLASTER</code> line in its <code>AUTOEXEC.BAT</code>.</li>
 <li>Optional: run <code>INSTALL.BAT</code> to copy the program to <code>C:\XMAS2026</code>.</li>
 <li>The first start opens the setup screen. Choose video mode, sound card and music device.</li>
 </ol>
@@ -487,7 +491,7 @@ sleigh is coming down after K, nor while the closing camera show is on its way o
 <tr>
 <td>G</td>
 <td>Aim fireworks</td>
-<td>Mouse aims; click or Space fires. Hit the moon or the plane. A rocket on a reindeer scares it off to its own hiding place; Santa only ducks. When the last reindeer goes, the sleigh glides away into the side of Mt Rainier and Santa parachutes onto a Christmas boat</td>
+<td>Mouse aims; click or Space fires. Hit the moon or the plane. A rocket bursting anywhere near the team, or on the sleigh, scares off the nearest reindeer to its own hiding place. When the last reindeer goes, the sleigh glides away into the side of Mt Rainier and Santa parachutes onto a Christmas boat</td>
 </tr>
 <tr>
 <td>R</td>
@@ -507,7 +511,7 @@ sleigh is coming down after K, nor while the closing camera show is on its way o
 <tr>
 <td>K</td>
 <td>Play as Katmai the cat</td>
-<td>Sends all six reindeer off at once and crashes the sleigh into Mt Rainier, then starts. Arrows fly; collect Santa and the sleigh, then Space drops cookies on each hidden reindeer</td>
+<td>Sends all six reindeer off at once and crashes the sleigh into Mt Rainier, then starts. With the sleigh down, a flashing box asks for her: press K or click it. Arrows fly; collect Santa and the sleigh, then find each hidden reindeer (gold arrows mark them, the foot of the screen names the places left) and fly up to it or drop a cookie with Space</td>
 </tr>
 </tbody>
 </table>
@@ -717,7 +721,7 @@ Loaded items stay in memory until the program exits.</p>
 </tr>
 <tr>
 <td><code>GIFT2.DAT</code></td>
-<td>The optional second music disk (<code>DANDYADD.IMG</code>)</td>
+<td>The extra tunes on disk 2 (<code>DANDYADD.IMG</code>)</td>
 </tr>
 <tr>
 <td><code>.DTV</code></td>
@@ -786,7 +790,7 @@ Loaded items stay in memory until the program exits.</p>
 </tr>
 <tr>
 <td><a href="DANDYADD.IMG">Second disk</a></td>
-<td>Optional extra tunes and content</td>
+<td>FreeDOS boot disk, extra tunes and content</td>
 </tr>
 </tbody>
 </table>
@@ -1114,7 +1118,7 @@ sh build.sh --no-assets  # compile only
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=7e11108d" };
+  const src = { url: "xmas.jsdos?v=57579132" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;

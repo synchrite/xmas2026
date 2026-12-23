@@ -14,8 +14,8 @@ An interactive Christmas program for MS-DOS: an animated Seattle waterfront at n
 |---|---|
 | CPU | Pentium 200 MHz |
 | Memory | 32 MB RAM |
-| Operating system | MS-DOS 6.2 |
-| Media | One 1.44 MB floppy disk (a second disk is optional) |
+| Operating system | MS-DOS 6.2, or none: disk 2 boots FreeDOS |
+| Media | One 1.44 MB floppy disk; disk 2 (optional) is a boot disk with extra tunes |
 | Video | VESA SVGA, 800×600, 256 colours (VGA and EGA modes also provided) |
 | Sound | Sound Blaster 16 or compatible; optional MPU-401 MIDI synth (SC-55, MT-32, XG) |
 | Input | Mouse and keyboard (keyboard alone also works) |
@@ -33,6 +33,8 @@ On a phone, use the buttons under the picture. A game pad appears for the games.
 1. Download [`XMAS2026.IMG`](docs/XMAS2026.IMG) and write it to a 1.44 MB floppy
    (Rufus, WinImage or `dd`).
 2. Boot DOS, insert the disk, type `A:` then `XMAS`.
+   Without DOS: write [`DANDYADD.IMG`](docs/DANDYADD.IMG) to a second floppy and start the computer from it (disk 2). It loads FreeDOS, memory and mouse drivers, asks for disk 1 and runs it
+   (from B: by itself on a two-drive machine). Sound settings are the `SET BLASTER` line in its `AUTOEXEC.BAT`.
 3. Optional: run `INSTALL.BAT` to copy the program to `C:\XMAS2026`.
 4. The first start opens the setup screen. Choose video mode, sound card and music device.
 
@@ -72,11 +74,11 @@ sleigh is coming down after K, nor while the closing camera show is on its way o
 
 | Key | Game | Controls |
 |---|---|---|
-| G | Aim fireworks | Mouse aims; click or Space fires. Hit the moon or the plane. A rocket on a reindeer scares it off to its own hiding place; Santa only ducks. When the last reindeer goes, the sleigh glides away into the side of Mt Rainier and Santa parachutes onto a Christmas boat |
+| G | Aim fireworks | Mouse aims; click or Space fires. Hit the moon or the plane. A rocket bursting anywhere near the team, or on the sleigh, scares off the nearest reindeer to its own hiding place. When the last reindeer goes, the sleigh glides away into the side of Mt Rainier and Santa parachutes onto a Christmas boat |
 | R | Saucer rescue | Nobody shoots the sleigh. With the team flying, five elves bail out of it as it crosses the town; with the sleigh down on Mt Rainier, the elves come down with its pieces. They parachute onto roofs. The Needle's saucer flies with the arrows or W A S D; hover over a roof to beam people up. E (or Tab) takes the saucer behind the front towers or out in front of them, down to the shore and over the bay. With the sleigh down, carry the elves and pieces to the flashing pier (out in front): the elves build it again, and after the 4th lot it rises with Santa and the reindeer come home. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z or Ctrl: a mortar lobbed upwards. 4 levels |
 | D | Car race | → faster, ← slower, ↑ ↓ change lane. 3 heats. Shortcut: now and then a tunnel mouth stands in the inner (upper) lane, marked by a flashing arrow; drive into it and you come out on the upper deck of the Alaskan Way Viaduct, faster and free of traffic, to a Mario Kart bonus tune (Koopa Beach), and a ramp brings you down at its far end |
 | B | Boat race | ← → choose a boat, Space to start. Space turbo, ↑ ↓ tilt in the air, Z roll. 3 heats |
-| K | Play as Katmai the cat | Sends all six reindeer off at once and crashes the sleigh into Mt Rainier, then starts. Arrows fly; collect Santa and the sleigh, then Space drops cookies on each hidden reindeer |
+| K | Play as Katmai the cat | Sends all six reindeer off at once and crashes the sleigh into Mt Rainier, then starts. With the sleigh down, a flashing box asks for her: press K or click it. Arrows fly; collect Santa and the sleigh, then find each hidden reindeer (gold arrows mark them, the foot of the screen names the places left) and fly up to it or drop a cookie with Space |
 
 Move the mouse and a grid of icons appears in the bottom right corner: what is on and off (a red cross), which game is running; click one for its key.
 In the games R and K, flying against either side of the screen scrolls the town that way.
@@ -165,7 +167,7 @@ Loaded items stay in memory until the program exits.
 |---|---|
 | `.MOD` | ProTracker music |
 | `.MID` | MIDI music |
-| `GIFT2.DAT` | The optional second music disk (`DANDYADD.IMG`) |
+| `GIFT2.DAT` | The extra tunes on disk 2 (`DANDYADD.IMG`) |
 | `.DTV` | Animations for the living-room TV |
 | `.DGA` | Adventure games for the Dandy PC |
 
@@ -192,7 +194,7 @@ Settings are saved in `XMAS.CFG` next to the program.
 | [Song player](https://synchrite.github.io/xmas2026/player.html) | Play every tape in the browser |
 | [Tune test](https://synchrite.github.io/xmas2026/tunes.html) | Hear tunes on AdLib, Sound Blaster, SC-55 or MT-32 |
 | [Disk image](docs/XMAS2026.IMG) | The 1.44 MB floppy |
-| [Second disk](docs/DANDYADD.IMG) | Optional extra tunes and content |
+| [Second disk](docs/DANDYADD.IMG) | FreeDOS boot disk, extra tunes and content |
 
 ## 8. Building from source
 

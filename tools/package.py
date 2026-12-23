@@ -10,7 +10,7 @@ DIST = os.path.join(ROOT, 'dist')
 DOCS = os.path.join(ROOT, 'docs')
 
 README = b"""XMAS 2026 - Merry Christmas for DOS
-Boot DOS, then run XMAS.EXE. This is not a boot disk.
+Boot DOS, then run XMAS.EXE. Not a boot disk: disk 2 is.
 Pentium recommended; 4 MB free RAM; VESA SVGA; SB-compatible sound.
 First run: setup. Later: XMAS /SETUP. Esc: menu. C: Dandy PC.
 On the PC, I opens disk-to-RAM import. A/B scans a content disk.
@@ -41,10 +41,15 @@ echo Could not copy to C:\\XMAS2026.
 :end
 """
 
-README2 = b"""XMAS 2026 - OPTIONAL DANDY CONTENT DISK
-======================================
+README2 = b"""XMAS 2026 - DISK 2: BOOT DISK AND DANDY CONTENT
+===============================================
 
-Start XMAS.EXE from the card disk. Open the Dandy PC (C), then press I for
+BOOT: start the computer with this disk in drive A:. It loads FreeDOS,
+the memory manager and the mouse driver, then asks for disk 1 and runs
+XMAS.EXE from it. Sound: AUTOEXEC.BAT sets BLASTER (edit it for your
+card). See FREEDOS.TXT for the FreeDOS files and their licences.
+
+CONTENT: start XMAS.EXE from the card disk (disk 1). Open the Dandy PC (C), then press I for
 IMPORT FROM DISK / RAM LIBRARY. Insert this disk and scan A or B.
 It includes extra music plus an original TV loop and a short adventure.
 
@@ -59,11 +64,13 @@ when that is the current folder. Compatible files: MOD, DTV, DGA, GIFT2.DAT.
 BAT = b"@ECHO OFF\r\nXMAS.EXE %1 %2\r\n"
 
 
-def fat12_image(files, label=b'XMAS 2026  ', nroot=32):
+def fat12_image(files, label=b'XMAS 2026  ', nroot=32, bootsec=None):
     """Build a 1.44 MB FAT12 floppy image containing files (name -> bytes)."""
     # One FAT copy and a compact, sector-aligned root directory: valid FAT12.
     # Main card uses 16 entries; optional media uses 32.
     bps, spc, res, nfat, total, media, spf, spt, heads = 512, 1, 1, 1, 2880, 0xF0, 9, 18, 2
+    if bootsec:                         # a boot disk: the usual two FATs and 224 entries, as its boot sector expects
+        nfat, nroot = 2, 224
     img = bytearray(total * bps)
     boot = bytearray(512)
     boot[0:3] = b'\xEB\x3C\x90'
@@ -71,7 +78,7 @@ def fat12_image(files, label=b'XMAS 2026  ', nroot=32):
     struct.pack_into('<HBHBHHBHHHIIBBBI11s8s', boot, 11, bps, spc, res, nfat, nroot, total, media, spf, spt, heads,
                      0, 0, 0, 0, 0x29, 0x20261225, label, b'FAT12   ')
     # tiny boot code: print a message and wait for a key, then reboot
-    msg = (b'Dandy content disk. Boot DOS and run XMAS.EXE from the card disk.\r\nPress a key...\r\n\0' if label.strip()==b'DANDY RAM' else b'XMAS 2026 is not a boot disk. Boot DOS, then run XMAS.EXE from this disk.\r\nPress a key...\r\n\0')
+    msg = (b'XMAS 2026 is not a boot disk. Boot DOS, then run XMAS.EXE from this disk.\r\nPress a key...\r\n\0')
     code = bytes([0xFA, 0x31, 0xC0, 0x8E, 0xD8, 0x8E, 0xD0, 0xBC, 0x00, 0x7C, 0xFB,   # cli; xor ax,ax; ds=ss=0; sp=7C00; sti
                   0xBE, 0x00, 0x00,                                               # mov si, msg (patched)
                   0xAC, 0x08, 0xC0, 0x74, 0x06, 0xB4, 0x0E, 0xCD, 0x10, 0xEB, 0xF5,  # print loop
@@ -82,6 +89,10 @@ def fat12_image(files, label=b'XMAS 2026  ', nroot=32):
     boot[msg_off:msg_off + len(msg)] = msg
     struct.pack_into('<H', boot, start + 12, 0x7C00 + msg_off)
     boot[510:512] = b'\x55\xAA'
+    if bootsec:
+        assert struct.unpack_from('<HBHBHHBH', bootsec, 11) == (bps, spc, res, nfat, nroot, total, media, spf)
+        boot = bytearray(bootsec)
+        boot[43:54] = label
     img[0:512] = boot
 
     fat = bytearray(spf * bps)
@@ -274,10 +285,16 @@ def main():
         folder=Path(ROOT)/'build'/'content-demo'
         demo(folder)
         content=[(n,(folder/n).read_bytes()) for n in ('DISKTV.DTV','CATDISK.DGA','CHIME.MOD')]
-        img2,free2=fat12_image(disk2+content+[('README.TXT',README2.replace(b'\n',b'\r\n'))],b'DANDY RAM  ')
+        fd=os.path.join(ROOT,'tools','freedos')       # disk 2 boots FreeDOS and then asks for disk 1 (see tools/freedos/README.txt)
+        rd=lambda n:open(os.path.join(fd,n),'rb').read()
+        crlf=lambda t:t.replace(b'\r\n',b'\n').replace(b'\n',b'\r\n')
+        sysfiles=[('KERNEL.SYS',rd('KERNEL.SYS')),('COMMAND.COM',rd('COMMAND.COM')),('CONFIG.SYS',crlf(rd('CONFIG.SYS'))),
+                  ('AUTOEXEC.BAT',crlf(rd('AUTOEXEC.BAT'))),('HIMEMX.EXE',rd('HIMEMX.EXE')),('CTMOUSE.EXE',rd('CTMOUSE.EXE')),
+                  ('XMASGO.COM',rd('XMASGO.COM')),('FREEDOS.TXT',crlf(rd('FREEDOS.TXT')))]
+        img2,free2=fat12_image(sysfiles+disk2+content+[('README.TXT',README2.replace(b'\n',b'\r\n'))],b'DANDY RAM  ',bootsec=rd('BOOT.BIN'))
         for name in ('XMASDSK2.IMG','DANDYADD.IMG'):
             open(os.path.join(DIST,name),'wb').write(img2)
-        print('optional content disk: dist/DANDYADD.IMG (%d bytes free)' % free2)
+        print('boot and content disk: dist/DANDYADD.IMG (%d bytes free)' % free2)
 
     # js-dos bundle for the browser: preset config so it goes straight in (SVGA + SB16)
     cfg = b"graphics=svga\r\nsound=1\r\nport=220\r\nirq=7\r\ndma=1\r\nhdma=5\r\nmouse=0\r\n"
