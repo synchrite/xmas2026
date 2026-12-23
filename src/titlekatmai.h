@@ -17,8 +17,10 @@ static struct {
     float at[NDEER + 1], spook, crash_t, crashed_t, cx, c0x, c0y;      /* c0: where the sleigh was when the last one left */
     int crash, boom, kick, dest, done;   /* dest: 1 into Mt Rainier's flank, 2 down on Alaskan Way; done: the sleigh has come to rest */
     int mir;                    /* the mountain lay behind him: he turned round for it */
+    float hit_t;                /* when the last one was scared off: one burst, one reindeer */
     float tx, ty, wrx, sp_t, sp_x, sp_y;     /* wrx: the wreck on the mountain; sp: Santa's parachute, from the wreck to the masted boat */      /* kick: [K] sent the whole team off at once (1), then starts the game when they are down (2) */            /* crash: 1 falling (into Mt Rainier), 2 down in pieces */
 } team;
+static int ask_box[4];          /* the call for Katmai, when it is showing: a click on it is K (skipped() in title.c) */
 static int team_force;          /* a hit on Santa himself: the nearest reindeer goes, however far */
 static struct {
     int st, key, carried, docked, won, face;    /* st: 1 gathering, 2 hunting the reindeer, 3 all done */
@@ -103,7 +105,7 @@ static int __attribute__((noinline, optimize("Os"))) deer_at(int g, float off, i
     case 2: *x = resc_sx(team.fq[g], off); *y = roof_y(team.fq[g]); *how = 1; break;                 /* on a roof, waving */
     case 3: a = (team.fq[g] - (int)(off * 0.30f) % FARW + FARW) % FARW; if (a < TW) {                /* on a far tower */
                 for (r = 0; r < FARH && !farb[r * FARW + team.fq[g]]; r++);
-                *x = a; *y = CITY_Y - 4 - pan_y + PAN(82) - FARH + r; if (*y > roof_y(resc_wx(a, off)) - 2) *x = -999; } break;
+                *x = a; *y = CITY_Y - 4 - pan_y + PAN(82) - FARH + r; if (*y > roof_y(resc_wx(a, off)) - 2) { *y = roof_y(resc_wx(a, off)) + 1; *how = 2; } } break;   /* a nearer building in the way: he peeps over its roof */
     case 4: a = pier_sx(off); *x = a + 40; *y = SEA_Y; *how = 3; break;                                /* fishing off the pier */
     case 5: if (ferry_at[0] > -900) { *x = ferry_at[0] + 14; *y = ferry_at[1] + 1; *how = 1; } break; /* on the ferry's car deck */
     case 6: if (boat_at[0] > -900 && race_on != 2) { *x = boat_at[0]; *y = boat_at[1] - 3; } break;   /* riding a Christmas boat */
@@ -120,10 +122,14 @@ static int __attribute__((noinline, optimize("Os"))) team_burst(float bx, float 
     float bd = 1e9f;
     for (g = 1; g <= NDEER; g++) if (!team.st[g]) {
         int i = g - 1, lead = g == 6, mx = 24 + (i / 2) * 22 + (i & 1 ? 11 : 0) + (lead ? 8 : 0) + 9;
-        float dx = bx - (sx - mx), dy = by - (sy - 6 + (i & 1 ? 2 : -2)), d = dx * dx + dy * dy * 2;
+        float dx = bx - (sx - mx), dy = by - (sy - 6 + (i & 1 ? 2 : -2)), d = dx * dx + dy * dy;
         if (d < bd) { bd = d; best = g; }
     }
-    if (best && (bd < 20 * 20 || team_force)) {                 /* that one has had enough */
+    if (best && team_force < 2 && t - team.hit_t < .35f) return 0;     /* the same burst again */
+    /* much easier (owner, 23 Dec): any burst within 46 px of a reindeer, anywhere along the team from the sleigh to the
+       lead (so the last one, far out in front, goes as easily as the first), or on the sleigh, sends the nearest one off */
+    if (best && (bd < 46 * 46 || team_force || (bx > sx - 150 && bx < sx + 30 && fabsf(by - sy + 6) < 46))) {                 /* that one has had enough */
+        team.hit_t = t;
         /* each has his own place, always the same (owner, 21 Dec): Kingdome, market, a far tower, fishing off the pier,
            water-skiing behind a Christmas boat, and the lead (the red nose) on the moon */
         static const unsigned char place[NDEER + 1] = {0, 0, 1, 3, 4, 8, 7};
@@ -204,6 +210,13 @@ static void __attribute__((noinline, optimize("Os"))) draw_katmai(int x, int y, 
     for (k = 1; k < 5; k++) kq(3 - k, -2 + (int)(sinf(t * 9 + k) * 1.2f), P_SNTA + (k & 1));
 }
 
+static void deer_cheer(int g, float t)
+{   /* a hiding one is won back: by a cookie beside him, or Katmai herself */
+    static char msg[24];
+    team.st[g] = 3; team.at[g] = t; kat.won++;
+    sprintf(msg, "REINDEER %d/%d!", kat.won, NDEER); kat.said = msg; kat.said_t = t; audio_sfx(SFX_POWER);
+}
+
 static int kat_auto, kat_space;          /* the screen saver flies her (titlepilot.h) */
 static void kat_autopilot(float t, float off, int *ax, int *ay, int *sp);
 static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float dt, float off)
@@ -215,7 +228,11 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
     for (g = 1; g <= NDEER; g++) {
         if (team.st[g] == 1 && t - team.at[g] > 3) team.st[g] = 2;
         if (team.st[g] == 3 && t - team.at[g] > 4) team.st[g] = 0;
-        if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how)) { if (how == 4) draw_skier(x, y, boat_bx[1], boat_by[1] - 1, t); else draw_deer(x, y, how, t + g); team.unseen[g] = 0; }
+        if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how)) { if (how == 4) draw_skier(x, y, boat_bx[1], boat_by[1] - 1, t); else draw_deer(x, y, how, t + g); team.unseen[g] = 0;
+            if (kat.st == 2) {                  /* she is looking for him: a gold arrow bobs over his head */
+                int k, ay = y - (how == 2 ? 13 : 19) - ((int)(t * 5 + g) & 3), ax = how == 4 ? x + 4 : x - 3;
+                for (k = 0; k < 4; k++) { gpx(ax - k, ay - k, P_STAR + 20); gpx(ax + k, ay - k, P_STAR + 20); gpx(ax - k, ay - k - 1, P_SNTA + 6); gpx(ax + k, ay - k - 1, P_SNTA + 6); }
+            } }
         else if (team.st[g] == 2 && team.spot[g] == 7 && t - moon_gone < MOON_AWAY + 3 && (team.unseen[g] += dt) > 2) {      /* his moon is gone: he waits on a roof in view */
             int c = resc_wx(40 + (int)(light_rand() % (TW - 80)), off), n;
             for (n = 0; n < 60; n++, c = (c + 1) % LOOPW) if (roof_y(c) < CITY_Y - 20 && abs(roof_y(c + 2) - roof_y(c)) < 2) break;
@@ -287,7 +304,7 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
             cx = (int)kat.ck[i].x; cy = (int)kat.ck[i].y;
             {   /* a reindeer under it: it comes down beside him, whatever roof is in the way; else it lands on the roofs */
                 int near = -999, k;
-                for (g = 1; g <= NDEER; g++) if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how) && abs(x - cx) < 24 && y - 6 > near) near = y - 6;
+                for (g = 1; g <= NDEER; g++) if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how) && abs(x - cx) < 36 && y - 6 > near) near = y - 6;
                 boom = kat.ck[i].life <= 0 || (near > -999 ? cy >= near : cy >= roof_y(resc_wx(cx, off)) - 1 || cy >= SEA_Y + 34);
                 for (k = 0; k < 3; k++) if (cx >= boat_bx[k] - 2 && cx <= boat_bx[k] + boat_bw[k] + 2 && cy >= boat_by[k] - 7 && cy <= boat_by[k] + 3) {
                     boom = 1; if (christmas_t - boat_joy[k] > 3) {        /* a boat: its lights dance, bells, and a toot toot */
@@ -300,15 +317,12 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
                 int was = burst_new; float bx = burst_x, by = burst_y;
                 firework_burst(kat.ck[i].x, kat.ck[i].y, 3); burst_new = was; burst_x = bx; burst_y = by;
                 kat.ck[i].life = 0; audio_sfx(SFX_TING);
-                for (g = 1; g <= NDEER; g++) if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how) && abs(x - cx) < 26 && abs(y - 6 - cy) < 22) {
-                    static char msg[24];
-                    team.st[g] = 3; team.at[g] = t; kat.won++;
-                    sprintf(msg, "REINDEER %d/%d!", kat.won, NDEER); kat.said = msg; kat.said_t = t; audio_sfx(SFX_POWER);
-                }
+                for (g = 1; g <= NDEER; g++) if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how) && abs(x - cx) < 40 && abs(y - 6 - cy) < 34) deer_cheer(g, t);
                 continue;
             }
             vfill(cx - 1, cx + 2, cy - 1, cy + 2, P_SNTA + 4); gpx(cx, cy, P_SNTA + 6);
         }
+        for (g = 1; g <= NDEER; g++) if (team.st[g] == 2 && deer_at(g, off, &x, &y, &how) && fabsf(kat.x - x) < 14 && fabsf(kat.y - (y - 6)) < 16) deer_cheer(g, t);   /* or she flies right up and nuzzles him */
         for (g = 1; g <= NDEER; g++) if (team.st[g] == 3 && t - team.at[g] < 4) {      /* off he goes to find the others */
             float q = t - team.at[g]; draw_deer((int)(kat.x + 30 - q * 60 + g * 7), (int)(kat.y - 20 - q * 30), 0, t + g);
         }
@@ -332,18 +346,43 @@ static void __attribute__((noinline, optimize("Os"))) katmai_text(float t)
 {
     char line[60];
     int i, n = 0, s = 0, h = 0;
-    if (!kat.st) { if ((int)(t * 3) & 1) small_text(TW / 2 - 156, TH - 18, "[K] PLAY AS KATMAI AND SAVE CHRISTMAS!", P_STAR + 20); return; }
+    if (!kat.st) return;        /* the call to play is katmai_ask() */
     for (i = 0; i < 5; i++) n += kat.it[i].st == 2;
     s = kat.it[5].st == 2; h = kat.it[6].st == 2;
     if (kat.st == 1) sprintf(line, "PIECES %d/5  SANTA %s  HAT %s   [K] QUIT", n, s ? "OK" : "-", h ? "OK" : "-");
     else sprintf(line, "REINDEER %d/%d   SPACE: COOKIE   [K] QUIT", kat.won, NDEER);
     small_text(TW / 2 - (int)strlen(line) * 4, TH - 18, line, P_SNOW + 11);
+    if (kat.st == 2) {          /* where the ones still out are, by name */
+        static const char *const where[NSPOT + 1] = {"DOME", "MARKET", "ROOF", "TOWER", "PIER", "FERRY", "BOAT", "MOON", "SKIER"};
+        strcpy(line, "LOOK:");
+        for (i = 1; i <= NDEER; i++) if (team.st[i] == 2) { strcat(line, " "); strcat(line, where[team.spot[i]]); }
+        if (line[5]) small_text(TW / 2 - (int)strlen(line) * 4, TH - 30, line, P_STAR + 20);
+    }
     if (t - kat.t0 < 9) {
         static const char *const a[3] = {"ARROWS FLY KATMAI ABOUT THE TOWN", "FETCH SANTA, HIS HAT AND 5 SLEIGH PIECES", "BRING THEM TO THE FLASHING PIER"};
-        static const char *const b[3] = {"FIND THE REINDEER ALL OVER TOWN", "SPACE DROPS A COOKIE OF CHEER", "HIT THEM AND THEY FLY AGAIN!"};
+        static const char *const b[3] = {"FIND THE REINDEER: GOLD ARROWS MARK THEM", "FLY UP TO ONE, OR SPACE DROPS A COOKIE", "CHEERED UP, THEY FLY AGAIN!"};
         const char *const *w = kat.st == 1 ? a : b;
         for (i = 0; i < 3; i++) small_text(TW / 2 - (int)strlen(w[i]) * 4, 70 + i * 13, w[i], P_SNOW + 11);
     }
     if (kat.st == 3) { if ((int)(t * 6) & 1) small_text(TW / 2 - 100, 110, "CHRISTMAS IS SAVED!", P_STAR + 20); }
     else if (kat.said && t - kat.said_t < 2.5f && ((int)(t * 6) & 1)) small_text(TW / 2 - (int)strlen(kat.said) * 4, 120, kat.said, P_SNTA + 6);
+}
+
+/* The sleigh is down: ask, plainly, for Katmai (owner, 23 Dec).  A panel for the first 15 s, then one line at the
+ * top so the picture is clear again; a click or tap on either is the K key (ask_box, read in skipped()). */
+static void __attribute__((noinline, optimize("Os"))) katmai_ask(float t)
+{
+    int big = team.crashed_t < 15, x0 = big ? 44 : 60, x1 = big ? 356 : 340, y0 = big ? 78 : 6, y1 = big ? 138 : 20, on = (int)(t * 3) & 1, k;
+    if (team.crashed_t < 1.5f) return;          /* let the pieces land first */
+    vfill(x0, x1, y0, y1, P_CITY + 1);
+    for (k = x0; k < x1; k++) { gpx(k, y0, on ? P_STAR + 20 : P_SNTA + 6); gpx(k, y1 - 1, on ? P_STAR + 20 : P_SNTA + 6); }
+    for (k = y0; k < y1; k++) { gpx(x0, k, on ? P_STAR + 20 : P_SNTA + 6); gpx(x1 - 1, k, on ? P_STAR + 20 : P_SNTA + 6); }
+    ask_box[0] = x0; ask_box[1] = y0; ask_box[2] = x1; ask_box[3] = y1;
+    if (!big) { small_text(TW / 2 - 132, y0 + 3, "[K] OR CLICK: KATMAI SAVES CHRISTMAS", on ? P_STAR + 20 : P_SNOW + 11); return; }
+    small_text(TW / 2 - 124, y0 + 6, "OH NO! SANTA'S SLEIGH IS DOWN!", P_SNTA + 6);
+    small_text(TW / 2 - 96, y0 + 20, "PRESS [K] OR CLICK HERE", on ? P_STAR + 20 : P_SNOW + 11);
+    small_text(TW / 2 - 124, y0 + 33, "KATMAI THE CAT SAVES CHRISTMAS!", P_SNOW + 11);
+    small_text(TW / 2 - 120, y0 + 47, "(OR [R]: REBUILD IT BY SAUCER)", P_SNOW + 7);
+    draw_katmai(x0 + 24, y0 + 28 + (int)(sinf(t * 3) * 3), 1, t);
+    draw_katmai(x1 - 24, y0 + 28 - (int)(sinf(t * 3) * 3), -1, t);
 }

@@ -1566,6 +1566,7 @@ static int __attribute__((noinline, optimize("Os"))) skipped(double t)
     if (mouse.pressed || mouse.x != mx || mouse.y != my) { idle = t; mx = mouse.x; my = mouse.y; if (saver == 2) saver = 0; text_gone = 1; ic_seen = (float)t; }
     ic_hover = saver || (t - ic_seen > 4 && !opts) ? -1 : ic_at(mouse.x / 2, mouse.y / 2);
     if (ic_hover >= 0 && mouse.pressed && armed) { armed = 0; return title_key(ic_key[ic_hover], t); }    /* a click on an icon is its key */
+    if (ask_box[2] && mouse.pressed && armed && mouse.x / 2 >= ask_box[0] && mouse.x / 2 < ask_box[2] && mouse.y / 2 >= ask_box[1] && mouse.y / 2 < ask_box[3]) { armed = 0; ask_box[2] = 0; return title_key('k', t); }
     if (!aim_hold) { aim_x = mouse.x / 2; aim_y = mouse.y / 2; }
     if (resc.game || race_on || kat.st) { idle = t; if (!mouse.pressed) armed = 1; return 0; }      /* in the rescue only Enter goes in */
     if (!mouse.pressed) { armed = 1; return 0; }
@@ -1930,15 +1931,32 @@ PT(5)
         {   /* a scripted run for screenshots: rockets on Santa till the team is gone, presents often, one caught */
             static double nx = 9; static int caught = 0;
 #ifdef K_TEST
+#ifndef ASK_TEST
             if (nx < 1e8) { nx = 1e9; } if (t > 8 && t < 8.05) kat.key = 1;
 #endif
+#endif
             if (gift_next > t + 5) gift_next = (float)t + 5;
+#ifdef ASK_TEST
+            {   /* careless rockets: 34 px under the team, never on a reindeer; then the call for Katmai is clicked */
+                static double ax = 9; static int asked;
+                nx = 1e9; kat_auto = 1;
+                if (t > ax && santa_at[0] > 60 && santa_at[0] < TW - 20 && !team.crash) { FILE *lg = fopen("GIFT.LOG", "a"); burst_new = 1; burst_x = santa_at[0] - 50; burst_y = santa_at[1] + 28; ax = t + 1.2;
+                    if (lg) { fprintf(lg, "%.1f near miss at %.0f,%.0f gone %d\n", t, burst_x, burst_y, deer_gone()); fclose(lg); } }
+                if (!asked && team.crash == 2 && team.crashed_t > 5 && ask_box[2]) { FILE *lg = fopen("GIFT.LOG", "a"); asked = 1;
+                    if (lg) { fprintf(lg, "%.1f ask box %d,%d-%d,%d: K\n", t, ask_box[0], ask_box[1], ask_box[2], ask_box[3]); fclose(lg); } title_key('k', t); }
+                if (asked && !kat.st && !team.crash && t > 40) fade0 = t;
+            }
+#endif
             if (t > nx && santa_at[0] > 40 && santa_at[0] < TW - 40 && !team.crash) { { int g, i2; for (g = 1; g <= NDEER && team.st[g]; g++); i2 = g - 1; burst_new = 1; burst_x = santa_at[0] - (24 + (i2 / 2) * 22 + (i2 & 1 ? 11 : 0) + (g == 6 ? 8 : 0) + 9); burst_y = santa_at[1] - 6 + (i2 & 1 ? 2 : -2); if (g > NDEER) burst_x = santa_at[0] + 3; } nx = t + 2.5; { FILE *lg = fopen("GIFT.LOG", "a"); if (lg) { fprintf(lg, "%.1f shot at %d,%d gone %d crash %d\n", t, santa_at[0], santa_at[1], deer_gone(), team.crash); fclose(lg); } } }
             for (i = 0; i < NGIFT; i++) if (!caught && t > 30 && gift[i].st == 1 && t - gift[i].t0 > .7) { aim_x = (int)(gift[i].wx - fly_z); aim_y = (int)gift[i].y; gift_click = 1; caught = 1; }
+#ifdef K_PLAY
+            kat_auto = 1; if (t > 420 || (kat.st == 0 && t > 60 && !team.crash)) fade0 = t;
+#else
             if (t > 75) fade0 = t;
+#endif
 #ifdef K_TEST
             { static double nl = 12; if (t > nl) { FILE *lg = fopen("GIFT.LOG", "a"); int g, x, y, h; nl = t + 3;
-              if (lg) { fprintf(lg, "%.0f boats %d,%d %d,%d %d,%d:", t, boat_bx[0], boat_by[0], boat_bx[1], boat_by[1], boat_bx[2], boat_by[2]);
+              if (lg) { fprintf(lg, "%.0f kat st%d won%d at %d,%d off %.0f boats %d,%d %d,%d %d,%d:", t, kat.st, kat.won, (int)kat.x, (int)kat.y, fly_z, boat_bx[0], boat_by[0], boat_bx[1], boat_by[1], boat_bx[2], boat_by[2]);
                 for (g = 1; g <= NDEER; g++) { int v = deer_at(g, fly_z, &x, &y, &h); fprintf(lg, " [%d st%d sp%d %s %d,%d]", g, team.st[g], team.spot[g], v ? "SEEN" : "-", x, y); }
                 fprintf(lg, "\n"); fclose(lg); } } }
 #ifndef K_PLAY
@@ -1966,17 +1984,18 @@ PT(5)
                 int pass = (int)((t + 3.0 + santa_ph) / 15.0), cat = lattice(pass, 5) < 51;        /* the cat leads one crossing in five */
                 int gone = deer_gone(), crash_sc;     /* crash_sc: the rig's size, 1024 whole; it shrinks going away into the mountain */
                 if (gone && !team.crash) { tilt += gone * .045f + sinf((float)t * 1.1f) * gone * .006f; sy0 += gone * 4 + f * gone * 6 + sinf((float)t * .8f) * gone * .7f; }    /* fewer to pull: it hangs off them, sinking, only just aloft; before the hit tests, so a rocket finds it where it is */
-                if (t < team.spook && !team.crash) santa_ph += dt * 1.3;          /* spooked: they bolt */
+                if (t < team.spook && !team.crash) santa_ph += dt * .5;           /* spooked: they bolt (a little: he has to stay hittable) */
                 if (burst_new && !team.crash && fabsf(burst_x - sx0 - 3) < 30 && fabsf(burst_y - sy0 + 4) < 18) {
                     /* a rocket on Santa himself never brings him down (owner, 21 Dec): it only makes the team bolt.
                        Only the reindeer can be scared off, and the last of them going is what sends the sleigh down. */
                     team.spook = (float)t + 3;
-                    if (burst_new & 2) { aim_hits++; aim_what = "SANTA DUCKS!"; aim_said = (float)t; }
+                    team_force = 1; team_burst(burst_x, burst_y, sx0, sy0, (float)t); team_force = 0;     /* and the nearest reindeer has had enough (owner, 23 Dec: much easier) */
+                    if (burst_new & 2) { aim_hits++; aim_what = "SANTA DUCKS! A REINDEER BOLTS!"; aim_said = (float)t; }
                 } else if (burst_new && !team.crash && team_burst(burst_x, burst_y, sx0, sy0, (float)t) && (burst_new & 2)) {
                     aim_hits++; aim_what = "A REINDEER!"; aim_said = (float)t;
                 }
                 crash_sc = 1024;
-                if (team.kick == 1 && !team.crash) { int k; team_force = 1; for (k = 0; k < NDEER; k++) team_burst(sx0 - 60, sy0, sx0, sy0, (float)t); team_force = 0; team.kick = 2; }
+                if (team.kick == 1 && !team.crash) { int k; team_force = 2; for (k = 0; k < NDEER; k++) team_burst(sx0 - 60, sy0, sx0, sy0, (float)t); team_force = 0; team.kick = 2; }
                 if (team.crash == 1) {          /* no one left to pull: he glides on, down, into Mt Rainier's side or onto Alaskan Way */
                     float q;
                     if (!team.dest) {           /* always Mt Rainier (owner): the nearest one; if it lies behind him he turns for it */
@@ -2268,6 +2287,7 @@ PT(8)
             }
         }
 
+        ask_box[2] = 0;
         if (show_text && !saver) {      /* a clean picture, but for a word now and then about where the keys are */
             static const char *const key[13] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "D  CAR RACE", "B  BOAT RACE", "K  KATMAI (TEAM ALL GONE)", "F  FIREWORK", "X  FIREWORKS OFF",
                                                "C  TREE", "A  AURORA", "T  NO TEXT"};
@@ -2278,9 +2298,10 @@ PT(8)
                 char line[40];
                 sprintf(line, "HITS %d   CLICK TO FIRE   [G] STOP", aim_hits);
                 small_text(12, TH - 18, line, P_SNOW + 11);
-                if (t - aim_said < 1.5) small_text(TW / 2 - 40, 120, aim_what, P_SNTA + 6);
+                if (t - aim_said < 1.5) small_text(TW / 2 - (int)strlen(aim_what) * 4, 144, aim_what, P_SNTA + 6);
             }
-            else if (kat.st || team.crash == 2) { katmai_text((float)t); if (!kat.st && ((int)(t * 3) & 1)) small_text(TW / 2 - 132, TH - 30, "OR [R] BUILD THE SLEIGH AGAIN BY SAUCER", P_STAR + 20); }
+            else if (kat.st) katmai_text((float)t);
+            else if (team.crash == 2) ;         /* the call for Katmai, below, has the floor */
             else if (resc.out) rescue_text((float)t);
             else {      /* every key, scrolling along the foot; the way in is only one of them (owner, 21 Dec) */
                 static const char tick[] = "MERRY CHRISTMAS 2026!     [F] FIREWORKS    [G] AIM FIREWORKS    "
@@ -2290,6 +2311,7 @@ PT(8)
                 int w = (int)(sizeof tick - 1) * 8 + TW;
                 small_text(TW - (int)fmodf((float)t * 55, (float)w), TH - 18, tick, P_SNOW + 11);
             }
+            if (team.crash == 2 && !kat.st && !resc.game && !race_on && !opts) katmai_ask((float)t);     /* over the aiming game's line too */
         }
 
         if (!saver && !shots && (t - ic_seen < 4 || opts)) icons_draw((float)t);     /* the icon grid, bottom right */
@@ -2310,7 +2332,14 @@ PT(10)
         }
 PT(11)
 #ifdef GIFT_TEST
-        { static double ns = 5; static int sn; if (t >= ns) { char nm[16]; sprintf(nm, "G%03d.BMP", sn++); ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(nm); ns = t + (t > 8 && t < 22 ? .5 : 1); } }
+        { static double ns = 5; static int sn; if (t >= ns) { char nm[16]; sprintf(nm, "G%03d.BMP", sn++); ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(nm); ns = t + (t > 8 && t < 22 ? .5 : 1);
+#ifdef K_PLAY
+            if (t > 22) ns = t + 8;
+#endif
+#ifdef ASK_TEST
+            ns = t + (team.crash || kat.st ? 2.5 : 6);
+#endif
+            } }
 #endif
 #if defined RESC_TEST || defined RACE_TEST || defined SAVER_TEST || defined MIX_TEST
         if (rt_shot) { ta_zoom2(back, SCR_W, fb, TW, TH); vid_screenshot(rt_shot); rt_shot = NULL; }
