@@ -245,7 +245,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-23.0420.09e72c7+</span></p>
+<p class="build">build <span id="build">2026-12-23.1206.333ed64</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games. Their keys are printed on the template over the keyboard, and the operator's manual lies beside the computer. Only Enter goes inside.</p>
@@ -1118,7 +1118,7 @@ sh build.sh --no-assets  # compile only
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=096a6af1" };
+  const src = { url: "xmas.jsdos?v=4452a6a6" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
