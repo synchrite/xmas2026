@@ -59,6 +59,7 @@ typedef struct {
     volatile int fm_writes;             /* register writes the FM chip has had (a diagnostic) */
     volatile int busy;                  /* per mille of the last second spent working rather than waiting */
     volatile unsigned char *hits;       /* key_hit, by scan code */
+    volatile int beat;                  /* the program's heartbeat: bumped by every pass that paces, polls or mixes, picture or no picture */
 } WebShared;
 
 static unsigned char screen_buf[SCR_W * SCR_H];
@@ -87,6 +88,7 @@ void web_restart(void) { js_event(2, 0, 0); exit(0); }
 static double next_frame = 0, slept = 0, busy_t0 = 0;
 static void pace(void)
 {
+    shared.beat++;
     double t = js_now(), t1;
     if (t - busy_t0 >= 1000) { shared.busy = (int)(1000 - slept * 1000 / (t - busy_t0)); slept = 0; busy_t0 = t; }
     if (next_frame - t > 40) next_frame = t;          /* the clock jumped (tab hidden) */
@@ -276,7 +278,7 @@ void gfx_load_font(void)
 void kb_init(void) {}
 void kb_shutdown(void) {}
 static int pending_scan = -1;
-int kbhit(void) { return pending_scan >= 0 || shared.kq_head != shared.kq_tail; }
+int kbhit(void) { shared.beat++; return pending_scan >= 0 || shared.kq_head != shared.kq_tail; }
 int getkey(void)
 {
     int k;
@@ -302,6 +304,7 @@ int mouse_present(void) { return 1; }
 void mouse_ranges(void) {}
 void mouse_poll(void)
 {
+    shared.beat++;
     int old = mouse.buttons, b;
     mouse.x = shared.mx; mouse.y = shared.my; mouse.buttons = shared.buttons & 3;
     if (mouse.x < 0) mouse.x = 0;
@@ -448,6 +451,7 @@ int sb_init(void)
 void sb_update(void)
 {
     unsigned long done;
+    shared.beat++;
     audio_prepare(600);                          /* a slice of the sound effects, as on DOS */
     if (!ok) return;
     done = shared.ring_r / FRAMES;               /* blocks the worklet has played */
