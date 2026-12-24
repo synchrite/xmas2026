@@ -572,9 +572,11 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
   welcome box, and the bundle's XMAS.EXE is not UPX-packed (`build/XMASWEB.EXE`); the floppy's still is. Do not set `fastbioslogo`.
 - `ta_mix` in titleasm.S is the tracker mixer's inner loop, the same numbers as the C loop beside it (`-DMIX_IN_C`; the HTML5 port
   uses that); audio.c is compiled -O2. The opening scene with the tracker song at 15000 cycles: 6.4 frames a second became 8.2.
-- Never send js-dos "cycles:N" while it starts or reads its disk: it then often hung or died (this was the start-up hang, and
-  phones always sent it). `cyclesSet()` puts the figure in the bundle's dosbox.conf and waits ten seconds and a quiet disk
-  for any later change. `fit()` ignores time spent on the disk.
+- js-dos now and then dies or stands still while the program loads. The cause is not known: it happened with core=auto and normal,
+  with and without a "cycles:N" message, and mostly after six or more starts in one tab. The page now watches all the time (18 s
+  without picture or sound: restart panel, taken away again if the emulator revives). `cyclesSet()` puts the first figure in the
+  bundle's dosbox.conf and sends a later one only after ten seconds and with the disk quiet; `fit()` ignores time spent on the disk.
+  The browser timings here were taken on a machine other programs kept at 100%: do not trust them to the second.
 - Races: heats two and three used to be empty (the course is now measured from where the heat starts: `race.off0`).
 - `key_hit[]` (platform.c, `KEYD`) catches a key tapped between two frames. A game left by its own key frees W A S D at once.
 - Ruby and Hazel drop the tape on the open rug: it used to fall behind the unpacked Dandy PC.
