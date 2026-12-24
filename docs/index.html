@@ -909,7 +909,7 @@ sh build.sh --no-assets  # compile only
       const n = ((await ci.fsTree()).nodes || []).find((x) => x.name.toUpperCase() === "XMAS.CFG");
       const b = n && await ci.fsReadFile(n.name);
       const got = b ? new TextDecoder().decode(b).split("\n").map((l) => l.trim()).filter((l) => KEEP.test(l)) : [];
-      if (got.length) localStorage.setItem("xmas-cfg", got.join("\n"));
+      if (got.length) localStorage.setItem("xmas-cfg", [...new Map(got.map((l) => [l.split("=")[0], l])).values()].join("\n"));
     } catch (e) {}
   }
   const stamp = (b) => { if (!b) return "none"; let h = 5381; for (const c of b) h = (h * 33 + c) | 0; return b.length + ":" + h; };
@@ -1548,7 +1548,16 @@ sh build.sh --no-assets  # compile only
     let n = 0;
     const hook = () => {
       const M = self.Module, F = M && M.FS;
-      if (!F || !F.read || F.__xmas) return !!(F && F.__xmas);
+      if (!F || !F.read || !F.open || !M.last_wakeup || F.__xmas) return !!(F && F.__xmas);
+      /* A start that dies always dies in the same place: js-dos writing text to the DOS screen as its shell starts,
+         picking up again after a pause for breath (its "sync sleep").  So no pauses until that is over.  It takes a
+         breath only 24 ms after the last one, so until the program has written its last line and opens XMAS.DAT, or for
+         twelve seconds at most, tell it that it has only just had one. */
+      let hold = true, last = M.last_wakeup;
+      const since = Date.now(), open = F.open;
+      F.open = function (p) { if (hold && typeof p === "string" && /XMAS\.DAT$/i.test(p)) hold = false; return open.apply(this, arguments); };
+      Object.defineProperty(M, "last_wakeup", { configurable: true, set: (v) => { last = v; },
+        get: () => { if (hold && Date.now() - since > 12000) hold = false; return hold ? Date.now() : last; } });
       const r = F.read, w = F.write;
       F.read = function () { const x = r.apply(this, arguments); if (x > 0) n += x; return x; };
       F.write = function () { const x = w.apply(this, arguments); if (x > 0) n += x; return x; };

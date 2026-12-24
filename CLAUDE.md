@@ -578,6 +578,10 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
   bundle's dosbox.conf and sends a later one only after ten seconds and with the disk quiet; `fit()` ignores time spent on the disk.
   In the first 45 s after `ci-ready` the page starts a new emulator by itself instead (`again()`, twice at most, the same tap's
   sound kept); seen to work on a real crash. Reading files out of the emulator early is not the cause (tried 10 starts each way).
+  The crash ("unreachable") always has one stack: DOS CON write, called by the shell as it starts, resumed after a sync sleep. So
+  `diskWatch` holds back the sleeps until XMAS.DAT is opened: 0 deaths in about 36 starts, against 7 in about 77 without. Forcing a sleep
+  at every chance did not bring the crash on, so the cause is likely, not proven. After some 14 starts in one tab every start stands
+  still (26 if workers, sound and WebGL are closed each time): test in fresh tabs.
   The browser timings here were taken on a machine other programs kept at 100%: do not trust them to the second.
 - Races: heats two and three used to be empty (the course is now measured from where the heat starts: `race.off0`).
 - `key_hit[]` (platform.c, `KEYD`) catches a key tapped between two frames. A game left by its own key frees W A S D at once.
