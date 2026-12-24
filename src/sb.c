@@ -156,7 +156,7 @@ static void fill_half(int half)
     int i;
     unsigned char *dst = dma_buf + half * half_bytes;      /* one block of the ring */
     note_block(now_seconds()+(mixed>irq_count?(mixed-irq_count-.5)*FRAMES/audio_rate():0),audio_rate());
-    audio_mix(mixbuf, FRAMES);
+    { double a_ = perf_on ? now_seconds() : 0; audio_mix(mixbuf, FRAMES); if (perf_on) perf_upd[7] += now_seconds() - a_; }
     if (bits16) {
         if (stereo) memcpy(dst, mixbuf, FRAMES * 4);
         else for (i = 0; i < FRAMES; i++) ((short *)dst)[i] = (short)((mixbuf[i * 2] + mixbuf[i * 2 + 1]) / 2);

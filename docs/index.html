@@ -245,7 +245,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-23.1206.333ed64</span></p>
+<p class="build">build <span id="build">2026-12-24.0315.322c7a9+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games. Their keys are printed on the template over the keyboard, and the operator's manual lies beside the computer. Only Enter goes inside.</p>
@@ -1118,7 +1118,7 @@ sh build.sh --no-assets  # compile only
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=4452a6a6" };
+  const src = { url: "xmas.jsdos?v=2e5be751" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
@@ -1282,15 +1282,60 @@ sh build.sh --no-assets  # compile only
      figure); out, at half.  The emulator takes the new figure while it runs ("cycles:N", the event js-dos's own
      settings use), and the display shows the clock that goes with it, 66 or 33. */
   let turbo = true, running = false;
+  /* ... and fitted to the computer.  The emulated PC is given a fixed number of instructions each millisecond; a
+     computer that cannot run that many does not drop frames, it runs the whole program slow, with the sound in
+     pieces.  So the page watches how much sound the emulator really delivers (48000 Hz in blocks of 512: 93.75
+     messages a second when it keeps up).  Short of that for four seconds, the speed comes down to what was
+     delivered, less a margin; the program then draws fewer frames at the right pace.  It goes back up only when
+     the emulator spends over half its time asleep, and not to a figure that has already failed.  The figure
+     found is kept for a week, so the next visit starts there. */
+  const FLOOR = 8000, SND = 48000 / 512;
+  let limit = Infinity, failed = Infinity, fails = 0;
+  try { const k = JSON.parse(localStorage.getItem("xmas-fit") || "null"); if (k && Date.now() - k.t < 6048e5 && k.c >= FLOOR) limit = k.c; } catch (e) {}
+  const top = () => { const base = speed || 60000; return turbo ? base : Math.round(base / 2); };
+  const cyclesNow = () => Math.max(FLOOR, Math.min(top(), limit));
+  function cyclesSet() {
+    const c = cyclesNow();
+    document.getElementById("mhz").textContent = Math.round(66 * c / 60000);
+    if (ci) ci.sendBackendEvent({ type: "wc-trigger-event", event: "cycles:" + c });
+    stage = "Running" + (c < 60000 && limit < top() ? " at speed " + c + ", fitted to this device" : speed ? " at phone speed " + speed : "");
+  }
   function turboSet(on) {
     turbo = on;
-    const base = speed || 60000, cycles = on ? base : Math.round(base / 2);
     pc.classList.toggle("turbo", on);
     document.getElementById("turbo").setAttribute("aria-pressed", on);
-    if (!running) return;
-    document.getElementById("mhz").textContent = Math.round(66 * cycles / 60000);
-    if (ci) ci.sendBackendEvent({ type: "wc-trigger-event", event: "cycles:" + cycles });
+    if (running) cyclesSet();
   }
+  (function fit() {
+    let last = null, behind = 0, calm = 0;
+    if (/[?&]fit=0/.test(location.search)) return;
+    setInterval(async () => {
+      if (!ci || !running || document.hidden) { last = null; behind = calm = 0; return; }
+      let st; try { st = await ci.asyncifyStats(); } catch (e) { return; }
+      const now = performance.now(), was = last;
+      last = { t: now, s: st };
+      if (!was || now - was.t > 3500 || now - was.t < 1000) return;       /* a stalled page measures nothing */
+      const dt = (now - was.t) / 1000, got = (st.messageSound - was.s.messageSound) / dt / SND, idle = (st.sleepTime - was.s.sleepTime) / dt / 1000;
+      const c = cyclesNow();
+      window.xmasFit = { cycles: c, speed: +got.toFixed(2), idle: +idle.toFixed(2), limit: limit, failed: failed };
+      if (got > 0.05 && got < 0.93) {
+        calm = 0;
+        if (++behind < 2 || c <= FLOOR) return;
+        behind = 0; failed = Math.min(failed, c); fails++;
+        limit = Math.max(FLOOR, Math.round(c * Math.min(1, got) * 0.85 / 1000) * 1000);
+      } else {
+        behind = 0;
+        if (idle < 0.5 || limit >= top()) { calm = 0; return; }
+        if (++calm < 6) return;
+        calm = 0;
+        const up = Math.round(c * 1.2 / 1000) * 1000;
+        if (up >= failed * 0.95) { if (fails > 1) return; failed = Infinity; }      /* one more try at a speed that failed once */
+        limit = up >= top() ? Infinity : up;
+      }
+      cyclesSet();
+      try { if (limit < top()) localStorage.setItem("xmas-fit", JSON.stringify({ c: limit, t: Date.now() })); else localStorage.removeItem("xmas-fit"); } catch (e) {}
+    }, 2000);
+  })();
   turboSet(true);
   document.getElementById("turbo").addEventListener("click", function () { turboSet(!turbo); this.blur(); });
   /* The HDD lamp lights when the emulated PC really uses its disk.  js-dos does not report file access for a
@@ -1337,7 +1382,10 @@ sh build.sh --no-assets  # compile only
       if (event === "error") fail(arg && arg.message || arg);
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
-        ci = arg; stage = "Running" + (speed ? " at phone speed " + speed : "");
+        ci = arg; stage = "Running";
+        /* Now and then js-dos starts and then sits there: no picture, no sound, no error.  Fifteen seconds of
+           that is not a slow load (the program's own loading line is a picture), so say so and offer the restart. */
+        setTimeout(async () => { try { const st = await arg.asyncifyStats(); if (!document.hidden && !st.messageSound && st.messageFrame < 2) crashPanel(); } catch (e) {} }, 15000);
         followMouse(arg);
         lamps(true);
         document.getElementById("pad").hidden = false;

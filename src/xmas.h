@@ -157,6 +157,7 @@ int  sb_present(void);
 /* /perf: time spent per drawing stage this frame (seconds) */
 extern int perf_on;
 extern double perf_stage[12], perf_mark;
+extern double perf_upd[8];
 #define PERF(i) do { if (perf_on) { double n_ = now_seconds(); perf_stage[i] += n_ - perf_mark; perf_mark = n_; } } while (0)
 void sb_fm_volume(float l, float r);    /* FM channel of the card's mixer, 0..1 */
 void fm_init(void);

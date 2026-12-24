@@ -144,6 +144,8 @@ static FILE *perf_log;
 static double perf_compose, perf_palette, perf_sync, perf_present;
 int perf_on = 0;
 double perf_stage[12], perf_mark;
+double perf_upd[8];              /* /perf: room, deck, rack, games, pc, tv set, the cat's frames, the mixer */
+#define UPD(i, call) do { if (perf_log) { double a_ = now_seconds(); call; perf_upd[i] += now_seconds() - a_; } else { call; } } while (0)
 static unsigned long perf_pixels, perf_rects;
 
 static void frame(double t)
@@ -157,7 +159,13 @@ static void frame(double t)
     if (perf_log) { b = now_seconds(); perf_compose = b - a; a = b; }
     room_palette(pal, t);
     if (perf_log) { b = now_seconds(); perf_palette = b - a; a = b; }
-    vid_vsync();
+    {   /* Wait for the monitor only while the room is keeping 25 frames a second.  Slower than that the wait is a
+           tenth of the machine spent doing nothing, and a torn frame is the lesser fault. */
+        static double shown;
+        double n = now_seconds();
+        if (n - shown < 0.040) vid_vsync();
+        shown = n;
+    }
     if (perf_log) { b = now_seconds(); perf_sync = b - a; a = b; }
     vid_setpal(pal);
     for (i = 0; i < ndirty; i++) vid_present(&dirty[i]);
@@ -389,12 +397,12 @@ int main(int argc, char **argv)
         }
 
         if (perf_log) update_start = now_seconds();
-        room_update(t, dt);
-        deck_update(t, dt);
-        rack_update(t, dt);
-        games_update(dt);
-        pc_update(t, dt);
-        crt_update();
+        UPD(0, room_update(t, dt));
+        UPD(1, deck_update(t, dt));
+        UPD(2, rack_update(t, dt));
+        UPD(3, games_update(dt));
+        UPD(4, pc_update(t, dt));
+        UPD(5, crt_update());
         if (perf_log) { audio_start = now_seconds(); update_ms = audio_start - update_start; }
         sb_update();
         if (perf_log) audio_ms = now_seconds() - audio_start;
@@ -462,6 +470,7 @@ int main(int argc, char **argv)
             audio_ms += now_seconds() - audio_start;
             fprintf(perf_log, "%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lu,%lu,%d", t, raw_dt, update_ms*1000, audio_ms*1000, perf_compose*1000, perf_palette*1000, perf_sync*1000, perf_present*1000, perf_rects, perf_pixels, vid_using_lfb());
             for (i = 0; i < 12; i++) { fprintf(perf_log, ",%.3f", perf_stage[i] * 1000); perf_stage[i] = 0; }
+            for (i = 0; i < 8; i++) { fprintf(perf_log, ",%.3f", perf_upd[i] * 1000); perf_upd[i] = 0; }
             fprintf(perf_log, "\n");
         }
     }

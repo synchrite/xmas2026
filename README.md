@@ -29,6 +29,8 @@ An interactive Christmas program for MS-DOS: an animated Seattle waterfront at n
 
 On a phone, use the buttons under the picture. A game pad appears for the games.
 
+The page fits the emulated PC's speed to the computer: if the sound falls behind, the speed comes down within a few seconds (the status line then says "at speed N, fitted to this device") and goes back up when there is room. TURBO halves it by hand. `?speed=30000` in the address sets the top speed; `?fit=0` turns the fitting off.
+
 ### 2.2 On a real PC
 1. Download [`XMAS2026.IMG`](docs/XMAS2026.IMG) and write it to a 1.44 MB floppy
    (Rufus, WinImage or `dd`).

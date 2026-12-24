@@ -536,3 +536,26 @@ fireworks off in the boat race); in the screen saver they keep their own meaning
 for room, race and rescue fireworks scare no reindeer. With no sound card the title module is not used (`title_module`): its
 clock never moves, so the show never came. `-DHUNT_TEST`: six awkward starts, HUNT.LOG must say SAVED six times. `-silent`
 DOSBox-X has no sound card.
+
+### Slow computers in the browser (24 December 2026)
+
+Owner: the page "ran extremely poorly" on a ThinkPad P52; "dosbox in browser should be very capable of running on very slow
+machines". Measured: js-dos's DOSBox-X tops out near 105,000 cycles/ms on a Ryzen 9800X3D whatever the conf says (frameskip,
+core, cputype, mixer rate: all within noise), so a laptop cannot hold the bundle's 60000, and then everything runs in slow
+motion with the sound in pieces. Two halves to the fix:
+- `docs/index.html` `fit()`: every 2 s it reads `ci.asyncifyStats()`; under 93% of the 93.75 sound messages a second for two
+  readings brings `limit` down to what was delivered less 15% (floor 8000); over half the time asleep for 12 s takes it up
+  20%, not past a figure that failed twice. Kept a week in localStorage `xmas-fit`. `cyclesSet()` is the one place that
+  sends "cycles:N" (TURBO goes through it). `?fit=0` turns it off; `window.xmasFit` shows its last reading. A watchdog
+  shows the restart panel if 15 s after `ci-ready` there has been no sound message and under two frames (js-dos sometimes
+  starts and sits there: seen twice in about fifteen starts, once before any of this).
+- The living room cost far more than the opening scene: at 30000 cycles it made 8.8 frames a second. `XMAS /script F /perf`
+  (PERF.CSV now ends in eight more columns, `perf_upd[]`: room, deck, rack, games, pc, tv, the cat's frames, the mixer) showed
+  why. The cat's drawn frames took 36%: `props_update` now rests three times a slice's length after each slice while she
+  sleeps. The empty Mario slot (`W_EMPTY`) was redrawn pixel by pixel for every dirty rectangle: it now checks the clip.
+  `fire_step` reads its odds from a table (`fire_tab`) at a random offset per row. `frame()` waits for the retrace only
+  while the room keeps 25 frames a second. `audio_mix` skips the tone filter with both knobs at the middle, clips in whole
+  numbers (`irn`, within 2 of 32000 of the old curve) and writes silence when nothing plays.
+  Room, frames a second in the browser, before -> after: 60000 40 -> 58, 30000 14 -> 45, 20000 10 -> 33, 15000 8 -> 14,
+  10000 4 -> 10. The opening scene has no single hog (15 a second at 15000, spread over its passes) and was left alone.
+Instructions are what cost in DOSBox, one cycle each, so count instructions, not Pentium timings. Not heard by anyone.

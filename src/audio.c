@@ -177,11 +177,14 @@ void audio_play_pcm(const short *pcm, int len, float gain)
 
 void audio_stop_pcm(void) { int i; for (i = 0; i < 3; i++) onesh[i].pcm = NULL; }
 
+/* nearest whole number without touching the FPU's rounding mode (good to +-4 million) */
+static int irn(float v) { union { float f; long i; } u; u.f = v + 12582912.0f; return (int)(u.i - 0x4B400000L); }
+
 void audio_mix(short *out, int frames)
 {
     static float L[4096], R[4096];
     float bg, tg, gl, gr, vol, pkL = 0, pkR = 0;
-    int i, p;
+    int i, p, hush = 0;
     if (frames > 4096) frames = 4096;
     memset(L, 0, frames * sizeof(float));
     memset(R, 0, frames * sizeof(float));
@@ -203,6 +206,18 @@ void audio_mix(short *out, int frames)
     gl = actl.balance < 0.5f ? 1 : (1 - actl.balance) * 2;
     gr = actl.balance > 0.5f ? 1 : actl.balance * 2;
     vol = actl.volume * actl.volume * 1.3f;
+    if (bg > 0.99f && bg < 1.01f && tg > 0.99f && tg < 1.01f) {       /* both tone knobs at the middle: nothing to filter */
+        float g1 = gl * vol, g2 = gr * vol;
+        union { float f; unsigned long u; } q;
+        unsigned long pa = 0, pb = 0;                 /* the peaks, compared as bit patterns: no floating compare per sample */
+        for (i = 0; i < frames; i++) {
+            q.f = L[i] * g1; L[i] = q.f; q.u &= 0x7fffffffUL; if (q.u > pa) pa = q.u;
+            q.f = R[i] * g2; R[i] = q.f; q.u &= 0x7fffffffUL; if (q.u > pb) pb = q.u;
+        }
+        q.u = pa; pkL = q.f; q.u = pb; pkR = q.f;
+        hush = !(pa | pb);
+        if (frames > 0) { lpL = hpL = L[frames - 1] / (g1 > 0.001f ? g1 : 1); lpR = hpR = R[frames - 1] / (g2 > 0.001f ? g2 : 1); }
+    } else
     for (i = 0; i < frames; i++) {
         float l = L[i], r = R[i];
         lpL += (l - lpL) * bass_a; lpR += (r - lpR) * bass_a;
@@ -231,12 +246,15 @@ void audio_mix(short *out, int frames)
             pl->pos += pl->step;
         }
     }
+    if (hush) for (p = 0; p < NPLAY; p++) if (play[p].s) hush = 0;
+    if (hush) { memset(out, 0, frames * 2 * sizeof(short)); return; }      /* nothing playing at all: a block of silence */
     for (i = 0; i < frames; i++) {
-        float l = L[i], r = R[i];
-        /* soft clip */
-        l = l > 1 ? 1 : l < -1 ? -1 : l - l * l * l * 0.15f;
-        r = r > 1 ? 1 : r < -1 ? -1 : r - r * r * r * 0.15f;
-        out[i * 2] = (short)(l * 32000);
-        out[i * 2 + 1] = (short)(r * 32000);
+        /* soft clip, x - 0.15 x^3, in whole numbers (1.0 = 32768): the same curve at a third of the instructions,
+           which matters on a slow machine because this loop runs for every sample whatever else is going on */
+        int l = irn(L[i] * 32768.0f), r = irn(R[i] * 32768.0f);
+        l = l > 32768 ? 32768 : l < -32768 ? -32768 : l - (((((l * l) >> 15) * l) >> 15) * 4915 >> 15);
+        r = r > 32768 ? 32768 : r < -32768 ? -32768 : r - (((((r * r) >> 15) * r) >> 15) * 4915 >> 15);
+        out[i * 2] = (short)((l * 32000) >> 15);
+        out[i * 2 + 1] = (short)((r * 32000) >> 15);
     }
 }

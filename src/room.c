@@ -32,6 +32,8 @@ static Spark sparks[NSPARK];
 static int rnd(int n) { return rand() % n; }
 static float frnd(void) { return (float)rand() / RAND_MAX; }
 
+#define FIRE_TAB 16384
+static unsigned char *fire_tab;
 static void fire_init(void)
 {
     int x;
@@ -42,6 +44,14 @@ static void fire_init(void)
         fire_prof[x] = prof > 0 ? powf(prof, 0.7f) : 0;
     }
     heat = calloc(fw * (fh + 2), 1);
+    /* What each cell of a row does, drawn once: bits 0-1 which of the three cells below it takes, bit 2 it cools,
+       bit 3 it cools once more in a fire left alone.  A row reads a stretch of this from a place picked at random,
+       which costs a third of working the same odds out afresh for every cell. */
+    fire_tab = malloc(FIRE_TAB + fw);
+    if (fire_tab) for (x = 0; x < FIRE_TAB + fw; x++) {
+        unsigned long r = fire_random();
+        fire_tab[x] = (unsigned char)((r % 3) | ((((r >> 4) % 9) < 4) << 2) | ((((r >> 8) & 15) == 0) << 3));
+    }
     seed_row = (logs->y - r_fire.y) + logs->h / 3;
     if (seed_row > fh - 1) seed_row = fh - 1;
     if (seed_row < 8) seed_row = fh - 1;
@@ -53,6 +63,7 @@ static void fire_step(void)
     float inten = 0.74f + stoke * 0.6f;        /* a good blaze, and more again once it is stoked */
     long sum = 0;
     unsigned char *seed = heat + seed_row * fw;
+    int calm = stoke < 0.2f ? 8 : 0;
     for (x = 0; x < fw; x++) {
         float prof = fire_prof ? fire_prof[x] : sinf((float)x / (fw - 1) * 3.14159f);
         int v = 0;
@@ -66,7 +77,15 @@ static void fire_step(void)
     for (y = seed_row - 1; y >= 0; y--) {
         unsigned char *row = heat + y * fw;
         unsigned char *below = heat + (y + 1) * fw;
-        for (x = 0; x < fw; x++) {
+        if (fire_tab && fw > 2) {
+            const unsigned char *e = fire_tab + (fire_random() & (FIRE_TAB - 1));
+            int k, v;
+#define CELL(sx) v = below[sx] - ((k >> 2) & 1) - ((k & calm) != 0); row[x] = (unsigned char)(v < 0 ? 0 : v)
+            x = 0; k = e[0]; CELL((k & 3) ? (k & 3) - 1 : 0);
+            for (x = 1; x < fw - 1; x++) { k = e[x]; CELL(x + (k & 3) - 1); }
+            k = e[x]; CELL((k & 3) == 2 ? x : x + (k & 3) - 1);
+#undef CELL
+        } else for (x = 0; x < fw; x++) {
             unsigned long r = fire_random();
             int sx = x + (int)(r % 3) - 1;
             int v;

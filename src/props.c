@@ -640,7 +640,21 @@ void props_update(double t, double dt)
 {
     int i, n;
     (void)dt;
-    if (gait_on) catgait_step();        /* her drawn frames, a slice at a time until all are made */
+    if (gait_on) {
+        /* Her drawn frames, a slice at a time until all are made.  While she lies asleep nothing needs them yet, so
+           they get a quarter of the machine and no more: each slice is followed by three times its own length of
+           rest.  On a fast PC that is a slice nearly every frame, as before; on a slow one (or a slow browser) the
+           room keeps its frame rate instead of halving it for the first minute. */
+        static double gait_next;
+        double a_ = now_seconds();
+        if (a_ >= gait_next || (cat_state != CS_SLEEP && cat_state != CS_GUARD)) {
+            double b_;
+            catgait_step();
+            b_ = now_seconds();
+            gait_next = b_ + (b_ - a_) * 3;
+            if (perf_on) perf_upd[6] += b_ - a_;
+        }
+    }
     for (i = 0; i < NORN; i++)
         if (orn_t[i] > -50) {
             Rect r = orn_area(i);
@@ -871,6 +885,7 @@ void props_draw(const Rect *clip, int layer)
                 static int wc[4] = {-1, -1, -1, -1};
                 const Asset *a = wall_spr[i], *m = SPR(i);
                 int tx = a->x + a->px, ty = a->y + a->py - m->h / 2 + 2, px, py;
+                { Rect q; q.x = tx - m->w / 2; q.y = ty - 2; q.w = m->w; q.h = m->h; if (!rect_overlap(clip, &q)) continue; }      /* not in the part being redrawn */
                 if (wc[0] < 0) { wc[0] = pal_nearest(238, 120, 67); wc[1] = pal_nearest(229, 111, 62); wc[2] = pal_nearest(221, 104, 60); wc[3] = pal_nearest(208, 97, 57); rm = dat_find("room"); }
                 if (rm) for (py = 1; py < m->h - 1; py++) for (px = 1; px < m->w - 1; px++) {
                     int X = tx - m->w / 2 + px, Y = ty - 2 + py, c, k;
