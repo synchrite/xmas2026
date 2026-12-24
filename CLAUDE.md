@@ -574,7 +574,8 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
   uses that); audio.c is compiled -O2. The opening scene with the tracker song at 15000 cycles: 6.4 frames a second became 8.2.
 - js-dos now and then dies or stands still while the program loads. The cause is not known: it happened with core=auto and normal,
   with and without a "cycles:N" message, and mostly after six or more starts in one tab. The page now watches all the time (18 s
-  without picture or sound: restart panel, taken away again if the emulator revives). `cyclesSet()` puts the first figure in the
+  without any message from the worker, 40 s until the 800-wide picture: a slow computer shows nothing while it loads, so disk reads count;
+  restart panel, taken away again if the emulator revives). `cyclesSet()` puts the first figure in the
   bundle's dosbox.conf and sends a later one only after ten seconds and with the disk quiet; `fit()` ignores time spent on the disk.
   In the first 45 s after `ci-ready` the page starts a new emulator by itself instead (`again()`, twice at most, the same tap's
   sound kept); seen to work on a real crash. Reading files out of the emulator early is not the cause (tried 10 starts each way).

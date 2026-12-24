@@ -936,9 +936,9 @@ sh build.sh --no-assets  # compile only
      2026).  Then the page quietly throws that emulator away and starts another in its place, twice at most; the tap that
      allowed the sound still counts, which it would not after a reload.  Only after that, or later on, does the panel ask. */
   const workers = [];
-  let tries = 0, readyAt = 0, againAt = -1e9;
+  let tries = 0, readyAt = 0, againAt = -1e9, lifeAt = 0, picture = false;
   function again() {
-    tries++; againAt = performance.now(); readyAt = 0;
+    tries++; againAt = performance.now(); readyAt = 0; picture = false;
     workers.splice(0).forEach((w) => { try { w.terminate(); } catch (e) {} });
     ci = null; running = false; watching = false; trouble = ""; clearTimeout(cycT);
     const old = document.getElementById("dos"), box = old.cloneNode(false);
@@ -951,7 +951,7 @@ sh build.sh --no-assets  # compile only
     if (crashed) return;
     const now = performance.now();
     if (now - againAt < 1500) return;                        /* the same accident, reported twice */
-    if (readyAt && now - readyAt < 45000 && tries < 2) { again(); return; }
+    if (readyAt && now - readyAt < 90000 && tries < 2) { again(); return; }
     crashed = true;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});      /* the panel is outside the picture */
     const o = document.createElement("div");
@@ -1553,13 +1553,13 @@ sh build.sh --no-assets  # compile only
          picking up again after a pause for breath (its "sync sleep").  So no pauses until that is over.  It takes a
          breath only 24 ms after the last one, so until the program has written its last line and opens XMAS.DAT, or for
          twelve seconds at most, tell it that it has only just had one. */
-      let hold = true, last = M.last_wakeup;
+      let hold = true, last = M.last_wakeup, told = 0;
       const since = Date.now(), open = F.open;
       F.open = function (p) { if (hold && typeof p === "string" && /XMAS\.DAT$/i.test(p)) hold = false; return open.apply(this, arguments); };
       Object.defineProperty(M, "last_wakeup", { configurable: true, set: (v) => { last = v; },
         get: () => { if (hold && Date.now() - since > 12000) hold = false; return hold ? Date.now() : last; } });
       const r = F.read, w = F.write;
-      F.read = function () { const x = r.apply(this, arguments); if (x > 0) n += x; return x; };
+      F.read = function () { const x = r.apply(this, arguments); if (x > 0) n += x; if (hold && x > 4096 && Date.now() - told > 1000) { told = Date.now(); postMessage({ xmasDisk: n }); n = 0; } return x; };
       F.write = function () { const x = w.apply(this, arguments); if (x > 0) n += x; return x; };
       F.__xmas = 1;
       setInterval(() => { if (n) { postMessage({ xmasDisk: n }); n = 0; } }, 40);
@@ -1575,7 +1575,13 @@ sh build.sh --no-assets  # compile only
       const shim = URL.createObjectURL(new Blob(["importScripts(" + JSON.stringify(url) + ");\n(" + diskWatch + ")();"], { type: "text/javascript" }));
       const w = new RealWorker(shim, opts);
       workers.push(w);
-      w.addEventListener("message", (e) => { if (e.data && e.data.xmasDisk) hddBlink(e.data.xmasDisk); });
+      w.addEventListener("message", (e) => {
+        const d = e.data;
+        if (!d) return;
+        if (d.xmasDisk) hddBlink(d.xmasDisk);
+        if (d.name === "ws-frame-set-size" && d.props && d.props.width >= 800) picture = true;      /* the opening scene, not DOS text */
+        if (!/sync-sleep|stats|fs-tree|data-chunk/.test(d.name || "")) lifeAt = performance.now();       /* those come from the page's own asking */
+      });
       return w;
     };
     Watched.prototype = RealWorker.prototype;
@@ -1589,22 +1595,19 @@ sh build.sh --no-assets  # compile only
       if (event === "error") fail(arg && arg.message || arg);
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
-        ci = arg; readyAt = performance.now(); stage = "Running"; clearTimeout(slow);
+        ci = arg; readyAt = lifeAt = performance.now(); stage = "Running"; clearTimeout(slow);
         /* Now and then js-dos stands still, at the start or as the program loads: no picture, no sound, no error.
-           Even a slow computer sends some of either in eighteen seconds, so say so and offer the restart; should it
-           come back to life after all, the panel goes away again. */
-        let seen = -1, still = 0, asking = false, stuck = false;
+           Any sign of life from its worker counts (lifeAt), a disk read too: a slow computer may need half a minute to
+           load the program and shows nothing meanwhile.  Should it come back after all, the panel goes away again. */
+        let stuck = false;
         const dog = setInterval(() => {
           if (ci !== arg) { clearInterval(dog); return; }
-          if (document.hidden) { still = 0; return; }
-          if (++still >= 6 && !crashed) { crashPanel("The demo stands still.", "The emulator has stopped answering; nothing is broken on your machine."); stuck = crashed; }
-          if (asking) return;
-          asking = true;
-          arg.asyncifyStats().then((st) => {
-            const n = st.messageSound + st.messageFrame;
-            if (n !== seen) { seen = n; still = 0; if (stuck) { stuck = crashed = false; const o = document.getElementById("crash"); if (o) o.remove(); } }
-          }).catch(() => {}).finally(() => { asking = false; });
-        }, 3000);
+          const now = performance.now();
+          if (document.hidden) lifeAt = now;
+          const quiet = now - lifeAt;
+          if (stuck && quiet < 3000) { stuck = crashed = false; const o = document.getElementById("crash"); if (o) o.remove(); }
+          if (quiet > (picture ? 18000 : 40000) && !crashed) { crashPanel("The demo stands still.", "The emulator has stopped answering; nothing is broken on your machine."); stuck = crashed; }
+        }, 1500);
         followMouse(arg);
         lamps(true);
         document.getElementById("pad").hidden = false;
