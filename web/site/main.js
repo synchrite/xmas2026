@@ -124,12 +124,13 @@
 
   /* A start that goes wrong says so, and offers to start again: no "ready" from the worker in 20 s, or the picture
      standing still for 20 s while the page is in view. */
-  let lastDraw = 0;
+  let lastDraw = 0, lastRing = -1;
   function watch() {
     const t0 = performance.now();
     setInterval(() => {
       if (document.hidden || $("notice").dataset.kind === "end") return;
       const now = performance.now();
+      if (sp) { const w = sh("ringW"); if (w !== lastRing) { lastRing = w; lastDraw = now; } }     // a still screen is not a stuck program: the sound ring moves every frame
       if (!sp && now - t0 > 20000) failed("The program did not start.");
       else if (sp && lastDraw && now - lastDraw > 20000) failed("The program has stopped answering.", "stuck");
       else if ($("notice").dataset.kind === "stuck" && now - lastDraw < 2000) { $("notice").hidden = true; $("notice").dataset.kind = ""; }
