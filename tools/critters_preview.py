@@ -24,7 +24,7 @@ STUB = r'''
 #include <string.h>
 unsigned char dat_palette[768];
 static Asset sheets[2];
-static unsigned char sq[96*56],bd[88*40];
+static unsigned char sq[128*72],bd[88*40];
 static int missing;
 static FILE *contacts;
 static FILE *raster;
@@ -68,7 +68,7 @@ static const Asset *asset(int i) {
 }
 int main(void) {
  FILE *f;int i,j;
- sheets[0].w=96;sheets[0].h=56;sheets[0].pix=sq;
+ sheets[0].w=128;sheets[0].h=72;sheets[0].pix=sq;
  sheets[1].w=88;sheets[1].h=40;sheets[1].pix=bd;
  load("palette.bin",dat_palette,768);load("sq.bin",sq,sizeof(sq));load("bird.bin",bd,sizeof(bd));
  for(missing=1;missing<=3;missing++) {
@@ -140,7 +140,7 @@ def measure(assets):
     rows = np.loadtxt(OUT/'contacts.csv', delimiter=',')
     raster = np.loadtxt(OUT/'paws.csv', delimiter=',', dtype=int)
     worst = 0.0
-    for gait, name, n, px, first in [(0, 'bound', 12, 48, 0), (1, 'climb', 8, 24, 12), (2, 'hop', 6, 18, 28)]:
+    for gait, name, n, px, first in [(0, 'bound', 12, 60, 0), (1, 'climb', 8, 32, 12), (2, 'hop', 6, 18, 28)]:
         for paw in range(2 if gait == 2 else 4):
             r = rows[(rows[:, 0] == gait) & (rows[:, 2] == paw)]
             for k in range(n):
@@ -247,22 +247,22 @@ def main():
         im = im.convert('RGBA')
         im.putalpha(alpha)
         assets.append((im, px, py))
-        if w == 96:
+        if w == 136:
             a = np.array(alpha)
             assert not (a[0].any() or a[-1].any() or a[:, 0].any() or a[:, -1].any()), f'Clipped {label}'
             assert connected(a), f'Detached part in {label}'
     assert pos == len(raw)
     # Registration stays identical within each locomotion set.
-    for first, n in [(0,12),(12,8),(20,8),(28,6),(34,8)]:
+    for first, n in [(0,12),(12,8),(20,8),(28,6),(34,4),(38,4)]:
         assert len({(im.size,px,py) for im,px,py in assets[first:first+n]}) == 1
     for k in (0, 34):
         box = assets[k][0].getbbox()
         print(f'{labels[k]} painted bounds: {box[2]-box[0]}x{box[3]-box[1]} px')
     measure(assets)
-    sheet = Image.new('RGB', (5*302, 9*390), (53, 45, 39))
+    sheet = Image.new('RGB', (5*420, 9*440), (53, 45, 39))
     draw = ImageDraw.Draw(sheet)
     for i, ((im, px, py), label) in enumerate(zip(assets, labels)):
-        x, y = (i%5)*302, (i//5)*390
+        x, y = (i%5)*420, (i//5)*440
         draw.text((x+7, y+5), label, fill=(239, 221, 190))
         draw.text((x+7, y+22), '1x', fill=(160, 149, 129))
         sheet.paste(im, (x+66, y+21), im)
@@ -279,14 +279,14 @@ def main():
     # so coincident stance contacts remain visible instead of occluding each other.
     strip = Image.new('RGB', (410, 90+12*94), (53,45,39))
     d = ImageDraw.Draw(strip)
-    d.text((8,4), '48 px/cycle; 4 px/frame. Rows share world X.', fill='wheat')
+    d.text((8,4), '60 px/cycle; 5 px/frame. Rows share world X.', fill='wheat')
     for k in range(12):
-        paste(strip, assets[k], 110+k*4, 82)
+        paste(strip, assets[k], 110+k*5, 82)
         y = 180+k*94
         d.line((10,y,400,y), fill=(108,88,64))
         for x in range(80, 210, 4):
             d.line((x,y-65,x,y), fill=(63,54,46))
-        paste(strip, assets[k], 110+k*4, y)
+        paste(strip, assets[k], 110+k*5, y)
         d.text((12,y-75), f'{k}', fill='wheat')
     strip.save(OUT/'run_strip.png')
     # Motion review: real distance advance, floor fixed, contact pixels visible.
@@ -294,7 +294,7 @@ def main():
     for k in range(36):
         im = Image.new('RGB', (250, 100), (53,45,39))
         ImageDraw.Draw(im).line((0,85,250,85), fill=(124,98,72))
-        paste(im, assets[k%12], 58+k*4, 85)
+        paste(im, assets[k%12], 58+k*5, 85)
         movie.append(im.resize((750,300), Image.Resampling.NEAREST))
     movie[0].save(OUT/'bound.gif', save_all=True, append_images=movie[1:], duration=75, loop=0)
     gcc = Path('C:/djgpp/bin/i586-pc-msdosdjgpp-gcc.exe')

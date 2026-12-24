@@ -1,31 +1,32 @@
-/* Painted visitors. Source rectangles/joints: paint_critters.py.
+/* Painted visitors. Source rectangles/joints: paint_hazel.py.
    All frames are built once in RAM. Stance heels move by -distance, never
    interpolated with the swinging joints; paws retain their ground orientation.
-   Run 48/12=4 px, climb 24/8=3 px, hop 18/6=3 px per frame. */
+   Run 60/12=5 px, climb 32/8=4 px, hop 18/6=3 px per frame. */
 #include "xmas.h"
 #include "critters.h"
 #include <math.h>
 #include <string.h>
 #define CR_PI 3.14159265358979323846f
-#define W 96
-#define H 88
+#define W 136
+#define H 104
 #define N (CR_SQ_RUN_N+CR_SQ_CLIMB_N+CR_BIRD_FLAP_N+CR_BIRD_HOP_N+CRP_N+3)
 typedef struct { float x,y; } V;
-/* Sheet rectangles and source joints are integral, all below 128. */
+/* Sheet rectangles and source joints are integral, all below 128 (paint_hazel.py). */
 typedef struct { signed char x,y,w,h,ax,ay,bx,by; } Part;
 /* Separate parts have at least two transparent pixels between their rectangles. */
 static const Part SQ[]={
- {1,1,32,24,9,13,25,11}, {35,1,24,24,7,17,20,17},
- {1,28,42,25,2,12,40,12}, {62,1,9,14,4,3,4,11},
- {73,1,15,16,4,2,4,12}, {46,29,16,18,7,4,8,14},
- {65,29,19,18,4,2,5,14}};
+ {1,1,42,30,13,17,31,14}, {46,1,30,28,7,21,24,19},
+ {1,34,60,30,3,15,57,15}, {79,1,11,16,5,4,5,12},
+ {93,1,16,20,5,3,5,16}, {64,34,22,24,10,7,11,19},
+ {89,34,26,22,6,3,6,19}};
 static const Part BD[]={
  {1,1,26,22,8,13,22,8}, {30,1,22,25,7,19,19,16},
  {1,26,27,10,24,4,2,6}, {55,1,30,36,23,6,9,32}};
 static const Asset *source[2];
 static Asset frames[N],*dst;
 static unsigned char pixels[N][W*H],shade[256];
-static int ready;
+static int ready,made;
+static unsigned char done[N];
 #ifdef CRITTERS_MEASURE
 static int tracking,capture,mg,mf,mp;
 extern void critters_raster(int gait,int frame,int paw,int x,int y,int c);
@@ -118,10 +119,15 @@ static V ik(V a,V b,float l1,float l2,float side)
    gives continuous coverage at bends; the strip's pale fringe stays its own. */
 static void tail(const V *q)
 {
- int x,y,i;float lengths[5]={0,0,0,0,0};const Part *p=SQ+2;
+ int x,y,i,lo=dst->w,hi=0,top=dst->h,bot=0;float lengths[5]={0,0,0,0,0};const Part *p=SQ+2;
+ for(i=0;i<5;i++){                        /* nothing further than 15.5 from the curve is ever drawn (best>240) */
+  int a=ifl(q[i].x)+dst->px,b=ifl(q[i].y)+dst->py;
+  if(a-17<lo)lo=a-17;if(a+18>hi)hi=a+18;if(b-17<top)top=b-17;if(b+18>bot)bot=b+18;
+ }
+ if(lo<0)lo=0;if(top<0)top=0;if(hi>dst->w)hi=dst->w;if(bot>dst->h)bot=dst->h;
  for(i=0;i<4;i++){float dx=q[i+1].x-q[i].x,dy=q[i+1].y-q[i].y;
   lengths[i+1]=lengths[i]+sqrtf(dx*dx+dy*dy);}
- for(y=0;y<dst->h;y++)for(x=0;x<dst->w;x++){
+ for(y=top;y<bot;y++)for(x=lo;x<hi;x++){
   float wx=x+.5f-dst->px,wy=y+.5f-dst->py,best=1e9f,along=0,across=0;
   int u,z,c;
   for(i=0;i<4;i++){
@@ -132,20 +138,20 @@ static void tail(const V *q)
    if(((i==0&&raw<0)||(i==3&&raw>1))&&d>4)continue;
    if(d<best){best=d;along=lengths[i]+t*l;across=(ex*dy-ey*dx)/l;}
   }
-  u=ifl(2+38*along/lengths[4]);z=ifl(12+across);
-  if(best>145||u<0||u>=p->w||z<0||z>=p->h)continue;
+  u=ifl(p->ax+(p->bx-p->ax)*along/lengths[4]);z=ifl(p->ay+across);
+  if(best>240||u<0||u>=p->w||z<0||z>=p->h)continue;
   c=source[1]->pix[(p->y+z)*source[1]->w+p->x+u];if(c)pixel(x,y,c);
  }
 }
 static void leg(V root,V foot,int hind,int far,float pawangle)
 {
- V knee=ik(root,foot,hind?11.0f:8.0f,hind?12.0f:10.0f,hind?-1.0f:1.0f);
+ V knee=ik(root,foot,hind?13.0f:9.0f,hind?16.0f:13.0f,hind?-1.0f:1.0f);
  Part shin=SQ[hind?6:4],paw=shin;
- int split=hind?13:11;
+ int split=hind?16:13;
  bone(1,SQ+(hind?5:3),root,knee,far?.85f:1.0f,far);
  /* Lower coat overlaps both joints. Split off the last rows as a rigid paw:
     articulated shin rotation cannot drag a planted toe across the ground. */
- shin.h=(signed char)(split+2);bone(1,&shin,knee,foot,far?.85f:1.0f,far);
+ shin.h=(signed char)(split+2);shin.w=(signed char)(hind?11:9);bone(1,&shin,knee,foot,far?.85f:1.0f,far);
  paw.y=(signed char)(paw.y+split);paw.h=(signed char)(paw.h-split);
  paw.ax=paw.bx;paw.ay=(signed char)(paw.by-split);
 #ifdef CRITTERS_MEASURE
@@ -177,37 +183,38 @@ static void measure(int gait,int frame,int paw,int down,V p)
 #endif
 static void squirrel(int mode,int k)
 {
+ /* hip, shoulder, neck; near hind, near fore, far hind, far fore paw; five tail joints */
  static const signed char held[4][24]={
-  {-4,-10,3,-24,7,-29, -5,-2,13,-17,-10,-2,10,-18, -9,-9,-22,-17,-25,-30,-20,-40,-15,-38},
-  {-4,-10,3,-24,7,-29, -5,-2,20,-26,-10,-2,17,-26, -9,-9,-22,-17,-25,-30,-20,-40,-15,-38},
-  {-7,-13,9,-13,17,-9, -5,-2,15,-2,-10,-2,11,-2, -11,-14,-22,-17,-25,-30,-20,-40,-15,-38},
-  {-3,-15,0,-32,4,-37, -5,-2,15,-39,-10,-2,12,-40, -8,-14,-22,-17,-25,-30,-20,-40,-15,-38}};
+  {-5,-12,5,-29,9,-33, -6,-2,17,-21,-12,-2,14,-22, -12,-10,-23,-13,-28,-29,-24,-45,-33,-55},
+  {-5,-12,5,-29,9,-33, -6,-2,21,-31,-12,-2,19,-32, -12,-10,-23,-13,-28,-29,-24,-45,-33,-55},
+  {-9,-14,11,-14,20,-10, -6,-2,19,-2,-12,-2,14,-2, -15,-15,-27,-19,-32,-34,-27,-49,-36,-59},
+  {-4,-18,1,-39,5,-44, -6,-2,19,-50,-12,-2,15,-51, -10,-17,-22,-18,-29,-32,-28,-48,-38,-56}};
  static const float angles[4]={0,.1f,.55f,-.35f};
  float t=(float)k/(mode==1?CR_SQ_CLIMB_N:CR_SQ_RUN_N),a=0;
  V hip,sh,head,feet[4],q[5];int j;
  if(mode==0){
-  float gather=cosf(2*CR_PI*t),rise=3*wave(t-.15f);
-  hip=v(-6+4*gather,-17-rise);sh=v(11-3*gather,-17+2*gather-rise);
-  head=v(sh.x+5,sh.y-4);
+  float gather=cosf(2*CR_PI*t),rise=4*wave(t-.15f);
+  hip=v(-8+5*gather,-18-rise);sh=v(14-4*gather,-17+2.5f*gather-rise);
+  head=v(sh.x+5,sh.y-3);a=-.12f*gather;
   for(j=0;j<4;j++){
    float off=(j&1)?.5f:0;off+=(j>=2)?.083333333f:0;
-   feet[j]=contact(t,off,.25f,(j&1)?10.0f:14.0f,CR_SQ_RUN_PX,(j&1)?10.0f:13.0f);
+   feet[j]=contact(t,off,.25f,(j&1)?13.0f:18.0f,CR_SQ_RUN_PX,(j&1)?12.0f:16.0f);
    measure(0,k,j,fract(t-off)<.25f,feet[j]);
   }
-  q[0]=v(hip.x-3,hip.y);q[1]=v(-15,-21+3*wave(t));
-  q[2]=v(-23,-24+4*wave(t-.12f));q[3]=v(-29,-22+4*wave(t-.22f));
-  q[4]=v(-33,-16+4*wave(t-.3f));
+  q[0]=v(hip.x-5,hip.y);q[1]=v(-21,-25+4*wave(t));
+  q[2]=v(-32,-32+5*wave(t-.12f));q[3]=v(-43,-31+6*wave(t-.22f));
+  q[4]=v(-52,-23+6*wave(t-.3f));
  }else if(mode==1){
-  hip=v(-2,9);sh=v(0,-8);head=v(2,-14);a=-1.35f;
+  hip=v(-2,11);sh=v(0,-10);head=v(2,-16);a=-1.35f;
   for(j=0;j<4;j++){
    float off=(j&1)*.5f+(j>=2?.5f:0),p=fract(t-off),u;
-   feet[j]=v(j>=2?15.0f:14.0f,((j&1)?-16:2)+CR_SQ_CLIMB_PX*p);
-   if(p>=.5f){u=(p-.5f)*2;feet[j].x-=5*sinf(CR_PI*u);
-    feet[j].y=((j&1)?-16:2)+12-12*u*u*(3-2*u);}
+   feet[j]=v(j>=2?19.0f:17.0f,((j&1)?-20:2)+CR_SQ_CLIMB_PX*p);
+   if(p>=.5f){u=(p-.5f)*2;feet[j].x-=6*sinf(CR_PI*u);
+    feet[j].y=((j&1)?-20:2)+16-16*u*u*(3-2*u);}
    measure(1,k,j,p<.5f,feet[j]);
   }
-  q[0]=v(-4,13);q[1]=v(-9,23);q[2]=v(-18,28);
-  q[3]=v(-26,24);q[4]=v(-28,16+2*wave(t));
+  q[0]=v(-5,16);q[1]=v(-10,29);q[2]=v(-20,38);
+  q[3]=v(-32,36);q[4]=v(-38,26+2*wave(t));
  }else{
   const signed char *p=held[mode-CRP_SIT-2];
   hip=v(p[0],p[1]);sh=v(p[2],p[3]);head=v(p[4],p[5]);
@@ -227,8 +234,8 @@ static void squirrel(int mode,int k)
  }
  track(0,0,0,0);
  part(1,SQ+1,head,a,1,1,0);
- if(mode==CRP_CHEW+2){dot(22,-25,color(75,39,20));dot(21,-25,color(110,65,28));}
- if(mode==CRP_EAT+2){for(j=0;j<6;j++)dot((float)(27+j%3*2),(float)(-1-j/3),color(87+j*4,47,23));}
+ if(mode==CRP_CHEW+2)for(j=0;j<4;j++)dot((float)(23+(j&1)),(float)(-31-j/2),color(87+j*9,47,23));
+ if(mode==CRP_EAT+2){for(j=0;j<6;j++)dot((float)(34+j%3*2),(float)(-1-j/3),color(87+j*4,47,23));}
 }
 static void bird(int mode,int k)
 {
@@ -294,8 +301,8 @@ static void photo(int who)
   }
   pixel(x,y,c);
  }
- if(who){part(1,SQ,v(15,31),-.7f,1.65f,1.65f,0);
-  part(1,SQ+1,v(17,25),0,1.55f,1.55f,0);}
+ if(who){part(1,SQ,v(3,42),-.75f,1.2f,1.2f,0);
+  part(1,SQ+1,v(11,29),-.08f,1.2f,1.2f,0);}
  else{part(0,BD,v(12,31),0,1.6f,1.6f,0);
   part(0,BD+1,v(16,25),0,1.35f,1.35f,0);}
  /* Restore the paper border after cropping the portrait. */
@@ -317,25 +324,42 @@ static void cassette(void)
  pixel(16,4,PAL_BLACK);pixel(17,4,PAL_BLACK);pixel(18,5,PAL_BLACK);
  pixel(17,6,PAL_BLACK);pixel(16,7,PAL_BLACK);pixel(16,10,PAL_BLACK);
 }
+/* frame n of the set, drawn */
+static void make(int n)
+{
+ int i=n;
+ if(done[n])return;
+ done[n]=1;
+ if(i<CR_SQ_RUN_N){start(n,W,H,68,92);squirrel(0,i);return;}
+ i-=CR_SQ_RUN_N;if(i<CR_SQ_CLIMB_N){start(n,W,H,68,44);squirrel(1,i);return;}
+ i-=CR_SQ_CLIMB_N;if(i<CR_BIRD_FLAP_N){start(n,W,H,48,56);bird(0,i);return;}
+ i-=CR_BIRD_FLAP_N;if(i<CR_BIRD_HOP_N){start(n,W,H,48,76);bird(1,i);return;}
+ i-=CR_BIRD_HOP_N;if(i<CRP_N){if(i<CRP_SIT){start(n,W,H,48,76);bird(i+2,0);}else{start(n,W,H,68,92);squirrel(i+2,0);}return;}
+ i-=CRP_N;if(i<2){start(n,42,47,0,0);photo(i);dst->px=21;dst->py=23;return;}
+ start(n,32,20,16,10);cassette();
+}
+/* One frame a call, until all are made.  They were all drawn before the program showed anything, which was a third of
+   its start-up, for visitors who come only when the window is opened; a frame wanted sooner is drawn when asked for. */
+int critters_step(void)
+{
+ if(!ready)return 0;
+ while(made<N&&done[made])made++;
+ if(made>=N)return 0;
+ make(made++);return 1;
+}
 void critters_init(void)
 {
- int i,n=0;
- ready=0;source[1]=dat_find("cr_sq");source[0]=dat_find("cr_bird");
+ int i;
+ ready=made=0;memset(done,0,sizeof done);source[1]=dat_find("cr_sq");source[0]=dat_find("cr_bird");
  if(!source[0]||!source[1]||!source[0]->pix||!source[1]->pix)return;
- if(source[1]->w<96||source[1]->h<56||source[0]->w<88||source[0]->h<40)return;
+ if(source[1]->w<128||source[1]->h<72||source[0]->w<88||source[0]->h<40)return;
  /* The source coat is painted in the room's warm general colours. Preserve
     its modelling; reserved flat greys and runtime dither erase that volume. */
  for(i=0;i<256;i++)shade[i]=(unsigned char)color(dat_palette[i*3]*3/5,dat_palette[i*3+1]*3/5,dat_palette[i*3+2]*3/5);
- for(i=0;i<CR_SQ_RUN_N;i++){start(n++,W,H,48,76);squirrel(0,i);}
- for(i=0;i<CR_SQ_CLIMB_N;i++){start(n++,W,H,48,42);squirrel(1,i);}
- for(i=0;i<CR_BIRD_FLAP_N;i++){start(n++,W,H,48,56);bird(0,i);}
- for(i=0;i<CR_BIRD_HOP_N;i++){start(n++,W,H,48,76);bird(1,i);}
- for(i=0;i<CRP_N;i++){start(n++,W,H,48,76);if(i<CRP_SIT)bird(i+2,0);else squirrel(i+2,0);}
- for(i=0;i<2;i++){start(n++,42,47,0,0);photo(i);dst->px=21;dst->py=23;}
- start(n++,32,20,16,10);cassette();ready=1;
+ ready=1;
 }
 static const Asset *get(int first,int count,int k)
-{k%=count;if(k<0)k+=count;return ready?frames+first+k:0;}
+{k%=count;if(k<0)k+=count;return ready?(make(first+k),frames+first+k):0;}
 const Asset *critter_run(int k){return get(0,CR_SQ_RUN_N,k);}
 const Asset *critter_climb(int k){return get(CR_SQ_RUN_N,CR_SQ_CLIMB_N,k);}
 const Asset *critter_flap(int k){return get(CR_SQ_RUN_N+CR_SQ_CLIMB_N,CR_BIRD_FLAP_N,k);}

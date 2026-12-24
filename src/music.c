@@ -72,7 +72,7 @@ static int nfmt = 0;
 int mod_open(const unsigned char *d, long len, double rate);
 int mod_render(float *L, float *R, int n);
 void mod_seek(double secs);
-void mod_limit(double secs);static int game_round;          /* a game's tune: a looping one goes round for as long as the game wants it */
+void mod_limit(double secs);static int game_round, game_next, from_queue;          /* a game's one tune goes round for as long as the game wants it; what is loaded came from a queue, not the tape */
 void mod_gain(float g);
 int mod_ended(void);
 double mod_length(const unsigned char *d, long len);
@@ -1403,7 +1403,7 @@ static void build_side(int tp, int side)
         double one;
         const char *mel_s;
         memset(e, 0, sizeof *e);
-        e->tune = tune;e->gap=goemon_fanfare(tune)?0:GAP;
+        e->tune = tune;e->gap=goemon_fanfare(tune)?0:import_queue_n?0.8:GAP;
         if (tune >= FMT) {
             double secs=tune>=MODT?mdt_[tune-MODT].secs:fmt_[tune-FMT].secs;
             if(goemon_fanfare(tune) && fabs(secs-5.454545)<.05)secs=3.87; /* this SPC conversion has silent padding */
@@ -1519,7 +1519,7 @@ static void start_entry(int i)
 void music_load_side(int tp, int side)
 {
     memset(v, 0, sizeof v);
-    playing = 0; ended = 0;
+    playing = 0; ended = 0; game_round = game_next; game_next = 0; from_queue = import_queue_n > 0;
     cur = tp; cur_side = side;
     if (tp < 0 || tp >= NUM_TAPES) { cur = -1; return; }
     build_side(tp, side);
@@ -1531,6 +1531,7 @@ void music_load_side(int tp, int side)
 }
 
 /* True when the side in the deck has no song on it at all. */
+int music_from_queue(void) { return from_queue; }
 int music_side_empty(void) { return cur >= 0 && nent == 0; }
 
 void music_load(int tp) { music_load_side(tp, 0); }
@@ -1578,7 +1579,8 @@ int music_game(int set)
     songs_init();
     for (i = 0; i < 3; i++) for (k = 0; k < nmdt; k++) if (mdt_[k].tape != -1 && !strcmp(mdt_[k].title, want[i])) { q[n++] = MODT + k; break; }
     if (!n) return 0;
-    game_round = 1; music_load_imports(q, n); game_round = 0;
+    game_next = q[0] == q[n - 1];       /* one tune: round and round; several: one after another */
+    music_load_imports(q, n);
     return 1;
 }
 void music_load_one(int tp, int tune) { single_tune = tune; music_load_side(tp, 0); single_tune = -1; }
@@ -1773,12 +1775,12 @@ void music_render(float *L, float *R, int frames, int rate)
                     for (t2 = ent_[0].start, k2 = 0; k2 < nent; k2++) { ent_[k2].start = t2; t2 += ent_[k2].dur + ent_[k2].gap; }
                     side_len = t2;
                     talk_live = 0;
-                    tick = total_ticks;
+                    tick = total_ticks; sample_in_tick = 0;     /* into the gap on this very sample: until then music_pos() reads hours */
                 }
                 if (sample_in_tick <= 0) {
                     if (tick >= total_ticks) {
                         int k2;
-                        if(goemon_fanfare(ent_[cur_ent].tune) && !mod_ended())total_ticks++;
+                        if((game_round || goemon_fanfare(ent_[cur_ent].tune)) && ent_[cur_ent].tune >= MODT && !mod_ended())total_ticks++;
                         else {in_gap = 1; gap_left = (long)(ent_[cur_ent].gap * rate_hz);}
                         for (k2 = 0; k2 < NV; k2++) v[k2].released = 1;
                     } else {
@@ -1814,7 +1816,7 @@ void music_render(float *L, float *R, int frames, int rate)
         for (k = 0; k < NV; k++) {
             Voice *x = &v[k];
             float s;
-            if (!x->active) continue;
+            if (!x->active || (!playing && x->ins < 0)) continue;       /* speech stops with the tape, and goes on from there */
             if (!x->released && x->ins >= 0 && tick >= x->off_tick) x->released = 1;
             s = voice_sample(x);
             l += s * (1 - x->pan) * 1.4f;

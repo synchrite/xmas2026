@@ -31,6 +31,7 @@ Mouse mouse;
 unsigned char rom_font[256 * 16];
 unsigned char rom_font8[256 * 8];
 volatile unsigned char key_state[128];
+volatile unsigned char key_hit[128];    /* the page sets it with key_state on every key-down: a tap between two frames still counts */
 
 /* ---------------------------------------------------------------- shared with the page ---- */
 #define RING_FRAMES 16384               /* the sound ring, stereo 16-bit: 0.74 s at 22050 Hz */
@@ -57,6 +58,7 @@ typedef struct {
                                            4 game console, 8 stereo, 16 tapes, 32 manual) */
     volatile int fm_writes;             /* register writes the FM chip has had (a diagnostic) */
     volatile int busy;                  /* per mille of the last second spent working rather than waiting */
+    volatile unsigned char *hits;       /* key_hit, by scan code */
 } WebShared;
 
 static unsigned char screen_buf[SCR_W * SCR_H];
@@ -68,7 +70,7 @@ static WebShared shared;
 WebShared *web_shared(void)
 {
     shared.screen = screen_buf; shared.pal = screen_pal; shared.kq = kq_buf;
-    shared.keys = key_state; shared.ring = ring_buf; shared.ring_frames = RING_FRAMES;
+    shared.keys = key_state; shared.hits = key_hit; shared.ring = ring_buf; shared.ring_frames = RING_FRAMES;
     if (!shared.w) { shared.w = SCR_W; shared.h = SCR_H; }
     return &shared;
 }
@@ -446,6 +448,7 @@ int sb_init(void)
 void sb_update(void)
 {
     unsigned long done;
+    audio_prepare(600);                          /* a slice of the sound effects, as on DOS */
     if (!ok) return;
     done = shared.ring_r / FRAMES;               /* blocks the worklet has played */
     if (mixed <= done) {                         /* it caught up with us: a gap */

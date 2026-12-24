@@ -144,6 +144,8 @@ static FILE *perf_log;
 static double perf_compose, perf_palette, perf_sync, perf_present;
 int perf_on = 0;
 double perf_stage[12], perf_mark;
+double perf_upd[8];              /* /perf: room, deck, rack, games, pc, tv set, the cat's frames, the mixer */
+#define UPD(i, call) do { if (perf_log) { double a_ = now_seconds(); call; perf_upd[i] += now_seconds() - a_; } else { call; } } while (0)
 static unsigned long perf_pixels, perf_rects;
 
 static void frame(double t)
@@ -157,7 +159,17 @@ static void frame(double t)
     if (perf_log) { b = now_seconds(); perf_compose = b - a; a = b; }
     room_palette(pal, t);
     if (perf_log) { b = now_seconds(); perf_palette = b - a; a = b; }
-    vid_vsync();
+    {   /* Wait for the monitor only while the room is keeping 25 frames a second.  Slower than that the wait is a
+           tenth of the machine spent doing nothing, and a torn frame is the lesser fault. */
+        static double shown;
+        double n = now_seconds();
+#ifdef __wasm__
+        vid_vsync();                    /* the web version keeps its time, and tells the page what is up, in there */
+#else
+        if (n - shown < 0.040) vid_vsync();
+#endif
+        shown = n;
+    }
     if (perf_log) { b = now_seconds(); perf_sync = b - a; a = b; }
     vid_setpal(pal);
     for (i = 0; i < ndirty; i++) vid_present(&dirty[i]);
@@ -165,6 +177,13 @@ static void frame(double t)
     ndirty = 0;
 }
 
+/* Compile with -DBOOT_TEST for a BOOT.LOG of how long each part of the start-up took; empty otherwise. */
+#ifdef BOOT_TEST
+void boot_mark(const char *what) { static double was; double n = now_seconds(); FILE *f = fopen("BOOT.LOG", "a"); if (f) { fprintf(f, "%6.2f  +%5.2f  %s\n", n, n - was, what); fclose(f); } was = now_seconds(); }
+#define BOOT(w) boot_mark(w)
+#else
+#define BOOT(w)
+#endif
 static char exe_dir[256];
 static int ctmouse_loaded = 0, kb_cursor = 0;
 
@@ -260,11 +279,13 @@ int main(int argc, char **argv)
     }
     srand((unsigned)(now_seconds() * 1000) ^ (unsigned)_farpeekl(_dos_ds, 0x46C));      /* BIOS tick count, not the C library clock */
     printf("XMAS 2026  build %s - loading...\n", XMAS_BUILD);
-    dat_load(dat);
+    BOOT("start"); dat_load(dat); BOOT("XMAS.DAT");
     { char p2[300]; exe_file(p2, "PC.DAT"); dat_load_extra(p2); }      /* optional: the painted Dandy PC */
+    BOOT("PC.DAT");
     { char p2[300]; exe_file(p2, "GIFT.DAT"); dat_load_extra(p2); }    /* optional, private: the gift floppy's tracker tunes */
     quiet_critical_errors();            /* an empty drive is an answer, not "Abort, Retry, Fail" */
     /* Optional media is loaded by the Dandy PC importer, never prompted at boot. */
+    BOOT("GIFT.DAT");
     music_tape_used(0);                 /* measure every module now, behind "loading", not in the first frame of the room */
     {   /* live voice for the XMAS TALK tape (SBTALKER + our capture driver), loaded in text mode */
         char p[300];
@@ -272,9 +293,10 @@ int main(int argc, char **argv)
         music_talk_script(p);
         if (!no_voice && talker_init(exe_dir)) printf("SBTALKER voice ready.\n");
     }
+    BOOT("songs measured, talker");
     if (!sb_init() && cfg.sound) printf("Sound Blaster not found at %Xh - running silent.\n", cfg.port);
 
-    vid_init(cfg.gfx);
+    BOOT("sound card"); vid_init(cfg.gfx);
     cfg.gfx = vid_mode();           /* VGA if the card has no SVGA mode */
     gfx_load_font();
     {
@@ -284,16 +306,16 @@ int main(int argc, char **argv)
     setup_mouse();
     menu_init();
 
-    manual_init();
+    BOOT("video, mouse"); manual_init();
     cur_arrow = dat_get("c_arrow");
     cur_hand = dat_get("c_hand");
     cur_tap = dat_find("c_tap"); cur_grab = dat_find("c_grab"); cur_fist = dat_find("c_fist");
     cursor = cur_arrow;
-    room_init();
+    BOOT("manual"); room_init(); BOOT("room");
     deck_init();
     rack_init();
     games_init();
-    kb_init();
+    kb_init(); BOOT("deck, rack, games");
 
     for (i = 1; i < argc; i++) if (!stricmp(argv[i], "/perf")) {
         perf_log = fopen("PERF.CSV", "w"); perf_on = perf_log != NULL;
@@ -328,7 +350,6 @@ int main(int argc, char **argv)
         if (quit_at < 0) { room_brightness = (float)(t / 1.5); if (room_brightness > 1) room_brightness = 1; }
         else {
             room_brightness = (float)(1 - (t - quit_at) / 0.8);
-            actl.volume *= 0.9f;
             if (room_brightness <= 0) { room_brightness = 0; running = 0; }
         }
 
@@ -368,7 +389,9 @@ int main(int argc, char **argv)
             if (kx > SCR_W - 1) kx = SCR_W - 1;
             if (ky > SCR_H - 1) ky = SCR_H - 1;
             if (!mouse_present() || cfg.mouse) { mouse.x = (int)kx; mouse.y = (int)ky; mouse.buttons = 0; mouse.pressed = 0; }
-            if (pc_wants_pointer() && key_state[0x39]) mouse.buttons = 1;      /* hold Space to paint */
+            { static int sp0 = 0; int sp1 = pc_wants_pointer() && key_state[0x39];
+              if (sp1) { mouse.buttons = 1; if (!sp0) mouse.pressed = 1; }      /* Space clicks, and held it paints */
+              sp0 = sp1; }
             { static int kb_down = 0;       /* a keyboard click is a press followed by a release */
               if (kb_click) { mouse.pressed = 1; mouse.buttons = 1; kb_down = 1; kb_click = 0; }
               else if (kb_down) { mouse.released = 1; kb_down = 0; } }
@@ -389,12 +412,12 @@ int main(int argc, char **argv)
         }
 
         if (perf_log) update_start = now_seconds();
-        room_update(t, dt);
-        deck_update(t, dt);
-        rack_update(t, dt);
-        games_update(dt);
-        pc_update(t, dt);
-        crt_update();
+        UPD(0, room_update(t, dt));
+        UPD(1, deck_update(t, dt));
+        UPD(2, rack_update(t, dt));
+        UPD(3, games_update(dt));
+        UPD(4, pc_update(t, dt));
+        UPD(5, crt_update());
         if (perf_log) { audio_start = now_seconds(); update_ms = audio_start - update_start; }
         sb_update();
         if (perf_log) audio_ms = now_seconds() - audio_start;
@@ -426,7 +449,7 @@ int main(int argc, char **argv)
         case MENU_QUIT: menu_close(); quit_at = t; break;
         }
 
-        hov = menu_is_open() ? menu_hover(mouse.x, mouse.y) || 1
+        hov = manual_is_open() ? 1 : menu_is_open() ? menu_hover(mouse.x, mouse.y) || 1
             : pc_is_open() ? pc_hover(mouse.x, mouse.y)
             : games_is_open() ? games_hover(mouse.x, mouse.y)
             : (!rack_is_open() && crt_hit(mouse.x, mouse.y)) ? 1
@@ -435,7 +458,7 @@ int main(int argc, char **argv)
             : room_hover(mouse.x, mouse.y);
         want = hov ? cur_hand : cur_arrow;
         {   /* the window is grasped; anything else you can use gets a little double tap when clicked */
-            int over_win = !menu_is_open() && !pc_is_open() && !games_is_open() && !deck_is_open() && !rack_is_open() && room_over_window(mouse.x, mouse.y);
+            int over_win = !manual_is_open() && !menu_is_open() && !pc_is_open() && !games_is_open() && !deck_is_open() && !rack_is_open() && room_over_window(mouse.x, mouse.y);
             double e;
             if (over_win && cur_grab) want = cur_grab;
             if ((mouse.pressed & 1) && (hov || over_win)) tap_t0 = t;
@@ -455,6 +478,7 @@ int main(int argc, char **argv)
         frame(t);
         if (scr_shot >= 0) { vid_screenshot(scr[scr_shot].arg); scr_shot = -1; }
         if (perf_log) audio_start = now_seconds();
+        if (quit_at >= 0) actl.volume *= room_brightness > 0 ? room_brightness : 0;      /* the sound goes down with the picture */
         sb_update();
         music_talk_service();
         if (games_music_on()) fm_service(0, 0, 1); else music_fm_service();      /* FM tune waits with the tape */
@@ -462,6 +486,7 @@ int main(int argc, char **argv)
             audio_ms += now_seconds() - audio_start;
             fprintf(perf_log, "%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lu,%lu,%d", t, raw_dt, update_ms*1000, audio_ms*1000, perf_compose*1000, perf_palette*1000, perf_sync*1000, perf_present*1000, perf_rects, perf_pixels, vid_using_lfb());
             for (i = 0; i < 12; i++) { fprintf(perf_log, ",%.3f", perf_stage[i] * 1000); perf_stage[i] = 0; }
+            for (i = 0; i < 8; i++) { fprintf(perf_log, ",%.3f", perf_upd[i] * 1000); perf_upd[i] = 0; }
             fprintf(perf_log, "\n");
         }
     }

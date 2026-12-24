@@ -30,6 +30,7 @@ unsigned char *smf_flatten(const unsigned char *d, unsigned n, unsigned *out_len
     unsigned pos;
     int nt = 0, i;
     double s = 0;
+    unsigned long clock = 0;            /* where the seconds have been counted to: every event, kept or dropped */
     if (n < 22 || memcmp(d, "MThd", 4) || (hl = be(d + 4, 4)) < 6 || hl > 64 || be(d + 8, 2) > 1) return NULL;
     ppq = be(d + 12, 2);
     if (!ppq || (ppq & 0x8000)) return NULL;
@@ -51,7 +52,7 @@ unsigned char *smf_flatten(const unsigned char *d, unsigned n, unsigned *out_len
         int st;
         for (i = 0; i < nt; i++) if (!tk[i].done && (!t || tk[i].at < t->at)) t = &tk[i];
         if (!t) break;
-        s += (double)(t->at - now) * tempo / ppq / 1e6;
+        s += (double)(t->at - clock) * tempo / ppq / 1e6; clock = t->at;
         st = *t->p;
         if (st & 0x80) t->p++; else st = t->run;
         if (st == 0xFF) {

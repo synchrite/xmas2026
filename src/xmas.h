@@ -109,6 +109,8 @@ void mouse_poll(void);
 
 /* ---- keyboard (held state from an INT 9 hook) ---- */
 extern volatile unsigned char key_state[128];
+extern volatile unsigned char key_hit[128];     /* set when a key goes down, cleared by whoever reads it: a tap shorter than a frame still counts */
+#define KEYD(sc) (key_state[sc] || key_hit[sc])
 void kb_init(void);
 void kb_shutdown(void);
 #define SC_ESC 0x01
@@ -157,6 +159,7 @@ int  sb_present(void);
 /* /perf: time spent per drawing stage this frame (seconds) */
 extern int perf_on;
 extern double perf_stage[12], perf_mark;
+extern double perf_upd[8];
 #define PERF(i) do { if (perf_on) { double n_ = now_seconds(); perf_stage[i] += n_ - perf_mark; perf_mark = n_; } } while (0)
 void sb_fm_volume(float l, float r);    /* FM channel of the card's mixer, 0..1 */
 void fm_init(void);
@@ -174,6 +177,7 @@ typedef struct {
 } AudioCtl;
 extern AudioCtl actl;
 void audio_init(int rate);
+void audio_prepare(int n);     /* a slice of the sound effects, until all are made */
 int  plat_nearptr(void);            /* near pointers to conventional memory, once */
 int  audio_rate(void);              /* the rate the card is really playing at */
 const char *sb_describe(void);
@@ -218,6 +222,7 @@ void crt_draw(const Rect *clip);
 void crt_update(void);
 void crt_palette(unsigned char *pal);
 double music_tempo_ratio(void);
+int music_from_queue(void);         /* what is loaded came from a list (imports, a game), not from the tape in the deck */
 void music_play(int on);
 void music_seek(double seconds);
 double music_pos(void);
@@ -264,12 +269,13 @@ void room_window_keep(void);         /* hold it open while a visitor is inside *
 void room_activity(void);
 void room_unwrap_pc(void);
 int  room_boxes_out(void);            /* the packing boxes are on the floor */
-void props_cat_box(int go);           /* 1: the cat moves into the box on its side; 0: back to her rug */
+int props_cat_box(int go);           /* 1: the cat moves into the box on its side; 0: back to her rug */
 int  props_cat_in_box(void);            /* the PC comes out of its present (if it has not already) */
 
 /* ---- the Dandy PC ---- */
 /* Zak McSanta and the Aliens: the Dandy PC's point-and-click adventure (zak.c) */
 void zak_start(void);
+int zak_title(void);                /* its title card is up */
 void zak_stop(void);                /* leaves the title music behind */
 void zak_update(double dt);
 void zak_draw(int x, int y);             /* the top left corner of the PC's screen */

@@ -32,6 +32,8 @@ static Spark sparks[NSPARK];
 static int rnd(int n) { return rand() % n; }
 static float frnd(void) { return (float)rand() / RAND_MAX; }
 
+#define FIRE_TAB 16384
+static unsigned char *fire_tab;
 static void fire_init(void)
 {
     int x;
@@ -42,6 +44,14 @@ static void fire_init(void)
         fire_prof[x] = prof > 0 ? powf(prof, 0.7f) : 0;
     }
     heat = calloc(fw * (fh + 2), 1);
+    /* What each cell of a row does, drawn once: bits 0-1 which of the three cells below it takes, bit 2 it cools,
+       bit 3 it cools once more in a fire left alone.  A row reads a stretch of this from a place picked at random,
+       which costs a third of working the same odds out afresh for every cell. */
+    fire_tab = malloc(FIRE_TAB + fw);
+    if (fire_tab) for (x = 0; x < FIRE_TAB + fw; x++) {
+        unsigned long r = fire_random();
+        fire_tab[x] = (unsigned char)((r % 3) | ((((r >> 4) % 9) < 4) << 2) | ((((r >> 8) & 15) == 0) << 3));
+    }
     seed_row = (logs->y - r_fire.y) + logs->h / 3;
     if (seed_row > fh - 1) seed_row = fh - 1;
     if (seed_row < 8) seed_row = fh - 1;
@@ -53,6 +63,7 @@ static void fire_step(void)
     float inten = 0.74f + stoke * 0.6f;        /* a good blaze, and more again once it is stoked */
     long sum = 0;
     unsigned char *seed = heat + seed_row * fw;
+    int calm = stoke < 0.2f ? 8 : 0;
     for (x = 0; x < fw; x++) {
         float prof = fire_prof ? fire_prof[x] : sinf((float)x / (fw - 1) * 3.14159f);
         int v = 0;
@@ -66,7 +77,15 @@ static void fire_step(void)
     for (y = seed_row - 1; y >= 0; y--) {
         unsigned char *row = heat + y * fw;
         unsigned char *below = heat + (y + 1) * fw;
-        for (x = 0; x < fw; x++) {
+        if (fire_tab && fw > 2) {
+            const unsigned char *e = fire_tab + (fire_random() & (FIRE_TAB - 1));
+            int k, v;
+#define CELL(sx) v = below[sx] - ((k >> 2) & 1) - ((k & calm) != 0); row[x] = (unsigned char)(v < 0 ? 0 : v)
+            x = 0; k = e[0]; CELL((k & 3) ? (k & 3) - 1 : 0);
+            for (x = 1; x < fw - 1; x++) { k = e[x]; CELL(x + (k & 3) - 1); }
+            k = e[x]; CELL((k & 3) == 2 ? x : x + (k & 3) - 1);
+#undef CELL
+        } else for (x = 0; x < fw; x++) {
             unsigned long r = fire_random();
             int sx = x + (int)(r % 3) - 1;
             int v;
@@ -116,7 +135,7 @@ static void sparks_update(double dt)
         if (s->life > 0) {
             s->x += s->vx * dt; s->y += s->vy * dt; s->vy += 20 * dt; s->life -= dt;
             if (!rect_hit(&r_fire, (int)s->x, (int)s->y)) s->life = 0;
-        } else if (frnd() < (0.01f + stoke * 0.15f)) {
+        } else if (frnd() < (0.01f + stoke * 0.15f) * (float)dt * 40) {
             s->x = r_fire.x + fw * (0.3f + 0.4f * frnd());
             s->y = r_fire.y + seed_row - 4;
             s->vx = (frnd() - 0.5f) * 20; s->vy = -40 - 50 * frnd(); s->life = 0.6f + frnd();
@@ -475,9 +494,12 @@ static void tv_init(void)
                 if (det > -1e-4f && det < 1e-4f) break;
                 ex = px - fx; ey = py - fy;
                 u += (ex * by - bx * ey) / det; v += (ax * ey - ay * ex) / det;
+                if (fabsf(ex) + fabsf(ey) < 2e-3f) break;       /* there: a last step moves it by less than a rounding */
             }
             su = fabsf(2 * u - 1); sv = fabsf(2 * v - 1);
-            if (su > 1 || sv > 1 || powf(su, q[12]) + powf(sv, q[12]) > 1) continue;
+            if (su > 1 || sv > 1) continue;
+            if (q[12] == 8) { float a = su * su, b = sv * sv; a *= a; b *= b; if (a * a + b * b > 1) continue; }
+            else if (powf(su, q[12]) + powf(sv, q[12]) > 1) continue;
             i = (int)(u * W); tv_mu[y * W + x] = (unsigned char)(i < 0 ? 0 : i >= W ? W - 1 : i);
             i = (int)(v * H); tv_mv[y * W + x] = (unsigned char)(i < 0 ? 0 : i >= H ? H - 1 : i);
             tv_mask[y * W + x] = 1;
@@ -637,7 +659,7 @@ static void tv_render(double t, int ch)      /* the whole flat picture for this 
             switch (ch) {
             case -1: v = rand() & 15; break;
             case CH_BARS:
-                if (y < H * 2 / 3) v = 1 + x * 7 / W + 1;
+                if (y < H * 2 / 3) v = 1 + x * 7 / W;
                 else if (y < H * 3 / 4) v = 8;
                 else v = (x * 4 / W) & 1 ? 13 : 14;
                 break;
@@ -1171,7 +1193,7 @@ int room_click(int x, int y)
         r = dat_hot("h_boxcat");
         if (rect_hit(&r, x, y)) {
             if (props_cat_in_box()) { audio_sfx(SFX_PURR); room_toast(r, "Purrrr. If it fits, she sits."); }
-            else { props_cat_box(1); room_toast(r, "An empty box. The cat has noticed."); }
+            else room_toast(r, props_cat_box(1) ? "An empty box. The cat has noticed." : "An empty box. She is busy just now.");
             return 1;
         }
         r = dat_hot("h_boxup");

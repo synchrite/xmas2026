@@ -169,7 +169,7 @@
                    background: radial-gradient(circle at 50% 50%, #120d0a 2.6px, transparent 3px) 0 6px / 14px 16px repeat-y,
                                repeating-linear-gradient(#e9e0c8 0 3px, #8d8471 3px 4px, transparent 4px 16px) 0 4px / 14px 100%; }
   #manual[data-open] { visibility: visible; transform: none; transition: transform .28s ease; }
-  #manual:focus { outline: none; }
+  #manual:focus, #manual .help:focus { outline: none; }
   .mhead { display: flex; align-items: center; justify-content: space-between; padding: 10px 22px 8px 26px; border-bottom: 2px solid #b3261e;
            font: bold 15px Georgia, "Times New Roman", serif; letter-spacing: .1em; text-transform: uppercase; color: #7a1f1f; }
   #mclose { font-size: 16px; padding: 2px 10px; color: #7a1f1f; background: none; border: 1px solid #b39a62; border-radius: 4px; }
@@ -221,6 +221,10 @@
   .keys { color: #b9a07a; font-size: 13px; }
   .disks a { color: #8a1c14; }
   #pad button { font: inherit; font-size: 15px; margin: 3px; padding: 9px 12px; background: #2a1c12; color: #f0d9a8; border: 1px solid #7a5a30; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+  #pad .in { display: inline-block; margin: 0 2px 0 10px; color: #b9a07a; font-size: 13px; }
+  #typebox input { font: inherit; font-size: 16px; padding: 8px 10px; width: min(300px, 60vw); background: #0b0a08; color: #ffcf6a; border: 1px solid #7a5a30; border-radius: 6px; }
+  .glass:fullscreen { display: flex; align-items: center; justify-content: center; background: #000; border: 0; border-radius: 0; padding: 0; }
+  .glass:fullscreen #dos { width: min(100vw, 133.333vh); height: min(75vw, 100vh); }
   #pad button.go { background: #7a1f1f; border-color: #d9b45a; font-weight: bold; }
 .build { margin: -10px 0 10px; font-size: 12px; opacity: .55; letter-spacing: 1px; }
   button { font: inherit; padding: 4px 12px; background: #3a2a1c; color: #ffcf6a; border: 1px solid #8a6a3a; cursor: pointer; }
@@ -245,7 +249,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-23.0420.09e72c7+</span></p>
+<p class="build">build <span id="build">2026-12-24.0949.4e3d8b2+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games. Their keys are printed on the template over the keyboard, and the operator's manual lies beside the computer. Only Enter goes inside.</p>
@@ -331,8 +335,18 @@ The opening scene is a toy of its own, with games. Their keys are printed on the
 <button data-k="77">M music</button>
 <button data-k="79">O all keys</button>
 <button data-k="83">S screen saver</button>
+<span class="in">inside:</span>
+<button data-k="67">C Dandy PC</button>
+<button data-k="68">D tape deck</button>
+<button data-k="84">T tape rack</button>
+<button data-k="256">ESC menu / close</button>
+<button id="typebtn" type="button" hidden>&#9000; type</button>
+<button id="fullbtn" type="button" hidden>&#9974; full screen</button>
 </p>
+<p id="typebox" hidden><input id="typer" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="type here: it goes to the Dandy PC" aria-label="Type to the program">
+<button data-t="259">&#9003;</button> <button data-t="257">&#9166;</button> <button data-t="290">F1</button> <button data-t="291">F2</button> <button data-t="292">F3</button> <button data-t="293">F4</button></p>
 <p class="keys" id="status"></p>
+<p class="spec disks light"><b>On a phone or a slow computer?</b> <a href="https://synchrite.github.io/xmas2026-web/">The HTML5 version</a> is the same program without the emulated PC</p>
 <p class="spec"><b>Designed to run on</b> a Pentium 200&nbsp;MHz with 32&nbsp;MB RAM, from a 1.44&nbsp;MB floppy, in MS-DOS&nbsp;6.2</p>
 <p class="spec disks"><b>Floppy images</b> <a href="XMAS2026.IMG" download>Disk 1: the program</a> &middot; <a href="DANDYADD.IMG" download>Disk 2: FreeDOS boot disk and extra tunes</a> (1.44&nbsp;MB each)</p>
 <aside id="manual" aria-label="Operator's manual" tabindex="-1"><div class="mhead"><b>Operator's manual</b><button id="mclose" type="button" aria-label="Close the manual">&#10005;</button></div>
@@ -384,9 +398,10 @@ The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.
 <ol>
 <li>Open https://synchrite.github.io/xmas2026/.</li>
 <li>Tap or click <strong>TAP TO START</strong>. Sound begins only after this tap.</li>
-<li>Wait about 30 seconds while the floppy loads.</li>
+<li>Wait about 15 seconds while the floppy loads.</li>
 </ol>
 <p>On a phone, use the buttons under the picture. A game pad appears for the games.</p>
+<p>The page fits the emulated PC's speed to the computer: if the sound falls behind, the speed comes down within a few seconds (the status line then says "at speed N, fitted to this device") and goes back up when there is room. TURBO halves it by hand. <code>?speed=30000</code> in the address sets the top speed; <code>?fit=0</code> turns the fitting off.</p>
 <h3>2.2 On a real PC</h3>
 <ol>
 <li>Download <a href="XMAS2026.IMG"><code>XMAS2026.IMG</code></a> and write it to a 1.44 MB floppy
@@ -429,6 +444,8 @@ The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.
 <p>The waterfront plays on its own with music, Santa's sleigh, boats, traffic, an aurora,
 stars and fireworks from the Space Needle.</p>
 <p><strong>Press Enter to go inside.</strong> Nothing else leaves this scene.</p>
+<p>Click or tap anything in the picture: the tree, its star, the moon, Santa, the plane, the
+Needle, the Kingdome, the ferry, the small boats, the water, the sky. Each answers.</p>
 <h3>3.1 Scene keys</h3>
 <table>
 <thead>
@@ -496,7 +513,7 @@ sleigh is coming down after K, nor while the closing camera show is on its way o
 <tr>
 <td>R</td>
 <td>Saucer rescue</td>
-<td>Nobody shoots the sleigh. With the team flying, five elves bail out of it as it crosses the town; with the sleigh down on Mt Rainier, the elves come down with its pieces. They parachute onto roofs. The Needle's saucer flies with the arrows or W A S D; hover over a roof to beam people up. E (or Tab) takes the saucer behind the front towers or out in front of them, down to the shore and over the bay. With the sleigh down, carry the elves and pieces to the flashing pier (out in front): the elves build it again, and after the 4th lot it rises with Santa and the reindeer come home. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z or Ctrl: a mortar lobbed upwards. 4 levels</td>
+<td>Nobody shoots the sleigh. With the team flying, five elves bail out of it as it crosses the town; with the sleigh down on Mt Rainier, the elves come down with its pieces. They parachute onto roofs. The Needle's saucer flies with the arrows or W A S D; hover over a roof to beam people up. E (or Tab) takes the saucer behind the front towers or out in front of them, down to the shore and over the bay. With the sleigh down, carry the elves and pieces to the flashing pier (out in front): the elves build it again, and after the 4th lot it rises with Santa and the reindeer come home. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z: a mortar lobbed upwards. 4 levels</td>
 </tr>
 <tr>
 <td>D</td>
@@ -577,7 +594,7 @@ game for you.</p>
 </tr>
 <tr>
 <td>Treetop star</td>
-<td>Lights, and a faster tape tempo</td>
+<td>Star power: the lights flash in colours</td>
 </tr>
 <tr>
 <td>Wall cards and pictures</td>
@@ -811,7 +828,7 @@ sh build.sh --no-assets  # compile only
   // The DOS program saves the printed letter as LETTER.BMP - the page as the demo draws it,
   // holly border, cat, wax seal and all.  The page watches that file inside the emulator,
   // turns it into a picture and hands it to the browser's own print window (Save as PDF).
-  let ci = null, lastLetter = null, watching = false;
+  let ci = null, lastLetter = null, watching = false, looks = 0;
   const btn = document.getElementById("printbtn"), msg = document.getElementById("printmsg");
   async function readLetter() {
     if (!ci || !ci.fsTree || !ci.fsReadFile) return null;
@@ -827,7 +844,7 @@ sh build.sh --no-assets  # compile only
   }
   /* An 8-bit bitmap, bottom row first, with its own 256-colour table: small enough to turn
      into a canvas by hand rather than asking the browser to decode it. */
-  function bmpToCanvas(b) {
+  function bmpToCanvas(b, asis) {
     const u32 = (o) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24);
     const off = u32(10), w = u32(18), h = u32(22), pal = 14 + u32(14);
     if (b[0] !== 0x42 || b[1] !== 0x4D || !w || !h) return null;
@@ -838,6 +855,7 @@ sh build.sh --no-assets  # compile only
     const count = new Uint32Array(256);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) count[b[off + y * row + x]]++;
     let paper = 0; for (let i = 1; i < 256; i++) if (count[i] > count[paper]) paper = i;
+    if (asis) paper = -1;                          /* a screenshot keeps every colour */
     for (let y = 0; y < h; y++) {
       const src = off + (h - 1 - y) * row, dst = y * w * 4;
       for (let x = 0; x < w; x++) {
@@ -865,6 +883,35 @@ sh build.sh --no-assets  # compile only
   }
   // every byte counts, or two letters that differ by a few words look the same;
   // "none" is a real answer, so that the first letter of the evening prints too
+  /* The menu's screenshots (XMASnnnn.BMP) live on the emulated disk, which goes when the page does: each new one is
+     handed over as a picture to keep.  One a look, and only when it is whole. */
+  let shots = null;
+  async function screenshots() {
+    try {
+      const names = ((await ci.fsTree()).nodes || []).map((n) => n.name).filter((n) => /^XMAS\d{4}\.BMP$/i.test(n));
+      if (!shots) { shots = new Set(names); return; }
+      const n = names.find((x) => !shots.has(x));
+      if (!n) return;
+      const b = await ci.fsReadFile(n);
+      if (!b || b.length < 1078 || b.length < (b[2] | b[3] << 8 | b[4] << 16)) return;
+      shots.add(n);
+      const c = bmpToCanvas(b, true); if (!c) return;
+      const a = document.createElement("a");
+      a.href = c.toDataURL("image/png"); a.download = n.replace(/BMP$/i, "png"); a.click();
+    } catch (e) {}
+  }
+  /* What the program remembers in XMAS.CFG (the graphics mode, the printer's ribbon, which title song was last) is
+     kept in the browser and put back into the bundle at the next start.  Not the sound card's or the mouse's lines:
+     a wrong one there would leave this page silent, or without a pointer, for good. */
+  const KEEP = /^(graphics|printer|lasttune)=(\w+|-1)\s*$/;
+  async function keepSettings() {
+    try {
+      const n = ((await ci.fsTree()).nodes || []).find((x) => x.name.toUpperCase() === "XMAS.CFG");
+      const b = n && await ci.fsReadFile(n.name);
+      const got = b ? new TextDecoder().decode(b).split("\n").map((l) => l.trim()).filter((l) => KEEP.test(l)) : [];
+      if (got.length) localStorage.setItem("xmas-cfg", got.join("\n"));
+    } catch (e) {}
+  }
   const stamp = (b) => { if (!b) return "none"; let h = 5381; for (const c of b) h = (h * 33 + c) | 0; return b.length + ":" + h; };
   async function watch() {
     if (watching) return;
@@ -876,21 +923,25 @@ sh build.sh --no-assets  # compile only
         const s = stamp(b);
         if (s !== lastLetter) { if (lastLetter !== null) printLetter(b); lastLetter = s; }
       }
+      await screenshots();
+      if (++looks % 5 === 1) await keepSettings();
     } finally { watching = false; }
   }
   btn.onclick = async () => { const b = await readLetter(); if (b) printLetter(b); else msg.textContent = "No letter yet: write one on the Dandy PC and choose Print."; };
   /* The emulator can fall over (js-dos reports "Backend crashed"): say so plainly and offer a restart,
      so a stuck screen is not the end of the evening. */
   let crashed = false;
-  function crashPanel() {
+  function crashPanel(title, why) {
     if (crashed) return;
     crashed = true;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});      /* the panel is outside the picture */
     const o = document.createElement("div");
+    o.id = "crash";
     o.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;" +
       "background:rgba(0,0,0,.82);z-index:9999;font-family:monospace;color:#ffd87a;text-align:center";
     o.innerHTML = '<div style="border:2px solid #ffd87a;padding:24px 32px;background:#1a0f08">' +
-      '<p style="margin:0 0 6px;font-size:20px">The demo stopped.</p>' +
-      '<p style="margin:0 0 18px;color:#cfae7a">DOSBox gave up; nothing is broken on your machine.</p>' +
+      '<p style="margin:0 0 6px;font-size:20px">' + (title || "The demo stopped.") + '</p>' +
+      '<p style="margin:0 0 18px;color:#cfae7a">' + (why || "DOSBox gave up; nothing is broken on your machine.") + '</p>' +
       '<button id="restart" style="font:inherit;font-size:18px;padding:10px 26px;cursor:pointer;' +
       'background:#ffd87a;color:#1a0f08;border:0">Start again</button></div>';
     document.body.appendChild(o);
@@ -944,9 +995,70 @@ sh build.sh --no-assets  # compile only
      over the screen, its buttons going down with each click.  Watching only: nothing here is swallowed. */
   function deskKey(code, on) {
     if (code) document.querySelectorAll('#kbd g[data-c="' + code + '"]').forEach((g) => g.classList.toggle("dn", on));
-    if (on && ci && code === "Enter" && tplSet === "scene") tplTurn("room");     /* only Enter leaves the opening scene */
+    if (!on || !ci) return;
+    if (tplSet === "scene") {
+      if (code === "KeyB") boats = performance.now();
+      if (code === "Enter") {                      /* only Enter leaves the opening scene; in the boat race's chooser it picks the boat */
+        if (performance.now() - boats < 60000) boats = -1e9; else tplTurn("room");
+      }
+    } else if (tplSet === "room" && code === "KeyC") tplTurn("pc");
   }
-  const jsdosCode = (k) => k === 257 ? "Enter" : k === 32 ? "Space" : k >= 65 && k <= 90 ? "Key" + String.fromCharCode(k) :
+  let boats = -1e9;
+  /* Keys meant for the page itself, in the open manual or the typing box, stop here: js-dos would send them to the
+     program too, and swallow them, so the manual could not be scrolled from the keyboard. */
+  ["keydown", "keyup", "keypress"].forEach((n) => addEventListener(n, (e) => {
+    const m = document.getElementById("manual"), t = e.target;
+    if (!t || !t.closest || !(m.contains(t) || t.id === "typer")) return;
+    e.stopImmediatePropagation();
+    if (n === "keydown" && e.key === "Escape") { if (m.contains(t)) document.getElementById("mclose").click(); else t.blur(); }
+    if (n === "keydown" && t.id === "typer" && e.key === "Enter") { e.preventDefault(); tapKey(257); }
+    if (n === "keydown" && t.id === "typer" && e.key === "Backspace" && !t.value) tapKey(259);
+  }, true));
+  /* one press of a key: held long enough for a slow frame to see it */
+  function tapKey(k, shift) {
+    if (!ci) return;
+    if (shift) ci.sendKeyEvent(340, true);
+    ci.sendKeyEvent(k, true); deskKey(jsdosCode(k), true);
+    setTimeout(() => { ci.sendKeyEvent(k, false); if (shift) ci.sendKeyEvent(340, false); deskKey(jsdosCode(k), false); }, 70);
+  }
+  /* Typing on a phone: its keyboard only comes up for a text box, and changes whole words at a time, so what the box
+     held before and holds now are compared: what went is rubbed out, what came is typed, one key after another. */
+  const typeQ = [];
+  let typeOn = 0, typed = "";
+  function typeNext() { const k = typeQ.shift(); if (!k) { typeOn = 0; return; } typeOn = 1; tapKey(k[0], k[1]); setTimeout(typeNext, 110); }
+  function typeChar(ch) {
+    const plain = "`-=[]\\;',./", up = "~_+{}|:\"<>?", num = ")!@#$%^&*(";
+    let k = 0, sh = false, i;
+    if (/[a-z0-9 ]/.test(ch)) k = ch.toUpperCase().charCodeAt(0);
+    else if (/[A-Z]/.test(ch)) { k = ch.charCodeAt(0); sh = true; }
+    else if (plain.includes(ch)) k = ch.charCodeAt(0);
+    else if ((i = up.indexOf(ch)) >= 0) { k = plain.charCodeAt(i); sh = true; }
+    else if ((i = num.indexOf(ch)) >= 0) { k = 48 + i; sh = true; }
+    if (k) typeQ.push([k, sh]);
+  }
+  (function typing() {
+    const box = document.getElementById("typebox"), inp = document.getElementById("typer");
+    document.getElementById("typebtn").addEventListener("click", () => {
+      const mon = document.querySelector("#pc .mon");
+      if (box.previousElementSibling !== mon) mon.after(box);      /* right under the screen: a phone's own keyboard covers everything lower */
+      box.hidden = !box.hidden;
+      if (!box.hidden) { inp.focus({ preventScroll: true }); setTimeout(() => mon.scrollIntoView({ block: "start", behavior: "smooth" }), 350); }
+    });
+    inp.addEventListener("input", () => {
+      const now = inp.value.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
+      let n = 0; while (n < typed.length && n < now.length && typed[n] === now[n]) n++;
+      for (let i = n; i < typed.length; i++) typeQ.push([259, false]);
+      for (const ch of now.slice(n)) typeChar(ch);
+      typed = now;
+      if (!typeOn) typeNext();
+    });
+    inp.addEventListener("blur", () => { inp.value = typed = ""; });
+    box.addEventListener("click", (e) => { const k = +(e.target.dataset && e.target.dataset.t || 0); if (k) tapKey(k); });
+    const g = document.querySelector(".glass"), f = document.getElementById("fullbtn");
+    f.hidden = !g.requestFullscreen || matchMedia("(pointer: coarse)").matches;
+    f.addEventListener("click", function () { this.blur(); g.requestFullscreen().catch(() => {}); });
+  })();
+  const jsdosCode = (k) => k === 256 ? "Escape" : k === 259 ? "Backspace" : k >= 48 && k <= 57 ? "Digit" + (k - 48) : k === 257 ? "Enter" : k === 32 ? "Space" : k >= 65 && k <= 90 ? "Key" + String.fromCharCode(k) :
     ({ 262: "ArrowRight", 263: "ArrowLeft", 264: "ArrowDown", 265: "ArrowUp" })[k];
   addEventListener("keydown", (e) => deskKey(e.code, true), true);
   addEventListener("keyup", (e) => deskKey(e.code, false), true);
@@ -1049,6 +1161,13 @@ sh build.sh --no-assets  # compile only
     }
 
     addEventListener("mousemove", move, true);
+    /* The browser gives a pointer press only for the first button down: the second, pressed while the first is held
+       (a mortar while the beam is firing), comes as a plain mouse press.  And a button let go outside the picture, or
+       while the window is not in front, would stay down in the program. */
+    var many = function (b) { return (b & (b - 1)) !== 0; };
+    addEventListener("mousedown", function (e) { if (e.target.closest && e.target.closest("#dos") && many(e.buttons)) ci.sendMouseButton(e.button === 2 ? 1 : 0, true); }, true);
+    addEventListener("mouseup", function (e) { if (e.buttons || !(e.target.closest && e.target.closest("#dos"))) ci.sendMouseButton(e.button === 2 ? 1 : 0, false); }, true);
+    addEventListener("blur", function () { ci.sendMouseButton(0, false); ci.sendMouseButton(1, false); });
     /* A finger has no hover: put the pointer under it first, and press a moment later. */
     ["pointerdown", "pointermove", "pointerup", "pointercancel"].forEach(function (n) {
       addEventListener(n, function (e) {
@@ -1083,7 +1202,7 @@ sh build.sh --no-assets  # compile only
     const Given = function (o) {
       let a = ready;
       ready = null;
-      if (!a || a.state === "closed" || (o && o.sampleRate && o.sampleRate !== a.sampleRate)) { a = new RealAC(o); acs.push(a); }
+      if (!a || a.state === "closed" || (o && o.sampleRate && o.sampleRate !== a.sampleRate)) { if (a && a.state !== "closed") { a.close().catch(() => {}); acs.splice(acs.indexOf(a), 1); } a = new RealAC(o); acs.push(a); }
       setTimeout(wake, 0);
       return a;
     };
@@ -1116,34 +1235,77 @@ sh build.sh --no-assets  # compile only
 
   /* A phone cannot run the emulated PC at the desktop's speed, and when it falls behind both picture and
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
-     frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
-     rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=096a6af1" };
+     frame by itself).  There is one bundle, and the cycles line of its dosbox.conf is rewritten here.  ?speed=20000 in the address tries another figure on any device. */
+  const src = { url: "xmas.jsdos?v=9f2f7570" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
-  let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
-  async function bundle() {
-    if (!speed) return src.url;
-    try {
-      const u = new Uint8Array(await (await fetch(src.url)).arrayBuffer()), v = new DataView(u.buffer);
-      const u16 = (o) => v.getUint16(o, true), u32 = (o) => v.getUint32(o, true);
-      let e = u.length - 22;
-      while (e >= 0 && u32(e) !== 0x06054b50) e--;
-      let c = u32(e + 16), n = u16(e + 10);
-      for (; n-- > 0; c += 46 + u16(c + 28) + u16(c + 30) + u16(c + 32)) {
-        if (String.fromCharCode.apply(null, u.subarray(c + 46, c + 46 + u16(c + 28))) !== ".jsdos/dosbox.conf" || u16(c + 10)) continue;
-        const l = u32(c + 42), d = l + 30 + u16(l + 26) + u16(l + 28), len = u32(c + 20);
-        const at = String.fromCharCode.apply(null, u.subarray(d, d + len)).indexOf("cycles=fixed 60000");
-        if (at < 0) break;
-        for (let i = 0; i < 5; i++) u[d + at + 13 + i] = String(speed).charCodeAt(i);
-        let crc = -1;
-        for (let i = d; i < d + len; i++) { crc ^= u[i]; for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1)); }
-        v.setUint32(c + 16, ~crc >>> 0, true); v.setUint32(l + 14, ~crc >>> 0, true);
-        return URL.createObjectURL(new Blob([u], { type: "application/zip" }));
+  const speed = asked ? Math.max(8000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
+  const crcOf = (b) => { let c = -1; for (let i = 0; i < b.length; i++) { c ^= b[i]; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; };
+  /* one file of the bundle (a zip) changed: the new text goes in, uncompressed, where the list of files began, and the
+     list after it says where */
+  function zipPut(u, name, text) {
+    const v = new DataView(u.buffer, u.byteOffset, u.length), data = new TextEncoder().encode(text), nm = new TextEncoder().encode(name);
+    let e = u.length - 22;
+    while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    const at = v.getUint32(e + 16, true), n = v.getUint16(e + 10, true);
+    let c = at, hit = -1;
+    for (let i = 0; i < n; i++) {
+      const l = v.getUint16(c + 28, true);
+      if (new TextDecoder().decode(u.subarray(c + 46, c + 46 + l)) === name) hit = c;
+      c += 46 + l + v.getUint16(c + 30, true) + v.getUint16(c + 32, true);
+    }
+    if (e < 0 || hit < 0) throw new Error("no " + name + " in the bundle");
+    const add = 30 + nm.length + data.length, o = new Uint8Array(u.length + add), w = new DataView(o.buffer), crc = crcOf(data);
+    o.set(u.subarray(0, at)); o.set(u.subarray(at), at + add);
+    w.setUint32(at, 0x04034b50, true); w.setUint16(at + 4, 20, true); w.setUint16(at + 12, 0x21, true);
+    w.setUint32(at + 14, crc, true); w.setUint32(at + 18, data.length, true); w.setUint32(at + 22, data.length, true); w.setUint16(at + 26, nm.length, true);
+    o.set(nm, at + 30); o.set(data, at + 30 + nm.length);
+    hit += add;
+    w.setUint16(hit + 8, 0, true); w.setUint16(hit + 10, 0, true);
+    w.setUint32(hit + 16, crc, true); w.setUint32(hit + 20, data.length, true); w.setUint32(hit + 24, data.length, true); w.setUint32(hit + 42, at, true);
+    w.setUint32(e + add + 16, at + add, true);
+    return o;
+  }
+  /* a stored (uncompressed) file's text, or "" */
+  function zipText(u, name) {
+    const v = new DataView(u.buffer, u.byteOffset, u.length);
+    let e = u.length - 22;
+    while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    for (let c = v.getUint32(e + 16, true), n = v.getUint16(e + 10, true); n-- > 0;) {
+      const l = v.getUint16(c + 28, true), at = v.getUint32(c + 42, true);
+      if (new TextDecoder().decode(u.subarray(c + 46, c + 46 + l)) === name && !v.getUint16(c + 10, true)) {
+        const d = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+        return new TextDecoder().decode(u.subarray(d, d + v.getUint32(c + 20, true)));
       }
-    } catch (e) {}
-    speed = 0;
-    return src.url;
+      c += 46 + l + v.getUint16(c + 30, true) + v.getUint16(c + 32, true);
+    }
+    return "";
+  }
+  /* The bundle is fetched here, so that its progress can be shown; then the speed to start at and the kept settings go in. */
+  async function bundle() {
+    try {
+      const r = await fetch(src.url);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const parts = []; let got = 0;
+      if (r.body && r.body.getReader) {
+        for (const rd = r.body.getReader();;) {
+          const { done, value } = await rd.read();
+          if (done) break;
+          parts.push(value); got += value.length;
+          stage = "Loading: " + (got / 1048576).toFixed(1) + " MB";
+        }
+      } else parts.push(new Uint8Array(await r.arrayBuffer()));
+      stage = "Starting the Dandy PC";
+      let u = new Uint8Array(await new Blob(parts).arrayBuffer());
+      try {
+        const conf = zipText(u, ".jsdos/dosbox.conf"), c = cyclesNow();
+        if (/cycles=fixed \d+/.test(conf)) { if (c !== 60000) u = zipPut(u, ".jsdos/dosbox.conf", conf.replace(/cycles=fixed \d+/, "cycles=fixed " + c)); cycHas = c; }
+        const kept = (localStorage.getItem("xmas-cfg") || "").split("\n").filter((l) => KEEP.test(l));
+        const own = zipText(u, "XMAS.CFG");
+        if (kept.length && own) u = zipPut(u, "XMAS.CFG", own.trimEnd() + "\n" + kept.join("\n") + "\n");     /* the last line for a setting counts */
+      } catch (e) {}
+      return URL.createObjectURL(new Blob([u], { type: "application/zip" }));
+    } catch (e) { return src.url; }
   }
   /* The Dandy PC's keyboard, drawn once: a 101-key board in key units (main block, arrows and
      the number pad), each key a darker skirt under a lighter cap, the grey keys as on the desk. */
@@ -1160,7 +1322,7 @@ sh build.sh --no-assets  # compile only
       KeyO: [["ALL", R], ["KEYS", R]], KeyS: [["SAVER", R]], KeyW: [["WASD", G], ["FLY", G]],
       KeyD: [["CAR", G], ["RACE", G]], KeyG: [["AIM", G]], KeyR: [["SAUCER", G]],
       KeyB: [["BOAT", G], ["RACE", G]], KeyK: [["KATMAI", G]], KeyE: [["BACK /", G], ["FRONT", G]], Tab: [["BEHIND /", G], ["IN FRONT", G]],
-      KeyZ: [["MORTAR", G]], ControlLeft: [["MORTAR", G]],
+      KeyZ: [["MORTAR", G]],
       Space: [["FIRE \u00b7 TURBO \u00b7 COOKIES \u00b7 START A BOAT", G]],
       ArrowUp: [["FLY", G], ["LANE", G]], ArrowLeft: [["SLOW", G]], ArrowRight: [["GO", G]], ArrowDown: [["LANE", G]] },
       foot: [["CLICK SANTA'S PRESENTS \u2003 ", R], ["MOUSE: AIM, BEAM \u00b7 RIGHT CLICK: MORTAR \u00b7 SAME KEY AGAIN QUITS A GAME", G]] },
@@ -1263,11 +1425,11 @@ sh build.sh --no-assets  # compile only
     const m = document.getElementById("manual"), book = document.getElementById("mbook"), x = document.getElementById("mclose");
     const show = (on) => {
       m.toggleAttribute("data-open", on); book.setAttribute("aria-expanded", on);
-      if (on) m.focus({ preventScroll: true }); else if (m.contains(document.activeElement)) book.focus({ preventScroll: true });
+      const page = m.querySelector(".help"); page.tabIndex = -1;       /* the part that scrolls, so Page Down and the arrows turn its pages */
+      if (on) page.focus({ preventScroll: true }); else if (m.contains(document.activeElement)) book.focus({ preventScroll: true });
     };
     book.addEventListener("click", () => show(!m.hasAttribute("data-open")));
     x.addEventListener("click", () => show(false));
-    m.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); show(false); } });
     if (location.hash === "#manual") show(true);
   })();
   /* Its lamps: power on with the start tap, the floppy lamp flickers while the program loads, the hard
@@ -1276,21 +1438,77 @@ sh build.sh --no-assets  # compile only
   function lamps(on) {
     if (!on) { pc.classList.add("on", "load"); document.getElementById("mhz").textContent = "--"; return; }
     pc.classList.remove("load");
-    running = true; turboSet(turbo);
+    running = true; cycFrom = performance.now(); turboSet(turbo);
   }
   /* TURBO, as on the real thing: latched in, the CPU runs at full speed (the bundle's 60000 cycles, or the phone's
      figure); out, at half.  The emulator takes the new figure while it runs ("cycles:N", the event js-dos's own
      settings use), and the display shows the clock that goes with it, 66 or 33. */
-  let turbo = true, running = false;
+  let turbo = true, running = false, slow = 0;
+  /* ... and fitted to the computer.  The emulated PC is given a fixed number of instructions each millisecond; a
+     computer that cannot run that many does not drop frames, it runs the whole program slow, with the sound in
+     pieces.  So the page watches how much sound the emulator really delivers (48000 Hz in blocks of 512: 93.75
+     messages a second when it keeps up).  Short of that for four seconds, the speed comes down to what was
+     delivered, less a margin; the program then draws fewer frames at the right pace.  It goes back up only when
+     the emulator spends over half its time asleep, and not to a figure that has already failed.  The figure
+     found is kept for a week, so the next visit starts there. */
+  const FLOOR = 8000, SND = 48000 / 512;
+  let limit = Infinity, failed = Infinity, fails = 0;
+  try { const k = JSON.parse(localStorage.getItem("xmas-fit3") || "null"); if (k && Date.now() - k.t < 6048e5 && k.c >= FLOOR) limit = k.c; } catch (e) {}
+  const top = () => { const base = speed || 60000; return turbo ? base : Math.round(base / 2); };
+  const cyclesNow = () => Math.max(FLOOR, Math.min(top(), limit));
+  let cycHas = 60000, cycFrom = 1e12, cycT = 0;       /* what the emulator runs at, and when it started */
+  function cyclesSet() {
+    const c = cyclesNow();
+    document.getElementById("mhz").textContent = Math.round(66 * c / 60000);
+    stage = "Running" + (c < 60000 && limit < top() ? " at speed " + c + ", fitted to this device" : speed ? " at phone speed " + speed : "");
+    /* only a figure the emulator does not have already, and never while it starts or reads its disk: told then, it now
+       and then died on the spot or stood still (24 December 2026) */
+    clearTimeout(cycT);
+    if (!ci || c === cycHas) return;
+    const now = performance.now();
+    if (now - cycFrom < 10000 || now - diskAt < 1500) { cycT = setTimeout(cyclesSet, 1000); return; }
+    cycHas = c;
+    ci.sendBackendEvent({ type: "wc-trigger-event", event: "cycles:" + c });
+  }
   function turboSet(on) {
     turbo = on;
-    const base = speed || 60000, cycles = on ? base : Math.round(base / 2);
     pc.classList.toggle("turbo", on);
     document.getElementById("turbo").setAttribute("aria-pressed", on);
-    if (!running) return;
-    document.getElementById("mhz").textContent = Math.round(66 * cycles / 60000);
-    if (ci) ci.sendBackendEvent({ type: "wc-trigger-event", event: "cycles:" + cycles });
+    if (running) cyclesSet();
   }
+  let diskAt = -1e9;                 /* when the emulated PC last used its disk (hddBlink) */
+  (function fit() {
+    let last = null, behind = 0, calm = 0;
+    if (/[?&]fit=0/.test(location.search)) return;
+    setInterval(async () => {
+      if (!ci || !running || document.hidden) { last = null; behind = calm = 0; return; }
+      let st; try { st = await ci.asyncifyStats(); } catch (e) { return; }
+      const now = performance.now(), was = last;
+      last = { t: now, s: st };
+      if (!was || now - was.t > 3500 || now - was.t < 1000) return;       /* a stalled page measures nothing */
+      const dt = (now - was.t) / 1000, got = (st.messageSound - was.s.messageSound) / dt / SND, idle = (st.sleepTime - was.s.sleepTime) / dt / 1000;
+      if (now - diskAt < 4500) { behind = calm = 0; return; }      /* reading its disk stalls the emulator on any computer: not a fair moment to judge */
+      const c = cyclesNow();
+      window.xmasFit = { cycles: c, speed: +got.toFixed(2), idle: +idle.toFixed(2), limit: limit, failed: failed };
+      if (got > 0.05 && got < 0.93 && idle >= 0.2) { behind = calm = 0; return; }     /* short of sound with time to spare: the program is loading, not the computer struggling */
+      if (got > 0.05 && got < 0.93) {
+        calm = 0;
+        if (++behind < 2 || c <= FLOOR) return;
+        behind = 0; failed = Math.min(failed, c); fails++;
+        limit = Math.max(FLOOR, Math.round(c * Math.min(1, got) * 0.85 / 1000) * 1000);
+      } else {
+        behind = 0;
+        if (idle < 0.5 || limit >= top()) { calm = 0; return; }
+        if (++calm < 6) return;
+        calm = 0;
+        const up = Math.round(c * 1.2 / 1000) * 1000;
+        if (up >= failed * 0.95) { if (fails > 1) return; failed = Infinity; }      /* one more try at a speed that failed once */
+        limit = up >= top() ? Infinity : up;
+      }
+      cyclesSet();
+      try { if (limit < top()) localStorage.setItem("xmas-fit3", JSON.stringify({ c: limit, t: Date.now() })); else localStorage.removeItem("xmas-fit3"); } catch (e) {}
+    }, 2000);
+  })();
   turboSet(true);
   document.getElementById("turbo").addEventListener("click", function () { turboSet(!turbo); this.blur(); });
   /* The HDD lamp lights when the emulated PC really uses its disk.  js-dos does not report file access for a
@@ -1300,7 +1518,7 @@ sh build.sh --no-assets  # compile only
   const hddLamp = document.getElementById("hdd");
   let hddOff = 0;
   function hddBlink(bytes) {
-    hddLamp.classList.add("lit");
+    hddLamp.classList.add("lit"); diskAt = performance.now();
     clearTimeout(hddOff);
     hddOff = setTimeout(() => hddLamp.classList.remove("lit"), 45 + Math.min(120, bytes / 2048));
   }
@@ -1332,19 +1550,35 @@ sh build.sh --no-assets  # compile only
     window.Worker = Watched;
   }
   function start() {
-  bundle().then((url) => Dos(document.getElementById("dos"), { url: url, backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
+  if (typeof Dos !== "function") { crashPanel("The emulator did not load.", "It comes from js-dos.com: check the connection, or try the HTML5 version, which does not need it."); return; }
+  bundle().then((url) => { slow = setTimeout(() => { if (!ci && !document.hidden) crashPanel("Still not started.", "The emulator has been loading for a minute and a half without a sign of life."); }, 90000); return Dos(document.getElementById("dos"), { url: url, backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (event === "error") fail(arg && arg.message || arg);
       if (event === "emu-quit" || event === "error") crashPanel();
       if (event === "ci-ready") {
-        ci = arg; stage = "Running" + (speed ? " at phone speed " + speed : "");
+        ci = arg; stage = "Running"; clearTimeout(slow);
+        /* Now and then js-dos stands still, at the start or as the program loads: no picture, no sound, no error.
+           Even a slow computer sends some of either in eighteen seconds, so say so and offer the restart; should it
+           come back to life after all, the panel goes away again. */
+        let seen = -1, still = 0, asking = false, stuck = false;
+        setInterval(() => {
+          if (document.hidden) { still = 0; return; }
+          if (++still >= 6 && !crashed) { crashPanel("The demo stands still.", "The emulator has stopped answering; nothing is broken on your machine."); stuck = true; }
+          if (asking) return;
+          asking = true;
+          arg.asyncifyStats().then((st) => {
+            const n = st.messageSound + st.messageFrame;
+            if (n !== seen) { seen = n; still = 0; if (stuck) { stuck = crashed = false; const o = document.getElementById("crash"); if (o) o.remove(); } }
+          }).catch(() => {}).finally(() => { asking = false; });
+        }, 3000);
         followMouse(arg);
         lamps(true);
         document.getElementById("pad").hidden = false;
+        if (phone || matchMedia("(pointer: coarse)").matches || /[?&]pad=1/.test(location.search)) document.getElementById("typebtn").hidden = false;
         if (phone || matchMedia("(pointer: coarse)").matches || /[?&]pad=1/.test(location.search)) document.getElementById("joy").hidden = false;
         readLetter().then((b) => { lastLetter = stamp(b); if (b) btn.disabled = false; setInterval(watch, 2000); });
       }
-    } }));
+    } }); }).catch((e) => { fail(e && e.message || e); crashPanel("The emulator did not start.", "Try again, or use the HTML5 version."); });
   }
   document.getElementById("start").onclick = function () { unlockSound(); this.remove(); lamps(false); stage = "Loading (about 10 MB the first time)"; start(); };
 })();

@@ -25,9 +25,11 @@ An interactive Christmas program for MS-DOS: an animated Seattle waterfront at n
 ### 2.1 In a web browser
 1. Open https://synchrite.github.io/xmas2026/.
 2. Tap or click **TAP TO START**. Sound begins only after this tap.
-3. Wait about 30 seconds while the floppy loads.
+3. Wait about 15 seconds while the floppy loads.
 
 On a phone, use the buttons under the picture. A game pad appears for the games.
+
+The page fits the emulated PC's speed to the computer: if the sound falls behind, the speed comes down within a few seconds (the status line then says "at speed N, fitted to this device") and goes back up when there is room. TURBO halves it by hand. `?speed=30000` in the address sets the top speed; `?fit=0` turns the fitting off.
 
 ### 2.2 On a real PC
 1. Download [`XMAS2026.IMG`](docs/XMAS2026.IMG) and write it to a 1.44 MB floppy
@@ -55,6 +57,9 @@ stars and fireworks from the Space Needle.
 
 **Press Enter to go inside.** Nothing else leaves this scene.
 
+Click or tap anything in the picture: the tree, its star, the moon, Santa, the plane, the
+Needle, the Kingdome, the ferry, the small boats, the water, the sky. Each answers.
+
 ### 3.1 Scene keys
 | Key | Function |
 |---|---|
@@ -75,7 +80,7 @@ sleigh is coming down after K, nor while the closing camera show is on its way o
 | Key | Game | Controls |
 |---|---|---|
 | G | Aim fireworks | Mouse aims; click or Space fires. Hit the moon or the plane. A rocket bursting anywhere near the team, or on the sleigh, scares off the nearest reindeer to its own hiding place. When the last reindeer goes, the sleigh glides away into the side of Mt Rainier and Santa parachutes onto a Christmas boat |
-| R | Saucer rescue | Nobody shoots the sleigh. With the team flying, five elves bail out of it as it crosses the town; with the sleigh down on Mt Rainier, the elves come down with its pieces. They parachute onto roofs. The Needle's saucer flies with the arrows or W A S D; hover over a roof to beam people up. E (or Tab) takes the saucer behind the front towers or out in front of them, down to the shore and over the bay. With the sleigh down, carry the elves and pieces to the flashing pier (out in front): the elves build it again, and after the 4th lot it rises with Santa and the reindeer come home. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z or Ctrl: a mortar lobbed upwards. 4 levels |
+| R | Saucer rescue | Nobody shoots the sleigh. With the team flying, five elves bail out of it as it crosses the town; with the sleigh down on Mt Rainier, the elves come down with its pieces. They parachute onto roofs. The Needle's saucer flies with the arrows or W A S D; hover over a roof to beam people up. E (or Tab) takes the saucer behind the front towers or out in front of them, down to the shore and over the bay. With the sleigh down, carry the elves and pieces to the flashing pier (out in front): the elves build it again, and after the 4th lot it rises with Santa and the reindeer come home. Click (or tap): a beam to exactly that spot; Space: a beam across the whole screen the way you last flew. Right-click: a mortar shell that bursts at that spot; Z: a mortar lobbed upwards. 4 levels |
 | D | Car race | → faster, ← slower, ↑ ↓ change lane. 3 heats. Shortcut: now and then a tunnel mouth stands in the inner (upper) lane, marked by a flashing arrow; drive into it and you come out on the upper deck of the Alaskan Way Viaduct, faster and free of traffic, to a Mario Kart bonus tune (Koopa Beach), and a ramp brings you down at its far end |
 | B | Boat race | ← → choose a boat, Space to start. Space turbo, ↑ ↓ tilt in the air, Z roll. 3 heats |
 | K | Play as Katmai the cat | Sends all six reindeer off at once and crashes the sleigh into Mt Rainier, then starts. With the sleigh down, a flashing box asks for her: press K or click it. Arrows fly; collect Santa and the sleigh, then find each hidden reindeer (gold markers show those in view, arrows at the sides point to the rest) and fly up to it or drop a cookie with Space. W A S D fly too. Leaving and starting again keeps what is already saved |
@@ -110,7 +115,7 @@ Click anything. The pointer changes to a hand over things that respond.
 | Fireplace | Stoke the fire |
 | Window | Open the sashes; snow blows in. Now and then a cardinal or a squirrel comes in: it swaps a wall picture for its own photo, the cardinal pecks a bauble and the squirrel eats some of the cat's snacks, it leaves a cassette and the cat chases it out |
 | Tree | Change the lights; each ornament does something |
-| Treetop star | Lights, and a faster tape tempo |
+| Treetop star | Star power: the lights flash in colours |
 | Wall cards and pictures | Knock down; click on the floor to hang back up |
 | TV | Change channel (28 channels) |
 | Game console and controller | Power on; play |

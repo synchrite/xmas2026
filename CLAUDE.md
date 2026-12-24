@@ -409,7 +409,7 @@ their own things, leave a tape, the cat chases them; the tape's music is not dec
 draw them in the cat's style, and the squirrel eats a few cat snacks.
 `src/visitors.h` (included by props.c) runs them: while the window is open (both come once, alternately,
 then two openings in three, at least 30 s apart; the window is held open while one is inside) Ruby the
-cardinal flies to a wall picture, Hazel the grey squirrel climbs the chimney breast to one; each hangs
+cardinal flies to a wall picture, Hazel the red squirrel climbs the chimney breast to one; each hangs
 her own polaroid there (only on a slot that is `W_WALL`) and carries the old picture off (it joins the cat's
 spare-picture queue, `NIMG` 12). Ruby then pecks the red bauble (its own swing); Hazel goes to the cat's
 present, opens it if need be (`present_open`) and eats a few of the Kitty Krunch (`kib_n`, a little heap). The
@@ -417,12 +417,17 @@ cassette drops on the carpet; the cat (`CS_CHASERISE`, `CS_CHASE`, `CS_STARE`, `
 after her on the same strip of carpet she always walks (x 250-700, y 530-585; on Hazel's lap round the
 rug she keeps to the track a third of a turn behind) and stares at the window when she gets away.
 Style: like the cat, a painting posed by a skeleton. `assets/source/room/critters/` holds each animal painted
-in parts (`paint_critters.py` paints them; packed as `cr_sq`, `cr_bird` by build_assets.py, about 2 KB);
+in parts (`paint_hazel.py` paints the squirrel; the cardinal's sheet is kept as painted; packed as `cr_sq`, `cr_bird` by build_assets.py, about 2 KB);
 `src/critters.c` poses the parts on bones at start-up (two-bone legs by IK, paws planted, tail curve) into
 the bound (`CR_SQ_RUN_PX` a cycle), climb, wingbeat, hop and held poses, plus both polaroids and the cassette.
 `visitors.h` picks gait frames by the distance she has gone (`vis.dist`), so planted feet stay put. Codex
 painted and rigged them; `tools/critters_preview.py` previews on a room screenshot. The first pixel-art
-version is archived as `assets/source/archive/critters_pixel_v1.c`. `SFX_CHIRP`, `SFX_CHITTER` are synthesized.
+version is archived as `assets/source/archive/critters_pixel_v1.c`.
+On 23 December the owner said the squirrel looked bad (a small muddy brown shape). She was repainted as a bright red
+squirrel a quarter larger: flat tones of the room's warm colours lit as round volumes, a dark rim, cream belly and cheek,
+a big eye with a pale ring, tufted ears, a plume tail with a pale ragged fringe (`paint_hazel.py`, sheet 128x72; frames
+136x104; `CR_SQ_RUN_PX` 60, `CR_SQ_CLIMB_PX` 32). Her sitting poses rest on the haunches. The taupe one is in
+`assets/source/archive/critters_firelight_v2/`. Do not go back to fine fur strokes or a grey coat: neither survives the palette. `SFX_CHIRP`, `SFX_CHITTER` are synthesized.
 Clicking the cassette sets `music_secret`: tape 3 (was the empty CHRISTMAS 80s) becomes SECRET BONUS on the
 rack and shelf, black and gold, for the session only (not in XMAS.CFG). Its tunes are the `#SECRET` lines in
 gift/tunes.txt (the owner's list): each names a disk-one module already on the floppy, so it costs only a
@@ -531,3 +536,49 @@ fireworks off in the boat race); in the screen saver they keep their own meaning
 for room, race and rescue fireworks scare no reindeer. With no sound card the title module is not used (`title_module`): its
 clock never moves, so the show never came. `-DHUNT_TEST`: six awkward starts, HUNT.LOG must say SAVED six times. `-silent`
 DOSBox-X has no sound card.
+
+### Slow computers in the browser (24 December 2026)
+
+Owner: the page "ran extremely poorly" on a ThinkPad P52; "dosbox in browser should be very capable of running on very slow
+machines". Measured: js-dos's DOSBox-X tops out near 105,000 cycles/ms on a Ryzen 9800X3D whatever the conf says (frameskip,
+core, cputype, mixer rate: all within noise), so a laptop cannot hold the bundle's 60000, and then everything runs in slow
+motion with the sound in pieces. Two halves to the fix:
+- `docs/index.html` `fit()`: every 2 s it reads `ci.asyncifyStats()`; under 93% of the 93.75 sound messages a second for two
+  readings brings `limit` down to what was delivered less 15% (floor 8000); over half the time asleep for 12 s takes it up
+  20%, not past a figure that failed twice. Kept a week in localStorage `xmas-fit`. `cyclesSet()` is the one place that
+  sends "cycles:N" (TURBO goes through it). `?fit=0` turns it off; `window.xmasFit` shows its last reading. A watchdog
+  shows the restart panel if 15 s after `ci-ready` there has been no sound message and under two frames (js-dos sometimes
+  starts and sits there: seen twice in about fifteen starts, once before any of this).
+- The living room cost far more than the opening scene: at 30000 cycles it made 8.8 frames a second. `XMAS /script F /perf`
+  (PERF.CSV now ends in eight more columns, `perf_upd[]`: room, deck, rack, games, pc, tv, the cat's frames, the mixer) showed
+  why. The cat's drawn frames took 36%: `props_update` now rests three times a slice's length after each slice while she
+  sleeps. The empty Mario slot (`W_EMPTY`) was redrawn pixel by pixel for every dirty rectangle: it now checks the clip.
+  `fire_step` reads its odds from a table (`fire_tab`) at a random offset per row. `frame()` waits for the retrace only
+  while the room keeps 25 frames a second. `audio_mix` skips the tone filter with both knobs at the middle, clips in whole
+  numbers (`irn`, within 2 of 32000 of the old curve) and writes silence when nothing plays.
+  Room, frames a second in the browser, before -> after: 60000 40 -> 58, 30000 14 -> 45, 20000 10 -> 33, 15000 8 -> 14,
+  10000 4 -> 10. The opening scene has no single hog (15 a second at 15000, spread over its passes) and was left alone.
+Instructions are what cost in DOSBox, one cycle each, so count instructions, not Pentium timings. Not heard by anyone.
+
+### Glitch pass, faster start, a scene that answers (24 December 2026, later)
+
+Owner: "find glitches and easy improvements", both web versions level, then "fun and efficient without sacrificing current art".
+- `src/titletouch.h`: outside the games a click or tap in the opening scene is answered: a wave of white glints through the tree's
+  bulbs, its star sets their colours running, the moon smiles and winks, Santa laughs and drops a present, the plane rolls, the
+  Needle fires a rocket, ferry and boats toot, camera flashes over the Kingdome, a fish leaps, a shooting star. Enter alone still
+  leaves the scene. `-DTOUCH_TEST` clicks each in turn (T*.BMP, TOUCH.LOG).
+- Start: at 60000 cycles 8.5 s became 4.1 s. The visitors' frames (`critters_step`) and sound effects (`audio_prepare`) are made
+  a slice at a time while the program runs, or at once if wanted sooner. In the browser 27 s became 12: no emulated drive speed, no
+  welcome box, and the bundle's XMAS.EXE is not UPX-packed (`build/XMASWEB.EXE`); the floppy's still is. Do not set `fastbioslogo`.
+- `ta_mix` in titleasm.S is the tracker mixer's inner loop, the same numbers as the C loop beside it (`-DMIX_IN_C`; the HTML5 port
+  uses that); audio.c is compiled -O2. The opening scene with the tracker song at 15000 cycles: 6.4 frames a second became 8.2.
+- js-dos now and then dies or stands still while the program loads. The cause is not known: it happened with core=auto and normal,
+  with and without a "cycles:N" message, and mostly after six or more starts in one tab. The page now watches all the time (18 s
+  without picture or sound: restart panel, taken away again if the emulator revives). `cyclesSet()` puts the first figure in the
+  bundle's dosbox.conf and sends a later one only after ten seconds and with the disk quiet; `fit()` ignores time spent on the disk.
+  The browser timings here were taken on a machine other programs kept at 100%: do not trust them to the second.
+- Races: heats two and three used to be empty (the course is now measured from where the heat starts: `race.off0`).
+- `key_hit[]` (platform.c, `KEYD`) catches a key tapped between two frames. A game left by its own key frees W A S D at once.
+- Ruby and Hazel drop the tape on the open rug: it used to fall behind the unpacked Dandy PC.
+- `docs/index.html`: settings (graphics, printer, last tune) are kept between visits; typing box and more buttons on phones; full
+  screen button; screenshots saved from the menu are downloaded; keys in the open manual stay there.

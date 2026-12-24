@@ -7,7 +7,10 @@ static void __attribute__((optimize("Os"))) christmas_boats(float off,float t)
     for(k=0;k<3;k++)boat_bx[k]=-999;
     if(race_on==2)return;
     for(k=0;k<3;k++){
-        int w=18+k*3,x=(int)fmodf(48+k*151+t*(k+2)-off*.14f+100000,460)-30;
+        int w=18+k*3,x;
+        float at=fmodf(228+k*151+t*(k+2)-off*.14f,460);        /* (whichever sign, however long it has been running) */
+        if(at<0)at+=460;
+        x=(int)at-30;
         int y=SEA_Y+20+k*6+(int)(sinf(t*1.2f+k)*.7f),mast=x+w/2;
         if(y>=TH-4)continue;
         boat_bx[k]=x;boat_by[k]=y;boat_bw[k]=w;
@@ -31,7 +34,7 @@ static void __attribute__((optimize("Os"))) christmas_boats(float off,float t)
         vfill(x-6,x-1,y+3,y+4,P_SEA+2);
     }
 }
-static int plane_at[2]={-999,0};static float plane_hit=-99;
+static int plane_at[2]={-999,0};static float plane_hit=-99,touch_plane;
 static void __attribute__((optimize("Os"))) airplane(float t)
 {
     float q=fmodf(t+1,57),d=t-plane_hit;
@@ -42,6 +45,7 @@ static void __attribute__((optimize("Os"))) airplane(float t)
     else {plane_at[0]=x+9;plane_at[1]=y;}
     /* one crossing in three it rolls right over, wings through the vertical and back */
     if(q>8 && q<10 && lattice((int)((t+1)/57),3)<85)c=sintab[((int)((q-8)*512)+256)&1023];
+    if(touch_plane>0&&t-touch_plane<1.6f)c=sintab[((int)((t-touch_plane)*640)+256)&1023];     /* clicked: over it goes */
     if(d<q)c=sintab[((int)(d*900)+256)&1023];
     vfill(x,x+18,y,y+1,P_SNOW+5);vfill(x+2,x+15,y-1,y,P_SNOW+3);
     h=4*c>>10;vfill(x+15,x+17,h>0?y-h:y,h>0?y:y-h+1,P_SNOW+4);

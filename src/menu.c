@@ -97,11 +97,11 @@ void menu_draw(const Rect *clip)
     gfx_text8(r_panel.x + r_panel.w - 14 - 8 * (int)strlen(XMAS_BUILD), r_panel.y + 12, XMAS_BUILD, PAL_GRAY);
     for (i = 0; i < M_COUNT; i++) {
         Rect r = row_rect(i);
-        static const char *names[M_COUNT] = {"Resume", "", "", "", "", "", "", "", "Apply sound settings", "",
+        static const char *names[M_COUNT] = {"Resume", "", "", "", "", "", "", "", "Apply sound settings", "", "",
                                              "Save screenshot (XMASnnnn.BMP)", "Reset", "Quit to DOS"};
         if (i == sel) gfx_fill(r.x, r.y, r.w, r.h, PAL_DGRAY);
         if (item_cfg[i] >= 0) sprintf(line, "%-15s < %s >", cfg_label(item_cfg[i]), cfg_value(item_cfg[i]));
-        else strcpy(line, names[i]);
+        else strcpy(line, names[i] ? names[i] : "");
         gfx_text(r.x + 8, r.y, line, i == sel ? PAL_WHITE : PAL_LGRAY);
     }
     gfx_text(r_panel.x + 14, r_panel.y + r_panel.h - 22, status[0] ? status : "Arrows/Enter or mouse.  Esc/F10 resumes.", PAL_GRAY);

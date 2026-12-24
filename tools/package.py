@@ -304,6 +304,8 @@ autolock=true
 [dosbox]
 machine=svga_s3
 memsize=16
+# no welcome box (fastbioslogo=true would save a second more, but js-dos then sticks at the start)
+startbanner=false
 
 [cpu]
 core=auto
@@ -316,6 +318,11 @@ cycles=fixed 60000
 
 [render]
 aspect=false
+
+[dos]
+# DOSBox-X plays at being a slow drive; nobody wants to wait for that here (27 s of loading became 15).
+hard drive data rate limit=0
+floppy drive data rate limit=0
 
 [mixer]
 # A browser's audio callback is far jerkier than a desktop's, so give the mixer more to hold:
@@ -341,11 +348,12 @@ XMAS.EXE
     os.makedirs(DOCS, exist_ok=True)
     bundle = os.path.join(DOCS, 'xmas.jsdos')
     with zipfile.ZipFile(bundle, 'w', zipfile.ZIP_DEFLATED) as z:
-        # stored, not deflated: on a phone the page rewrites the cycles line in place (docs/index.html, bundle())
+        # stored, not deflated: the page changes the cycles line and the kept settings (docs/index.html, bundle())
         z.writestr('.jsdos/dosbox.conf', conf, compress_type=zipfile.ZIP_STORED)
-        z.writestr('XMAS.EXE', exe)
+        raw = os.path.join(ROOT, 'build', 'XMASWEB.EXE')     # not packed with UPX (build.sh)
+        z.writestr('XMAS.EXE', open(raw, 'rb').read() if os.path.exists(raw) else exe)
         z.writestr('XMAS.DAT', dat)
-        z.writestr('XMAS.CFG', cfg)
+        z.writestr('XMAS.CFG', cfg, compress_type=zipfile.ZIP_STORED)
         for nm, data in extras:
             z.writestr(nm, data)
         # The browser gets the same music as the floppy.  The owner asked for the two to be

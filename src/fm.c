@@ -60,6 +60,14 @@ void fm_shutdown(void)
     cur_asset[0] = 0;
 }
 
+/* the player takes a tenth of a second at a time and drops the rest, so a long frame is fed to it in pieces */
+static void fm_step(double s)
+{
+    fm_pos += s;
+    for (; s > 0.1; s -= 0.1) mid_update(100000UL);
+    if (s > 0) mid_update((unsigned long)(s * 1e6));
+}
+
 /* want: the FM entry is audible now; pos: seconds into it; ratio: tempo multiplier */
 void fm_service(int want, double pos, double ratio)
 {
@@ -86,8 +94,7 @@ void fm_service(int want, double pos, double ratio)
         on = 1;
         if (!mid_playing()) return;         /* past the end of the tune: the entry's last second is silence */
     } else {
-        mid_update((unsigned long)(dt * ratio * 1e6));
-        fm_pos += dt * ratio;
+        fm_step(dt * ratio);
     }
     {   /* volume, balance and meters */
         float v = actl.volume * actl.volume * 1.3f, l, r, p;
@@ -125,6 +132,5 @@ void fm_tick(void)
     if (dt <= 0) return;
     last_t = t;
     if (dt > 0.25) dt = 0.25;
-    mid_update((unsigned long)(dt * last_ratio * 1e6));
-    fm_pos += dt * last_ratio;
+    fm_step(dt * last_ratio);
 }

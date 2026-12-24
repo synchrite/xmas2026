@@ -50,7 +50,7 @@
   /* ---- shared memory and the program's WebShared block (web/web_plat.c) ---- */
   let memory, i32, u8, sp = 0, worker, audio, started = false;
   const S = { screen: 0, w: 1, h: 2, serial: 3, mode: 4, pal: 5, mx: 6, my: 7, buttons: 8, press0: 9, press1: 10, rel0: 11, rel1: 12,
-              kqHead: 13, kqTail: 14, kq: 15, keys: 16, ring: 17, ringW: 18, ringR: 19, ringFrames: 20, rate: 21, wake: 22, quit: 23, ui: 24, fmWrites: 25, busy: 26 };
+              kqHead: 13, kqTail: 14, kq: 15, keys: 16, ring: 17, ringW: 18, ringR: 19, ringFrames: 20, rate: 21, wake: 22, quit: 23, ui: 24, fmWrites: 25, busy: 26, hits: 27 };
   const sh = (k) => Atomics.load(i32, sp / 4 + S[k]);
   const shSet = (k, v) => Atomics.store(i32, sp / 4 + S[k], v);
   const wake = () => { if (sp) { Atomics.add(i32, sp / 4 + S.wake, 1); Atomics.notify(i32, sp / 4 + S.wake); } };
@@ -245,7 +245,7 @@
     i32[sh("kq") / 4 + (head & 63)] = c;
     shSet("kqHead", head + 1);
   }
-  function keyState(scan, down) { if (sp && scan) { u8[sh("keys") + scan] = down ? 1 : 0; } }
+  function keyState(scan, down) { if (sp && scan) { u8[sh("keys") + scan] = down ? 1 : 0; if (down) u8[sh("hits") + scan] = 1; } }
   function keyDown(code, key, ctrl) { keyState(SCAN[code], 1); pushKey(codeFor(code, key, ctrl)); wake(); }
   function keyUp(code) { keyState(SCAN[code], 0); }
 

@@ -34,7 +34,7 @@ static int orn_peck = -1;
 
 static Rect vis_rect(void)
 {
-    Rect r; r.x = (int)vis.x - 60; r.y = (int)vis.y - 64; r.w = 120; r.h = 100;
+    Rect r; r.x = (int)vis.x - 74; r.y = (int)vis.y - 96; r.w = 148; r.h = 160;
     return r;
 }
 static Rect tape_rect(void) { Rect r; r.x = (int)tape_x - 20; r.y = (int)tape_y - 15; r.w = 40; r.h = 30; return r; }
@@ -179,9 +179,9 @@ static void bird_steps(double t)
         for (i = 0; i < NORN; i++) if (!strcmp(orn_def[i].name, "orn_red")) orn_peck = i;
         vis.face = 1; vis.a = -1; vis_wait(t, 2.7f);
         break;
-    case 5: vis_go(t, 560, 500, 1.4f, 20); audio_sfx(SFX_CHIRP); break;   /* down over the carpet */
-    case 6: vis_drop_tape(vis.x, vis.y + 6, 556); vis_wait(t, 0.5f); break;
-    case 7: vis_go(t, 610, 562, 0.6f, 10); break;      /* lands beside it */
+    case 5: vis_go(t, 446, 500, 1.4f, 20); audio_sfx(SFX_CHIRP); break;   /* down over the carpet */
+    case 6: vis_drop_tape(vis.x - 14, vis.y + 6, 556); vis_wait(t, 0.5f); break;
+    case 7: vis_go(t, 462, 562, 0.6f, 10); break;      /* lands beside it: on the open rug, for the Dandy PC and its box stand from x 500 on */
     case 8: vis_wake_cat(t); vis.x1 = vis.x; vis.y1 = vis.y; vis_wait(t, vis.chase ? 6.0f : 1.2f); break;   /* hops about until the cat is close */
     case 9: vis_go(t, 470, 450, 0.9f, 40); vis.sc1 = 1; audio_sfx(SFX_CHIRP); break;
     case 10: vis_go(t, 300, 430, 0.9f, -20); break;
@@ -201,6 +201,7 @@ static void squirrel_steps(double t)
         if (vis.step == 18) {                                           /* the lap round the rug (the leg case 17 set) */
             float p = (float)(t - vis.t0) / vis.dur, nx, ny, ang = vis.lap = vis.a + p * 3.0f * 3.14159f;
             nx = RUG_X + 125 * cosf(ang); ny = RUG_Y + 32 * sinf(ang);
+            if (p < 0.15f) { nx = vis.x0 + (nx - vis.x0) * p / 0.15f; ny = vis.y0 + (ny - vis.y0) * p / 0.15f; }    /* from where she stands onto the lap */
             vis.face = nx > vis.x ? 1 : -1;
             vis.x = nx; vis.y = ny;
         }
@@ -227,19 +228,19 @@ static void squirrel_steps(double t)
         if (!present_open) { Rect q = r_bag; present_open = 1; q.y -= 12; q.h += 12; dirty_addr(&q); dirty_addr(&r_present); }
         audio_sfx(SFX_RATTLE); room_toast(r_present, "Hazel has found the cat's Kitty Krunch!");
         break;
-    case 12: kib_n = 4; kib_x = vis.x + 20; kib_y = vis.y + 2; audio_sfx(SFX_CHITTER); vis_wait(t, 1.2f); break;   /* a few spill out: head down */
+    case 12: kib_n = 4; kib_x = vis.x + 34; kib_y = vis.y + 2; audio_sfx(SFX_CHITTER); vis_wait(t, 1.2f); break;   /* a few spill out: head down */
     case 13: kib_n--; audio_sfx(SFX_CLICK); vis_wait(t, 1.2f); break;  /* one in her paws: crunch crunch */
     case 14: vis_wait(t, 1.0f); break;                                  /* and down for another */
     case 15: kib_n--; audio_sfx(SFX_CLICK); vis_wait(t, 1.0f); break;
     case 16:                                            /* the cat has woken to the sound of her snacks */
         kib_n = 0;
-        vis_drop_tape(vis.x - 40, vis.y - 4, 500);
+        vis_drop_tape(vis.x - 44 < 452 ? vis.x - 44 : 452, vis.y + 8, 552);
         vis_wake_cat(t);
         vis.a = atan2f((vis.y - RUG_Y) / 32, (vis.x - RUG_X) / 125);
         vis_wait(t, vis.chase ? 0.9f : 0.3f);
         break;
     case 17:                                            /* the lap: a turn and a half */
-        vis.kind = V_GO; vis.t0 = (float)t; vis.dur = 3.6f; vis.arc = 0; vis.lap = vis.a; vis.sc0 = vis.sc1 = vis.sc;
+        vis.kind = V_GO; vis.t0 = (float)t; vis.dur = 3.6f; vis.arc = 0; vis.lap = vis.a; vis.sc0 = vis.sc1 = vis.sc; vis.x0 = vis.x; vis.y0 = vis.y;
         vis.x1 = RUG_X + 125 * cosf(vis.a + 3 * 3.14159f); vis.y1 = RUG_Y + 32 * sinf(vis.a + 3 * 3.14159f);
         break;
     case 18: vis_go(t, 262, 474, run_time(262, 474, 300), 0); audio_sfx(SFX_CHITTER); break;
@@ -316,11 +317,11 @@ static void visitors_draw(double t, int part)
         const Asset *f = vis_frame(t);
         if (vis.carry && vis.taken >= 0 && img_spr[vis.taken]) {        /* the picture she has taken */
             if (vis.who == CR_BIRD) gfx_blit_xform(img_spr[vis.taken], (int)vis.x + vis.face * 2, (int)vis.y + 8, vis.face * 0.15f, 0.42f * vis.sc, 0.42f * vis.sc);
-            else if (vis.step >= 12 && vis.step <= 17) gfx_blit_xform(img_spr[vis.taken], (int)vis.x - vis.face * 44, (int)vis.y - 4, 1.2f, 0.4f, 0.4f);
+            else if (vis.step >= 12 && vis.step <= 17) gfx_blit_xform(img_spr[vis.taken], (int)vis.x - vis.face * 58, (int)vis.y - 4, 1.2f, 0.4f, 0.4f);
         }
         if (f) gfx_blit_xform(f, (int)vis.x, (int)vis.y, 0, vis.face * vis.sc, vis.sc);
         if (vis.carry && vis.taken >= 0 && img_spr[vis.taken] && vis.who == CR_SQUIRREL && (vis.step < 12 || vis.step > 17) && vis.step != 6)
-            gfx_blit_xform(img_spr[vis.taken], (int)vis.x + vis.face * 30, (int)vis.y - 20, vis.face * 0.35f, 0.38f * vis.sc, 0.38f * vis.sc);
+            gfx_blit_xform(img_spr[vis.taken], (int)vis.x + vis.face * 40, (int)vis.y - 17, vis.face * 0.35f, 0.38f * vis.sc, 0.38f * vis.sc);
     }
 }
 
@@ -336,6 +337,15 @@ static int visitors_click(int x, int y)
         dirty_addr(&r);
         return 1;
     }
+    if (vis_on && rect_hit(&(Rect){(int)vis.x - 34, (int)vis.y - 44, 68, 62}, x, y)) {      /* a word with the visitor */
+        audio_sfx(vis.who == CR_BIRD ? SFX_CHIRP : SFX_CHITTER);
+        room_toast(vis_rect(), vis.who == CR_BIRD ? "Ruby: chip, chip, chip!" : "Hazel: chk-chk-chk!");
+        return 1;
+    }
     return 0;
 }
-static int visitors_hover(int x, int y) { Rect r = tape_rect(); return tape_st == 2 && rect_hit(&r, x, y); }
+static int visitors_hover(int x, int y)
+{
+    Rect r = tape_rect();
+    return (tape_st == 2 && rect_hit(&r, x, y)) || (vis_on && rect_hit(&(Rect){(int)vis.x - 34, (int)vis.y - 44, 68, 62}, x, y));
+}

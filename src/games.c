@@ -198,19 +198,20 @@ static const char *ball8[8] = {
 /* ------------------------------------------------------------ input ---- */
 static void read_pad(void)
 {
-    kl = key_state[SC_LEFT]; kr = key_state[SC_RIGHT]; ku = key_state[SC_UP]; kd = key_state[SC_DOWN];
-    ka = key_state[SC_Z] || key_state[SC_SPACE]; kb = key_state[SC_X] || key_state[SC_CTRL] || key_state[SC_ALT];
-    kst = key_state[SC_ENTER];
+    kl = KEYD(SC_LEFT); kr = KEYD(SC_RIGHT); ku = KEYD(SC_UP); kd = KEYD(SC_DOWN);
+    ka = KEYD(SC_Z) || KEYD(SC_SPACE); kb = KEYD(SC_X) || KEYD(SC_CTRL) || KEYD(SC_ALT);
+    kst = KEYD(SC_ENTER);
     pl_ = kl && !okl; pr_ = kr && !okr; pu_ = ku && !oku; pd_ = kd && !okd; pa_ = ka && !oka; pb_ = kb && !okb;
     okl = kl; okr = kr; oku = ku; okd = kd; oka = ka; okb = kb;
     {
         int i;
         anykey = 0;
         for (i = 2; i < 0x59; i++) {
-            int d = key_state[i];
+            int d = KEYD(i);
             if (d && !oks[i] && i != SC_ENTER) { anykey = 1; lastkey = i; }
             oks[i] = (unsigned char)d;
         }
+        for (i = 0; i < 128; i++) key_hit[i] = 0;
         if (anykey || kl || kr) idle = 0; else if (idle < 100000) idle++;
     }
 }
@@ -432,6 +433,7 @@ static Ent *spawn(int type, float x, float y)
             e->type = type; e->x = x; e->y = y; e->w = 14; e->h = 14;
             if (type == E_SNOWMAN) e->vx = -0.45f;
             if (type == E_PENGUIN) e->vx = -0.9f;
+            if (type == E_SQUASH) e->t = 12;            /* a snowball's puff */
             if (type == E_POP || type == E_COCOA || type == E_DEBRIS) e->active = 1;
             return e;
         }
@@ -630,7 +632,7 @@ static void plat_start_level(void)
 
 static void plat_new(void)
 {
-    lives = 3; canes = 0; score = 0; lv_num = 1; checkpoint = 0; P.big = 0;
+    lives = 3; canes = 0; score = 0; lv_num = 1; checkpoint = 0; P.big = 0; P.fire = 0; P.star = 0;
     plat_start_level();
 }
 
@@ -649,7 +651,7 @@ static void plat_die(void)
 static void plat_hurt(void)
 {
     if (P.inv || P.star) return;
-    if (P.big) { P.big = 0; P.y += 10; P.h = 14; P.inv = 120; audio_sfx(SFX_BUMP); }
+    if (P.big) { P.big = 0; P.fire = 0; P.y += 10; P.h = 14; P.inv = 120; audio_sfx(SFX_BUMP); }
     else plat_die();
 }
 
@@ -727,7 +729,7 @@ static int move_box(float *x, float *y, int w, int h, float *vx, float *vy, int 
 
 static void plat_step(void)
 {
-    int i;
+    int i, falling;
     mus_fast = pst == PS_PLAY && ptime < 60;
     mus_set(pst == PS_PLAY ? TH.tune : pst == PS_CLEAR ? MU_CLEAR : pst == PS_DIE ? MU_DIE : pst == PS_OVER ? MU_OVER : pst == PS_WIN ? MU_WIN : -1);
     if (pst == PS_CARD) {
@@ -749,7 +751,7 @@ static void plat_step(void)
     if (pst == PS_CLEAR) {
         if (P.y < 12 * 16 - P.h) P.y += 2;
         else { P.vx = 1; P.x += P.vx; P.anim += 0.15f; }
-        if (ptime > 0 && (fno & 1)) { ptime--; score += 10; }
+        if (ptime > 0) { int u = ptime < 2 ? ptime : 2; ptime -= u; score += 10 * u; }
         if (--pst_t <= 0) {
             lv_num++; checkpoint = 0;
             if (lv_num > NLEVELS) { lv_num = NLEVELS; pst = PS_WIN; pst_t = 900; audio_sfx(SFX_POWER); }
@@ -816,6 +818,7 @@ static void plat_step(void)
         }
     }
     /* ---- entities ---- */
+    falling = P.vy > 0;                     /* asked once: a stomp on one of two together must not make the other one bite */
     for (i = 0; i < NENT; i++) {
         Ent *e = &ent[i];
         if (!e->type) continue;
@@ -831,7 +834,7 @@ static void plat_step(void)
             if (pst == PS_PLAY && overlap(P.x, P.y, P.w, P.h, e->x, e->y, e->w, e->h)) {
                 if (P.star) {                           /* starman: they simply fall over */
                     e->type = E_DEBRIS; e->vy = -4; e->vx = 1.0f; score += 200; audio_sfx(SFX_STOMP);
-                } else if (P.vy > 0 && P.y + P.h - e->y < 10) {
+                } else if (falling && P.y + P.h - e->y < 10) {
                     e->type = E_SQUASH; e->t = 30; P.vy = ka ? -5.0f : -3.5f; score += 200; audio_sfx(SFX_STOMP);
                 } else plat_hurt();
             }
@@ -1186,7 +1189,7 @@ static void plat_draw(void)
             gpix(sx + 1, sy, ((fno + k) & 2) ? WHT : YEL);
         }
     }
-    if (!(P.inv && (fno & 2)) && !(P.star && P.star < 120 && (fno & 2))) {
+    if (!(P.inv && (P.inv / 5 & 1)) && !(P.star && P.star < 120 && (P.star / 5 & 1))) {
         const char **spr = !P.ground && pst == PS_PLAY ? santa_j : ((int)P.anim & 1) ? santa_b : santa_a;
         int x = (int)P.x - (int)camx - 2;
         if (pst == PS_DIE) spr = santa_j;
@@ -1234,11 +1237,15 @@ static void star_burst(float x, float y, int n)
         stars[i].t = 30 + rnd(20); stars[i].col = cols[rnd(5)]; n--;
     }
 }
-static void stars_step_draw(void)
+static void stars_step(void)
+{
+    int i;
+    for (i = 0; i < NSTAR; i++) if (stars[i].t > 0) { stars[i].t--; stars[i].x += stars[i].vx; stars[i].y += stars[i].vy; stars[i].vy += 0.08f; }
+}
+static void stars_draw(void)
 {
     int i;
     for (i = 0; i < NSTAR; i++) if (stars[i].t > 0) {
-        stars[i].t--; stars[i].x += stars[i].vx; stars[i].y += stars[i].vy; stars[i].vy += 0.08f;
         gfill((int)stars[i].x - 1, (int)stars[i].y, 3, 1, stars[i].col); gfill((int)stars[i].x, (int)stars[i].y - 1, 1, 3, stars[i].col);
     }
 }
@@ -1303,7 +1310,7 @@ static void catch_draw(void)
         gfill(x + 4, y - 3, 3, 3, YEL); gfill(x + 8, y - 3, 3, 3, YEL);
     }
     gspr2((fno / 8) & 1 ? santa_b : santa_a, 16, 16, (int)c_x, 160, c_face);
-    stars_step_draw();
+    stars_draw();
     sprintf(buf, "PRESENTS %d", c_count); gtexts(8, 6, buf, WHT);
     if (c_cheer) gtextc(100, "HO HO HO!", (fno / 4) & 1 ? YEL : RED);
     if (idle > 300) gtextc(210, "PRESS LEFT OR RIGHT", (fno / 30) & 1 ? CYN : LGR);
@@ -1355,7 +1362,7 @@ static void snow_draw(void)
         gline(cx + 22, by - 84, cx + 50, by - 104 - w, BRN); gline(cx + 50, by - 104 - w, cx + 56, by - 112 - w, BRN);
     }
 #undef DROP
-    stars_step_draw();
+    stars_draw();
     gtextc(8, "BUILD A SNOWMAN", BLU);
     gtextc(206, names[s_parts > 8 ? 8 : s_parts], s_dance ? ((fno / 4) & 1 ? RED : BLU) : K);
 }
@@ -1403,7 +1410,7 @@ static void jingle_draw(void)
         int c = j_star ? ((fno / 2) & 1 ? WHT : YEL) : YEL, r = j_star ? 9 : 7;
         gfill(128 - r, 36, r * 2 + 1, 3, c); gfill(127, 37 - r, 3, r * 2 + 1, c); gdisc(128, 37, 3, c);
     }
-    stars_step_draw();
+    stars_draw();
     gtextc(8, "JINGLE KEYS", YEL);
     sprintf(buf, "%d JINGLES", j_count); gtexts(8, 208, buf, K);
     gtexts(128, 208, "PRESS ANY KEYS!", (fno / 30) & 1 ? RED : BLU);
@@ -1464,6 +1471,7 @@ static void step(void)
     fno++;
     if (paused) return;
     if (game != 0) mus_set(-1);
+    if (game > 0) stars_step();
     switch (game) {
     case -1:
         if (pu_) { menu_sel = (menu_sel + N_ITEMS - 1) % N_ITEMS; audio_sfx(SFX_CLICK); }
@@ -1510,7 +1518,7 @@ int games_is_open(void) { return is_open; }
 int games_covers(const Rect *r) { return is_open && r->x >= r_bezel.x && r->y >= r_bezel.y && r->x + r->w <= r_bezel.x + r_bezel.w && r->y + r->h <= r_bezel.y + r_bezel.h; }
 int games_has_frame(void) { return has_frame; }
 int games_opaque(Rect *o) { if (is_open) *o = r_bezel; return is_open; }
-void games_open(void) { if (!is_open) { is_open = 1; acc = 0; read_pad(); render(); dirty_all(); } }
+void games_open(void) { int i; if (!is_open) { is_open = 1; acc = 0; for (i = 0; i < 128; i++) key_hit[i] = 0; read_pad(); render(); dirty_all(); } }
 /* A cartridge slotted in from the room: straight into that game, no menu. */
 void games_pick(int g) { if (g >= 0 && g < N_ITEMS) { menu_sel = g; start_game(g); render(); dirty_all(); } }
 void games_close(void) { if (is_open) { is_open = 0; dirty_all(); } }
@@ -1534,7 +1542,7 @@ void games_update(double dt)
     int n = 0;
     if (!is_open) return;
     acc += dt;
-    while (acc >= 1.0 / 60 && n < 4) { step(); acc -= 1.0 / 60; n++; }
+    while (acc >= 1.0 / 60 && n < 8) { step(); acc -= 1.0 / 60; n++; }
     if (acc > 0.1) acc = 0;
     if (n) { render(); dirty_addr(&r_screen); }
     { static int cap_game = -2; if (game != cap_game) { cap_game = game; dirty_addr(&r_cap); } }      /* the caption names the game */

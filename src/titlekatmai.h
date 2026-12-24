@@ -297,8 +297,8 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
     if (!kat.st) return;
     game_want = kat.st < 3 && kat.x > TW - 90 ? 60 : kat.st < 3 && kat.x < 90 && fly_z > 0 ? -60 : 0;      /* flying at either side scrolls that way */
     if (kat.st < 3) {
-        int ax = (key_state[SC_RIGHT] || key_state[SC_D]) - (key_state[SC_LEFT] || key_state[SC_A]);
-        int ay = (key_state[SC_DOWN] || key_state[SC_S]) - (key_state[SC_UP] || key_state[SC_W]);
+        int ax = (KEYD(SC_RIGHT) || KEYD(SC_D)) - (KEYD(SC_LEFT) || KEYD(SC_A));
+        int ay = (KEYD(SC_DOWN) || KEYD(SC_S)) - (KEYD(SC_UP) || KEYD(SC_W));
         float drag = 1 - dt * 2.2f;
         if (kat_auto) kat_autopilot(t, off, &ax, &ay, &kat_space); else kat_space = 0;
         if (ax) kat.face = ax;
@@ -308,7 +308,10 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
         if (kat.x > TW - 10) { kat.x = TW - 10; kat.vx = 0; }
         if (kat.y < 10) { kat.y = 10; kat.vy = 0; }
         if (kat.y > SEA_Y + 20) { kat.y = SEA_Y + 20; kat.vy = 0; }
-        kat.th = (kat.th + 1) % 48; kat.tx[kat.th] = kat.x - kat.face * (kat.st == 2 ? 14 : 0); kat.ty[kat.th] = kat.y;
+        {   /* where she has been, thirty-five times a second whatever the frame rate: what she tows follows that */
+            static float owed;
+            for (owed += dt; owed >= 1 / 35.f; owed -= 1 / 35.f) { kat.th = (kat.th + 1) % 48; kat.tx[kat.th] = kat.x - kat.face * (kat.st == 2 ? 14 : 0); kat.ty[kat.th] = kat.y; }
+        }
     }
     if (kat.st == 1) {
         if (kat.carried && fabsf(kat.x - dock) < 40 && kat.y > SEA_Y - 40) {      /* at the pier: put it all down */
@@ -320,7 +323,7 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
         for (i = 0; i < 4; i++) vfill(dock - 30 + i * 18, dock - 22 + i * 18, SEA_Y - 2, SEA_Y, ((int)(t * 3) + i) & 1 ? P_STAR + 20 : P_SNTA);   /* the place to bring them */
         for (i = 0, x = 0; i < NITEM; i++) if (kat.it[i].st == 2) { draw_item(i, dock - 30 + x * 10, SEA_Y - 1, t); x++; }
     } else if (kat.st == 2) {
-        if ((key_state[SC_SPACE] || kat_space) && t > kat.drop_t) for (i = 0; i < 3; i++) if (kat.ck[i].life <= 0) {
+        if ((KEYD(SC_SPACE) || kat_space) && t > kat.drop_t) for (i = 0; i < 3; i++) if (kat.ck[i].life <= 0) {
             kat.ck[i].x = kat.x; kat.ck[i].y = kat.y + 4; kat.ck[i].vy = 20 + kat.vy * .5f; kat.ck[i].life = 2; kat.drop_t = t + .4f; audio_sfx(SFX_WHOOSH); break;
         }
         for (i = 0; i < 3; i++) if (kat.ck[i].life > 0) {

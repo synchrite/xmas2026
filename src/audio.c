@@ -18,22 +18,6 @@ static Play play[NPLAY];
 
 static float frand(void) { return (float)rand() / RAND_MAX * 2 - 1; }
 
-static Sample render(int ms, float (*gen)(float t, float dur))
-{
-    Sample s; int i;
-    float dur = ms / 1000.0f;
-    s.len = rate * ms / 1000;
-    s.data = malloc(s.len * sizeof(short));
-    if (!s.data) { s.len = 0; return s; }       /* no memory for this effect: it just stays silent */
-    for (i = 0; i < s.len; i++) {
-        float v = gen((float)i / rate, dur) * 20000;
-        if (v > 32767) v = 32767;
-        if (v < -32768) v = -32768;
-        s.data[i] = (short)v;
-    }
-    return s;
-}
-
 static float lp_state;
 static float g_click(float t, float d) { (void)d; return (frand() * 0.6f + sinf(t * 6.2832f * 2200)) * expf(-t * 600); }
 static float g_key(float t, float d) { (void)d; lp_state += (frand() - lp_state) * 0.3f; return (lp_state * 1.4f + 0.8f * sinf(t * 6.2832f * 310)) * expf(-t * 140); }
@@ -115,40 +99,72 @@ static float g_jingle(float t, float d)
 }
 
 int audio_rate(void) { return rate; }
+/* The effects are worked out sample by sample from the formulas above: sixteen seconds of sound, a second and a half
+   of a slow machine's time.  So they are not all made before the program shows anything: sb_update() makes a slice each
+   time it runs, those the opening scene wants first, and one asked for sooner is finished on the spot. */
+static const struct { unsigned char id; short ms; float (*gen)(float t, float dur); } fx_def[] = {
+    {SFX_FIREWORK, 800, g_firework},
+    {SFX_TING, 900, g_ting},
+    {SFX_WHOOSH, 800, g_whoosh},
+    {SFX_CRACKLE, 1400, g_crackle},
+    {SFX_POWER, 480, g_power},
+    {SFX_BUMP, 120, g_bump},
+    {SFX_JINGLE, 700, g_jingle},
+    {SFX_COIN, 450, g_coin},
+    {SFX_TOOT, 600, g_toot},
+    {SFX_CLICK, 40, g_click},
+    {SFX_KEY, 70, g_key},
+    {SFX_CHIME, 1600, g_chime},
+    {SFX_STATIC, 380, g_static},
+    {SFX_PURR, 1600, g_purr},
+    {SFX_GONG, 2600, g_gong},
+    {SFX_CLUNK, 120, g_clunk},
+    {SFX_JUMP, 200, g_jump},
+    {SFX_STOMP, 150, g_stomp},
+    {SFX_DIE, 900, g_die},
+    {SFX_LINE, 350, g_line},
+    {SFX_CHOMP, 80, g_chomp},
+    {SFX_SHOOT, 120, g_shoot},
+    {SFX_BOOM, 500, g_boom},
+    {SFX_RATTLE, 600, g_rattle},
+    {SFX_CHIRP, 360, g_chirp},
+    {SFX_CHITTER, 450, g_chitter},
+};
+#define NFX (int)(sizeof fx_def / sizeof fx_def[0])
+static int fx_done[NFX];
+static float fx_lp[NFX];
+static void fx_make(int k, int n)
+{
+    Sample *s = &sfx[fx_def[k].id];
+    float dur = fx_def[k].ms / 1000.0f, keep = lp_state;
+    int i = fx_done[k], len = rate * fx_def[k].ms / 1000, end = n > len - i ? len : i + n;
+    if (i >= len) return;
+    if (!s->data) {
+        s->data = malloc(len * sizeof(short));
+        if (!s->data) { fx_done[k] = 1 << 30; return; }     /* no memory for this effect: it just stays silent */
+        s->len = len;
+    }
+    lp_state = fx_lp[k];                        /* each noise keeps its own filter from slice to slice */
+    for (; i < end; i++) {
+        float v = fx_def[k].gen((float)i / rate, dur) * 20000;
+        if (v > 32767) v = 32767;
+        if (v < -32768) v = -32768;
+        s->data[i] = (short)v;
+    }
+    fx_lp[k] = lp_state; lp_state = keep; fx_done[k] = i;
+}
+void audio_prepare(int n)
+{
+    static int k = 0;
+    while (k < NFX && fx_done[k] >= rate * fx_def[k].ms / 1000) k++;
+    if (k < NFX) fx_make(k, n);
+}
+
 void audio_init(int r)
 {
-    static int done = 0;
     rate = r;
     bass_a = 1 - expf(-6.2832f * 220 / rate);
     treb_a = 1 - expf(-6.2832f * 3200 / rate);
-    if (done) return;
-    done = 1;
-    sfx[SFX_CLICK] = render(40, g_click);
-    sfx[SFX_KEY] = render(70, g_key);
-    sfx[SFX_CHIME] = render(1600, g_chime);
-    sfx[SFX_STATIC] = render(380, g_static);
-    sfx[SFX_PURR] = render(1600, g_purr);
-    sfx[SFX_GONG] = render(2600, g_gong);
-    sfx[SFX_WHOOSH] = render(800, g_whoosh);
-    sfx[SFX_CLUNK] = render(120, g_clunk);
-    sfx[SFX_JUMP] = render(200, g_jump);
-    sfx[SFX_COIN] = render(450, g_coin);
-    sfx[SFX_STOMP] = render(150, g_stomp);
-    sfx[SFX_POWER] = render(480, g_power);
-    sfx[SFX_DIE] = render(900, g_die);
-    sfx[SFX_LINE] = render(350, g_line);
-    sfx[SFX_CHOMP] = render(80, g_chomp);
-    sfx[SFX_SHOOT] = render(120, g_shoot);
-    sfx[SFX_BOOM] = render(500, g_boom);
-    sfx[SFX_RATTLE] = render(600, g_rattle);
-    sfx[SFX_TING] = render(900, g_ting);
-    sfx[SFX_BUMP] = render(120, g_bump);
-    sfx[SFX_JINGLE] = render(700, g_jingle);
-    sfx[SFX_FIREWORK] = render(800,g_firework);
-    sfx[SFX_CRACKLE] = render(1400,g_crackle);
-    sfx[SFX_TOOT] = render(600,g_toot);
-    sfx[SFX_CHIRP] = render(360, g_chirp);
-    sfx[SFX_CHITTER] = render(450, g_chitter);
 }
 
 float fw_gain=0.75f;
@@ -161,6 +177,7 @@ void audio_sfx_at(int which,int frames)
     if (i == NPLAY) {
         for (i = 1; i < NPLAY; i++) if (play[i].pos > play[best].pos) best = i;
     }
+    for (i = 0; i < NFX; i++) if (fx_def[i].id == which) fx_make(i, 1 << 24);
     play[best].s = &sfx[which];
     play[best].pos = 0;play[best].delay=frames;
     play[best].step = which == SFX_CHIME ? pent[rand() % 5] : which == SFX_FIREWORK ? 0.8f + (rand() & 63) * 0.006f : 1.0f;
@@ -177,18 +194,19 @@ void audio_play_pcm(const short *pcm, int len, float gain)
 
 void audio_stop_pcm(void) { int i; for (i = 0; i < 3; i++) onesh[i].pcm = NULL; }
 
+/* nearest whole number without touching the FPU's rounding mode (good to +-4 million) */
+static int irn(float v) { union { float f; long i; } u; u.f = v + 12582912.0f; return (int)(u.i - 0x4B400000L); }
+
 void audio_mix(short *out, int frames)
 {
     static float L[4096], R[4096];
     float bg, tg, gl, gr, vol, pkL = 0, pkR = 0;
-    int i, p;
+    int i, p, hush = 0;
     if (frames > 4096) frames = 4096;
     memset(L, 0, frames * sizeof(float));
     memset(R, 0, frames * sizeof(float));
-    if (!actl.mute) {
-        if (games_music_on()) games_music_render(L, R, frames, rate);       /* the cartridge's own music: the tape waits */
-        else music_render(L, R, frames, rate);
-    }
+    if (games_music_on()) games_music_render(L, R, frames, rate);       /* the cartridge's own music, deck on or off: the tape waits */
+    else if (!actl.mute) music_render(L, R, frames, rate);
     for (p = 0; p < 3; p++) {                 /* one-shot speech */
         if (!onesh[p].pcm) continue;
         for (i = 0; i < frames && onesh[p].pos < onesh[p].len; i++) {
@@ -203,6 +221,18 @@ void audio_mix(short *out, int frames)
     gl = actl.balance < 0.5f ? 1 : (1 - actl.balance) * 2;
     gr = actl.balance > 0.5f ? 1 : actl.balance * 2;
     vol = actl.volume * actl.volume * 1.3f;
+    if (bg > 0.99f && bg < 1.01f && tg > 0.99f && tg < 1.01f) {       /* both tone knobs at the middle: nothing to filter */
+        float g1 = gl * vol, g2 = gr * vol;
+        union { float f; unsigned long u; } q;
+        unsigned long pa = 0, pb = 0;                 /* the peaks, compared as bit patterns: no floating compare per sample */
+        for (i = 0; i < frames; i++) {
+            q.f = L[i] * g1; L[i] = q.f; q.u &= 0x7fffffffUL; if (q.u > pa) pa = q.u;
+            q.f = R[i] * g2; R[i] = q.f; q.u &= 0x7fffffffUL; if (q.u > pb) pb = q.u;
+        }
+        q.u = pa; pkL = q.f; q.u = pb; pkR = q.f;
+        hush = !(pa | pb);
+        if (frames > 0) { lpL = hpL = L[frames - 1] / (g1 > 0.001f ? g1 : 1); lpR = hpR = R[frames - 1] / (g2 > 0.001f ? g2 : 1); }
+    } else
     for (i = 0; i < frames; i++) {
         float l = L[i], r = R[i];
         lpL += (l - lpL) * bass_a; lpR += (r - lpR) * bass_a;
@@ -231,12 +261,17 @@ void audio_mix(short *out, int frames)
             pl->pos += pl->step;
         }
     }
+    if (hush) for (p = 0; p < NPLAY; p++) if (play[p].s) hush = 0;
+    if (hush) { memset(out, 0, frames * 2 * sizeof(short)); return; }      /* nothing playing at all: a block of silence */
     for (i = 0; i < frames; i++) {
-        float l = L[i], r = R[i];
-        /* soft clip */
-        l = l > 1 ? 1 : l < -1 ? -1 : l - l * l * l * 0.15f;
-        r = r > 1 ? 1 : r < -1 ? -1 : r - r * r * r * 0.15f;
-        out[i * 2] = (short)(l * 32000);
-        out[i * 2 + 1] = (short)(r * 32000);
+        /* soft clip, x - 0.15 x^3, in whole numbers (1.0 = 32768): the same curve at a third of the instructions,
+           which matters on a slow machine because this loop runs for every sample whatever else is going on */
+        int l = irn(L[i] * 32768.0f), r = irn(R[i] * 32768.0f);
+        l = l > 46340 ? 46340 : l < -46340 ? -46340 : l;        /* the curve goes on, flat, to 1.41: cut off at 1.0 it jumped by a seventh at every loud peak */
+        r = r > 46340 ? 46340 : r < -46340 ? -46340 : r;
+        l -= (((((l * l) >> 16) * l) >> 14) * 4915 >> 15);
+        r -= (((((r * r) >> 16) * r) >> 14) * 4915 >> 15);
+        out[i * 2] = (short)((l * 32000) >> 15);
+        out[i * 2 + 1] = (short)((r * 32000) >> 15);
     }
 }
