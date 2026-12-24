@@ -245,7 +245,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-24.0315.322c7a9+</span></p>
+<p class="build">build <span id="build">2026-12-24.0326.f5aded2+</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games. Their keys are printed on the template over the keyboard, and the operator's manual lies beside the computer. Only Enter goes inside.</p>
@@ -387,6 +387,7 @@ The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.
 <li>Wait about 30 seconds while the floppy loads.</li>
 </ol>
 <p>On a phone, use the buttons under the picture. A game pad appears for the games.</p>
+<p>The page fits the emulated PC's speed to the computer: if the sound falls behind, the speed comes down within a few seconds (the status line then says "at speed N, fitted to this device") and goes back up when there is room. TURBO halves it by hand. <code>?speed=30000</code> in the address sets the top speed; <code>?fit=0</code> turns the fitting off.</p>
 <h3>2.2 On a real PC</h3>
 <ol>
 <li>Download <a href="XMAS2026.IMG"><code>XMAS2026.IMG</code></a> and write it to a 1.44 MB floppy
@@ -1118,7 +1119,7 @@ sh build.sh --no-assets  # compile only
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle: its dosbox.conf is stored uncompressed, and the cycles line is
      rewritten here, with the entry's checksum.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=2e5be751" };
+  const src = { url: "xmas.jsdos?v=dd3e3bc3" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   let speed = asked ? Math.max(10000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
