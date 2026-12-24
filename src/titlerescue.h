@@ -279,6 +279,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         resc_key = 0;
         if (resc.game == 1) { resc.game = resc.out = resc.need = 0; game_want = NO_GAME; }      /* quit before the saucer is up: nothing to fly home */
         else if (resc.game == 2) { resc.game = 3; resc.won = -1; resc.end_t = t - 2; }           /* quit: home, no words */
+        else if (resc.game == 3 && resc.won > 0) ;                                              /* let them have their moment (and the sleigh its team) */
         else if (!camera.phase && !pan_y) {
             camera_free(off); resc.game = 1; resc.try_t = t; resc.out = 0; resc.level = 1; resc.crew = resc.built = 0; resc.said = 0;
             resc.sleigh = team_down() != 0; resc.need = !resc.sleigh; aim_on = 0; opts = 0;
@@ -338,8 +339,8 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
     if (resc.game < 2) return;
 
     if (resc.game == 2) {
-        int ax = (key_state[SC_RIGHT] || key_state[SC_D]) - (key_state[SC_LEFT] || key_state[SC_A]);
-        int ay = (key_state[SC_DOWN] || key_state[SC_S]) - (key_state[SC_UP] || key_state[SC_W]);
+        int ax = (KEYD(SC_RIGHT) || KEYD(SC_D)) - (KEYD(SC_LEFT) || KEYD(SC_A));
+        int ay = (KEYD(SC_DOWN) || KEYD(SC_S)) - (KEYD(SC_UP) || KEYD(SC_W));
         float drag = 1 - dt * 1.6f;
         if (resc_auto) resc_autopilot(t, off, &ax, &ay);
         if (ax) resc.face = ax;
@@ -364,10 +365,10 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
         }
         if (ic_hover < 0 && ((mouse.pressed & 1) || ((mouse.buttons & 1) && t > resc.shot_t + .12f))) {     /* a click: a beam to just that spot */
             resc_beam(t, (float)(mouse.x / 2), (float)(mouse.y / 2), 0); resc.shot_t = t + .1f;
-        } else if (key_state[SC_SPACE] && t > resc.shot_t) {
+        } else if (KEYD(SC_SPACE) && t > resc.shot_t) {
             resc_beam(t, resc.x + resc.fx * 100, resc.y + resc.fy * 100, 1); resc.shot_t = t + .2f;
         }
-        if ((((mouse.pressed & 2) && ic_hover < 0) || key_state[SC_Z] || key_state[SC_CTRL]) && t > resc.mort_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
+        if ((((mouse.pressed & 2) && ic_hover < 0) || KEYD(SC_Z) || KEYD(SC_CTRL)) && t > resc.mort_t) for (i = 0; i < 4; i++) if (resc.b[i].life <= 0) {
             resc.b[i].x = resc.b[i].sx = resc.x; resc.b[i].y = resc.b[i].sy = resc.y - 9; resc.b[i].life = 3;
             if (mouse.pressed & 2) {            /* right click: straight to the spot, and it goes off there */
                 float dx, dy, l;

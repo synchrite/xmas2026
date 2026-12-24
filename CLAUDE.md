@@ -559,3 +559,24 @@ motion with the sound in pieces. Two halves to the fix:
   Room, frames a second in the browser, before -> after: 60000 40 -> 58, 30000 14 -> 45, 20000 10 -> 33, 15000 8 -> 14,
   10000 4 -> 10. The opening scene has no single hog (15 a second at 15000, spread over its passes) and was left alone.
 Instructions are what cost in DOSBox, one cycle each, so count instructions, not Pentium timings. Not heard by anyone.
+
+### Glitch pass, faster start, a scene that answers (24 December 2026, later)
+
+Owner: "find glitches and easy improvements", both web versions level, then "fun and efficient without sacrificing current art".
+- `src/titletouch.h`: outside the games a click or tap in the opening scene is answered: a wave of white glints through the tree's
+  bulbs, its star sets their colours running, the moon smiles and winks, Santa laughs and drops a present, the plane rolls, the
+  Needle fires a rocket, ferry and boats toot, camera flashes over the Kingdome, a fish leaps, a shooting star. Enter alone still
+  leaves the scene. `-DTOUCH_TEST` clicks each in turn (T*.BMP, TOUCH.LOG).
+- Start: at 60000 cycles 8.5 s became 4.1 s. The visitors' frames (`critters_step`) and sound effects (`audio_prepare`) are made
+  a slice at a time while the program runs, or at once if wanted sooner. In the browser 27 s became 12: no emulated drive speed, no
+  welcome box, and the bundle's XMAS.EXE is not UPX-packed (`build/XMASWEB.EXE`); the floppy's still is. Do not set `fastbioslogo`.
+- `ta_mix` in titleasm.S is the tracker mixer's inner loop, the same numbers as the C loop beside it (`-DMIX_IN_C`; the HTML5 port
+  uses that); audio.c is compiled -O2. The opening scene with the tracker song at 15000 cycles: 6.4 frames a second became 8.2.
+- Never send js-dos "cycles:N" while it starts or reads its disk: it then often hung or died (this was the start-up hang, and
+  phones always sent it). `cyclesSet()` puts the figure in the bundle's dosbox.conf and waits ten seconds and a quiet disk
+  for any later change. `fit()` ignores time spent on the disk.
+- Races: heats two and three used to be empty (the course is now measured from where the heat starts: `race.off0`).
+- `key_hit[]` (platform.c, `KEYD`) catches a key tapped between two frames. A game left by its own key frees W A S D at once.
+- Ruby and Hazel drop the tape on the open rug: it used to fall behind the unpacked Dandy PC.
+- `docs/index.html`: settings (graphics, printer, last tune) are kept between visits; typing box and more buttons on phones; full
+  screen button; screenshots saved from the menu are downloaded; keys in the open manual stay there.

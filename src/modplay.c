@@ -190,6 +190,9 @@ static void advance(void)        /* one tick of the song */
 /* Mix n samples of one channel into acc.  Integer arithmetic and one tight loop per stretch of
    sample: a tape used to cost a third of the machine at one call and forty floating point steps
    per channel per output sample.  acc holds sample * 256 * volume. */
+#ifdef __i386__
+void ta_mix(int *acc, const signed char *p, int n, unsigned frac, unsigned stepf, int stepi, int vol);
+#endif
 static void mix_chan(Chan *c, int *acc, int n)
 {
     const Smp *s = c->s;
@@ -219,12 +222,16 @@ static void mix_chan(Chan *c, int *acc, int n)
         if (v) {
             const signed char *p = s->data + ip;
             unsigned f = (unsigned)((c->pos - ip) * 65536), st = (unsigned)(c->step * 65536);
+#if defined __i386__ && !defined MIX_IN_C
+            ta_mix(acc, p, run, f << 16, st << 16, (int)(st >> 16), v);       /* the loop below, by hand (titleasm.S) */
+#else
             int i;
             for (i = 0; i < run; i++) {
                 int a = p[0];
                 acc[i] += (a * 256 + (((p[1] - a) * (int)(f >> 1)) >> 7)) * v;
                 f += st; p += f >> 16; f &= 0xFFFF;
             }
+#endif
         }
         acc += run; n -= run; c->pos += c->step * run;
     }

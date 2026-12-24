@@ -207,12 +207,15 @@ int deck_opaque(Rect *o)
 
 static void dirty_all_parts(void) { Rect r = overlay_rect(); dirty_addr(&r); }
 
+/* the tape in the deck is what plays, whatever the Dandy PC played last */
+static void own_tape(void) { if (tape >= 0 && music_from_queue()) music_load_side(tape, side); }
+
 static void set_transport(int t)
 {
     transport = t;
     if (t != T_PLAY) paused = 0;
+    if (t == T_PLAY) { own_tape(); music_seek(tpos); }     /* before it starts: a side that had ended can start again */
     music_play(t == T_PLAY && !paused);
-    if (t == T_PLAY) music_seek(tpos);
     dirty_all_parts();
 }
 
@@ -328,7 +331,7 @@ int deck_mouse(void)
             int h = liner_hit(mouse.x, mouse.y);
             if (h >= 0) {                         /* a title: switch on if need be, wind there, and play it */
                 double target;
-                power = 1;
+                power = 1; flip_t = -1; flip_blank = 0; own_tape();
                 if (door_open) { door_open = 0; auto_close = 0; }
                 if (h / 5 != side) { side = h / 5; tpos = 0; music_load_side(tape, side); audio_sfx(SFX_CLUNK); }
                 target = music_entry_start(h % 5);
@@ -356,7 +359,7 @@ int deck_mouse(void)
         }
     if (rect_hit(&r_lever, mouse.x, mouse.y)) {
         power = !power;
-        if (!power) { transport = T_STOP; paused = 0; music_play(0); }
+        if (!power) { transport = T_STOP; paused = 0; wind_to = -1; music_play(0); }
         audio_sfx(SFX_CLUNK);
         dirty_all_parts();
         return 1;
@@ -467,7 +470,7 @@ void deck_update(double t, double dt)
     actl.treble = knob[N_TREBLE] / 15.0f;
     actl.balance = knob[N_BALANCE] / 15.0f;
     actl.volume = knob[N_VOLUME] / 15.0f;
-    actl.mute = !power;
+    actl.mute = !power && !music_playing();       /* off, the tape is silent; a song from the Dandy PC is not the tape */
 
     for (i = 0; i < 2; i++) {
         float lvl = power ? (i ? actl.vu_r : actl.vu_l) : 0;

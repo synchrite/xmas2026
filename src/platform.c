@@ -16,6 +16,7 @@ Mouse mouse;
 unsigned char rom_font[256 * 16];
 unsigned char rom_font8[256 * 8];
 volatile unsigned char key_state[128];
+volatile unsigned char key_hit[128];
 
 static int vmode_set = 0;
 static unsigned char *lfb = NULL;
@@ -449,7 +450,7 @@ static void kb_isr(void)
     unsigned char sc = inportb(0x60);
     if (sc != 0xE0 && sc != 0xE1) {
         if (sc & 0x80) key_state[sc & 0x7F] = 0;
-        else key_state[sc] = 1;
+        else { key_state[sc] = 1; key_hit[sc] = 1; }
     }
 }
 static void kb_isr_end(void) {}
@@ -458,6 +459,7 @@ void kb_init(void)
 {
     _go32_dpmi_lock_code(kb_isr, (char *)kb_isr_end - (char *)kb_isr);
     _go32_dpmi_lock_data((void *)key_state, sizeof key_state);
+    _go32_dpmi_lock_data((void *)key_hit, sizeof key_hit);
     _go32_dpmi_get_protected_mode_interrupt_vector(9, &kb_old);
     kb_new.pm_offset = (unsigned long)kb_isr;
     kb_new.pm_selector = _go32_my_cs();

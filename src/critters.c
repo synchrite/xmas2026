@@ -25,7 +25,8 @@ static const Part BD[]={
 static const Asset *source[2];
 static Asset frames[N],*dst;
 static unsigned char pixels[N][W*H],shade[256];
-static int ready;
+static int ready,made;
+static unsigned char done[N];
 #ifdef CRITTERS_MEASURE
 static int tracking,capture,mg,mf,mp;
 extern void critters_raster(int gait,int frame,int paw,int x,int y,int c);
@@ -118,10 +119,15 @@ static V ik(V a,V b,float l1,float l2,float side)
    gives continuous coverage at bends; the strip's pale fringe stays its own. */
 static void tail(const V *q)
 {
- int x,y,i;float lengths[5]={0,0,0,0,0};const Part *p=SQ+2;
+ int x,y,i,lo=dst->w,hi=0,top=dst->h,bot=0;float lengths[5]={0,0,0,0,0};const Part *p=SQ+2;
+ for(i=0;i<5;i++){                        /* nothing further than 15.5 from the curve is ever drawn (best>240) */
+  int a=ifl(q[i].x)+dst->px,b=ifl(q[i].y)+dst->py;
+  if(a-17<lo)lo=a-17;if(a+18>hi)hi=a+18;if(b-17<top)top=b-17;if(b+18>bot)bot=b+18;
+ }
+ if(lo<0)lo=0;if(top<0)top=0;if(hi>dst->w)hi=dst->w;if(bot>dst->h)bot=dst->h;
  for(i=0;i<4;i++){float dx=q[i+1].x-q[i].x,dy=q[i+1].y-q[i].y;
   lengths[i+1]=lengths[i]+sqrtf(dx*dx+dy*dy);}
- for(y=0;y<dst->h;y++)for(x=0;x<dst->w;x++){
+ for(y=top;y<bot;y++)for(x=lo;x<hi;x++){
   float wx=x+.5f-dst->px,wy=y+.5f-dst->py,best=1e9f,along=0,across=0;
   int u,z,c;
   for(i=0;i<4;i++){
@@ -318,25 +324,42 @@ static void cassette(void)
  pixel(16,4,PAL_BLACK);pixel(17,4,PAL_BLACK);pixel(18,5,PAL_BLACK);
  pixel(17,6,PAL_BLACK);pixel(16,7,PAL_BLACK);pixel(16,10,PAL_BLACK);
 }
+/* frame n of the set, drawn */
+static void make(int n)
+{
+ int i=n;
+ if(done[n])return;
+ done[n]=1;
+ if(i<CR_SQ_RUN_N){start(n,W,H,68,92);squirrel(0,i);return;}
+ i-=CR_SQ_RUN_N;if(i<CR_SQ_CLIMB_N){start(n,W,H,68,44);squirrel(1,i);return;}
+ i-=CR_SQ_CLIMB_N;if(i<CR_BIRD_FLAP_N){start(n,W,H,48,56);bird(0,i);return;}
+ i-=CR_BIRD_FLAP_N;if(i<CR_BIRD_HOP_N){start(n,W,H,48,76);bird(1,i);return;}
+ i-=CR_BIRD_HOP_N;if(i<CRP_N){if(i<CRP_SIT){start(n,W,H,48,76);bird(i+2,0);}else{start(n,W,H,68,92);squirrel(i+2,0);}return;}
+ i-=CRP_N;if(i<2){start(n,42,47,0,0);photo(i);dst->px=21;dst->py=23;return;}
+ start(n,32,20,16,10);cassette();
+}
+/* One frame a call, until all are made.  They were all drawn before the program showed anything, which was a third of
+   its start-up, for visitors who come only when the window is opened; a frame wanted sooner is drawn when asked for. */
+int critters_step(void)
+{
+ if(!ready)return 0;
+ while(made<N&&done[made])made++;
+ if(made>=N)return 0;
+ make(made++);return 1;
+}
 void critters_init(void)
 {
- int i,n=0;
- ready=0;source[1]=dat_find("cr_sq");source[0]=dat_find("cr_bird");
+ int i;
+ ready=made=0;memset(done,0,sizeof done);source[1]=dat_find("cr_sq");source[0]=dat_find("cr_bird");
  if(!source[0]||!source[1]||!source[0]->pix||!source[1]->pix)return;
  if(source[1]->w<128||source[1]->h<72||source[0]->w<88||source[0]->h<40)return;
  /* The source coat is painted in the room's warm general colours. Preserve
     its modelling; reserved flat greys and runtime dither erase that volume. */
  for(i=0;i<256;i++)shade[i]=(unsigned char)color(dat_palette[i*3]*3/5,dat_palette[i*3+1]*3/5,dat_palette[i*3+2]*3/5);
- for(i=0;i<CR_SQ_RUN_N;i++){start(n++,W,H,68,92);squirrel(0,i);}
- for(i=0;i<CR_SQ_CLIMB_N;i++){start(n++,W,H,68,44);squirrel(1,i);}
- for(i=0;i<CR_BIRD_FLAP_N;i++){start(n++,W,H,48,56);bird(0,i);}
- for(i=0;i<CR_BIRD_HOP_N;i++){start(n++,W,H,48,76);bird(1,i);}
- for(i=0;i<CRP_N;i++){if(i<CRP_SIT){start(n++,W,H,48,76);bird(i+2,0);}else{start(n++,W,H,68,92);squirrel(i+2,0);}}
- for(i=0;i<2;i++){start(n++,42,47,0,0);photo(i);dst->px=21;dst->py=23;}
- start(n++,32,20,16,10);cassette();ready=1;
+ ready=1;
 }
 static const Asset *get(int first,int count,int k)
-{k%=count;if(k<0)k+=count;return ready?frames+first+k:0;}
+{k%=count;if(k<0)k+=count;return ready?(make(first+k),frames+first+k):0;}
 const Asset *critter_run(int k){return get(0,CR_SQ_RUN_N,k);}
 const Asset *critter_climb(int k){return get(CR_SQ_RUN_N,CR_SQ_CLIMB_N,k);}
 const Asset *critter_flap(int k){return get(CR_SQ_RUN_N+CR_SQ_CLIMB_N,CR_BIRD_FLAP_N,k);}

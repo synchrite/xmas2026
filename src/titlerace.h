@@ -39,8 +39,8 @@ static int race_music(void) { return race_on == 1 ? (race.via == 1 || race.via =
 #define VIA_LEN (VIA_N * 18)
 static float race_world(float pos) { return front_world(pos + 110 + race.off0 - camera.lost); }
 /* W A S D as well as the arrows, but for D in the car race, which is its own way out */
-#define RK_R (key_state[SC_RIGHT] || (race_on == 2 && key_state[SC_D]))
-#define RK_L (key_state[SC_LEFT] || key_state[SC_A])
+#define RK_R (KEYD(SC_RIGHT) || (race_on == 2 && KEYD(SC_D)))
+#define RK_L (KEYD(SC_LEFT) || KEYD(SC_A))
 static int via_here(int k) { return k >= 0 && k % 3 == 1; }
 static void __attribute__((noinline, optimize("Os"))) race_tunnels(float t, float off)
 {   /* the mouth on Alaskan Way, the covered ramp up, its portal on the deck, and the ramp down at the far end */
@@ -74,6 +74,7 @@ static void race_spawn(int i, float cam)
     else if (race_on == 1) race.o[i].kind = r % 4 ? 1 : 2;
     else {
         race.o[i].kind = r < 4 ? 3 : r < 6 ? 5 : r < 8 ? 4 : r < 9 ? 2 : r < 9 + race.heat * 3 ? 1 : 5;    /* ramps, coins, turbo cans; buoys and moored boats from heat two */
+        if (race.o[i].kind == 3 && race_on == 2 && race.heat == RC_HEATS - 1 && race.spawn > FERRY_AT - 1100) race.o[i].kind = 5;     /* nobody sails over the big ramps from a small one */
         if (race.o[i].kind == 3) { race.o[i].extra = 1 + (int)(light_rand() % 2); race.spawn += 90; }        /* room for the flight */
     }
 }
@@ -198,7 +199,7 @@ static void __attribute__((noinline, optimize("Os"))) race_pilot(float t, int *a
 static void __attribute__((noinline, optimize("Os"))) race_step(float t, float dt, float off)
 {
     static const unsigned char paint[RC_N] = {P_TREE + 24, P_BAUBLE + 2 * 6 + 3, P_STAR + 16};
-    int i, j, x, y, up, dn, sp = key_state[SC_SPACE];
+    int i, j, x, y, up, dn, sp = KEYD(SC_SPACE);
     float cam, q;
     if (dt > .08f) dt = .08f;
     if (race_key) {
@@ -235,18 +236,19 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
     }
     cam = off - race.off0;
     if (race_on == 2 && race.heat == RC_HEATS - 1 && !race.finale && race.st >= 1) {      /* the last heat: a ramp in every lane before the ferry */
-        race.finale = 1;
-        for (j = 0, i = 0; i < RC_OBS && j < 4; i++) if (!race.o[i].kind || race.o[i].pos > FERRY_AT - 300) {
+        for (j = 0, i = 0; i < RC_OBS; i++) j += !race.o[i].kind || race.o[i].pos > FERRY_AT - 300;
+        race.finale = j >= 4;                   /* once four of what lay on the water are behind them: those become the ramps */
+        if (race.finale) for (j = 0, i = 0; i < RC_OBS && j < 4; i++) if (!race.o[i].kind || race.o[i].pos > FERRY_AT - 300) {
             race.o[i].pos = FERRY_AT - 40; race.o[i].lane = j++; race.o[i].kind = 3; race.o[i].extra = 3; race.o[i].got = 0;
         }
     }
     race.prev = race.pos;
     if (race.st >= 2) {
-        int b = race_on == 2 ? race.sel : 0, zk = key_state[SC_Z] || key_state[SC_X];
+        int b = race_on == 2 ? race.sel : 0, zk = KEYD(SC_Z) || KEYD(SC_X);
         float top = race_on == 2 ? boat_top[b] + race.coins * 2 : 118, want;
         int ax = RK_R - RK_L, turbo;
         if (race_auto) race_pilot(t, &ax, &up, &dn, &sp, &zk);
-        else { up = key_state[SC_UP] || key_state[SC_W]; dn = key_state[SC_DOWN] || key_state[SC_S]; }
+        else { up = KEYD(SC_UP) || KEYD(SC_W); dn = KEYD(SC_DOWN) || KEYD(SC_S); }
         turbo = race_on == 2 && sp && race.fuel > 0 && race.z <= 0 && race.st == 2;
         if (turbo) top *= 1.2f + (16 - boat_hot[b]) * .02f;     /* never runs dry (owner, 21 Dec); the TURBO rating is its strength */
         if (t < race.boost) top *= 1.45f;
@@ -306,7 +308,7 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
             audio_sfx(race.place == 1 ? SFX_POWER : SFX_JINGLE);
         }
         if (race.st == 3 && t - race.end_t > 6) {
-            if (++race.heat < RC_HEATS) race_heat(t);
+            if (++race.heat < RC_HEATS) { race_heat(t); race.off0 = off; cam = 0; }     /* the new course is measured from here: by the old mark all of it was behind, and it was cleared away */
             else { race_on = 0; game_want = NO_GAME; return; }
         }
     }
@@ -338,7 +340,7 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
         if (race.st == 2 && race.o[i].lane == race.lane && !race.via) {
             float d = race.pos - race.o[i].pos;
             if (kind == 3) {
-                if (race.z <= 0 && race.v > 30 && race.prev < race.o[i].pos + 22 && race.pos >= race.o[i].pos + 22) {      /* off the end of a ramp */
+                if ((race.z <= 0 || ex == 3) && race.v > 30 && race.prev < race.o[i].pos + 22 && race.pos >= race.o[i].pos + 22) {      /* off the end of a ramp */
                     race.vz = ex == 3 ? 165 : race.v * .9f + 25; race.z = .1f; race.tilt = race.roll = 0; race.rolls = 0; race.air_t = t; audio_sfx(SFX_WHOOSH);
                     if (ex == 3) { race.said = "OVER THE FERRY!"; race.said_t = t; }
                 }
@@ -347,10 +349,10 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
                     race.o[i].got = 1; race.coins += 2; race.boost = t + 1.5f; race.said = "THROUGH THE RING!"; race.said_t = t; audio_sfx(SFX_POWER);
                     firework_burst((float)(110 + (int)(race.pos - cam) + 8), (float)(race.y - race.z), 1); burst_new = was; burst_x = bx; burst_y = by;
                 }
-                if (ex == 2) for (j = 0; j < 3; j++) if (!(race.o[i].got >> j & 1) && fabsf(race.pos + 8 - (race.o[i].pos + 60 + j * 30)) < 8 && fabsf(race.z - (j == 1 ? 34 : 24)) < 10) {
+                if (ex == 2) for (j = 0; j < 3; j++) if (!(race.o[i].got >> j & 1) && race.pos + 16 > race.o[i].pos + 60 + j * 30 && race.prev < race.o[i].pos + 60 + j * 30 && fabsf(race.z - (j == 1 ? 34 : 24)) < 10) {
                     race.o[i].got |= 1 << j; race.coins++; audio_sfx(SFX_COIN);
                 }
-            } else if (race.z <= 6 && fabsf(d) < 12) {
+            } else if (race.z <= 6 && d > -12 && race.prev - race.o[i].pos < 12) {      /* anywhere along this frame's way */
                 if (kind == 2) { race.o[i].kind = 0; race.boost = t + 2.5f; audio_sfx(SFX_COIN); continue; }
                 if (kind == 4) { race.o[i].kind = 0; race.boost = t + 1.5f; race.said = "TURBO!"; race.said_t = t; audio_sfx(SFX_POWER); continue; }
                 if (kind == 5) { race.o[i].kind = 0; race.coins++; audio_sfx(SFX_COIN); continue; }

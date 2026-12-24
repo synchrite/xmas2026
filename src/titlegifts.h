@@ -43,7 +43,7 @@ static void __attribute__((noinline, optimize("Os"))) gifts_step(float t, float 
             if ((gift[i].vy += 55 * dt) > 34) gift[i].vy = 34;
             gift[i].y += gift[i].vy * dt;
             gift[i].wx += sinf(q * 2.6f) * 5 * dt;                 /* it rocks as it falls */
-            if (gift_click && fabsf(aim_x - x) < 8 && fabsf(aim_y - y + 2) < 8) {     /* caught! */
+            if (gift_click && fabsf(aim_x - x) < 14 && fabsf(aim_y - y + 2) < 14) {     /* caught! */
                 int was = burst_new; float bx = burst_x, by = burst_y;
                 firework_burst(x, y - 2, gift[i].c); burst_new = was; burst_x = bx; burst_y = by;
                 if (show_fire) fireworks_add(2);

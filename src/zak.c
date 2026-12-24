@@ -14,6 +14,7 @@
  *
  * Every scene is drawn from rectangles, so the whole game costs no artwork at all. */
 #include <string.h>
+#include <math.h>
 #include <stdio.h>
 #include "xmas.h"
 
@@ -54,7 +55,7 @@ static const Spot street_spots[] = {
     {0, 0, 0, 0, 0}
 };
 static const Spot shop_spots[] = {
-    {186,  84, 160,  94, H_ELF},
+    {186,  84, 114,  94, H_ELF},
     {300,  62, 158, 116, H_MACHINE},
     { 24,  22, 150,  54, H_SHELF},
     {  0,  52,  40, 126, H_STREETDOOR},
@@ -434,7 +435,11 @@ void zak_update(double dt)
         return;
     }
     if (msg_t > 0) msg_t -= (float)dt;
-    if (d > 2 || d < -2) { zx += (d > 0 ? 1.f : -1.f) * (float)dt * 100; walk += (float)dt * 8; }
+    if (d > 2 || d < -2) {                          /* never past the place he is going to, however long the frame */
+        float s = (float)dt * 100;
+        if (s >= fabsf(d)) zx = zt; else zx += d > 0 ? s : -s;
+        walk += (float)dt * 8;
+    }
     if (room == R_END) endt += (float)dt;
     if (fixed && toyt < 6) toyt += (float)dt;
     if (fixed && toyt > 4 && room != R_END) { room = R_END; endt = 0; }     /* the curtain comes down by itself */
@@ -526,6 +531,7 @@ static void act(int id)
 }
 
 /* x, y are already relative to the screen's top left corner */
+int zak_title(void) { return room == R_TITLE; }
 void zak_click(int x, int y)
 {
     const Spot *s;

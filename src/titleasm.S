@@ -228,3 +228,59 @@ _ta_stencil:
 	popl	%ebx
 	leave
 	ret
+
+/* ------------------------------------------------- one channel of a module ----
+ * void ta_mix(int *acc, const signed char *p, int n, unsigned frac, unsigned stepf, int stepi, int vol);
+ *
+ * Adds n samples of one channel into acc, each leaning on the next by the fraction:
+ *     acc[i] += (p[0] * 256 + ((p[1] - p[0]) * (frac >> 17) >> 7)) * vol
+ * frac and stepf are 32-bit fractions, so the step is one add and one adc: the carry walks
+ * the pointer.  A tracker song has up to twenty-odd channels, and this loop was more than
+ * half of a slow machine while one played: twenty-one instructions a sample from the
+ * compiler, thirteen here, and exactly the same numbers.  Four samples to a turn.
+ */
+	.globl	_ta_mix
+	.macro	MIX1 at
+	movsbl	(%esi), %eax
+	movsbl	1(%esi), %ebx
+	movl	%edx, %ecx
+	subl	%eax, %ebx
+	shrl	$17, %ecx
+	shll	$8, %eax
+	imull	%ecx, %ebx
+	sarl	$7, %ebx
+	addl	%eax, %ebx
+	imull	%ebp, %ebx
+	addl	%ebx, \at(%edi)
+	addl	36(%esp), %edx
+	adcl	40(%esp), %esi
+	.endm
+_ta_mix:
+	pushl	%ebp
+	pushl	%ebx
+	pushl	%esi
+	pushl	%edi
+	movl	20(%esp), %edi		/* acc */
+	movl	24(%esp), %esi		/* p */
+	movl	32(%esp), %edx		/* frac */
+	movl	44(%esp), %ebp		/* vol */
+	subl	$4, 28(%esp)
+	jl	2f
+1:	MIX1	0
+	MIX1	4
+	MIX1	8
+	MIX1	12
+	addl	$16, %edi
+	subl	$4, 28(%esp)
+	jge	1b
+2:	addl	$4, 28(%esp)
+	jle	4f
+3:	MIX1	0
+	addl	$4, %edi
+	decl	28(%esp)
+	jnz	3b
+4:	popl	%edi
+	popl	%esi
+	popl	%ebx
+	popl	%ebp
+	ret

@@ -410,7 +410,7 @@ static void sing_make(int i)      /* speak one syllable and bend it to its note 
 #define LCOLS 46
 static char let[LROWS][LCOLS + 1];
 static int l_r = 2, l_c = 0, l_mode = 0, l_printed = 0;      /* mode 0 writing, 1 printed-page preview, 2 the mail film */
-static char l_msg[48];
+static char l_msg[64];
 static double l_t0 = 0;
 static int l_scene = -1, l_typed = 0;
 static int l_kind = 0;           /* 0 a letter to Santa, 1 a Christmas letter to anybody (F4) */
@@ -966,6 +966,7 @@ static void show_menu(void)
 static void to_menu(void) { zak_stop(); st = ST_MENU; sel = app<NAPP?app:0; show_menu(); dirty_addr(&R_CASE); }
 static void boot_disk(int which)
 {
+    zak_stop(); import_cancel();        /* whatever the last disk had going stops with it */
     app = which; st = ST_LOAD; t0 = now_t;
     audio_sfx(SFX_CLUNK);
     cls();
@@ -1154,6 +1155,10 @@ void pc_key(int k)
             else if (k == K_PageDown || k == ' ') reader_scroll(ROWS - 4);
         }
         break;
+    case APP_ZAK:
+        if (k == K_Escape) to_menu();
+        else if (k == K_Return && zak_title()) { zak_click(0, 0); scr_dirty = 1; }
+        break;
     case APP_PAINT:
         if (k == K_Escape) to_menu();
         else if (k == 'c' || k == 'C') paint_clear();
@@ -1188,6 +1193,12 @@ void pc_key(int k)
             else if (k == K_BackSpace) {
                 if (l_c > 0) { memmove(let[l_r] + l_c - 1, let[l_r] + l_c, n - l_c + 1); l_c--; }
                 else if (l_r > 0) { l_r--; l_c = (int)strlen(let[l_r]); }
+            } else if (k >= 32 && k < 127 && n == LCOLS && l_c == n && l_r < LROWS - 1 && !let[l_r + 1][0]) {
+                char *sp = k == ' ' ? NULL : strrchr(let[l_r], ' ');    /* the line is full: the word goes on to the next one */
+                l_r++; l_c = 0;
+                if (sp) { strcpy(let[l_r], sp + 1); *sp = 0; l_c = (int)strlen(let[l_r]); }
+                if (k != ' ' && l_c < LCOLS) { let[l_r][l_c++] = (char)k; let[l_r][l_c] = 0; }
+                audio_sfx(SFX_KEY);
             } else if (k >= 32 && k < 127 && n < LCOLS) {
                 memmove(let[l_r] + l_c + 1, let[l_r] + l_c, n - l_c + 1);
                 let[l_r][l_c++] = (char)k;
@@ -1205,9 +1216,9 @@ int pc_hover(int x, int y)
     int i;
     if (rect_hit(&R_PWR, x, y) || rect_hit(&R_TURBO, x, y) || rect_hit(&R_MPWR, x, y) || key_at(x, y) >= 0) return 1;
     if (rect_hit(&R_MOU, x, y) && y < R_MOU.y + R_MOU.h * 3 / 10) return 1;
-    if (st == ST_APP && app == APP_LETTER && l_mode == 0 && rect_hit(&R_SCR, x, y) && (y - R_SCR.y) / 16 == ROWS - 1 && (x - R_SCR.x) / 8 < 33) return 1;
+    if (st == ST_APP && app == APP_LETTER && l_mode == 0 && rect_hit(&R_SCR, x, y) && (((y - R_SCR.y) / 16 == ROWS - 1 && (x - R_SCR.x) / 8 < (l_kind ? 12 : 33)) || ((y - R_SCR.y) / 16 == ROWS - 2 && (x - R_SCR.x) / 8 < 41))) return 1;
     for (i = 0; i < NAPP; i++) if (rect_hit(&r_disk[i], x, y)) return 1;
-    if (st == ST_MENU && rect_hit(&R_SCR, x, y)) { int r = (y - R_SCR.y) / 16; return r==3 || (r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1)); }
+    if (st == ST_MENU && rect_hit(&R_SCR, x, y)) { int r = (y - R_SCR.y) / 16; return r==3 || r == 4 + NAPP * 2 || (r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1)); }
     if(st==ST_APP && app==APP_IMPORT && rect_hit(&R_SCR,x,y))return 1;
     return st == ST_APP && app == APP_PAINT && rect_hit(&R_SCR, x, y) && y >= R_SCR.y + CH;
 }
@@ -1231,6 +1242,7 @@ void pc_mouse(void)
     if (st == ST_MENU) {
         int r = (y - R_SCR.y) / 16;
         if(r==3){ram_open();return;}
+        if (r == 4 + NAPP * 2) { manual_open(); return; }
         if (r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1)) boot_disk((r - 4) / 2);
     } else if(st==ST_APP && app==APP_IMPORT){
         int row=(y-R_SCR.y)/16,col=(x-R_SCR.x)/8;
@@ -1256,8 +1268,8 @@ void pc_mouse(void)
     } else if (st == ST_APP && app == APP_LETTER && l_mode) pc_key(' ');
     else if (st == ST_APP && app == APP_LETTER && (y - R_SCR.y) / 16 == ROWS - 1) {
         int c = (x - R_SCR.x) / 8;
-        if (c >= 2 && c < 12) letter_print(); else if (c >= 15 && c < 33) letter_mail();
-    }
+        if (c >= 2 && c < 12) letter_print(); else if (c >= 15 && c < 33 && !l_kind) letter_mail();
+    } else if (st == ST_APP && app == APP_LETTER && (y - R_SCR.y) / 16 == ROWS - 2 && (x - R_SCR.x) / 8 < 41) pc_key(K_F4);
 }
 
 /* ---- drawing ---- */

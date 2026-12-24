@@ -367,6 +367,7 @@ void sb_update(void)
 {
     unsigned long done;
     if (!ok) return;
+    audio_prepare(600);
     irq_rate_tick();
     done = irq_count;                            /* blocks the card has finished */
     if (mixed <= done) {                         /* a gap: the card caught up with the mixer */

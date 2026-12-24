@@ -135,7 +135,7 @@ static void sparks_update(double dt)
         if (s->life > 0) {
             s->x += s->vx * dt; s->y += s->vy * dt; s->vy += 20 * dt; s->life -= dt;
             if (!rect_hit(&r_fire, (int)s->x, (int)s->y)) s->life = 0;
-        } else if (frnd() < (0.01f + stoke * 0.15f)) {
+        } else if (frnd() < (0.01f + stoke * 0.15f) * (float)dt * 40) {
             s->x = r_fire.x + fw * (0.3f + 0.4f * frnd());
             s->y = r_fire.y + seed_row - 4;
             s->vx = (frnd() - 0.5f) * 20; s->vy = -40 - 50 * frnd(); s->life = 0.6f + frnd();
@@ -494,9 +494,12 @@ static void tv_init(void)
                 if (det > -1e-4f && det < 1e-4f) break;
                 ex = px - fx; ey = py - fy;
                 u += (ex * by - bx * ey) / det; v += (ax * ey - ay * ex) / det;
+                if (fabsf(ex) + fabsf(ey) < 2e-3f) break;       /* there: a last step moves it by less than a rounding */
             }
             su = fabsf(2 * u - 1); sv = fabsf(2 * v - 1);
-            if (su > 1 || sv > 1 || powf(su, q[12]) + powf(sv, q[12]) > 1) continue;
+            if (su > 1 || sv > 1) continue;
+            if (q[12] == 8) { float a = su * su, b = sv * sv; a *= a; b *= b; if (a * a + b * b > 1) continue; }
+            else if (powf(su, q[12]) + powf(sv, q[12]) > 1) continue;
             i = (int)(u * W); tv_mu[y * W + x] = (unsigned char)(i < 0 ? 0 : i >= W ? W - 1 : i);
             i = (int)(v * H); tv_mv[y * W + x] = (unsigned char)(i < 0 ? 0 : i >= H ? H - 1 : i);
             tv_mask[y * W + x] = 1;
@@ -656,7 +659,7 @@ static void tv_render(double t, int ch)      /* the whole flat picture for this 
             switch (ch) {
             case -1: v = rand() & 15; break;
             case CH_BARS:
-                if (y < H * 2 / 3) v = 1 + x * 7 / W + 1;
+                if (y < H * 2 / 3) v = 1 + x * 7 / W;
                 else if (y < H * 3 / 4) v = 8;
                 else v = (x * 4 / W) & 1 ? 13 : 14;
                 break;
@@ -1190,7 +1193,7 @@ int room_click(int x, int y)
         r = dat_hot("h_boxcat");
         if (rect_hit(&r, x, y)) {
             if (props_cat_in_box()) { audio_sfx(SFX_PURR); room_toast(r, "Purrrr. If it fits, she sits."); }
-            else { props_cat_box(1); room_toast(r, "An empty box. The cat has noticed."); }
+            else room_toast(r, props_cat_box(1) ? "An empty box. The cat has noticed." : "An empty box. She is busy just now.");
             return 1;
         }
         r = dat_hot("h_boxup");

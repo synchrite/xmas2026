@@ -69,8 +69,9 @@ static void fireworks_add(int n){launch_left+=n;if(launch_left>32)launch_left=32
 /* The closing show: nineteen seconds of it, one or two at a time, and then a handful together. */
 static void __attribute__((noinline, optimize("Os"))) fireworks_show(float age)
 {
-    static float next;
-    if(age<.1f)next=.6f;
+    static float next,was;
+    if(age<was)next=.6f;        /* a new show, however long its first frame was */
+    was=age;
     if(age<next || age>18)return;
     fireworks_add(age>16.5f?2:1+(light_rand()%4==0));
     next=age+(age>16.5f?.4f:.65f+(light_rand()%80)*.01f);
@@ -116,13 +117,14 @@ static void __attribute__((noinline, optimize("Os"))) fireworks_draw(float t,flo
         if(p->age>=p->life) {
             if(p->rocket){
                 /* Hold the apex until an audible note; one burst per onset. */
+                if(p->rocket==2){float o=p->age-p->life;p->x-=p->vx*o;p->y-=p->vy*o;}      /* back to the spot it was aimed at: a long frame carries it past */
                 p->vx=p->vy=0;
-                if(!note && p->rocket!=2)continue;      /* an aimed one goes off where it was sent, at once */
+                if(!note && p->rocket!=2 && (sb_present() || fm_ready() || p->age<p->life+.7f))continue;      /* an aimed one goes off where it was sent, at once */
                 {int free=0,k,q;for(k=0;k<NFW;k++)if(fireworks[k].life<=0)free++;
                  if(p->rocket==2)for(q=7;q>=0 && free<NBURST-1;q-=2)for(k=0;k<NFW && free<NBURST-1;k++)     /* an aimed one never waits: the oldest sparks make room */
                      if(!fireworks[k].rocket && fireworks[k].life>0 && fireworks[k].age*10>=fireworks[k].life*q){fireworks[k].life=0;free++;}
                  if(free<NBURST-1)continue;}
-                {float bx=p->x,by=p->y;int hue=p->hue;p->life=0;if(p->rocket==2){audio_sfx(SFX_FIREWORK);burst_new=2;}else note--;firework_burst(bx,by,hue);
+                {float bx=p->x,by=p->y;int hue=p->hue;p->life=0;if(p->rocket==2){audio_sfx(SFX_FIREWORK);burst_new=2;}else if(note)note--;firework_burst(bx,by,hue);
                  if(burst_kind==5)audio_sfx_at(SFX_CRACKLE,audio_rate()*2/5);}
             }else p->life=0;
             continue;

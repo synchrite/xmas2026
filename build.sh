@@ -29,8 +29,10 @@ $CC ${CFLAGS/-Os/-O2} -c -o build/gfx.o src/gfx.c
 $CC ${CFLAGS/-Os/-O2} -c -o build/modplay.o src/modplay.c
 $CC ${CFLAGS/-Os/-O2} -c -o build/title.o src/title.c
 $CC ${CFLAGS/-Os/-O2} -c -o build/lzma.o src/lzma.c
-OTHERS="$(ls src/*.c | grep -v -e src/music.c -e src/gfx.c -e src/modplay.c -e src/title.c -e src/lzma.c) src/titleasm.S tools/xm/dos/midiplay.c"
-$CC $CFLAGS -DMID_FULL_GM -Wl,--gc-sections -o build/xmas.exe $OTHERS build/music.o build/gfx.o build/modplay.o build/title.o build/lzma.o -lm
+# the mixer's last stage runs for every sample whatever else is going on: at -Os it cost a slow machine twice as much
+$CC ${CFLAGS/-Os/-O2} -c -o build/audio.o src/audio.c
+OTHERS="$(ls src/*.c | grep -v -e src/music.c -e src/gfx.c -e src/modplay.c -e src/title.c -e src/lzma.c -e src/audio.c) src/titleasm.S tools/xm/dos/midiplay.c"
+$CC $CFLAGS -DMID_FULL_GM -Wl,--gc-sections -o build/xmas.exe $OTHERS build/music.o build/gfx.o build/modplay.o build/title.o build/lzma.o build/audio.o -lm
 $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
 # replace the go32 stub with CWSDSTUB so no separate DPMI host is needed.
 # exe2coff writes its output beside its input with the .exe taken off, and a stale one
@@ -40,6 +42,7 @@ $DJ/bin/i586-pc-msdosdjgpp-strip build/xmas.exe
 rm -rf build/coff
 mkdir -p build/coff
 cp build/xmas.exe build/coff/xmas.exe
+/c/djgpp/bin/i586-pc-msdosdjgpp-strip build/coff/xmas.exe
 "$EXE2COFF" build/coff/xmas.exe
 cat tools/CWSDSTNS.EXE build/coff/xmas > dist/XMAS.EXE   # CWSDSTUB with paging disabled (floppy-only machines have no C:)
 # UPX (optional, tools/upx/upx.exe from github.com/upx/upx) packs the program to about half its
@@ -47,6 +50,7 @@ cat tools/CWSDSTNS.EXE build/coff/xmas > dist/XMAS.EXE   # CWSDSTUB with paging 
 # --ultra-brute tries every filter and method rather than the quick pick --best makes: it takes
 # a couple of minutes instead of seconds, and on this program it is worth 17,712 bytes, which on
 # a disk with half a cluster spare is the difference between fitting and not.
+cp dist/XMAS.EXE build/XMASWEB.EXE     # the browser's copy stays unpacked: its bundle is a zip already, and unpacking took six seconds there
 if [ -x tools/upx/upx.exe ]; then tools/upx/upx.exe -q --ultra-brute dist/XMAS.EXE > /dev/null; fi
 cp assets/build/XMAS.DAT dist/XMAS.DAT
 [ -f assets/build/PC.DAT ] && cp assets/build/PC.DAT dist/PC.DAT
