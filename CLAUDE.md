@@ -576,6 +576,8 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
   with and without a "cycles:N" message, and mostly after six or more starts in one tab. The page now watches all the time (18 s
   without picture or sound: restart panel, taken away again if the emulator revives). `cyclesSet()` puts the first figure in the
   bundle's dosbox.conf and sends a later one only after ten seconds and with the disk quiet; `fit()` ignores time spent on the disk.
+  In the first 45 s after `ci-ready` the page starts a new emulator by itself instead (`again()`, twice at most, the same tap's
+  sound kept); seen to work on a real crash. Reading files out of the emulator early is not the cause (tried 10 starts each way).
   The browser timings here were taken on a machine other programs kept at 100%: do not trust them to the second.
 - Races: heats two and three used to be empty (the course is now measured from where the heat starts: `race.off0`).
 - `key_hit[]` (platform.c, `KEYD`) catches a key tapped between two frames. A game left by its own key frees W A S D at once.
