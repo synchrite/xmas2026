@@ -258,7 +258,8 @@ byte 19 = row) and `src/modplay.c` goes back there when it runs off the end, unt
 long as before. The files in gift/ are untouched. Each start was moved on a pattern at a time until the cut tune
 rendered like the whole one (a host build of modplay.c; loudness curve 0.97 alike or better), because notes still
 ringing at the jump made an early seam louder. DKC - Northern Hemispheres, DKC3 - Jangle Bells and EarthBound -
-Winters White have no clean repeat and are stored whole. Saved 16.7 KB; eight of disk 2's tunes since 24 December (17.3 KB); its other 30 have no clean repeat or reuse patterns, which `cut()` cannot handle.
+Winters White have no clean repeat and are stored whole. Saved 16.7 KB. Since 24 December eight of disk 2's tunes
+are cut too (17.3 KB); its other 30 have no clean repeat, or reuse patterns, which `cut()` cannot handle.
 
 ### Car race and boat race (20 December 2026, later)
 
