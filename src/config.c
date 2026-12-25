@@ -25,6 +25,7 @@ static void defaults(void)
     const char *e = getenv("BLASTER");
     cfg.gfx = MODE_SVGA; cfg.sound = e ? 1 : 0; cfg.port = 0x220; cfg.irq = 7; cfg.dma = 1; cfg.hdma = 5; cfg.mouse = 0; cfg.lasttune = -1; cfg.colorprn = 0;   /* -1: no tune has played yet, let the clock pick */
     cfg.music = MUSIC_FM;
+    memset(cfg.best, 0, sizeof cfg.best);
     while (e && *e) {
         while (*e == ' ') e++;
         switch (*e) {
@@ -80,6 +81,17 @@ int cfg_load(void)
         else if (!strcmp(key, "hdma")) cfg.hdma = atoi(val);
         else if (!strcmp(key, "lasttune")) cfg.lasttune = atoi(val);
         else if (!strcmp(key, "mouse")) cfg.mouse = atoi(val);
+        else if (!strcmp(key, "best")) {        /* the opening scene's best scores: five whole numbers, or the line counts for nothing */
+            const char *p = val;
+            int i, v[5];
+            for (i = 0; i < 5; i++) {
+                if (*p < '0' || *p > '9') break;
+                for (v[i] = 0; *p >= '0' && *p <= '9' && v[i] < 100000; p++) v[i] = v[i] * 10 + *p - '0';
+                if (v[i] > 99999 || *p != (i < 4 ? ',' : 0)) break;
+                if (i < 4) p++;
+            }
+            if (i == 5) memcpy(cfg.best, v, sizeof v);
+        }
         else if (!strcmp(key, "printer")) cfg.colorprn = atoi(val);
         else if (!strcmp(key, "mpu")) cfg.mpu = (int)strtol(val, NULL, 16);
         else if (!strcmp(key, "music")) {
@@ -104,15 +116,16 @@ int cfg_save(void)
     fprintf(f, "; XMAS 2026 settings - edit here or run XMAS /SETUP\n");
     fprintf(f, "graphics=%s\n; svga, vga or ega\n", gfx_keys[cfg.gfx]);
     fprintf(f, "sound=%d\nport=%X\nirq=%d\ndma=%d\nhdma=%d\n", cfg.sound, cfg.port, cfg.irq, cfg.dma, cfg.hdma);
-    fprintf(f, "mouse=%d\n; 0 mouse driver (CuteMouse if none), 1 arrow-key cursor\n", cfg.mouse);
-    fprintf(f, "printer=%d\n; 0 black ribbon, 1 colour ribbon (ESC/P, an Epson JX or LQ and the like).\n"
-               "; A black-ribbon printer prints the letter in grey tones either way.\n", cfg.colorprn);
+    fprintf(f, "mouse=%d\n; 0 mouse driver, 1 arrow-key cursor\n", cfg.mouse);
+    fprintf(f, "printer=%d\n; 0 black ribbon, 1 colour ribbon (ESC/P: an Epson JX, LQ and the like)\n", cfg.colorprn);
     /* Which title tune played last, so the next start takes the other one.  The title screen
        is drawn once per launch, so nothing in memory can alternate across starts. */
     fprintf(f, "lasttune=%d\n", cfg.lasttune);
-    fprintf(f, "music=%s\nmpu=%X\n; MIDI tunes on: fm (the AdLib / Sound Blaster FM chip), gm (SC-55 or any\n"
-               "; General MIDI synth), mt32, xg (Yamaha XG) - those three on the MPU-401 port mpu= -\n"
-               "; or synth (the built-in synthesizer)\n", music_keys[cfg.music], cfg.mpu ? cfg.mpu : 0x330);
+    fprintf(f, "music=%s\nmpu=%X\n; MIDI tunes on: fm (AdLib / Sound Blaster), synth (built in), or on the MPU-401\n"
+               "; port mpu: gm (SC-55, General MIDI), mt32, xg (Yamaha XG)\n", music_keys[cfg.music], cfg.mpu ? cfg.mpu : 0x330);
+    /* the whole file has to stay inside one 512-byte cluster: that is all the floppy keeps free for it */
+    if (cfg.best[0] | cfg.best[1] | cfg.best[2] | cfg.best[3] | cfg.best[4])
+        fprintf(f, "best=%d,%d,%d,%d,%d\n", cfg.best[0], cfg.best[1], cfg.best[2], cfg.best[3], cfg.best[4]);
     return fclose(f) == 0;
 }
 
