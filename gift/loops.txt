@@ -17,3 +17,13 @@ SMKGHOST.MOD 1024 128
 SMKBATTL.MOD 1619 301
 SMWATHL.MOD 1152 0
 SMKDRIVR.MOD 1133 19
+# Disk 2 (24 December 2026), by the same measure.  All of them also hold it on the part after the jump alone,
+# and the pitches there were compared as well.  SF2SELCT and SF2KEN start a pattern later than first found.
+AIRNAMER.MOD 1152 0
+AIROPEN.MOD 4045 51
+DAZEXMAS.MOD 2256 48
+GOETHEME.MOD 3174 794
+PARGALS.MOD 2158 18
+SF2GUILE.MOD 3269 59
+SF2KEN.MOD 2818 446
+SF2SELCT.MOD 691 77

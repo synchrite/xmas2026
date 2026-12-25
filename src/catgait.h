@@ -22,6 +22,7 @@ void catgait_views(const Asset *front, const Asset *back);  /* once: the paintin
 void catgait_view_size(int back, int *w, int *h, int *px, int *py);
 const Asset *catgait_view(int back, int k);  /* head-on (back 0) or tail-on step frame k, made now if need be */
 const Asset *catgait_stand(void);           /* standing still */
+const Asset *catgait_eat(int k);            /* lying up and eating: 0 on the way down, 1 head at the food, 2 a bite, 3 head up, chewing */
 /* step k of getting up (lie 0) or lying down (1); curl is the sleeping painting with its top-left at (cx, cy)
    from the feet point, or NULL for no melt */
 const Asset *catgait_rise(int lie, int k, const Asset *curl, int cx, int cy);

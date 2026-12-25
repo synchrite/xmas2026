@@ -650,11 +650,17 @@ typedef struct { float hx, hy, sx, sy, arch, pel, head, lg[4][4], tl[5]; } Spec;
 static const Spec STAND = {47, 23.2f, 112, 34, 0, 0, 0, {{55, 0, -14, 0}, {111, 0, -6, 0}, {46, 0, -12, 0}, {104, 0, -4, 0}}, {150, 150, 158, 172, 186}};
 static const Spec SPHINX = {50, 49, 110, 58, -1, 0, -7, {{66, 0, -90, 0}, {140, 0, -90, 0}, {64, 0, -90, 0}, {134, 0, -90, 0}}, {165, 178, 190, 200, 195}};
 static const Spec BOW = {47, 24, 118, 58, 3, -.12f, -4, {{54, 0, -16, 0}, {150, 0, -90, 0}, {46, 0, -14, 0}, {144, 0, -90, 0}}, {140, 130, 128, 140, 160}};
-/* the ten held frames: sphinx -> stretch -> standing, then standing -> sphinx */
+/* eating (24 December): the sphinx with her head down at the food, a bite a little higher, and head up to chew */
+static const Spec EAT_LOW = {50, 49, 111, 60, -1, 0, 12, {{66, 0, -90, 0}, {140, 0, -90, 0}, {64, 0, -90, 0}, {134, 0, -90, 0}}, {165, 178, 190, 200, 195}};
+static const Spec EAT_BITE = {50, 49, 110.4f, 59.4f, -1, 0, 8.5f, {{66, 0, -90, 0}, {140, 0, -90, 0}, {64, 0, -90, 0}, {134, 0, -90, 0}}, {165, 178, 188, 192, 180}};
+static const Spec EAT_UP = {50, 49, 110, 58, -1, 0, -1, {{66, 0, -90, 0}, {140, 0, -90, 0}, {64, 0, -90, 0}, {134, 0, -90, 0}}, {165, 178, 186, 186, 170}};
+/* the ten held frames: sphinx -> stretch -> standing, then standing -> sphinx; and the four she eats with */
 static const struct { const Spec *a, *b; float u; } STILLS[] = {
     {&SPHINX, &SPHINX, 0}, {&SPHINX, &BOW, .4f}, {&SPHINX, &BOW, .8f}, {&BOW, &BOW, 0}, {&BOW, &STAND, .35f},
-    {&BOW, &STAND, .7f}, {&STAND, &STAND, 0}, {&STAND, &SPHINX, .3f}, {&STAND, &SPHINX, .6f}, {&STAND, &SPHINX, .85f}};
-#define NSTILL 10
+    {&BOW, &STAND, .7f}, {&STAND, &STAND, 0}, {&STAND, &SPHINX, .3f}, {&STAND, &SPHINX, .6f}, {&STAND, &SPHINX, .85f},
+    {&SPHINX, &EAT_LOW, .5f}, {&EAT_LOW, &EAT_LOW, 0}, {&EAT_BITE, &EAT_BITE, 0}, {&EAT_UP, &EAT_UP, 0}};
+#define NSTILL 14
+#define ST_EAT 10
 #define ST_STAND 6
 static void spec_at(int i, Spec *o)
 {
@@ -874,7 +880,7 @@ void catgait_view_size(int back, int *w, int *h, int *px, int *py)
 }
 
 /* ------------------------------------------------ the sets, made bit by bit ---- */
-/* every frame she has: walk 16, gallop 16, held poses 10, head-on 12, tail-on 12; then two made on the spot
+/* every frame she has: walk 16, gallop 16, held poses 14, head-on 12, tail-on 12; then two made on the spot
    that melt the painted curl into the sphinx */
 #define F_WALK 0
 #define F_RUN (F_WALK + CG_N)
@@ -925,7 +931,7 @@ static void make_step(int f, int st)
 static void plan(void)
 {
     static const unsigned char ord[CG_N] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15};
-    static const unsigned char sto[NSTILL] = {ST_STAND, 0, 3, 1, 2, 4, 5, 7, 8, 9};
+    static const unsigned char sto[NSTILL] = {ST_STAND, 0, 3, 1, 2, 4, 5, 7, 8, 9, 10, 11, 12, 13};
     int i;
     norder = 0;
     for (i = 0; i < CG_N; i++) order[norder++] = (short)(F_WALK + ord[i]);
@@ -978,6 +984,7 @@ const Asset *catgait_view(int back, int k)
     return need((back ? F_BACK : F_FRONT) + k);
 }
 const Asset *catgait_stand(void) { return need(F_STILL + ST_STAND); }
+const Asset *catgait_eat(int k) { return need(F_STILL + ST_EAT + (k & 3)); }
 /* Getting up: the painted curl melts into the sphinx, she stretches with her rump up, then stands.  Lying down
    is standing -> sphinx -> the curl.  The melt is an ordered dither of the two pictures, made here. */
 static const Asset *mix_curl; static int mix_cx, mix_cy;

@@ -24,7 +24,7 @@ STUB = r'''
 #include <string.h>
 unsigned char dat_palette[768];
 static Asset sheets[2];
-static unsigned char sq[128*72],bd[88*40];
+static unsigned char sq[128*72],bd[120*72];
 static int missing;
 static FILE *contacts;
 static FILE *raster;
@@ -69,13 +69,13 @@ static const Asset *asset(int i) {
 int main(void) {
  FILE *f;int i,j;
  sheets[0].w=128;sheets[0].h=72;sheets[0].pix=sq;
- sheets[1].w=88;sheets[1].h=40;sheets[1].pix=bd;
+ sheets[1].w=120;sheets[1].h=72;sheets[1].pix=bd;
  load("palette.bin",dat_palette,768);load("sq.bin",sq,sizeof(sq));load("bird.bin",bd,sizeof(bd));
  for(missing=1;missing<=3;missing++) {
   critters_init();for(i=0;i<45;i++)if(asset(i))return 12;
  }
  missing=0;contacts=fopen("contacts.csv","w");raster=fopen("paws.csv","w");
- critters_init();fclose(contacts);contacts=NULL;fclose(raster);raster=NULL;
+ critters_init();while(critters_step());fclose(contacts);contacts=NULL;fclose(raster);raster=NULL;
  if(critter_run(-1)!=critter_run(11)||critter_climb(-1)!=critter_climb(7)||
     critter_flap(-1)!=critter_flap(7)||critter_hop(-1)!=critter_hop(5)||
     critter_still(-1)||critter_still(CRP_N))return 13;
@@ -96,7 +96,7 @@ int main(void) {
 
 
 def quantize(path, palette):
-    """Same general palette, alpha cutoff, and FS dither as build_assets.py.
+    """Same general palette, alpha cutoff and nearest colours (no dither) as build_assets.py.
 
     Load just its pure quantizer/despeckler with AST, without importing cv2 or
     executing the builder's directory-creation code.
@@ -112,7 +112,7 @@ def quantize(path, palette):
     cols = palette[112:]
     pi.putpalette([c for rgb in cols for c in rgb] + [0, 0, 0]*(256-len(cols)))
     image = Image.open(path).convert('RGBA')
-    return namespace['quantize'](image.convert('RGB'), pi, np.array(image.getchannel('A')))
+    return namespace['quantize'](image.convert('RGB'), pi, np.array(image.getchannel('A')), False)
 
 
 def compile_host(cc):
@@ -140,7 +140,7 @@ def measure(assets):
     rows = np.loadtxt(OUT/'contacts.csv', delimiter=',')
     raster = np.loadtxt(OUT/'paws.csv', delimiter=',', dtype=int)
     worst = 0.0
-    for gait, name, n, px, first in [(0, 'bound', 12, 60, 0), (1, 'climb', 8, 32, 12), (2, 'hop', 6, 18, 28)]:
+    for gait, name, n, px, first in [(0, 'bound', 12, 60, 0), (1, 'climb', 8, 32, 12), (2, 'hop', 6, 24, 28)]:
         for paw in range(2 if gait == 2 else 4):
             r = rows[(rows[:, 0] == gait) & (rows[:, 2] == paw)]
             for k in range(n):
