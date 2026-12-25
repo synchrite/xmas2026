@@ -219,6 +219,7 @@ static int floor_count(void)
 enum { CS_SLEEP, CS_RISE, CS_TO_CARD, CS_PICK, CS_EXIT, CS_AWAY, CS_RETURN, CS_CIRCLE, CS_LIEDOWN, CS_GUARD,
        CS_BOXRISE, CS_TOBOX, CS_INBOX, CS_OUTBOX, CS_BOXLIE,         /* into the packing box and back */
        CS_SNACKRISE, CS_ZOOM,                                        /* fed: up, and a mad dash round the rug */
+       CS_EAT,                                                       /* lying up on the rug with her head in the bag */
        CS_CHASERISE, CS_CHASE, CS_STARE, CS_CHASEHOME };             /* after a visitor (visitors.h), and home again */
 static int cat_state = CS_SLEEP;
 static float cat_t0 = 0, walk_x = 0, walk_y = 0, walk_tx = 0, walk_ty = 0, walk_v = 0, walk_dist = 0, walk_dx = 1, walk_dy = 0, hearts_t = -10;
@@ -251,6 +252,7 @@ static float xp_t[2];
 static const Asset *xp_art[2];
 static const float xp_wall[2][2] = {{312, 152}, {590, 140}}, xp_ang[2] = {-0.12f, 0.10f};
 static Rect bag_floor_rect(void);
+static float clampf01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 static void xp_pose(int k, double now, float *x, float *y, float *ang, float *sy);
 static Rect xp_rect(int k, double now);
 
@@ -414,7 +416,7 @@ static void draw_undies(int cx, int cy, int w)
 static Rect undies_rect(void)
 {
     Rect q;
-    if (undies_state == 2 && cat_state != CS_SLEEP && cat_state != CS_GUARD) {
+    if (undies_state == 2 && cat_state != CS_SLEEP && cat_state != CS_GUARD && cat_state != CS_EAT) {
         q.w = 30; q.h = 22;                 /* in her mouth, wherever she has got to */
         q.x = (int)walk_x - q.w / 2; q.y = (int)walk_y - 46;
         return q;
@@ -527,13 +529,103 @@ static Rect xp_rect(int k, double now)
     q.x = (int)x - rr; q.y = (int)y - rr; q.w = 2 * rr; q.h = 2 * rr;
     return q;
 }
+/* ---- eating (24 December 2026) ----
+   Fed, she comes up out of her curl into the sphinx, bats the bag over and puts her head down to it: a few bites,
+   head up to chew, and again.  Then she is off round the rug (the first two feeds) or melts back into her curl.
+   The poses are catgait.c's; the kibble is a few dots.  Everything is timed from cat_t0. */
+#define EAT_IN (4 * CG_POSE_T)          /* curl, melting, sphinx, on the way down */
+#define EAT_T 3.2f                      /* two rounds of bites and chewing */
+#define EAT_ROUND 1.6f
+#define EAT_BITES 1.04f                 /* of each round: head down, a bite every EAT_BITE_T */
+#define EAT_BITE_T 0.26f
+#define EAT_OUT (2 * CG_POSE_T)
+static int eat_bite = -1;
+static int snack_zoom(void) { return snack_runs < 2 && xp_art[snack_runs]; }        /* this feed sends her off for a photo */
+static Rect eat_rect(void)              /* the bag, on its side in front of her, and the kibble (she herself is walk_rect) */
+{
+    Rect q; q.x = cat_paw.x - 6; q.y = cat_paw.y - 24; q.w = (int)spot_x() + 122 - q.x; q.h = (int)spot_y() + 10 - q.y;
+    return q;
+}
+/* her frame u seconds in */
+static const Asset *eat_frame(float u)
+{
+    const Asset *c = cat_frame[0];
+    int k = (int)(u / CG_POSE_T);
+    if (u < EAT_IN) return k < 3 ? catgait_rise(0, k, c, c->x - (int)spot_x(), c->y - (int)spot_y()) : catgait_eat(0);
+    u -= EAT_IN;
+    if (u < EAT_T) {
+        float v = fmodf(u, EAT_ROUND);
+        if (v < EAT_BITES) return catgait_eat(((int)(v * 2 / EAT_BITE_T) & 1) ? 2 : 1);
+        return catgait_eat(((int)((v - EAT_BITES) / 0.14f) & 1) ? 0 : 3);
+    }
+    return u - EAT_T < CG_POSE_T ? catgait_eat(0) : catgait_rise(0, 2, NULL, 0, 0);
+}
+static void eat_step(double t)
+{
+    float u = (float)(t - cat_t0) - EAT_IN;
+    if (u >= 0 && u < EAT_T) {                          /* a crunch at every bite */
+        float v = fmodf(u, EAT_ROUND);
+        int b = (int)(u / EAT_ROUND) * 16 + (v < EAT_BITES ? (int)(v / EAT_BITE_T) : 15);
+        if (b != eat_bite) { eat_bite = b; if ((b & 15) != 15) audio_sfx(SFX_CHOMP); }
+    }
+    if (u < EAT_T + EAT_OUT) return;
+    walk_x = spot_x(); walk_y = spot_y(); walk_dx = 1; walk_dy = 0; walk_face = 1;
+    if (snack_zoom()) {                                 /* full of beans: on from the sphinx to the stretch, and away */
+        bag_state = 2; snack_run = 1; cat_state = CS_SNACKRISE; cat_t0 = (float)t - 2 * CG_POSE_T;
+        room_toast(cat_box, "...and zoom!");
+    } else {                                            /* the sphinx melts back into the curl */
+        bag_state = 0; dirty_addr(&r_bag);
+        cat_state = CS_LIEDOWN; cat_t0 = (float)t - (CG_LIE_N - 3) * CG_POSE_T;
+        audio_sfx(SFX_PURR);
+    }
+}
+static void eat_draw(double now)
+{
+    float u = (float)(now - cat_t0), p, e, sx = spot_x(), sy = spot_y();
+    const Asset *f;
+    int i, n, mid = pal_nearest(206, 132, 62), dk = pal_nearest(70, 34, 18), lt = pal_nearest(250, 206, 130), gone = 0;
+    Rect b = bag_floor_rect();
+    if (u < 0) u = 0;
+    p = clampf01(u / 0.45f); p = p * p * (3 - 2 * p);
+    e = clampf01((u - EAT_IN - EAT_T) / EAT_OUT);       /* the last of it goes */
+    if (bag_art && e < 1) {                             /* from under her paw it falls over in front of her, its mouth towards her */
+        float x0 = b.x + bag_art->w / 2.0f, y0 = b.y + bag_art->h / 2.0f, x1 = sx + 96, y1 = sy - 10;
+        float x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p - 9 * sinf(p * 3.14159f), an = -1.42f * p, k = 1 - e;
+        float cx = bag_art->w / 2.0f - bag_art->px, cy = bag_art->h / 2.0f - bag_art->py, sn = sinf(an), cs = cosf(an);
+        if (u > EAT_IN && u < EAT_IN + EAT_T) x += sinf(u * 24) * 0.8f;             /* it shakes as she roots about in it */
+        gfx_blit_xform(bag_art, (int)(x - (cx * cs - cy * sn) * k), (int)(y - (cx * sn + cy * cs) * k), an, k, k);
+    }
+    f = eat_frame(u);
+    if (f) gfx_blit_xform(f, (int)sx, (int)sy, 0, 1, 1);
+    if (undies_state == 2) { Rect q = undies_rect(); draw_undies(q.x + q.w / 2, q.y + q.h / 2, UND_W); }
+    if (u < 0.40f || !f) return;
+    u -= EAT_IN;
+    if (u > 0) gone = (int)(8 * u / EAT_T);
+    for (i = 0, n = 8 - gone; i < n; i++) {             /* what spilt from the bag, fewer by the second */
+        static const signed char at[8][2] = {{74, -1}, {81, -3}, {68, 0}, {87, 1}, {77, 3}, {83, 4}, {91, 5}, {70, 5}};
+        int x = (int)sx + at[i][0], y = (int)sy + at[i][1];
+        gfx_fill(x - 1, y - 1, 5, 4, dk); gfx_fill(x, y - 1, 3, 3, mid); gfx_fill(x, y - 1, 2, 1, lt);
+    }
+    if (u > 0 && u < EAT_T && fmodf(u, EAT_ROUND) < EAT_BITES) {        /* crumbs fly at a bite */
+        float q = fmodf(fmodf(u, EAT_ROUND), EAT_BITE_T) / EAT_BITE_T;
+        for (i = 0; i < 3; i++)
+            gfx_fill((int)(sx + 74 + (i - 1) * 9 * q + i), (int)(sy - 9 - (22 + 6 * i) * q * (1 - q) + 8 * q * q), 2, 2, i & 1 ? mid : lt);
+    }
+}
 /* feed her the bag that is under her paw */
 static void snack_feed(double now)
 {
     if (cat_state != CS_SLEEP || bag_state != 1) return;
     hearts_t = (float)now; audio_sfx(SFX_PURR);
     { Rect q = bag_floor_rect(); dirty_addr(&q); }
-    if (snack_runs < 2 && xp_art[snack_runs]) {
+    if (gait_on && catgait_eat(1)) {                    /* she can be drawn eating it */
+        audio_sfx(SFX_RATTLE); room_toast(cat_box, "Crunch crunch crunch...");
+        cat_state = CS_EAT; cat_t0 = (float)now; eat_bite = -1; eyes_mode = 0;
+        walk_x = spot_x(); walk_y = spot_y(); walk_dx = 1; walk_dy = 0; walk_face = 1;
+        cat_dirty();
+        return;
+    }
+    if (snack_zoom()) {
         room_toast(cat_box, "Crunch crunch crunch... zoom!");
         bag_state = 2; snack_run = 1;
         cat_state = CS_SNACKRISE; cat_t0 = (float)now; walk_x = spot_x(); walk_y = spot_y(); walk_dx = 1; walk_dy = 0;
@@ -558,6 +650,148 @@ static int walk_step(double dt)
         walk_x += walk_dx * st; walk_y += walk_dy * st; walk_dist += st;
     }
     return 0;
+}
+
+/* ============================================================ the brush ==== */
+/* A wooden cat brush lies on the carpet between the hearth and the corner of the rug.  Clicked, it comes along with
+   the pointer; moved over her while she sleeps it brushes her: she purrs, hearts go up, an ear twitches and tufts of
+   fur drift off.  A click anywhere else, or the right button, puts it back.  Drawn by the program; nothing is saved,
+   and while it lies there it costs nothing. */
+#define BR_W 50
+#define BR_H 17
+#define BR_PX 15                        /* the middle of the bristles' end, which is what brushes */
+#define BR_PY 15
+#define BR_HX 288                       /* where it lies */
+#define BR_HY 477
+#define BR_GX -23                       /* the bristles from the pointer, so that the hand is on the handle */
+#define BR_GY 13
+#define NTUFT 10
+static unsigned char br_pix[BR_W * BR_H];
+static Asset br_art;
+static int br_held = 0, br_lx, br_ly, br_done = 0;
+static int tuft_lt;
+static float br_x, br_y, br_tilt, br_run, br_fur, br_sum, br_purr = -9, br_ear = -9;
+static struct { float x, y, vx, t; int c; } tuft[NTUFT];
+
+static void brush_make(void)
+{
+    int x, y, rim = pal_nearest(52, 26, 14), dk = pal_nearest(104, 58, 28), md = pal_nearest(158, 98, 50), lt = pal_nearest(214, 152, 88);
+    int b0 = pal_nearest(236, 218, 180), b1 = pal_nearest(150, 116, 78), red = PAL_RED;
+    memset(br_pix, 0, sizeof br_pix); memset(&br_art, 0, sizeof br_art);
+    strcpy(br_art.name, "brush"); br_art.w = BR_W; br_art.h = BR_H; br_art.px = BR_PX; br_art.py = BR_PY; br_art.pix = br_pix;
+    for (x = 0; x < BR_W; x++) {
+        /* the back: a long low hump over the bristles, narrowing to a handle with a round end */
+        float u = (x + .5f) / BR_W, top, bot, e;
+        if (x < 30) { e = (x + .5f - 15) / 15.5f; top = 8 - 7 * sqrtf(1 - e * e > 0 ? 1 - e * e : 0); bot = 9.6f; if (x > 24) { top = 2.6f + (x - 24) * .28f; } }
+        else { e = x > 45 ? (x - 45) / 5.0f : 0; e = sqrtf(1 - e * e > 0 ? 1 - e * e : 0); top = 7.2f - 3.0f * e - .4f * u; bot = 6.8f + 2.8f * e; }
+        for (y = 0; y < BR_H; y++) {
+            float Y = y + .5f; int c = 0;
+            if (Y >= top && Y <= bot) {
+                float v = (Y - top) / (bot - top + .01f);
+                c = v < .32f ? lt : v < .72f ? md : dk;
+                if (Y - top < 1 || bot - Y < 1 || x == 0 || x == BR_W - 1) c = rim;
+                else if (x >= 35 && x <= 37) c = red;                               /* a band of red ribbon */
+                else if (v < .5f && (x * 7 + y * 3) % 11 == 0) c = md;              /* grain */
+            } else if (x >= 3 && x <= 27 && Y > bot && Y < 15.6f - ((x == 3 || x == 27) ? 2 : 0)) c = (x & 1) ? b0 : Y > 13 ? b0 : b1;
+            br_pix[y * BR_W + x] = (unsigned char)c;
+        }
+    }
+    br_x = BR_HX; br_y = BR_HY; tuft_lt = pal_nearest(232, 206, 168);
+}
+static Rect brush_home(void) { Rect r; r.x = BR_HX - BR_PX - 2; r.y = BR_HY - BR_PY - 1; r.w = BR_W + 4; r.h = BR_H + 4; return r; }
+static Rect brush_rect(void) { Rect r; r.x = (int)br_x - 32; r.y = (int)br_y - 34; r.w = 76; r.h = 54; return r; }
+static Rect tuft_rect(int i) { Rect r; r.x = (int)tuft[i].x - 5; r.y = (int)tuft[i].y - 4; r.w = 11; r.h = 8; return r; }
+/* is (x, y) on her fur? */
+static int on_cat(int x, int y)
+{
+    const Asset *f = cat_frame[0];
+    x -= f->x; y -= f->y;
+    return cat_state == CS_SLEEP && f->pix && x >= 0 && y >= 0 && x < f->w && y < f->h && f->pix[y * f->w + x];
+}
+/* with the pointer there, is the brush on her?  The bristles or the hand: a finger points with the hand */
+static int brushing(int x, int y) { return on_cat(x + BR_GX, y + BR_GY - 3) || on_cat(x + BR_GX + 9, y + BR_GY - 3) || on_cat(x, y); }
+static void brush_drop(void)
+{
+    Rect a = brush_rect(), h = brush_home();
+    if (!br_held) return;
+    br_held = 0; br_x = BR_HX; br_y = BR_HY; br_tilt = 0;
+    dirty_addr(&a); dirty_addr(&h);
+    audio_sfx(SFX_CLICK);
+}
+static void brush_stroke(double t, float d)     /* d pixels of brushing at (br_x, br_y) */
+{
+    int i;
+    br_run += d; br_fur += d; br_sum += d;
+    if (br_fur > 34) {
+        br_fur = 0; br_ear = (float)t;
+        for (i = 0; i < NTUFT; i++) if (tuft[i].t <= 0) {
+            tuft[i].x = br_x - 8 + rand() % 17; tuft[i].y = br_y - 4 - rand() % 5; tuft[i].vx = (float)(rand() % 31 - 15);
+            tuft[i].t = 1.7f + (rand() % 8) * .1f; tuft[i].c = 1 + rand() % 3;
+            break;
+        }
+    }
+    if (br_run > 70 && t - br_purr > 1.5) {
+        br_run = 0; br_purr = (float)t; audio_sfx(SFX_PURR);
+        if (t - hearts_t > 2.6) hearts_t = (float)t;
+    }
+    if (br_sum > 1600 && !br_done) { br_done = 1; audio_sfx(SFX_CHIME); room_sparkle(cat_box); room_toast(cat_box, "Shiny as a new ornament. Purrrrr."); }
+}
+static void brush_update(double t, double dt)
+{
+    int i;
+    for (i = 0; i < NTUFT; i++) if (tuft[i].t > 0) {    /* fur, floating off and settling */
+        Rect r = tuft_rect(i); dirty_addr(&r);
+        tuft[i].t -= (float)dt;
+        if (tuft[i].t <= 0) continue;
+        tuft[i].x += (tuft[i].vx + 9 * sinf(tuft[i].t * 6 + i)) * (float)dt;
+        tuft[i].y += (tuft[i].t > 1.1f ? -20 : 13) * (float)dt;
+        r = tuft_rect(i); dirty_addr(&r);
+    }
+    if (!br_held) return;
+    if ((mouse.pressed & 2) || deck_is_open() || rack_is_open() || games_is_open() || pc_is_open() || cat_state != CS_SLEEP) { brush_drop(); return; }
+    if (mouse.x != br_lx || mouse.y != br_ly) {
+        float dx = (float)(mouse.x - br_lx), dy = (float)(mouse.y - br_ly), d = sqrtf(dx * dx + dy * dy);
+        Rect r = brush_rect(); dirty_addr(&r);
+        br_lx = mouse.x; br_ly = mouse.y; br_x = (float)(mouse.x + BR_GX); br_y = (float)(mouse.y + BR_GY);
+        br_tilt = br_tilt * .6f + (dx > 14 ? 14 : dx < -14 ? -14 : dx) * .012f;
+        if (brushing(mouse.x, mouse.y)) brush_stroke(t, d > 50 ? 50 : d);
+        r = brush_rect(); dirty_addr(&r);
+    }
+}
+static void brush_draw(const Rect *clip, int layer)
+{
+    int i;
+    if (layer == 0) {                                   /* lying on the carpet, with its shadow */
+        Rect h = brush_home();
+        if (br_held || !rect_overlap(clip, &h)) return;
+        gfx_fill(BR_HX - BR_PX + 2, BR_HY + 1, 27, 1, pal_nearest(60, 30, 24)); gfx_fill(BR_HX + 14, BR_HY - 1, 20, 1, pal_nearest(92, 48, 34));
+        gfx_blit(&br_art, BR_HX - BR_PX, BR_HY - BR_PY);
+        return;
+    }
+    for (i = 0; i < NTUFT; i++) if (tuft[i].t > 0) {
+        int x = (int)tuft[i].x, y = (int)tuft[i].y, c = fur[tuft[i].c > 2 ? 3 : 2], lt = tuft_lt;
+        if (tuft[i].t > .45f) {                         /* a curl of fluff, lit from above; at the end only its middle is left */
+            gfx_fill(x - 2, y - 2, 4, 1, lt); gfx_fill(x - 3, y - 1, 6, 2, c); gfx_fill(x - 2, y + 1, 4, 1, fur[1]);
+            gfx_pixel(x + 3, y - 2, c); gfx_pixel(x - 4, y + 1, c); gfx_fill(x - 1, y - 1, 2, 1, lt);
+        } else { gfx_fill(x - 1, y - 1, 3, 1, lt); gfx_fill(x - 1, y, 3, 1, c); }
+    }
+    if (br_held) gfx_blit_xform(&br_art, (int)br_x, (int)br_y, br_tilt, 1, 1);
+}
+/* a click with the brush in hand, or on it; 1 if it was the brush's */
+static int brush_click(int x, int y)
+{
+    Rect h = brush_home();
+    if (br_held) {
+        if (brushing(x, y)) brush_stroke(now_seconds(), 40);     /* a dab (all a tapping finger can do) */
+        else brush_drop();
+        return 1;
+    }
+    if (!rect_hit(&h, x, y)) return 0;
+    if (cat_state != CS_SLEEP) { audio_sfx(SFX_CLICK); room_toast(h, "Her brush. Try it when she is asleep on her rug."); return 1; }
+    br_held = 1; br_lx = x; br_ly = y; br_x = (float)(x + BR_GX); br_y = (float)(y + BR_GY); br_tilt = 0; br_run = br_fur = 0;
+    dirty_addr(&h); h = brush_rect(); dirty_addr(&h);
+    audio_sfx(SFX_CLICK); room_toast(h, "Brush the cat! Click away from her to put it down.");
+    return 1;
 }
 
 #include "visitors.h"
@@ -635,6 +869,7 @@ void props_init(void)
     present_art = dat_find("present_open"); bag_art = dat_find("snackbag");
     undies_art = dat_find("undies");
     r_bag.w = 22; r_bag.h = 26; r_bag.x = r_present.x + r_present.w / 2 - 11; r_bag.y = r_present.y - 18;
+    brush_make();
     critters_init();                    /* the visitors and their photos, drawn by the program */
     img_spr[SELFIE(CR_BIRD)] = critter_photo(CR_BIRD);
     img_spr[SELFIE(CR_SQUIRREL)] = critter_photo(CR_SQUIRREL);
@@ -689,6 +924,7 @@ void props_update(double t, double dt)
         /* where she was drawn last; where she is now is marked after she has moved.  Her spot on
            the rug only changes when what she is doing does. */
         if (cat_state != CS_SLEEP && cat_state != CS_GUARD && cat_state != CS_INBOX) { Rect wr = walk_rect(); dirty_addr(&wr); }
+        if (cat_state == CS_EAT) { Rect er = eat_rect(); dirty_addr(&er); }
         if (cat_state != was_state) { was_state = cat_state; cat_dirty(); }
         walk_vmax = cat_state == CS_CHASE ? 230 : (snack_run || cat_state == CS_EXIT) ? 170 : 75;      /* off the screen she always runs */
         { int k; for (k = 0; k < 2; k++) if (xp_state[k] == XP_BACK) { Rect q = xp_rect(k, t); q.x -= 12; q.y -= 12; q.w += 24; q.h += 24; dirty_addr(&q); if (t - xp_t[k] > 0.9) {
@@ -718,6 +954,7 @@ void props_update(double t, double dt)
             frame = (int)(fmod(t, period) / period * 4);
             frame = frame == 3 ? 1 : frame;
             if (!content && n >= 1 && n < 3 && fmod(t, 5.0) < 0.15) frame = 3;
+            if (br_held && t - br_ear < 0.16) frame = 3;            /* an ear twitches under the brush */
             if (frame != last_breath || want_eyes != eyes_mode) { last_breath = frame; eyes_mode = want_eyes; cat_dirty(); }
             break;
         case CS_RISE:
@@ -809,6 +1046,9 @@ void props_update(double t, double dt)
             int fr = (int)(fmod(t, 3.2) / 3.2 * 4); fr = fr == 3 ? 1 : fr;
             if (fr != last_breath) { last_breath = fr; cat_dirty(); }
             break; }
+        case CS_EAT:
+            eat_step(t);
+            break;
         case CS_SNACKRISE:
             if (t - cat_t0 > RISE_T) { cat_state = CS_ZOOM; cat_t0 = (float)t; walk_dist = 0; }
             break;
@@ -873,8 +1113,10 @@ void props_update(double t, double dt)
         }
     }
     visitors_update(t, dt);
+    brush_update(t, dt);
     if (cat_state != CS_SLEEP && cat_state != CS_GUARD && cat_state != CS_INBOX) { Rect wr = walk_rect(); dirty_addr(&wr); }
-    if (t - hearts_t < 2.6) { Rect r = cat_box; r.y -= 60; r.h = 70; dirty_addr(&r); }
+    if (cat_state == CS_EAT) { Rect er = eat_rect(); dirty_addr(&er); }
+    if (t - hearts_t < 3.2) { Rect r = cat_box; r.y -= 60; r.h = 70; dirty_addr(&r); }     /* past the 2.6 s they are drawn for: the last two used to stay on the bricks */
     if (star_mode && treestar) dirty_addr(&r_tstar);
 }
 
@@ -947,6 +1189,7 @@ void props_draw(const Rect *clip, int layer)
                 Rect r = wall_rect(i);
                 if (rect_overlap(clip, &r)) gfx_blit_xform(SPR(i), (int)wx_[i], (int)wy_[i], wa_[i], 1, wsy_[i]);
             }
+        brush_draw(clip, 0);
         /* the cat in her spot */
         {
             Rect cb = cat_box; cb.y -= 6; cb.h += 10;
@@ -1008,6 +1251,7 @@ void props_draw(const Rect *clip, int layer)
         }
         visitors_draw(now, 0);              /* a dropped cassette, under her */
         if (vis_on && vis.who == CR_SQUIRREL && vis.y < walk_y && cat_state >= CS_CHASE) visitors_draw(now, 1);   /* behind her */
+        if (cat_state == CS_EAT) eat_draw(now);
         if (cat_state == CS_RISE || cat_state == CS_LIEDOWN || cat_state == CS_BOXRISE || cat_state == CS_BOXLIE || cat_state == CS_SNACKRISE || cat_state == CS_CHASERISE) {
             int rising = cat_state == CS_RISE || cat_state == CS_BOXRISE || cat_state == CS_SNACKRISE || cat_state == CS_CHASERISE;
             const Asset **set = rising ? cr_art : cl_art;
@@ -1047,6 +1291,7 @@ void props_draw(const Rect *clip, int layer)
                 gfx_fill(hx + 1, hy + 3, 3, 1, PAL_RED); gfx_pixel(hx + 2, hy + 4, PAL_RED);
             }
         }
+        brush_draw(clip, 1);
     }
 }
 
@@ -1055,6 +1300,7 @@ int props_click(int x, int y)
 {
     double now = now_seconds();
     int i;
+    if (brush_click(x, y)) return 1;
     if (visitors_click(x, y)) return 1;
     /* items on the floor go back up */
     for (i = 0; i < NWALL; i++)
@@ -1182,6 +1428,7 @@ int props_hover(int x, int y)
 {
     if (treestar && rect_hit(&r_tstar, x, y)) return 1;
     if (visitors_hover(x, y)) return 1;
+    { Rect h = brush_home(); if (br_held || rect_hit(&h, x, y)) return 1; }
     return props_hover2(x, y);
 }
 static int props_hover2(int x, int y)

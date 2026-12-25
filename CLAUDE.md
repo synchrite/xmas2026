@@ -624,3 +624,14 @@ words after O. Henry (1905, public domain). The winter safety lines that were th
 word for word: the tape has exactly ten tracks. The title is in `talk[]` in music.c. A track may have 64 spoken pieces (`MAXSENT`)
 after the parser's cuts at commas and full stops, and this one has 61, so adding to it means raising that. Write "O Henry" and
 the like without the stop: the parser ends a sentence at every full stop followed by a space.
+
+### The cat eats, and can be brushed (24 December 2026, night)
+
+The two open cat items of SPEC.md, rushed at the owner's word. Both are in `src/props.c`, with no new pictures or sounds.
+- Eating: `snack_feed()` now starts `CS_EAT` (`eat_step`, `eat_frame`, `eat_draw`): curl, sphinx, the bag tips over in front of
+  her, two rounds of four bites and a chew (`EAT_T` 3.2 s, `SFX_CHOMP` at each bite), then `CS_SNACKRISE` from the sphinx on (the
+  two feeds that bring a photo) or `CS_LIEDOWN` from the sphinx on. Four held poses more in `STILLS[]` (`catgait_eat(0..3)`).
+  `CS_EAT` stands before `CS_CHASERISE` in the enum on purpose: everything from `CS_CHASE` up is drawn walking.
+- Brushing: `brush_*` just above the include of visitors.h. The brush lies at `BR_HX, BR_HY` (288, 477), clear of every hotspot and
+  of where the candy cane lands. Held, it follows the pointer; `on_cat()` tests her own pixels, so only fur counts. It is put
+  back by a click off her, the right button, any close-up opening, or the cat getting up. Idle it is one test a frame.
