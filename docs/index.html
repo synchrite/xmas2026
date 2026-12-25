@@ -259,7 +259,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-24.2351.474d728</span></p>
+<p class="build">build <span id="build">2026-12-25.0011.91c9424</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games. Their keys are printed on the template over the keyboard, and the operator's manual lies beside the computer. Only Enter goes inside.</p>
@@ -662,7 +662,11 @@ game for you.</p>
 </tr>
 <tr>
 <td>The cat</td>
-<td>Wake her; she can be fed, dressed and sent into the box</td>
+<td>Wake her; she can be fed, dressed and sent into the box. Fed, she eats from the bag before she runs off</td>
+</tr>
+<tr>
+<td>The cat's brush</td>
+<td>On the carpet between the hearth and her rug. Click it, then move it over her while she sleeps. Click away from her, or right-click, to put it back</td>
 </tr>
 </tbody>
 </table>
@@ -673,7 +677,7 @@ game for you.</p>
   volume knobs.</li>
 <li>The tape's insert card lists its tracks. Click a title to wind to it.</li>
 <li>A tape turns over by itself at the end of a side.</li>
-<li>The XMAS TALK tape speaks; its words appear on the Dandy PC's screen.</li>
+<li>The XMAS TALK tape speaks; its words appear on the Dandy PC's screen. Side A has A Visit from St. Nicholas, side B two stories.</li>
 <li>SECRET BONUS appears in the rack once the cassette a visitor leaves on the carpet is clicked (until the program is closed).</li>
 </ul>
 <h3>4.4 Game console (4-in-1 cartridge)</h3>
@@ -1348,7 +1352,7 @@ sh build.sh --no-assets  # compile only
   /* A phone cannot run the emulated PC at the desktop's speed, and when it falls behind both picture and
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle, and the cycles line of its dosbox.conf is rewritten here.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=bfde5972" };
+  const src = { url: "xmas.jsdos?v=e1fc0931" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   const speed = asked ? Math.max(8000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
