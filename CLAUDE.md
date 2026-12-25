@@ -601,3 +601,9 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
   (keyboard lock), holding it leaves. Full screen itself could not be opened in a test browser, only its layout checked.
 - `tools/dosbox-xmas.conf` is what the desktop shortcuts run, on `dist/`. `output=surface` on purpose: with opengl or direct3d the
   window stayed blank in screen captures on the owner's PC.
+- `src/titlesnow.h`: [N] snow, by itself on Christmas Day (so from the midnight above); 160 flakes at three depths, white caps on the
+  front roofs. `src/titlebest.h`: best scores of the five games, `best=car,boat,rescue,katmai,aim` in XMAS.CFG (tenths of a second,
+  hits last), never from a computer-played or quit game; `-DBEST_TEST`. Rushed in at the owner's word: the boat race and rescue
+  records, snow during games and the show, and damaged `best=` lines have not been tried. Tag `final-2026-12-24` is the version before.
+- Page: game controllers (Gamepad API, end of `gamePad()`), tried with a pretend one only; `KEEP` now keeps `best=` too.
+- `Agent` worktrees are cut from the old `main`: `git merge --ff-only xmas-program` in them first.

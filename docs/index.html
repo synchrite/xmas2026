@@ -946,7 +946,7 @@ sh build.sh --no-assets  # compile only
   /* What the program remembers in XMAS.CFG (the graphics mode, the printer's ribbon, which title song was last) is
      kept in the browser and put back into the bundle at the next start.  Not the sound card's or the mouse's lines:
      a wrong one there would leave this page silent, or without a pointer, for good. */
-  const KEEP = /^(graphics|printer|lasttune)=(\w+|-1)\s*$/;
+  const KEEP = /^(graphics|printer|lasttune)=(\w+|-1)\s*$|^best=\d+(,\d+){4}\s*$/;
   async function keepSettings() {
     try {
       const n = ((await ci.fsTree()).nodes || []).find((x) => x.name.toUpperCase() === "XMAS.CFG");

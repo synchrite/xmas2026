@@ -83,6 +83,7 @@ Needle, the Kingdome, the ferry, the small boats, the water, the sky. Each answe
 | S | Screen saver: the tree and text go, and the scene plays its games by itself, in turn (see below) |
 | C | Tree on / off |
 | A | Aurora on / off |
+| N | Snow on / off. It falls by itself on Christmas Day |
 | T | Text on / off |
 | O | Show all keys on screen |
 
@@ -101,6 +102,8 @@ sleigh is coming down after K, nor while the closing camera show is on its way o
 Move the mouse and a grid of icons appears in the bottom right corner: what is on and off (a red cross), which game is running; click one for its key.
 In the games R and K, flying against either side of the screen scrolls the town that way.
 Santa now and then drops a present: click it while it falls for a bonus, before a seagull takes it or it lands in the bay.
+
+The best time or score of each game is kept in `XMAS.CFG` and shown when that game starts.
 
 ### 3.3 Screen saver
 S, or the scene left alone (a whole title song, or 5 minutes), or `XMAS /S`, turns on the screen saver. It plays the games
