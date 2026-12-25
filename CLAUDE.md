@@ -637,3 +637,10 @@ The two open cat items of SPEC.md, rushed at the owner's word. Both are in `src/
   counts either over her own pixels, so a tapping finger can brush too (each tap is a stroke). It is put
   back by a click off her, the right button, any close-up opening, or the cat getting up. Idle it is one test a frame.
 - Hearts: their area is redrawn for 3.2 s, not 2.6; the last two used to stay on the bricks until something else redrew them.
+
+### Cookies and milk (25 December 2026)
+
+`src/cookies.h` (included by props.c), art written into it by `tools/paint_cookies.py` from an 8-bit room screenshot: a full plate that
+can be nibbled up to 24 December; crumbs, an empty glass and Santa's note from the 25th to 1 January, also if midnight comes while the
+room is up. `today_mmdd()` (titleday.h) is DOS's date; `-DDATE_TEST=16` plays midnight 16 s in. Nothing is saved. The same day: the small
+Dandy PC is not drawn while the big one talks (`crt_big_up()`), and with the brush in hand every room click goes to the brush first.

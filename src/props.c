@@ -795,6 +795,7 @@ static int brush_click(int x, int y)
 }
 
 #include "visitors.h"
+#include "cookies.h"
 
 /* ================================================================ init ==== */
 void props_init(void)
@@ -870,6 +871,7 @@ void props_init(void)
     undies_art = dat_find("undies");
     r_bag.w = 22; r_bag.h = 26; r_bag.x = r_present.x + r_present.w / 2 - 11; r_bag.y = r_present.y - 18;
     brush_make();
+    cookies_init();
     critters_init();                    /* the visitors and their photos, drawn by the program */
     img_spr[SELFIE(CR_BIRD)] = critter_photo(CR_BIRD);
     img_spr[SELFIE(CR_SQUIRREL)] = critter_photo(CR_SQUIRREL);
@@ -1114,6 +1116,7 @@ void props_update(double t, double dt)
     }
     visitors_update(t, dt);
     brush_update(t, dt);
+    cookies_update(t);
     if (cat_state != CS_SLEEP && cat_state != CS_GUARD && cat_state != CS_INBOX) { Rect wr = walk_rect(); dirty_addr(&wr); }
     if (cat_state == CS_EAT) { Rect er = eat_rect(); dirty_addr(&er); }
     if (t - hearts_t < 3.2) { Rect r = cat_box; r.y -= 60; r.h = 70; dirty_addr(&r); }     /* past the 2.6 s they are drawn for: the last two used to stay on the bricks */
@@ -1236,6 +1239,7 @@ void props_draw(const Rect *clip, int layer)
             }
         }
     } else {
+        cookies_draw(clip);                 /* on the hearth, behind the cat and the visitors */
         for (i = 0; i < NWALL; i++)
             if (wall_state[i] == W_FALL || wall_state[i] == W_BACK) gfx_blit_xform(SPR(i), (int)wx_[i], (int)wy_[i], wa_[i], 1, wsy_[i]);
         if (cat_state == CS_INBOX) {            /* curled up in the box (its near flap is drawn over her afterwards) */
@@ -1296,12 +1300,14 @@ void props_draw(const Rect *clip, int layer)
 }
 
 /* =============================================================== input ==== */
+int props_brush_held(void) { return br_held; }
 int props_click(int x, int y)
 {
     double now = now_seconds();
     int i;
     if (brush_click(x, y)) return 1;
     if (visitors_click(x, y)) return 1;
+    if (cookies_click(x, y)) return 1;
     /* items on the floor go back up */
     for (i = 0; i < NWALL; i++)
         if (wall_state[i] == W_FLOOR) {
@@ -1428,6 +1434,7 @@ int props_hover(int x, int y)
 {
     if (treestar && rect_hit(&r_tstar, x, y)) return 1;
     if (visitors_hover(x, y)) return 1;
+    { Rect h = cookies_rect(); if (rect_hit(&h, x, y)) return 1; }
     { Rect h = brush_home(); if (br_held || rect_hit(&h, x, y)) return 1; }
     return props_hover2(x, y);
 }

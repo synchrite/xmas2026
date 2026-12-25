@@ -29,6 +29,8 @@ static int __attribute__((noinline, optimize("Os"))) day_ask(float t)
 #endif
 }
 
+int today_mmdd(void) { return day_ask((float)now_seconds()); }
+
 static void __attribute__((noinline, optimize("Os"))) day_step(float t)
 {
     if (t >= day_next || !day_is) {

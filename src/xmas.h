@@ -219,6 +219,9 @@ void music_talk_script(const char *path);
 void music_talk_service(void);
 int  music_talk_status(const char **text, float *progress, float *level, int *aside);
 void crt_draw(const Rect *clip);
+int  crt_big_up(void);                    /* the enlarged talking PC is on the screen */
+int  props_brush_held(void);
+int  today_mmdd(void);                    /* month * 100 + day, from DOS */
 void crt_update(void);
 void crt_palette(unsigned char *pal);
 double music_tempo_ratio(void);
