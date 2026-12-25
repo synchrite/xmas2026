@@ -7,6 +7,8 @@ static float day_party = -1, day_next = 0, day_rocket = 0;
 static char day_line[96];
 #if !defined(DATE_TEST) && defined(__EMSCRIPTEN__)
 #include <time.h>
+#elif !defined(DATE_TEST) && defined(__wasm__)
+int web_date(void);                   /* the HTML5 port: the browser's local date (web_plat.c) */
 #elif !defined(DATE_TEST)
 #include <dpmi.h>
 #endif
@@ -15,6 +17,8 @@ static int __attribute__((noinline, optimize("Os"))) day_ask(float t)
 {
 #ifdef DATE_TEST
     return t < DATE_TEST ? 1224 : 1225;
+#elif defined(__wasm__)
+    (void)t; return web_date();
 #elif defined(__EMSCRIPTEN__)
     time_t n = time(0); struct tm *m = localtime(&n); (void)t;
     return (m->tm_mon + 1) * 100 + m->tm_mday;

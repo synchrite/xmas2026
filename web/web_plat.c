@@ -25,6 +25,8 @@
 IMPORT("js_now") double js_now(void);                    /* performance.now(), ms */
 IMPORT("js_sleep") void js_sleep(double ms);              /* Atomics.wait: the worker gives the CPU back */
 IMPORT("js_event") void js_event(int kind, int a, int b); /* 1 goodbye, 2 restart, 3 status text at a */
+IMPORT("js_date") int js_date(void);                       /* the local date, month * 100 + day */
+int web_date(void) { return js_date(); }
 
 unsigned char *back;
 Mouse mouse;
