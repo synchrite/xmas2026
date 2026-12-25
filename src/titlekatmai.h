@@ -400,15 +400,15 @@ static void __attribute__((noinline, optimize("Os"))) katmai_text(float t)
  * top so the picture is clear again; a click or tap on either is the K key (ask_box, read in skipped()). */
 static void __attribute__((noinline, optimize("Os"))) katmai_ask(float t)
 {
-    int big = team.crashed_t < 15, x0 = big ? 44 : 60, x1 = big ? 356 : 340, y0 = big ? 78 : 6, y1 = big ? 138 : 20, on = (int)(t * 3) & 1, k;
+    int big = team.crashed_t < 15, x0 = big ? 44 : 48, x1 = big ? 356 : 352, y0 = big ? 78 : 6, y1 = big ? 138 : 20, on = (int)(t * 3) & 1, k;
     if (team.crashed_t < 1.5f) return;          /* let the pieces land first */
     vfill(x0, x1, y0, y1, P_CITY + 1);
     for (k = x0; k < x1; k++) { gpx(k, y0, on ? P_STAR + 20 : P_SNTA + 6); gpx(k, y1 - 1, on ? P_STAR + 20 : P_SNTA + 6); }
     for (k = y0; k < y1; k++) { gpx(x0, k, on ? P_STAR + 20 : P_SNTA + 6); gpx(x1 - 1, k, on ? P_STAR + 20 : P_SNTA + 6); }
     ask_box[0] = x0; ask_box[1] = y0; ask_box[2] = x1; ask_box[3] = y1;
-    if (!big) { small_text(TW / 2 - 132, y0 + 3, "[K] OR CLICK: KATMAI SAVES CHRISTMAS", on ? P_STAR + 20 : P_SNOW + 11); return; }
-    small_text(TW / 2 - 124, y0 + 6, "OH NO! SANTA'S SLEIGH IS DOWN!", P_SNTA + 6);
-    small_text(TW / 2 - 96, y0 + 20, "PRESS [K] OR CLICK HERE", on ? P_STAR + 20 : P_SNOW + 11);
+    if (!big) { small_text(TW / 2 - 144, y0 + 3, "[K] OR CLICK: KATMAI SAVES CHRISTMAS", on ? P_STAR + 20 : P_SNOW + 11); return; }
+    small_text(TW / 2 - 120, y0 + 6, "OH NO! SANTA'S SLEIGH IS DOWN!", P_SNTA + 6);
+    small_text(TW / 2 - 92, y0 + 20, "PRESS [K] OR CLICK HERE", on ? P_STAR + 20 : P_SNOW + 11);
     small_text(TW / 2 - 124, y0 + 33, "KATMAI THE CAT SAVES CHRISTMAS!", P_SNOW + 11);
     small_text(TW / 2 - 120, y0 + 47, "(OR [R]: REBUILD IT BY SAUCER)", P_SNOW + 7);
     draw_katmai(x0 + 24, y0 + 28 + (int)(sinf(t * 3) * 3), 1, t);
