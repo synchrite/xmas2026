@@ -13,6 +13,7 @@
 #define RC_HEATS 3
 #define NBOAT 4
 static struct {
+    float total;                /* the three heats so far, from GO to the line, for the best score */
     int st, heat, lane, wins, place, held, sel, menu_held, coins, rolls, zheld, finale;   /* st: 0 choosing a boat, 1 counting down, 2 racing, 3 over the line */
     int via, via_k;             /* the car race's shortcut: 1 in the tunnel, 2 on the viaduct's upper deck, 3 down its ramp; via_k: which stretch */
     float t0, pos, v, y, off0, bump, boost, end_t, spawn, len, z, vz, tilt, fuel, roll, said_t, splash_t, splash_x, air_t, prev;
@@ -85,6 +86,9 @@ static void __attribute__((noinline, optimize("Os"))) race_heat(float t)
     race.fuel = 1; race.rolls = race.finale = 0; race.splash_t = race.air_t = -9;
     if (race.via) resc_tune = 1; race.via = 0;
     race.y = race_ly(1); race.len = 4200 + race.heat * 700; race.spawn = 150;
+#ifdef BEST_TEST
+    race.len = 900;             /* three short heats: it is the end that is being tried */
+#endif
     for (i = 0; i < RC_N; i++) { race.r[i].pos = 20 + i * 20; race.r[i].v = race.r[i].bump = race.r[i].z = race.r[i].vz = 0; race.r[i].lane = (i + 2) % RC_LANES; race.r[i].y = race_ly(race.r[i].lane); }
     for (i = 0; i < RC_OBS; i++) race_spawn(i, 0);
     if (race_on == 2) resc_tune = 1;            /* this heat's own tune */
@@ -306,6 +310,8 @@ static void __attribute__((noinline, optimize("Os"))) race_step(float t, float d
             for (i = 0; i < RC_N; i++) if (race.r[i].pos > race.pos) race.place++;
             if (race.place == 1) { race.wins++; fireworks_add(3); }
             audio_sfx(race.place == 1 ? SFX_POWER : SFX_JINGLE);
+            race.total += t - race.t0 - 3;
+            if (race.heat == RC_HEATS - 1) best_offer(race_on - 1, race.total * 10, race_auto, t);
         }
         if (race.st == 3 && t - race.end_t > 6) {
             if (++race.heat < RC_HEATS) { race_heat(t); race.off0 = off; cam = 0; }     /* the new course is measured from here: by the old mark all of it was behind, and it was cleared away */

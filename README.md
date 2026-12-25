@@ -29,6 +29,16 @@ An interactive Christmas program for MS-DOS: an animated Seattle waterfront at n
 
 On a phone, use the buttons under the picture. A game pad appears for the games.
 
+A game controller works too, once the page has been started and a button on it pressed:
+
+| Controller | Action |
+|---|---|
+| Cross, left stick | Arrow keys |
+| Right stick, right trigger | Move the pointer, click |
+| A, B, X, Y | Space, Z, E, fireworks (F) |
+| LB, RB, LT, left stick press | Saucer rescue (R), car race or stereo (D), boat race (B), Katmai (K) |
+| Start, Back | Enter, Esc |
+
 The page fits the emulated PC's speed to the computer: if the sound falls behind, the speed comes down within a few seconds (the status line then says "at speed N, fitted to this device") and goes back up when there is room. TURBO halves it by hand. `?speed=30000` in the address sets the top speed; `?fit=0` turns the fitting off.
 
 ### 2.2 On a real PC
@@ -73,6 +83,7 @@ Needle, the Kingdome, the ferry, the small boats, the water, the sky. Each answe
 | S | Screen saver: the tree and text go, and the scene plays its games by itself, in turn (see below) |
 | C | Tree on / off |
 | A | Aurora on / off |
+| N | Snow on / off. It falls by itself on Christmas Day |
 | T | Text on / off |
 | O | Show all keys on screen |
 
@@ -91,6 +102,8 @@ sleigh is coming down after K, nor while the closing camera show is on its way o
 Move the mouse and a grid of icons appears in the bottom right corner: what is on and off (a red cross), which game is running; click one for its key.
 In the games R and K, flying against either side of the screen scrolls the town that way.
 Santa now and then drops a present: click it while it falls for a bonus, before a seagull takes it or it lands in the bay.
+
+The best time or score of each game is kept in `XMAS.CFG` and shown when that game starts.
 
 ### 3.3 Screen saver
 S, or the scene left alone (a whole title song, or 5 minutes), or `XMAS /S`, turns on the screen saver. It plays the games

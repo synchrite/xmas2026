@@ -258,15 +258,15 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
         }
         if (kat.st == 2 && team.st[g] == 2 && show_text && !saver) { int d = deer_dir(g, off); if (d) edge_sign(d, d < 0 ? nl++ : nr++, deer_where[team.spot[g]], t); }
     }
-    if (team.crash == 1 && (team.done || t - team.crash_t > 7)) { team_scatter(team.cx, off); if (team.kick) { team.kick = 0; kat.key = 1; } }
+    if (team.crash == 1 && (team.done || t - team.crash_t > 7)) { team_scatter(team.cx, off); kat_spoilt = 0; if (team.kick) { team.kick = 0; kat.key = 1; } }
     if (team.crash == 2 && !kat.st && (team.crashed_t += dt) > 150) memset(&team, 0, sizeof team);     /* nobody came: they sort it out themselves */
     if (kat.key) {
         kat.key = 0;
-        if (kat.st) { if (kat.st == 3) memset(&team, 0, sizeof team); kat_drop(); kat.st = 0; game_want = NO_GAME; }
+        if (kat.st) { if (kat.st == 3) memset(&team, 0, sizeof team); kat_drop(); kat_spoilt = 1; kat.st = 0; game_want = NO_GAME; }
         else if (team.crash == 2 && !resc.game && !race_on && !camera.phase && !pan_y) {
             memset(kat.ck, 0, sizeof kat.ck);
             kat.st = 1; kat.x = TW / 2; kat.y = 46; kat.vx = kat.vy = 0; kat.face = 1; kat.t0 = t; kat.docked = 0; kat.th = 0;
-            kat_drop(); camera_free(off);
+            kat_drop(); camera_free(off); kat_began = t;
             /* taken up again after leaving it: what is at the pier stays there, and those won back stay won */
             for (kat.won = 0, g = 1; g <= NDEER; g++) { kat.won += team.st[g] != 1 && team.st[g] != 2; team.unseen[g] = 0; }
             for (i = 0; i < 48; i++) { kat.tx[i] = kat.x; kat.ty[i] = kat.y; }
@@ -355,7 +355,7 @@ static void __attribute__((noinline, optimize("Os"))) katmai_step(float t, float
             float q = t - team.at[g]; draw_deer((int)(kat.x + 30 - q * 60 + g * 7), (int)(kat.y - 20 - q * 30), 0, t + g);
         }
         for (g = 1, x = 0; g <= NDEER; g++) x += team.st[g] == 1 || team.st[g] == 2;
-        if (!x) { kat.won = NDEER; kat.st = 3; kat.end_t = t; fireworks_add(8); audio_sfx(SFX_JINGLE); }
+        if (!x) { kat.won = NDEER; kat.st = 3; kat.end_t = t; fireworks_add(8); audio_sfx(SFX_JINGLE); best_offer(BEST_KATMAI, (t - kat_began) * 10, kat_spoilt ? 2 : kat_auto, t); }
     } else if (t - kat.end_t > 8) { kat.st = 0; memset(&team, 0, sizeof team); game_want = NO_GAME; return; }
     else { kat.x += 60 * dt; kat.y -= 25 * dt; }        /* away with the sleigh, to put the team back together */
     if (kat.st >= 2) {                          /* the sleigh behind her, Santa in it */

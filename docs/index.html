@@ -259,7 +259,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-24.2315.5986696</span></p>
+<p class="build">build <span id="build">2026-12-24.2351.474d728</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games. Their keys are printed on the template over the keyboard, and the operator's manual lies beside the computer. Only Enter goes inside.</p>
@@ -411,6 +411,37 @@ The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.
 <li>Wait about 15 seconds while the floppy loads.</li>
 </ol>
 <p>On a phone, use the buttons under the picture. A game pad appears for the games.</p>
+<p>A game controller works too, once the page has been started and a button on it pressed:</p>
+<table>
+<thead>
+<tr>
+<th>Controller</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cross, left stick</td>
+<td>Arrow keys</td>
+</tr>
+<tr>
+<td>Right stick, right trigger</td>
+<td>Move the pointer, click</td>
+</tr>
+<tr>
+<td>A, B, X, Y</td>
+<td>Space, Z, E, fireworks (F)</td>
+</tr>
+<tr>
+<td>LB, RB, LT, left stick press</td>
+<td>Saucer rescue (R), car race or stereo (D), boat race (B), Katmai (K)</td>
+</tr>
+<tr>
+<td>Start, Back</td>
+<td>Enter, Esc</td>
+</tr>
+</tbody>
+</table>
 <p>The page fits the emulated PC's speed to the computer: if the sound falls behind, the speed comes down within a few seconds (the status line then says "at speed N, fitted to this device") and goes back up when there is room. TURBO halves it by hand. <code>?speed=30000</code> in the address sets the top speed; <code>?fit=0</code> turns the fitting off.</p>
 <h3>2.2 On a real PC</h3>
 <ol>
@@ -496,6 +527,10 @@ Needle, the Kingdome, the ferry, the small boats, the water, the sky. Each answe
 <td>Aurora on / off</td>
 </tr>
 <tr>
+<td>N</td>
+<td>Snow on / off. It falls by itself on Christmas Day</td>
+</tr>
+<tr>
 <td>T</td>
 <td>Text on / off</td>
 </tr>
@@ -547,6 +582,7 @@ sleigh is coming down after K, nor while the closing camera show is on its way o
 <p>Move the mouse and a grid of icons appears in the bottom right corner: what is on and off (a red cross), which game is running; click one for its key.
 In the games R and K, flying against either side of the screen scrolls the town that way.
 Santa now and then drops a present: click it while it falls for a bonus, before a seagull takes it or it lands in the bay.</p>
+<p>The best time or score of each game is kept in <code>XMAS.CFG</code> and shown when that game starts.</p>
 <h3>3.3 Screen saver</h3>
 <p>S, or the scene left alone (a whole title song, or 5 minutes), or <code>XMAS /S</code>, turns on the screen saver. It plays the games
 itself, one at a time with a short quiet look at the town between: the car race, aiming fireworks (at the team, the plane and
@@ -915,7 +951,7 @@ sh build.sh --no-assets  # compile only
   /* What the program remembers in XMAS.CFG (the graphics mode, the printer's ribbon, which title song was last) is
      kept in the browser and put back into the bundle at the next start.  Not the sound card's or the mouse's lines:
      a wrong one there would leave this page silent, or without a pointer, for good. */
-  const KEEP = /^(graphics|printer|lasttune)=(\w+|-1)\s*$/;
+  const KEEP = /^(graphics|printer|lasttune)=(\w+|-1)\s*$|^best=\d+(,\d+){4}\s*$/;
   async function keepSettings() {
     try {
       const n = ((await ci.fsTree()).nodes || []).find((x) => x.name.toUpperCase() === "XMAS.CFG");
@@ -1160,6 +1196,29 @@ sh build.sh --no-assets  # compile only
     ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => addEventListener(n, (e) => { if (held.has(e.pointerId)) set(e.pointerId, []); }, true));
     document.getElementById("joy").addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("blur", () => [...held.keys()].forEach((id) => set(id, [])));
+    /* A real game controller (Gamepad API, the standard layout): the cross and the left stick are the arrows, the right
+       stick moves the pointer, and the buttons are the keys the games use.  Looked at once a frame, and only while one is
+       plugged in.  Letter keys go by their capital's code, as everywhere here. */
+    const BTN = { 0: 32, 1: 90, 2: 69, 3: 70, 4: 82, 5: 68, 6: 66, 8: 256, 9: 257, 10: 75, 12: UP, 13: DOWN, 14: LEFT, 15: RIGHT };
+    let padRun = 0, padT = 0, clicked = false;
+    function padLook(t) {
+      const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((q) => q && q.connected && q.buttons.length > 9);
+      if (!p) { padRun = 0; set("pad", []); return; }
+      padRun = requestAnimationFrame(padLook);
+      if (!ci || document.hidden || !document.hasFocus()) { set("pad", []); padT = t; return; }
+      const k = new Set(), ax = p.axes, dt = Math.min(50, t - padT); padT = t;
+      p.buttons.forEach((b, i) => { if (BTN[i] && (b.pressed || b.value > .5)) k.add(BTN[i]); });
+      if (ax[0] > .45) k.add(RIGHT); if (ax[0] < -.45) k.add(LEFT);
+      if (ax[1] > .45) k.add(DOWN); if (ax[1] < -.45) k.add(UP);
+      set("pad", [...k]);
+      const push = (v) => Math.abs(v || 0) < .18 ? 0 : v * Math.abs(v) * dt * .7;       /* gentle near the middle, across the screen in about a second */
+      if (padMouse) padMouse(push(ax[2]), push(ax[3]));
+      const c = !!((p.buttons[7] && p.buttons[7].value > .4) || (p.buttons[11] && p.buttons[11].pressed));
+      if (c !== clicked) { clicked = c; ci.sendMouseButton(0, c); deskButton(0, c); }
+    }
+    const padStart = () => { if (!padRun) padRun = requestAnimationFrame(padLook); };
+    addEventListener("gamepadconnected", padStart);
+    if (navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) padStart();
     /* on a phone on its side the pad floats beside the monitor: put it away while the monitor is scrolled off */
     if (window.IntersectionObserver) new IntersectionObserver((es) => es.forEach((e) => {
       document.getElementById("joy").classList.toggle("away", !e.isIntersecting);
@@ -1167,6 +1226,7 @@ sh build.sh --no-assets  # compile only
     }), { threshold: .25 }).observe(document.querySelector(".mon"));
   })();
   let mouseOn = null;                /* set up once; a second start (again()) only finds the corner anew */
+  let padMouse = null;                 /* set by followMouse(), used by the game controller */
   function followMouse() {
     if (mouseOn) { mouseOn(); return; }
     var tx = 0, ty = 0, lw = 0, lh = 0, touched = -1e9;
@@ -1199,6 +1259,15 @@ sh build.sh --no-assets  # compile only
     }
 
     addEventListener("mousemove", move, true);
+    /* the controller's right stick: the same pointer, moved by steps */
+    var fx = 0, fy = 0;
+    padMouse = function (dx, dy) {
+      if (!dx && !dy) return;
+      if ((fx | 0) !== tx) fx = tx; if ((fy | 0) !== ty) fy = ty;            /* the mouse has moved it since */
+      fx = Math.max(0, Math.min(799, fx + dx)); fy = Math.max(0, Math.min(599, fy + dy));
+      var x = fx | 0, y = fy | 0;
+      if (x !== tx || y !== ty) { ci.sendMouseRelativeMotion(x - tx, y - ty); tx = x; ty = y; deskMouse(x, y); }
+    };
     /* a press that comes without a movement first (the window just brought to the front, a remote desktop) still lands
        where it was made: the pointer goes there, and the press itself carries on to js-dos */
     addEventListener("pointerdown", function (e) {
@@ -1279,7 +1348,7 @@ sh build.sh --no-assets  # compile only
   /* A phone cannot run the emulated PC at the desktop's speed, and when it falls behind both picture and
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle, and the cycles line of its dosbox.conf is rewritten here.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=3ae6dd3e" };
+  const src = { url: "xmas.jsdos?v=bfde5972" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   const speed = asked ? Math.max(8000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
@@ -1341,7 +1410,10 @@ sh build.sh --no-assets  # compile only
       stage = "Starting the Dandy PC";
       let u = new Uint8Array(await new Blob(parts).arrayBuffer());
       try {
-        const conf = zipText(u, ".jsdos/dosbox.conf"), c = cyclesNow();
+        let conf = zipText(u, ".jsdos/dosbox.conf"); const c = cyclesNow(), d = new Date(), two = (n) => String(n).padStart(2, "0");
+        /* the emulated DOS does not know today's date, and the program greets by it: told before the program starts */
+        const dated = conf.replace(/^(XMAS\.EXE.*)$/im, "date " + two(d.getMonth() + 1) + "/" + two(d.getDate()) + "/" + d.getFullYear() + " >nul\ntime " + two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()) + " >nul\n$1");
+        if (dated !== conf) u = zipPut(u, ".jsdos/dosbox.conf", conf = dated);
         if (/cycles=fixed \d+/.test(conf)) { if (c !== 60000) u = zipPut(u, ".jsdos/dosbox.conf", conf.replace(/cycles=fixed \d+/, "cycles=fixed " + c)); cycHas = c; }
         const kept = (localStorage.getItem("xmas-cfg") || "").split("\n").filter((l) => KEEP.test(l));
         const own = zipText(u, "XMAS.CFG");
