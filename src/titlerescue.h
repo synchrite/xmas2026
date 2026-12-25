@@ -384,7 +384,7 @@ static void __attribute__((noinline, optimize("Os"))) rescue_step(float t, float
             for (i = 0; i < NFOE; i++) if (resc.e[i].kind == 4) resc.e[i].kind = 0;
             rescue_drop(TW - 130, -14, t, off); resc.wave_t = t + 3; audio_sfx(SFX_POWER);
         }
-        else if (!left) { resc.game = 3; resc.won = 1; resc.end_t = t; fireworks_add(8); audio_sfx(SFX_POWER); }
+        else if (!left) { resc.game = 3; resc.won = 1; resc.end_t = t; fireworks_add(8); audio_sfx(SFX_POWER); best_offer(BEST_RESCUE, (t - resc.start_t) * 10, resc_auto, t); }
         else if (resc.shield <= 0) { resc.game = 3; resc.won = 0; resc.end_t = t; audio_sfx(SFX_DIE); }
         if (resc.wave_t && t > resc.wave_t) { resc.wave_t = 0; resc_wave(); }
     } else {                                    /* home again, or away over the top if the Needle is out of sight */

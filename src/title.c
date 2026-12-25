@@ -1334,6 +1334,7 @@ static double pt_acc[16],pt_last,pt_fm;static long pt_n;
 #endif
 static double man_t=-99;         /* the last [F]: fireworks by hand wait for the drums */
 static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
+#include "titlebest.h"
 #include "titlerescue.h"
 #include "titlerace.h"
 #include "titlekatmai.h"
@@ -1551,6 +1552,7 @@ static int saver_test(float t)
 #ifdef RACE_TEST
 /* Test build only: the car race on the computer's wheel, with pictures each second and a half and at every step of
    the shortcut (V*.BMP), and RACE.LOG. */
+static int aim_hits, title_key(int k, double t);
 static int race_test(float t)
 {
     static int via = -1, n, heat = -1; static FILE *lg; static float next_shot = 6, at = 4;
@@ -1563,6 +1565,18 @@ static int race_test(float t)
     { static const char *was; if (race.said != was && lg) { was = race.said; fprintf(lg, "%.1f s: heat %d pos %.0f z %.0f finale %d said %s\n", t, race.heat, race.pos, race.z, race.finale, was ? was : "-"); fflush(lg); }
       if (race.finale && race.pos > FERRY_AT - 200 && race.pos < FERRY_AT + 200 && t > next_shot - 1.1f) next_shot = t; }
 #endif
+#ifdef BEST_TEST
+    {   /* after the race: the aiming game on its own key with 1, 17 and 9 hits, then the race again to see the best shown, and quit */
+        static int s; static float st;
+        if (!race_on && heat >= 0 && t > st) {
+            st = t + 1; if (s < 6) { if (s & 1) aim_hits = s == 1 ? 1 : s == 3 ? 17 : 9; title_key('g', t); }
+            if (s == 2 || s == 4 || s == 7) { sprintf(nm, "V%03d.BMP", n++); rt_shot = nm; }
+            if (s == 8) { race_key = 1; heat = -1; at = 1e9; } if (s > 8) return 1; s++;
+        }
+        if (race_on && s > 8 && race.st == 2 && t - race.t0 > 5) { race_key = 1; heat = 9; }
+        if (!race_on) return 0;
+    }
+#endif
     if (!race_on) return heat >= 0 && t > at + 4;
     if (t > next_shot || race.via != via) {
         sprintf(nm, "V%03d.BMP", n++); rt_shot = nm; next_shot = t + 1.5f;
@@ -1570,7 +1584,9 @@ static int race_test(float t)
         via = race.via; if (lg) fflush(lg);
     }
     if (race.heat != heat && lg) { heat = race.heat; fprintf(lg, "%.1f s: heat %d starts\n", t, heat); }
+#ifndef BEST_TEST
     if (race.heat >= (RACE_TEST > 1 ? 2 : 1) && race.st == 3 && lg) { race_key = 1; at = t; fclose(lg); lg = 0; return 0; }
+#endif
     return 0;
 }
 #endif
@@ -1628,7 +1644,7 @@ static int __attribute__((noinline, optimize("Os"))) title_key(int k, double t)
         else if(k=='a'||k=='A')show_aurora=!show_aurora;
         else if(k=='x'||k=='X'){if(!aim_on)show_fire=!show_fire;}
         else if(k=='o'||k=='O')opts=!opts;
-        else if(k=='g'||k=='G'){if(!resc.game&&!race_on&&!kat.st&&!team.kick){aim_on=!aim_on;aim_hits=0;if(aim_on)show_fire=1;}}     /* not over another game, nor K's crash */
+        else if(k=='g'||k=='G'){if(!resc.game&&!race_on&&!kat.st&&!team.kick){if(aim_on)best_offer(BEST_AIM,aim_hits,0,(float)t);aim_on=!aim_on;aim_hits=0;if(aim_on)show_fire=1;}}     /* not over another game, nor K's crash */
         else if(k=='r'||k=='R'){if(!race_on&&!kat.st&&!team.kick)resc_key=1;}
         else if(k=='d'||k=='D'||k=='b'||k=='B'){if(!resc.game&&!kat.st&&!team.kick)race_key=(k|32)=='d'?1:2;}
         else if(k=='k'||k=='K')kat.key=1;
@@ -1809,6 +1825,7 @@ void title_run(int shots)
     now_reset();
     t0 = now_seconds();
     day_is=0;day_party=-9;day_next=day_rocket=0;snow_deep=0;
+    best_new=best_game=-1;kat_spoilt=0;
     note_watch(1);mod_note_hook=note_emit;mod_drum_hook=note_drum;mid_note_hook=note_live;man_t=-99;
 
     { unsigned last_loop=0; int fm_round=0,show=0,next=0;double loop_seen=-1;
@@ -2237,6 +2254,7 @@ PT(5)
         }
         if (!camera.phase) gifts_step((float)t, (float)dt, fly_z);
         day_step((float)t);
+        best_step(race_on ? race_on - 1 : resc.game == 2 ? BEST_RESCUE : kat.st ? BEST_KATMAI : aim_on ? BEST_AIM : -1, (float)t);
         saver_play((float)t);           /* the screen saver plays the games itself, by turns */
 #ifdef RESC_TEST
         { int q = resc_test((float)t); if (q) fade0 = t; }   /* a scripted run of the rescue, for its screenshots */
@@ -2480,6 +2498,7 @@ PT(8)
                 small_text(x, TH - 18, day_line, P_STAR + 20);     /* the greeting of the day, then the keys */
                 small_text(x + g, TH - 18, tick, P_SNOW + 11);
             }
+            best_text((float)t);
             if (t < day_party) { static const char m[] = "MIDNIGHT!  IT'S CHRISTMAS DAY!"; if (fmodf((float)t, .8f) < .6f) small_text(TW / 2 - (int)(sizeof m - 1) * 4, 60, m, P_STAR + 20); }
             if (team.crash == 2 && !kat.st && !resc.game && !race_on && !opts && !camera.phase) katmai_ask((float)t);     /* over the aiming game's line too */
             if (wait_key) {                     /* heard, and coming */
@@ -2536,6 +2555,7 @@ PT(11)
      fprintf(f,"frames %ld fps %.1f ms %.2f fm %.2f\n",pt_n,pt_n/all,all*1000/pt_n,pt_fm*1000/pt_n);
      for(k=0;k<16;k++)fprintf(f,"%d %.2f\n",k,pt_acc[k]*1000/pt_n);fclose(f);}
 #endif
+    best_flush();
     note_watch(0);mod_note_hook=NULL;mod_drum_hook=NULL;mid_note_hook=NULL;note_drums(0);
     gmus_stop();
     if (use_fm) fm_service(0, 0, 1.0);
