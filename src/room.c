@@ -1106,7 +1106,7 @@ void room_draw(const Rect *clip)
         const Asset *pi = dat_find("pc_icon"), *bf = dat_find("box_sf");
         Rect g = dat_hot("h_gift1");
         if (bf) gfx_blit(bf, bf->x, bf->y);
-        if (pi) {
+        if (pi && !crt_big_up()) {      /* it has come forward to talk: its corner used to stick out below the big one */
             float k = pc_pop > 0 ? pc_pop / 0.7f : 0;                 /* 1 -> 0: hops out of the box and lands */
             int ox = (int)((g.x + g.w / 2 - pi->w / 2 - pi->x) * k), oy = (int)((g.y - 20 - pi->y) * k - 40 * sinf(3.14159f * (1 - k)) * (k > 0));
             gfx_blit(pi, pi->x + ox, pi->y + oy);
@@ -1171,6 +1171,7 @@ int room_click(int x, int y)
 {
     Rect r;
     int i;
+    if (props_brush_held()) return props_click(x, y);      /* with the brush in hand a click strokes her or puts it back, whatever it is over */
     {   int k;
         for (k = 0; k < 2; k++) {
             Rect q = treat_rect(k), sr = stock_rect(k);

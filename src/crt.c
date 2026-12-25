@@ -48,6 +48,7 @@ static Rect pc_glass(void)
 static int on_pc(void) { return room_boxes_out() && pc_glass().w > 0; }
 static int shown = 0;
 static float glow = 0;
+int crt_big_up(void) { return shown && on_pc(); }
 static const char *last_text = NULL;
 
 static void fill_round(int x, int y, int w, int h, int r, int c)
