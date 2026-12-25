@@ -258,7 +258,8 @@ byte 19 = row) and `src/modplay.c` goes back there when it runs off the end, unt
 long as before. The files in gift/ are untouched. Each start was moved on a pattern at a time until the cut tune
 rendered like the whole one (a host build of modplay.c; loudness curve 0.97 alike or better), because notes still
 ringing at the jump made an early seam louder. DKC - Northern Hemispheres, DKC3 - Jangle Bells and EarthBound -
-Winters White have no clean repeat and are stored whole. Saved 16.7 KB; disk 2's tunes are not cut yet.
+Winters White have no clean repeat and are stored whole. Saved 16.7 KB. Since 24 December eight of disk 2's tunes
+are cut too (17.3 KB); its other 30 have no clean repeat, or reuse patterns, which `cut()` cannot handle.
 
 ### Car race and boat race (20 December 2026, later)
 
@@ -427,7 +428,12 @@ On 23 December the owner said the squirrel looked bad (a small muddy brown shape
 squirrel a quarter larger: flat tones of the room's warm colours lit as round volumes, a dark rim, cream belly and cheek,
 a big eye with a pale ring, tufted ears, a plume tail with a pale ragged fringe (`paint_hazel.py`, sheet 128x72; frames
 136x104; `CR_SQ_RUN_PX` 60, `CR_SQ_CLIMB_PX` 32). Her sitting poses rest on the haunches. The taupe one is in
-`assets/source/archive/critters_firelight_v2/`. Do not go back to fine fur strokes or a grey coat: neither survives the palette. `SFX_CHIRP`, `SFX_CHITTER` are synthesized.
+`assets/source/archive/critters_firelight_v2/`. Do not go back to fine fur strokes or a grey coat: neither survives the palette.
+On 25 December Ruby was repainted to match (`paint_ruby.py`, sheet 120x72, `CR_BIRD_HOP_PX` 24, a quarter larger, a face of
+her own when she looks round), and Hazel's tones were taken from the palette the program really shows: `firelight_palette.bin`
+is an old one, and through it her red coat came out tan-gold in DOS. Every build makes the palette afresh, so the painters use
+plain RGB tones and build_assets.py puts these two sheets at the nearest entries without dither. For the preview give a
+screenshot of the current build: `python tools/critters_preview.py --room shot.BMP`. `SFX_CHIRP`, `SFX_CHITTER` are synthesized.
 Clicking the cassette sets `music_secret`: tape 3 (was the empty CHRISTMAS 80s) becomes SECRET BONUS on the
 rack and shelf, black and gold, for the session only (not in XMAS.CFG). Its tunes are the `#SECRET` lines in
 gift/tunes.txt (the owner's list): each names a disk-one module already on the floppy, so it costs only a
@@ -601,6 +607,7 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
   (keyboard lock), holding it leaves. Full screen itself could not be opened in a test browser, only its layout checked.
 - `tools/dosbox-xmas.conf` is what the desktop shortcuts run, on `dist/`. `output=surface` on purpose: with opengl or direct3d the
   window stayed blank in screen captures on the owner's PC.
+
 - `src/titlesnow.h`: [N] snow, by itself on Christmas Day (so from the midnight above); 160 flakes at three depths, white caps on the
   front roofs. `src/titlebest.h`: best scores of the five games, `best=car,boat,rescue,katmai,aim` in XMAS.CFG (tenths of a second,
   hits last), never from a computer-played or quit game; `-DBEST_TEST`. Rushed in at the owner's word: the boat race and rescue
@@ -609,3 +616,24 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
 - Page: js-dos's DOS wakes up on 24 July 1998, so `bundle()` writes `date MM/DD/YYYY` (slashes only: it refuses dashes) and `time` into
   the bundle's autoexec before XMAS.EXE. Without them the web version never knew it was Christmas.
 - `Agent` worktrees are cut from the old `main`: `git merge --ff-only xmas-program` in them first.
+
+### XMAS TALK: a second story (24 December 2026, night)
+
+Side B's fourth track is now The Gift of the Magi (`=B4=` in assets/source/talk/xmastalk.txt), retold in the computer's own
+words after O. Henry (1905, public domain). The winter safety lines that were there are the end of "Winter evenings" (`=B1=`),
+word for word: the tape has exactly ten tracks. The title is in `talk[]` in music.c. A track may have 64 spoken pieces (`MAXSENT`)
+after the parser's cuts at commas and full stops, and this one has 61, so adding to it means raising that. Write "O Henry" and
+the like without the stop: the parser ends a sentence at every full stop followed by a space.
+
+### The cat eats, and can be brushed (24 December 2026, night)
+
+The two open cat items of SPEC.md, rushed at the owner's word. Both are in `src/props.c`, with no new pictures or sounds.
+- Eating: `snack_feed()` now starts `CS_EAT` (`eat_step`, `eat_frame`, `eat_draw`): curl, sphinx, the bag tips over in front of
+  her, two rounds of four bites and a chew (`EAT_T` 3.2 s, `SFX_CHOMP` at each bite), then `CS_SNACKRISE` from the sphinx on (the
+  two feeds that bring a photo) or `CS_LIEDOWN` from the sphinx on. Four held poses more in `STILLS[]` (`catgait_eat(0..3)`).
+  `CS_EAT` stands before `CS_CHASERISE` in the enum on purpose: everything from `CS_CHASE` up is drawn walking.
+- Brushing: `brush_*` just above the include of visitors.h. The brush lies at `BR_HX, BR_HY` (288, 477), clear of every hotspot and
+  of where the candy cane lands. Held, the hand is on its handle and the bristles are `BR_GX, BR_GY` from the pointer; `brushing()`
+  counts either over her own pixels, so a tapping finger can brush too (each tap is a stroke). It is put
+  back by a click off her, the right button, any close-up opening, or the cat getting up. Idle it is one test a frame.
+- Hearts: their area is redrawn for 3.2 s, not 2.6; the last two used to stay on the bricks until something else redrew them.

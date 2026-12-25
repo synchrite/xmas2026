@@ -173,7 +173,7 @@ static void bird_steps(double t)
         break; }
     case 1: vis_wait(t, 0.7f); break;                   /* hovering at it */
     case 2: vis_swap(t); vis_wait(t, 0.5f); break;
-    case 3: vis_go(t, 630, 250, 1.6f, 36); break;      /* across to the tree, by the red bauble */
+    case 3: vis_go(t, 626, 252, 1.6f, 36); break;      /* across to the tree: from here her beak meets the red bauble */
     case 4:
         orn_peck = -1;
         for (i = 0; i < NORN; i++) if (!strcmp(orn_def[i].name, "orn_red")) orn_peck = i;
@@ -316,7 +316,7 @@ static void visitors_draw(double t, int part)
     if (vis_on) {
         const Asset *f = vis_frame(t);
         if (vis.carry && vis.taken >= 0 && img_spr[vis.taken]) {        /* the picture she has taken */
-            if (vis.who == CR_BIRD) gfx_blit_xform(img_spr[vis.taken], (int)vis.x + vis.face * 2, (int)vis.y + 8, vis.face * 0.15f, 0.42f * vis.sc, 0.42f * vis.sc);
+            if (vis.who == CR_BIRD) gfx_blit_xform(img_spr[vis.taken], (int)vis.x - vis.face * 5, (int)vis.y + 8, vis.face * 0.15f, 0.42f * vis.sc, 0.42f * vis.sc);
             else if (vis.step >= 12 && vis.step <= 17) gfx_blit_xform(img_spr[vis.taken], (int)vis.x - vis.face * 58, (int)vis.y - 4, 1.2f, 0.4f, 0.4f);
         }
         if (f) gfx_blit_xform(f, (int)vis.x, (int)vis.y, 0, vis.face * vis.sc, vis.sc);
@@ -337,7 +337,7 @@ static int visitors_click(int x, int y)
         dirty_addr(&r);
         return 1;
     }
-    if (vis_on && rect_hit(&(Rect){(int)vis.x - 34, (int)vis.y - 44, 68, 62}, x, y)) {      /* a word with the visitor */
+    if (vis_on && rect_hit(&(Rect){(int)vis.x - 44, (int)vis.y - 56, 88, 72}, x, y)) {      /* a word with the visitor */
         audio_sfx(vis.who == CR_BIRD ? SFX_CHIRP : SFX_CHITTER);
         room_toast(vis_rect(), vis.who == CR_BIRD ? "Ruby: chip, chip, chip!" : "Hazel: chk-chk-chk!");
         return 1;
@@ -347,5 +347,5 @@ static int visitors_click(int x, int y)
 static int visitors_hover(int x, int y)
 {
     Rect r = tape_rect();
-    return (tape_st == 2 && rect_hit(&r, x, y)) || (vis_on && rect_hit(&(Rect){(int)vis.x - 34, (int)vis.y - 44, 68, 62}, x, y));
+    return (tape_st == 2 && rect_hit(&r, x, y)) || (vis_on && rect_hit(&(Rect){(int)vis.x - 44, (int)vis.y - 56, 88, 72}, x, y));
 }

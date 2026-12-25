@@ -136,7 +136,8 @@ Click anything. The pointer changes to a hand over things that respond.
 | TV | Change channel (28 channels) |
 | Game console and controller | Power on; play |
 | Presents | Open: the Dandy PC, the SANTA BRO cartridge, cat treats, a surprise |
-| The cat | Wake her; she can be fed, dressed and sent into the box |
+| The cat | Wake her; she can be fed, dressed and sent into the box. Fed, she eats from the bag before she runs off |
+| The cat's brush | On the carpet between the hearth and her rug. Click it, then move it over her while she sleeps. Click away from her, or right-click, to put it back |
 
 ### 4.3 Cassette deck and tapes
 - **T** opens the rack. Click a tape to load it.
@@ -144,7 +145,7 @@ Click anything. The pointer changes to a hand over things that respond.
   volume knobs.
 - The tape's insert card lists its tracks. Click a title to wind to it.
 - A tape turns over by itself at the end of a side.
-- The XMAS TALK tape speaks; its words appear on the Dandy PC's screen.
+- The XMAS TALK tape speaks; its words appear on the Dandy PC's screen. Side A has A Visit from St. Nicholas, side B two stories.
 - SECRET BONUS appears in the rack once the cassette a visitor leaves on the carpet is clicked (until the program is closed).
 
 ### 4.4 Game console (4-in-1 cartridge)

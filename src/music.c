@@ -1614,7 +1614,7 @@ const char *music_side_title(int tp, int side, int i)
 {
     static const char *talk[10] = {"Hello from the computer", "Christmas facts", "A Visit from St. Nicholas", "St. Nicholas, part two",
                                    "Christmas jokes", "Winter evenings", "Around the world", "The Cat Who Guarded Christmas",
-                                   "Winter safety", "Goodbye"};
+                                   "The Gift of the Magi", "Goodbye"};
     static char b[32];
     int tune;
     songs_init();

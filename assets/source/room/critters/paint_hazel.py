@@ -19,19 +19,35 @@ RECT = {
     'arm': (79, 1, 11, 16), 'hand': (93, 1, 16, 20),
     'thigh': (64, 34, 22, 24), 'foot': (89, 34, 26, 22),
 }
-PAL = np.frombuffer(Path(__file__).with_name('firelight_palette.bin').read_bytes(),
-                    np.uint8).reshape(256, 3)
-RIM, RIM2 = 250, 251
+# The tones by name, chosen among the colours the built program really shows (read off a DOS screenshot, 25 December
+# 2026). The scene palette is made afresh by every build, so build_assets.py puts each at the nearest entry, undithered.
+# The first set came from firelight_palette.bin, which is older: her red coat turned out tan-gold in DOS.
+TONE = {
+    'rim': (31, 13, 12), 'rim2': (110, 51, 42), 'limb': (85, 19, 3),
+    'coat0': (116, 26, 9), 'coat1': (153, 47, 4), 'coat2': (197, 73, 7), 'coat3': (225, 103, 45), 'coat4': (252, 139, 79),
+    'cream0': (208, 136, 89), 'cream1': (255, 202, 140), 'cream2': (255, 214, 150), 'cream3': (255, 226, 193),
+    'ear0': (48, 24, 7), 'ear1': (166, 74, 46), 'paw1': (142, 66, 47), 'paw2': (184, 81, 47),
+    'black': (1, 0, 1), 'white': (255, 253, 242),
+}
+NAMES = list(TONE)
+PAL = np.array([TONE[n] for n in NAMES], np.uint8)
+
+
+def T(*names):
+    return tuple(NAMES.index(n) for n in names)
+
+
+RIM, RIM2 = T('rim', 'rim2')
 RAMP = {  # material: (thresholds, palette entries dark to light)
-    'coat': ((.30, .50, .74, .92), (152, 176, 185, 201, 209)),
-    'cream': ((.34, .62, .86), (203, 214, 215, 218)),
-    'core': ((.45, .75), (147, 152, 176)),
-    'fringe': ((.40, .75), (214, 215, 218)),
-    'ear': ((.5,), (131, 234)),
-    'dark': ((2,), (250,)),
-    'eye': ((2,), (112,)),
-    'white': ((2,), (219,)),
-    'paw': ((.45, .75), (147, 234, 183)),
+    'coat': ((.30, .50, .74, .92), T('coat0', 'coat1', 'coat2', 'coat3', 'coat4')),
+    'cream': ((.34, .62, .86), T('cream0', 'cream1', 'cream2', 'cream3')),
+    'core': ((.45, .75), T('limb', 'coat0', 'coat1')),
+    'fringe': ((.40, .75), T('cream1', 'cream2', 'cream3')),
+    'ear': ((.5,), T('ear0', 'ear1')),
+    'dark': ((2,), T('rim')),
+    'eye': ((2,), T('black')),
+    'white': ((2,), T('white')),
+    'paw': ((.45, .75), T('limb', 'paw1', 'paw2')),
 }
 MATS = list(RAMP)
 RNG = np.random.default_rng(7)
@@ -148,7 +164,7 @@ def head():
     p.e('dark', 26.6, 18.2, 1.4, 1.3)
     p.keep = [(5, 22, 7.5)]
     out = p.render(ticks=.06)
-    p.put(out, 16, 13, 219)          # catch-light
+    p.put(out, 16, 13, T('white')[0])          # catch-light
     p.put(out, 25, 21, RIM2)         # a small smile
     p.put(out, 24, 22, RIM2)
     return out
@@ -179,7 +195,7 @@ def tail():
             if edge and (x*7 + y*3) % 5 == 0:
                 out[y, x, 3] = 0
             elif (x*5 + y*11) % 7 == 0:
-                out[y, x, :3] = PAL[201]
+                out[y, x, :3] = TONE['coat3']
     return out
 
 
@@ -200,7 +216,7 @@ def limb(name):
         p.cap('coat', 6, 3, 6, 15, 4.2, 3.0)
         p.cap('paw', 5.5, 18.4, 21, 19.2, 2.5, 2.0)
         p.keep = [(6, 2, 5.4)]
-    out = p.render(rim=147, ticks=.06)
+    out = p.render(rim=T('limb')[0], ticks=.06)
     if name in ('hand', 'foot'):    # toes
         y = 17 if name == 'hand' else 20
         for x in ((8, 10) if name == 'hand' else (14, 17, 20)):

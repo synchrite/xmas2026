@@ -157,8 +157,10 @@ void crt_draw(const Rect *clip)
            the bottom right of the screen. */
         if (pi) gfx_blit_xform(pi, b.x, b.y, 0, (float)PC_K, (float)PC_K);
         gfx_fill(g.x, g.y, g.w, g.h, C_BG);
-        word_k = PC_K;
-        crt_words(g.x + 5 * PC_K, g.y + 4 * PC_K, 9 * PC_K, 5 * PC_K / 2, text, prog, aside);
+        /* 24 pixels a letter: twelve to a line and seven lines, which keeps all of them on the glass.  They were 32 wide
+           and wrapped as if they were 8, so the words ran off the monitor and stayed there, over the tree. */
+        word_k = 3;
+        crt_words(g.x + 5 * PC_K, g.y + 4 * PC_K, (g.w - 10 * PC_K) / (8 * word_k), (g.h - 8 * PC_K) / (8 * word_k), text, prog, aside);
         word_k = 1;
         return;
     }

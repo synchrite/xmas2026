@@ -1,7 +1,7 @@
-/* Painted visitors. Source rectangles/joints: paint_hazel.py.
+/* Painted visitors. Source rectangles/joints: paint_hazel.py, paint_ruby.py.
    All frames are built once in RAM. Stance heels move by -distance, never
    interpolated with the swinging joints; paws retain their ground orientation.
-   Run 60/12=5 px, climb 32/8=4 px, hop 18/6=3 px per frame. */
+   Run 60/12=5 px, climb 32/8=4 px, hop 24/6=4 px per frame. */
 #include "xmas.h"
 #include "critters.h"
 #include <math.h>
@@ -19,9 +19,9 @@ static const Part SQ[]={
  {1,34,60,30,3,15,57,15}, {79,1,11,16,5,4,5,12},
  {93,1,16,20,5,3,5,16}, {64,34,22,24,10,7,11,19},
  {89,34,26,22,6,3,6,19}};
-static const Part BD[]={
- {1,1,26,22,8,13,22,8}, {30,1,22,25,7,19,19,16},
- {1,26,27,10,24,4,2,6}, {55,1,30,36,23,6,9,32}};
+static const Part BD[]={                    /* paint_ruby.py: body, head, tail, spread wing, face from the front */
+ {1,1,38,28,12,16,31,8}, {42,1,30,34,11,28,24,22},
+ {1,32,38,14,34,5,3,10}, {75,1,40,46,30,6,9,43}, {42,37,26,34,13,28,13,1}};
 static const Asset *source[2];
 static Asset frames[N],*dst;
 static unsigned char pixels[N][W*H],shade[256];
@@ -122,9 +122,15 @@ static void tail(const V *q)
  int x,y,i,lo=dst->w,hi=0,top=dst->h,bot=0;float lengths[5]={0,0,0,0,0};const Part *p=SQ+2;
  for(i=0;i<5;i++){                        /* nothing further than 15.5 from the curve is ever drawn (best>240) */
   int a=ifl(q[i].x)+dst->px,b=ifl(q[i].y)+dst->py;
-  if(a-17<lo)lo=a-17;if(a+18>hi)hi=a+18;if(b-17<top)top=b-17;if(b+18>bot)bot=b+18;
+  if(a-17<lo)lo=a-17;
+  if(a+18>hi)hi=a+18;
+  if(b-17<top)top=b-17;
+  if(b+18>bot)bot=b+18;
  }
- if(lo<0)lo=0;if(top<0)top=0;if(hi>dst->w)hi=dst->w;if(bot>dst->h)bot=dst->h;
+ if(lo<0)lo=0;
+ if(top<0)top=0;
+ if(hi>dst->w)hi=dst->w;
+ if(bot>dst->h)bot=dst->h;
  for(i=0;i<4;i++){float dx=q[i+1].x-q[i].x,dy=q[i+1].y-q[i].y;
   lengths[i+1]=lengths[i]+sqrtf(dx*dx+dy*dy);}
  for(y=top;y<bot;y++)for(x=lo;x<hi;x++){
@@ -237,49 +243,50 @@ static void squirrel(int mode,int k)
  if(mode==CRP_CHEW+2)for(j=0;j<4;j++)dot((float)(23+(j&1)),(float)(-31-j/2),color(87+j*9,47,23));
  if(mode==CRP_EAT+2){for(j=0;j<6;j++)dot((float)(34+j%3*2),(float)(-1-j/3),color(87+j*4,47,23));}
 }
+/* A bird's leg: down and back to the ankle, forward to the foot, three toes ahead and one behind. */
+static void shank(V hip,V foot,int far)
+{
+ int c=far?color(74,34,27):color(117,54,45),l=far?c:color(167,86,50);
+ V ankle=v((hip.x+foot.x)*.5f-3,(hip.y+foot.y)*.5f-.5f);
+ line(hip,ankle,c);line(v(hip.x+1,hip.y),v(ankle.x+1,ankle.y),l);
+ line(ankle,foot,c);line(v(ankle.x+1,ankle.y),v(foot.x+1,foot.y),l);
+#ifdef CRITTERS_MEASURE
+ capture=1;
+#endif
+ line(v(foot.x-3,foot.y),v(foot.x+6,foot.y),c);
+ dot(foot.x+3,foot.y-1,l);
+#ifdef CRITTERS_MEASURE
+ capture=0;
+#endif
+}
 static void bird(int mode,int k)
 {
  float t=(float)k/(mode==0?CR_BIRD_FLAP_N:CR_BIRD_HOP_N),tilt=0,dy=0,headangle=0;
+ int air=mode==0||mode==CRP_GLIDE+2,peck=mode==CRP_PECK+2;
+ float beat=mode==0?wave(t):0;
  V body,head,foot[2];int j;
- if(mode==0){dy=0;tilt=.055f*wave(t);}
- if(mode==1){float p=fract(t);dy=p<.33334f?0:-8*sinf(CR_PI*(p-.333333f)/.666667f);}
- body=v(-4,-12+dy);head=v(9,-22+dy);
- if(mode==CRP_PECK+2){body.y=-10;head=v(12,-10);headangle=.85f;}
- if(mode==CRP_LOOK+2){head.x=7;headangle=-.12f;}
- part(0,BD+2,v(-3,-11+dy),mode==CRP_PECK+2?.32f:-.16f,.8f,
-      mode==0?1+.18f*wave(t+.2f):1,0);
- part(0,BD,body,tilt,1,1,0);
- if(mode==0||mode==CRP_GLIDE+2){
-  float beat=mode==0?wave(t):0;
-  part(0,BD+3,v(0,-17+dy),mode==0?.75f+beat*1.65f:.8f,1,
-       mode==0?.35f+.65f*fabsf(beat):.55f,0);
- }
- if(mode==CRP_LOOK+2){
-  Part face=BD[1];face.w=15;
-  part(0,&face,v(12,-22),0,.75f,1,0);
-  part(0,&face,v(12,-22),0,-.75f,1,0);
-  line(v(9,-27),v(15,-27),PAL_BLACK);
-  dot(9,-29,PAL_BLACK);dot(15,-29,PAL_BLACK);
-  dot(9,-30,PAL_LGRAY);dot(15,-30,PAL_LGRAY);
-  line(v(10,-26),v(14,-26),color(246,105,29));
-  line(v(11,-25),v(13,-25),color(234,78,26));dot(12,-24,PAL_AMBERDIM);
- }else part(0,BD+1,head,headangle,1,1,0);
- for(j=0;j<2;j++){
-  foot[j]=v(-2.0f+j*6,-1);
-  if(mode==1){foot[j]=contact(t,0,.33333334f,3.0f+j*6,CR_BIRD_HOP_PX,8);
+ if(mode==0){dy=-2*beat;tilt=.20f+.05f*wave(t+.25f);}
+ if(mode==CRP_GLIDE+2)tilt=.16f;
+ if(mode==1){float p=fract(t);dy=p<.33334f?0:-10*sinf(CR_PI*(p-.333333f)/.666667f);}
+ body=v(-7,-18+dy);head=v(10,-25+dy);
+ if(air){body.y-=1;head=v(13,-21+dy);headangle=.10f;}
+ if(peck){body=v(-8,-17);tilt=.34f;head=v(14,-13);headangle=.80f;}
+ for(j=1;j>=0;j--){
+  V hip=v(-1.0f+j*6,-10+dy);
+  foot[j]=v(j*7.0f,-1);
+  if(mode==1){foot[j]=contact(t,0,.33333334f,4.0f+j*7,CR_BIRD_HOP_PX,9);
    foot[j].y+=1;measure(2,k,j,t<.33333334f,foot[j]);}
-  if(mode==0||mode==CRP_GLIDE+2)foot[j]=v(7.0f+j*3,-8);
-  line(v(-1.0f+j*5,-5+dy),foot[j],PAL_DGRAY);
+  if(air){hip=v(-4.0f+j*4,-11+dy);foot[j]=v(-11.0f+j*4,-6+dy);}
   track(2,k,j,mode==1);
-#ifdef CRITTERS_MEASURE
-  capture=1;
-#endif
-  line(v(foot[j].x-2,foot[j].y),v(foot[j].x+3,foot[j].y),PAL_DGRAY);
-#ifdef CRITTERS_MEASURE
-  capture=0;
-#endif
+  shank(hip,foot[j],j);
  }
  track(0,0,0,0);
+ part(0,BD+2,v(peck?-13.0f:-15.0f,(peck?-24.0f:-18.0f)+dy),peck?.42f:air?.04f+.05f*beat:-.20f,1,1,0);
+ if(air)part(0,BD+3,v(5,-24+dy),mode==0?1.05f+beat*1.5f:1.35f,.9f,mode==0?.45f+.5f*fabsf(beat):.6f,1);     /* the far wing */
+ part(0,BD,body,tilt,1,1,0);
+ if(mode==CRP_LOOK+2)part(0,BD+4,v(11,-25),-.06f,1,1,0);
+ else part(0,BD+1,head,headangle,1,1,0);
+ if(air)part(0,BD+3,v(1,-22+dy),mode==0?.75f+beat*1.6f:1.0f,1,mode==0?.45f+.55f*fabsf(beat):.7f,0);
 }
 /* Close portraits use the very same coat/head rectangles, enlarged and cropped. */
 static void photo(int who)
@@ -303,10 +310,10 @@ static void photo(int who)
  }
  if(who){part(1,SQ,v(3,42),-.75f,1.2f,1.2f,0);
   part(1,SQ+1,v(11,29),-.08f,1.2f,1.2f,0);}
- else{part(0,BD,v(12,31),0,1.6f,1.6f,0);
-  part(0,BD+1,v(16,25),0,1.35f,1.35f,0);}
+ else{part(0,BD,v(6,42),-.35f,1.25f,1.25f,0);
+  part(0,BD+1,v(16,31),0,1.05f,1.05f,0);}
  /* Restore the paper border after cropping the portrait. */
- for(y=0;y<46;y++)for(x=0;x<41;x++)if(x<3||x>=39||y<3||y>=35)pixel(x,y,paper);
+ for(y=0;y<47;y++)for(x=0;x<42;x++)if(x<3||x>=39||y<3||y>=35)pixel(x,y,x==41||y==46?color(161,149,128):paper);
  for(i=0;i<(who?5:4);i++){
   b=letters[words[who][i]];
   for(y=0;y<5;y++)for(x=0;x<3;x++)if(b&(1<<(14-y*3-x)))pixel(11+i*4-who*2+x,39+y,ink);
@@ -332,9 +339,9 @@ static void make(int n)
  done[n]=1;
  if(i<CR_SQ_RUN_N){start(n,W,H,68,92);squirrel(0,i);return;}
  i-=CR_SQ_RUN_N;if(i<CR_SQ_CLIMB_N){start(n,W,H,68,44);squirrel(1,i);return;}
- i-=CR_SQ_CLIMB_N;if(i<CR_BIRD_FLAP_N){start(n,W,H,48,56);bird(0,i);return;}
- i-=CR_BIRD_FLAP_N;if(i<CR_BIRD_HOP_N){start(n,W,H,48,76);bird(1,i);return;}
- i-=CR_BIRD_HOP_N;if(i<CRP_N){if(i<CRP_SIT){start(n,W,H,48,76);bird(i+2,0);}else{start(n,W,H,68,92);squirrel(i+2,0);}return;}
+ i-=CR_SQ_CLIMB_N;if(i<CR_BIRD_FLAP_N){start(n,W,H,68,74);bird(0,i);return;}
+ i-=CR_BIRD_FLAP_N;if(i<CR_BIRD_HOP_N){start(n,W,H,68,84);bird(1,i);return;}
+ i-=CR_BIRD_HOP_N;if(i<CRP_N){if(i<CRP_SIT){start(n,W,H,68,84);bird(i+2,0);}else{start(n,W,H,68,92);squirrel(i+2,0);}return;}
  i-=CRP_N;if(i<2){start(n,42,47,0,0);photo(i);dst->px=21;dst->py=23;return;}
  start(n,32,20,16,10);cassette();
 }
@@ -352,7 +359,7 @@ void critters_init(void)
  int i;
  ready=made=0;memset(done,0,sizeof done);source[1]=dat_find("cr_sq");source[0]=dat_find("cr_bird");
  if(!source[0]||!source[1]||!source[0]->pix||!source[1]->pix)return;
- if(source[1]->w<128||source[1]->h<72||source[0]->w<88||source[0]->h<40)return;
+ if(source[1]->w<128||source[1]->h<72||source[0]->w<120||source[0]->h<72)return;
  /* The source coat is painted in the room's warm general colours. Preserve
     its modelling; reserved flat greys and runtime dither erase that volume. */
  for(i=0;i<256;i++)shade[i]=(unsigned char)color(dat_palette[i*3]*3/5,dat_palette[i*3+1]*3/5,dat_palette[i*3+2]*3/5);

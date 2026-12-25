@@ -1239,9 +1239,9 @@ def main():
         im = Image.fromarray(a, 'RGBA')
         bb = im.split()[-1].point(lambda v: 255 if v > 100 else 0).getbbox()
         return im.crop(bb) if bb else im
-    def add_rgba(name, im, x=0, y=0, px=0, py=0):
+    def add_rgba(name, im, x=0, y=0, px=0, py=0, dither=True):
         al = np.asarray(im.split()[-1])
-        assets.append(Asset(name, quantize(im.convert('RGB'), pal_img, al), x, y, px=px, py=py))
+        assets.append(Asset(name, quantize(im.convert('RGB'), pal_img, al, dither), x, y, px=px, py=py))
     cbx, cby, cbw, cbh = [h_[1] for h_ in hot if h_[0] == 'cat_box'][0]
     if os.path.isdir(room_dir):
         # fur statistics of the sleeping cat: every painted frame is colour-matched to her
@@ -1343,7 +1343,7 @@ def main():
         # the window visitors' painted parts (src/critters.c poses them on a skeleton): packed as painted, at 1x
         for fn, nm in (('squirrel_parts.png', 'cr_sq'), ('bird_parts.png', 'cr_bird')):
             fp = os.path.join(room_dir, 'critters', fn)
-            if os.path.exists(fp): add_rgba(nm, Image.open(fp).convert('RGBA')); print('room art: critters/' + fn)   # not load_rgba: it crops, and the part table needs the sheet as laid out
+            if os.path.exists(fp): add_rgba(nm, Image.open(fp).convert('RGBA'), dither=False); print('room art: critters/' + fn)   # not load_rgba: it crops, and the part table needs the sheet as laid out
     fp = os.path.join(deck_dir, 'door_window_closed.png')
     if os.path.exists(fp):
         im = Image.open(fp).convert('RGBA')

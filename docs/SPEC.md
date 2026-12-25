@@ -274,12 +274,16 @@ Dropping the two sprites gave the floppy back 7,168 bytes.
   walking 75 with her head low, toward and away 81. **done, measured and checked**
 - Eyes open while the window is open and while the pointer is on the closed snack
   present; head turns to the snack bag when the pointer is on it; clicking the bag
-  feeds her (caption only). The painted poses are lit like the sleeping cat. **done,
-  checked; eating animation art todo**
+  feeds her. The painted poses are lit like the sleeping cat. **done, checked**
+- Eating: fed, she comes up out of her curl, bats the bag over and eats from it, head down for a
+  few bites and up to chew, for three seconds; then the run round the rug (the first two feeds) or
+  back into her curl. Drawn poses (`catgait_eat`, `eat_draw` in props.c). **done, checked in DOS**
 - More pictures on the floor → more awake. All down: she stands up, walks off with
   one, comes back with a different photo, circles, lies down and guards it; hanging
   that one back sends her to sleep. **done, checked**
-- Brushing (needs a brush prop). **todo – art**
+- Brushing: a wooden brush lies on the carpet by the hearth. Click it and it follows the pointer;
+  moved over her while she sleeps, she purrs and tufts of fur drift off. A click away from her or
+  the right button puts it back. Drawn by the program, nothing saved. **done, checked in DOS**
 
 ## Dandy Radio Corp deck
 
@@ -768,7 +772,10 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   Nicholas, jokes, an original cat story, closing). A spoken side runs as long as its
   script (side A about 8½ minutes) rather than being cut at five. **done**
 - Without SBTALKER the tape uses our own formant voice, one segment after another. **done**
-- A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
+- A second story: The Gift of the Magi, retold in the computer's own words after O. Henry (1905, public domain)
+  rather than read out, so no text had to be fetched. It is side B's fourth track; the winter safety lines that
+  were there are now the end of "Winter evenings", word for word. 61 of the 64 pieces a track may have, about three
+  minutes. **done; checked against the parser's rules, not yet heard**
 
 ## Printing the letter (src/pc.c, docs/index.html)
 
