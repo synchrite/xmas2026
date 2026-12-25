@@ -633,5 +633,7 @@ The two open cat items of SPEC.md, rushed at the owner's word. Both are in `src/
   two feeds that bring a photo) or `CS_LIEDOWN` from the sphinx on. Four held poses more in `STILLS[]` (`catgait_eat(0..3)`).
   `CS_EAT` stands before `CS_CHASERISE` in the enum on purpose: everything from `CS_CHASE` up is drawn walking.
 - Brushing: `brush_*` just above the include of visitors.h. The brush lies at `BR_HX, BR_HY` (288, 477), clear of every hotspot and
-  of where the candy cane lands. Held, it follows the pointer; `on_cat()` tests her own pixels, so only fur counts. It is put
+  of where the candy cane lands. Held, the hand is on its handle and the bristles are `BR_GX, BR_GY` from the pointer; `brushing()`
+  counts either over her own pixels, so a tapping finger can brush too (each tap is a stroke). It is put
   back by a click off her, the right button, any close-up opening, or the cat getting up. Idle it is one test a frame.
+- Hearts: their area is redrawn for 3.2 s, not 2.6; the last two used to stay on the bricks until something else redrew them.
