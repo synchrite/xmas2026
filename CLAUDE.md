@@ -601,6 +601,7 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
   (keyboard lock), holding it leaves. Full screen itself could not be opened in a test browser, only its layout checked.
 - `tools/dosbox-xmas.conf` is what the desktop shortcuts run, on `dist/`. `output=surface` on purpose: with opengl or direct3d the
   window stayed blank in screen captures on the owner's PC.
+
 - `src/titlesnow.h`: [N] snow, by itself on Christmas Day (so from the midnight above); 160 flakes at three depths, white caps on the
   front roofs. `src/titlebest.h`: best scores of the five games, `best=car,boat,rescue,katmai,aim` in XMAS.CFG (tenths of a second,
   hits last), never from a computer-played or quit game; `-DBEST_TEST`. Rushed in at the owner's word: the boat race and rescue
@@ -609,3 +610,11 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
 - Page: js-dos's DOS wakes up on 24 July 1998, so `bundle()` writes `date MM/DD/YYYY` (slashes only: it refuses dashes) and `time` into
   the bundle's autoexec before XMAS.EXE. Without them the web version never knew it was Christmas.
 - `Agent` worktrees are cut from the old `main`: `git merge --ff-only xmas-program` in them first.
+
+### XMAS TALK: a second story (24 December 2026, night)
+
+Side B's fourth track is now The Gift of the Magi (`=B4=` in assets/source/talk/xmastalk.txt), retold in the computer's own
+words after O. Henry (1905, public domain). The winter safety lines that were there are the end of "Winter evenings" (`=B1=`),
+word for word: the tape has exactly ten tracks. The title is in `talk[]` in music.c. A track may have 64 spoken pieces (`MAXSENT`)
+after the parser's cuts at commas and full stops, and this one has 61, so adding to it means raising that. Write "O Henry" and
+the like without the stop: the parser ends a sentence at every full stop followed by a space.
