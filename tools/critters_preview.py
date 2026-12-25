@@ -96,7 +96,7 @@ int main(void) {
 
 
 def quantize(path, palette):
-    """Same general palette, alpha cutoff, and FS dither as build_assets.py.
+    """Same general palette, alpha cutoff and nearest colours (no dither) as build_assets.py.
 
     Load just its pure quantizer/despeckler with AST, without importing cv2 or
     executing the builder's directory-creation code.
@@ -112,7 +112,7 @@ def quantize(path, palette):
     cols = palette[112:]
     pi.putpalette([c for rgb in cols for c in rgb] + [0, 0, 0]*(256-len(cols)))
     image = Image.open(path).convert('RGBA')
-    return namespace['quantize'](image.convert('RGB'), pi, np.array(image.getchannel('A')))
+    return namespace['quantize'](image.convert('RGB'), pi, np.array(image.getchannel('A')), False)
 
 
 def compile_host(cc):

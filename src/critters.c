@@ -313,7 +313,7 @@ static void photo(int who)
  else{part(0,BD,v(6,42),-.35f,1.25f,1.25f,0);
   part(0,BD+1,v(16,31),0,1.05f,1.05f,0);}
  /* Restore the paper border after cropping the portrait. */
- for(y=0;y<46;y++)for(x=0;x<41;x++)if(x<3||x>=39||y<3||y>=35)pixel(x,y,paper);
+ for(y=0;y<47;y++)for(x=0;x<42;x++)if(x<3||x>=39||y<3||y>=35)pixel(x,y,x==41||y==46?color(161,149,128):paper);
  for(i=0;i<(who?5:4);i++){
   b=letters[words[who][i]];
   for(y=0;y<5;y++)for(x=0;x<3;x++)if(b&(1<<(14-y*3-x)))pixel(11+i*4-who*2+x,39+y,ink);

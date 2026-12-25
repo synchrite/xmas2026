@@ -428,7 +428,12 @@ On 23 December the owner said the squirrel looked bad (a small muddy brown shape
 squirrel a quarter larger: flat tones of the room's warm colours lit as round volumes, a dark rim, cream belly and cheek,
 a big eye with a pale ring, tufted ears, a plume tail with a pale ragged fringe (`paint_hazel.py`, sheet 128x72; frames
 136x104; `CR_SQ_RUN_PX` 60, `CR_SQ_CLIMB_PX` 32). Her sitting poses rest on the haunches. The taupe one is in
-`assets/source/archive/critters_firelight_v2/`. Do not go back to fine fur strokes or a grey coat: neither survives the palette. `SFX_CHIRP`, `SFX_CHITTER` are synthesized.
+`assets/source/archive/critters_firelight_v2/`. Do not go back to fine fur strokes or a grey coat: neither survives the palette.
+On 25 December Ruby was repainted to match (`paint_ruby.py`, sheet 120x72, `CR_BIRD_HOP_PX` 24, a quarter larger, a face of
+her own when she looks round), and Hazel's tones were taken from the palette the program really shows: `firelight_palette.bin`
+is an old one, and through it her red coat came out tan-gold in DOS. Every build makes the palette afresh, so the painters use
+plain RGB tones and build_assets.py puts these two sheets at the nearest entries without dither. For the preview give a
+screenshot of the current build: `python tools/critters_preview.py --room shot.BMP`. `SFX_CHIRP`, `SFX_CHITTER` are synthesized.
 Clicking the cassette sets `music_secret`: tape 3 (was the empty CHRISTMAS 80s) becomes SECRET BONUS on the
 rack and shelf, black and gold, for the session only (not in XMAS.CFG). Its tunes are the `#SECRET` lines in
 gift/tunes.txt (the owner's list): each names a disk-one module already on the floppy, so it costs only a
