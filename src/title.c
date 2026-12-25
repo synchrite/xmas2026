@@ -1341,6 +1341,7 @@ static int team_down(void) { return team.crash; }
 static void team_keep(void) { team.crashed_t = 0; }
 static void team_mend(float t) { int g; memset(&team, 0, sizeof team); for (g = 1; g <= NDEER; g++) { team.st[g] = 3; team.at[g] = t; } }
 #include "titleday.h"
+#include "titlesnow.h"
 #include "titlegifts.h"
 static int first_round(float off) { int k = (int)(off - camera.lost) / LOOPW - 1; return k < 0 ? 0 : k; }
 #include "titletouch.h"
@@ -1618,6 +1619,7 @@ static int __attribute__((noinline, optimize("Os"))) title_key(int k, double t)
         if((camera.phase||pan_y)&&k&&strchr("gGrRdDbBkK",k)&&!aim_on){k|=32;wait_key=wait_key==k?0:k;return 0;}   /* the camera is busy: it says so, and the game starts after (again: no, it does not) */
         if(!saver&&race_on&&k&&strchr(race_on==2?"wasdxWASDX":"wasWAS",k))return 0;       /* these steer; they are not the scene's switches now */
         if(!saver&&kat.st&&k&&strchr("wasdWASD",k))return 0;
+        if(k=='n'||k=='N'){snow_on=!snow_on;snow_hand=1;return 0;}        /* it only draws: in any game too */
         if(k=='t'||k=='T')show_text=!show_text;
         else if(k=='f'||k=='F'){fire_key+=show_fire;man_t=t;}
         else if(k=='c'||k=='C')show_tree=!show_tree;
@@ -1806,7 +1808,7 @@ void title_run(int shots)
 #endif
     now_reset();
     t0 = now_seconds();
-    day_is=0;day_party=-9;day_next=day_rocket=0;
+    day_is=0;day_party=-9;day_next=day_rocket=0;snow_deep=0;
     note_watch(1);mod_note_hook=note_emit;mod_drum_hook=note_drum;mid_note_hook=note_live;man_t=-99;
 
     { unsigned last_loop=0; int fm_round=0,show=0,next=0;double loop_seen=-1;
@@ -2058,6 +2060,7 @@ PT(4)
                 if(camera.zoom>1.001f)memcpy(cam_back,fb,sizeof cam_back);
         rescue_back((float)t);          /* the saucer, when it has gone behind the front towers */
         draw_front(fly_z, (float)t);
+        snow_caps(fly_z);
         draw_street(fly_z, (float)t);
 
         fm_tick();
@@ -2279,12 +2282,13 @@ PT(6)
             int sea=SEA_Y<TH?SEA_Y*TW:TW*TH;
             memcpy(cam_front+sea,fb+sea,TW*TH-sea);
             memset(fb,0,sizeof fb);
-            draw_front(fly_z, (float)t);draw_street(fly_z, (float)t);
+            draw_front(fly_z, (float)t);snow_caps(fly_z);draw_street(fly_z, (float)t);
             memcpy(cam_front,fb,sea);
             cam_scale(cam_back,camera.zoom,1);
             cam_scale(cam_front,camera.fore,0);
         }
 
+        snow_step((float)t, (float)dt, fly_z, 0);
 PT(7)
                 /* ---- the fir, and the snow going past it ---- */
         ang = (float)t * 0.55f;
@@ -2427,6 +2431,7 @@ PT(8)
         }
 
         touch_step((float)t, fly_z, starx, stary);
+        snow_step((float)t, (float)dt, fly_z, 1);
         ox = oy = 0;
         /* ---- the title, filled with bars that slide up it ---- */
         if (show_text && title_in > 0 && lvl > 0.02f && !kat.st && !race_on && !resc.game) {     /* not over Katmai's game: it hid the things she fetches */
@@ -2452,9 +2457,9 @@ PT(8)
 
         ask_box[2] = 0;
         if (show_text && !saver) {      /* a clean picture, but for a word now and then about where the keys are */
-            static const char *const key[13] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "D  CAR RACE", "B  BOAT RACE", "K  KATMAI (TEAM ALL GONE)", "F  FIREWORK", "X  FIREWORKS OFF",
-                                               "C  TREE", "A  AURORA", "T  NO TEXT"};
-            if (opts) for (i = 0; i < 13; i++) small_text(12, 122 + i * 12, key[i], P_SNOW + 11);
+            static const char *const key[14] = {"ENTER  COME IN", "M  NEXT SONG", "S  SCREEN SAVER", "G  AIM FIREWORKS", "R  SAUCER RESCUE", "D  CAR RACE", "B  BOAT RACE", "K  KATMAI (TEAM ALL GONE)", "F  FIREWORK", "X  FIREWORKS OFF",
+                                               "C  TREE", "A  AURORA", "N  SNOW", "T  NO TEXT"};
+            if (opts) for (i = 0; i < 14; i++) small_text(12, 110 + i * 12, key[i], P_SNOW + 11);
             else if (resc.game) rescue_text((float)t);
             else if (race_on) race_text((float)t);      /* before Katmai's call, which shows whenever the sleigh is down */
             else if (aim_on) {
@@ -2469,7 +2474,7 @@ PT(8)
             else {      /* every key, scrolling along the foot; the way in is only one of them (owner, 21 Dec) */
                 static const char tick[] = "[F] FIREWORKS    [G] AIM FIREWORKS    "
                     "[R] SAUCER RESCUE    [D] CAR RACE    [B] BOAT RACE    [K] KATMAI, ONCE THE REINDEER ARE SCATTERED    "
-                    "[M] NEXT SONG    [S] SCREEN SAVER    [C] TREE    [A] AURORA    [X] FIREWORKS OFF    "
+                    "[M] NEXT SONG    [S] SCREEN SAVER    [C] TREE    [A] AURORA    [N] SNOW    [X] FIREWORKS OFF    "
                     "[T] NO TEXT    [O] KEY LIST    CLICK ANYTHING YOU SEE    [ENTER] COME INSIDE         ";
                 int g = (int)strlen(day_line) * 8, w = (int)(sizeof tick - 1) * 8 + g + TW, x = TW - (int)fmodf((float)t * 55, (float)w);
                 small_text(x, TH - 18, day_line, P_STAR + 20);     /* the greeting of the day, then the keys */
