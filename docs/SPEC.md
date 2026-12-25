@@ -768,7 +768,10 @@ off the floppy to pay for it: 512 bytes free afterwards, nine files, nothing lef
   Nicholas, jokes, an original cat story, closing). A spoken side runs as long as its
   script (side A about 8½ minutes) rather than being cut at five. **done**
 - Without SBTALKER the tape uses our own formant voice, one segment after another. **done**
-- A second public-domain story (e.g. The Gift of the Magi). **todo – needs the text**
+- A second story: The Gift of the Magi, retold in the computer's own words after O. Henry (1905, public domain)
+  rather than read out, so no text had to be fetched. It is side B's fourth track; the winter safety lines that
+  were there are now the end of "Winter evenings", word for word. 61 of the 64 pieces a track may have, about three
+  minutes. **done; checked against the parser's rules, not yet heard**
 
 ## Printing the letter (src/pc.c, docs/index.html)
 
