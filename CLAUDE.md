@@ -518,7 +518,7 @@ reindeer a burst (`team.hit_t`); K's kick is `team_force` 2. Spooked, they speed
 (`deer_cheer`) wins it as a cookie does, and the cookie's reach is 40x34. The far-tower one peeps over a nearer roof when a
 front building hides his tower. `katmai_ask()`: with the sleigh down a framed panel asks for K (15 s, then one line at the
 top); a click on it is K (`ask_box`, tested in `skipped()`), and it shows over the aiming game's line too.
-`-DGIFT_TEST -DK_TEST -DK_PLAY -DASK_TEST` scatters the team with near misses, takes the prompt and plays the hunt (GIFT.LOG).
+`-DGIFT_TEST -DK_TEST -DKAT_PLAY -DASK_TEST` scatters the team with near misses, takes the prompt and plays the hunt (GIFT.LOG).
 
 ### Reindeer that could not be found, and a pass over all the games (23 December 2026)
 
@@ -599,4 +599,5 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
   picture shown when the link is shared. The disk menu is one row higher so its last lines no longer touch (`MENU_TOP` in pc.c).
 - Page: a click that comes with no movement before it now lands where it was made; in full screen a tap of Esc goes to the program
   (keyboard lock), holding it leaves. Full screen itself could not be opened in a test browser, only its layout checked.
-- `tools/dosbox-xmas.conf` is what the desktop shortcut runs, on `dist/`.
+- `tools/dosbox-xmas.conf` is what the desktop shortcuts run, on `dist/`. `output=surface` on purpose: with opengl or direct3d the
+  window stayed blank in screen captures on the owner's PC.
