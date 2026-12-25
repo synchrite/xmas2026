@@ -28,7 +28,7 @@ static void __attribute__((noinline, optimize("Os"))) gifts_step(float t, float 
     int i, k;
     if (dt > .08f) dt = .08f;
     if (santa_at[0] > 30 && santa_at[0] < TW - 30 && t > gift_next && !team.crash && !pan_y && !camera.phase && !resc.game && !race_on && !kat.st) {
-        gift_next = t + 16 + light_rand() % 20;
+        gift_next = t + (day_is == 1224 || day_is == 1225 ? 7 + light_rand() % 9 : 16 + light_rand() % 20);     /* the busy night: twice as many */
         for (i = 0; i < NGIFT && gift[i].st; i++);
         if (i < NGIFT) {
             gift[i].st = 1; gift[i].wx = santa_at[0] + 9 + off; gift[i].y = (float)santa_at[1] - 3; gift[i].vy = 0; gift[i].t0 = t;

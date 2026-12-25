@@ -589,3 +589,14 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
 - Ruby and Hazel drop the tape on the open rug: it used to fall behind the unpacked Dandy PC.
 - `docs/index.html`: settings (graphics, printer, last tune) are kept between visits; typing box and more buttons on phones; full
   screen button; screenshots saved from the menu are downloaded; keys in the open manual stay there.
+
+### Final touches (24 December 2026, night)
+
+- `src/titleday.h`: the opening scene asks DOS for the date (INT 21h 2Ah, not libc). The ticker opens in gold with the days to go,
+  Christmas Eve, Christmas Day or New Year; presents fall twice as often on the 24th and 25th; midnight between them is 12 s of
+  rockets that scare no reindeer (`day_party`). `-DDATE_TEST=20` plays that midnight 20 s in.
+- `tools/make_icon.py` draws `docs/xmas.ico` (browser tab, desktop shortcuts) and `docs/icon-180.png`; `docs/preview.png` is the
+  picture shown when the link is shared. The disk menu is one row higher so its last lines no longer touch (`MENU_TOP` in pc.c).
+- Page: a click that comes with no movement before it now lands where it was made; in full screen a tap of Esc goes to the program
+  (keyboard lock), holding it leaves. Full screen itself could not be opened in a test browser, only its layout checked.
+- `tools/dosbox-xmas.conf` is what the desktop shortcut runs, on `dist/`.

@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>XMAS 2026</title>
+<meta name="description" content="An interactive Merry Christmas for MS-DOS, playable in the browser: Seattle by night with games and fireworks, and a living room where everything can be clicked.">
+<meta name="theme-color" content="#120d0a">
+<link rel="icon" href="xmas.ico" sizes="any">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="XMAS 2026">
+<meta property="og:description" content="An interactive Merry Christmas for MS-DOS, running in your browser.">
+<meta property="og:url" content="https://synchrite.github.io/xmas2026/">
+<meta property="og:image" content="https://synchrite.github.io/xmas2026/preview.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://v8.js-dos.com/latest/js-dos.css">
 <script src="https://v8.js-dos.com/latest/js-dos.js"></script>
 <style>
@@ -1075,7 +1085,11 @@ sh build.sh --no-assets  # compile only
     box.addEventListener("click", (e) => { const k = +(e.target.dataset && e.target.dataset.t || 0); if (k) tapKey(k); });
     const g = document.querySelector(".glass"), f = document.getElementById("fullbtn");
     f.hidden = !g.requestFullscreen || matchMedia("(pointer: coarse)").matches;
-    f.addEventListener("click", function () { this.blur(); g.requestFullscreen().catch(() => {}); });
+    /* Esc closes things in the program, so where the browser allows it a tap of Esc goes there and holding it leaves full screen */
+    f.addEventListener("click", function () {
+      this.blur();
+      g.requestFullscreen().then(() => navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(["Escape"])).catch(() => {});
+    });
   })();
   const jsdosCode = (k) => k === 256 ? "Escape" : k === 259 ? "Backspace" : k >= 48 && k <= 57 ? "Digit" + (k - 48) : k === 257 ? "Enter" : k === 32 ? "Space" : k >= 65 && k <= 90 ? "Key" + String.fromCharCode(k) :
     ({ 262: "ArrowRight", 263: "ArrowLeft", 264: "ArrowDown", 265: "ArrowUp" })[k];
@@ -1183,6 +1197,11 @@ sh build.sh --no-assets  # compile only
     }
 
     addEventListener("mousemove", move, true);
+    /* a press that comes without a movement first (the window just brought to the front, a remote desktop) still lands
+       where it was made: the pointer goes there, and the press itself carries on to js-dos */
+    addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.target.closest && e.target.closest("#dos")) aim({ clientX: e.clientX, clientY: e.clientY, stopPropagation: function () {} });
+    }, true);
     /* The browser gives a pointer press only for the first button down: the second, pressed while the first is held
        (a mortar while the beam is firing), comes as a plain mouse press.  And a button let go outside the picture, or
        while the window is not in front, would stay down in the program. */

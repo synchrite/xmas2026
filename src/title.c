@@ -1340,6 +1340,7 @@ static int show_text=1,fire_key,show_tree=1,show_aurora=1,saver,text_gone,opts;
 static int team_down(void) { return team.crash; }
 static void team_keep(void) { team.crashed_t = 0; }
 static void team_mend(float t) { int g; memset(&team, 0, sizeof team); for (g = 1; g <= NDEER; g++) { team.st[g] = 3; team.at[g] = t; } }
+#include "titleday.h"
 #include "titlegifts.h"
 static int first_round(float off) { int k = (int)(off - camera.lost) / LOOPW - 1; return k < 0 ? 0 : k; }
 #include "titletouch.h"
@@ -1805,6 +1806,7 @@ void title_run(int shots)
 #endif
     now_reset();
     t0 = now_seconds();
+    day_is=0;day_party=-9;day_next=day_rocket=0;
     note_watch(1);mod_note_hook=note_emit;mod_drum_hook=note_drum;mid_note_hook=note_live;man_t=-99;
 
     { unsigned last_loop=0; int fm_round=0,show=0,next=0;double loop_seen=-1;
@@ -2118,7 +2120,7 @@ PT(5)
                 int gone = deer_gone(), crash_sc;     /* crash_sc: the rig's size, 1024 whole; it shrinks going away into the mountain */
                 if (gone && !team.crash) { tilt += gone * .045f + sinf((float)t * 1.1f) * gone * .006f; sy0 += gone * 4 + f * gone * 6 + sinf((float)t * .8f) * gone * .7f; }    /* fewer to pull: it hangs off them, sinking, only just aloft; before the hit tests, so a rocket finds it where it is */
                 if (t < team.spook && !team.crash) santa_ph += dt * .5;           /* spooked: they bolt (a little: he has to stay hittable) */
-                if (race_on || resc.game > 1) ;     /* a winner's fireworks frighten nobody */
+                if (race_on || resc.game > 1 || t < day_party + 3) ;     /* midnight and a winner's fireworks frighten nobody */
                 else if (burst_new && !team.crash && fabsf(burst_x - sx0 - 3) < 30 && fabsf(burst_y - sy0 + 4) < 18) {
                     /* a rocket on Santa himself never brings him down (owner, 21 Dec): it only makes the team bolt.
                        Only the reindeer can be scared off, and the last of them going is what sends the sleigh down. */
@@ -2231,6 +2233,7 @@ PT(5)
             no_santa:;
         }
         if (!camera.phase) gifts_step((float)t, (float)dt, fly_z);
+        day_step((float)t);
         saver_play((float)t);           /* the screen saver plays the games itself, by turns */
 #ifdef RESC_TEST
         { int q = resc_test((float)t); if (q) fade0 = t; }   /* a scripted run of the rescue, for its screenshots */
@@ -2464,13 +2467,15 @@ PT(8)
             else if (team.crash == 2) ;         /* the call for Katmai, below, has the floor */
             else if (resc.out) rescue_text((float)t);
             else {      /* every key, scrolling along the foot; the way in is only one of them (owner, 21 Dec) */
-                static const char tick[] = "MERRY CHRISTMAS 2026!     [F] FIREWORKS    [G] AIM FIREWORKS    "
+                static const char tick[] = "[F] FIREWORKS    [G] AIM FIREWORKS    "
                     "[R] SAUCER RESCUE    [D] CAR RACE    [B] BOAT RACE    [K] KATMAI, ONCE THE REINDEER ARE SCATTERED    "
                     "[M] NEXT SONG    [S] SCREEN SAVER    [C] TREE    [A] AURORA    [X] FIREWORKS OFF    "
                     "[T] NO TEXT    [O] KEY LIST    CLICK ANYTHING YOU SEE    [ENTER] COME INSIDE         ";
-                int w = (int)(sizeof tick - 1) * 8 + TW;
-                small_text(TW - (int)fmodf((float)t * 55, (float)w), TH - 18, tick, P_SNOW + 11);
+                int g = (int)strlen(day_line) * 8, w = (int)(sizeof tick - 1) * 8 + g + TW, x = TW - (int)fmodf((float)t * 55, (float)w);
+                small_text(x, TH - 18, day_line, P_STAR + 20);     /* the greeting of the day, then the keys */
+                small_text(x + g, TH - 18, tick, P_SNOW + 11);
             }
+            if (t < day_party) { static const char m[] = "MIDNIGHT!  IT'S CHRISTMAS DAY!"; if (fmodf((float)t, .8f) < .6f) small_text(TW / 2 - (int)(sizeof m - 1) * 4, 60, m, P_STAR + 20); }
             if (team.crash == 2 && !kat.st && !resc.game && !race_on && !opts && !camera.phase) katmai_ask((float)t);     /* over the aiming game's line too */
             if (wait_key) {                     /* heard, and coming */
                 static const char *const wk[5] = {"AIM FIREWORKS", "SAUCER RESCUE", "CAR RACE", "BOAT RACE", "KATMAI"};
