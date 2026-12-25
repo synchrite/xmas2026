@@ -438,7 +438,7 @@ int main(int argc, char **argv)
             int was = menu_is_open();
             menu_close(); for (i = 0; i < ndirty; i++) compose(&dirty[i]); ndirty = 0;
             next_shot_name(p);
-            if (vid_screenshot(p)) { if (was) menu_open(); menu_status(strrchr(p, '\\') ? strrchr(p, '\\') + 1 : p); }
+            if (vid_screenshot(p)) { if (was) menu_open(); { char *q = p + strlen(p); while (q > p && q[-1] != '\\' && q[-1] != '/' && q[-1] != ':') q--; menu_status(q); } }
             else { if (was) menu_open(); menu_status("Could not save the screenshot"); }
             break; }
         case MENU_RESET:

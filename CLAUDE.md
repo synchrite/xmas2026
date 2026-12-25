@@ -518,7 +518,7 @@ reindeer a burst (`team.hit_t`); K's kick is `team_force` 2. Spooked, they speed
 (`deer_cheer`) wins it as a cookie does, and the cookie's reach is 40x34. The far-tower one peeps over a nearer roof when a
 front building hides his tower. `katmai_ask()`: with the sleigh down a framed panel asks for K (15 s, then one line at the
 top); a click on it is K (`ask_box`, tested in `skipped()`), and it shows over the aiming game's line too.
-`-DGIFT_TEST -DK_TEST -DK_PLAY -DASK_TEST` scatters the team with near misses, takes the prompt and plays the hunt (GIFT.LOG).
+`-DGIFT_TEST -DK_TEST -DKAT_PLAY -DASK_TEST` scatters the team with near misses, takes the prompt and plays the hunt (GIFT.LOG).
 
 ### Reindeer that could not be found, and a pass over all the games (23 December 2026)
 
@@ -574,11 +574,30 @@ Owner: "find glitches and easy improvements", both web versions level, then "fun
   uses that); audio.c is compiled -O2. The opening scene with the tracker song at 15000 cycles: 6.4 frames a second became 8.2.
 - js-dos now and then dies or stands still while the program loads. The cause is not known: it happened with core=auto and normal,
   with and without a "cycles:N" message, and mostly after six or more starts in one tab. The page now watches all the time (18 s
-  without picture or sound: restart panel, taken away again if the emulator revives). `cyclesSet()` puts the first figure in the
+  without any message from the worker, 40 s until the 800-wide picture: a slow computer shows nothing while it loads, so disk reads count;
+  restart panel, taken away again if the emulator revives). `cyclesSet()` puts the first figure in the
   bundle's dosbox.conf and sends a later one only after ten seconds and with the disk quiet; `fit()` ignores time spent on the disk.
+  In the first 45 s after `ci-ready` the page starts a new emulator by itself instead (`again()`, twice at most, the same tap's
+  sound kept); seen to work on a real crash. Reading files out of the emulator early is not the cause (tried 10 starts each way).
+  The crash ("unreachable") always has one stack: DOS CON write, called by the shell as it starts, resumed after a sync sleep. So
+  `diskWatch` holds back the sleeps until XMAS.DAT is opened: 0 deaths in about 36 starts, against 7 in about 77 without. Forcing a sleep
+  at every chance did not bring the crash on, so the cause is likely, not proven. After some 14 starts in one tab every start stands
+  still (26 if workers, sound and WebGL are closed each time): test in fresh tabs.
   The browser timings here were taken on a machine other programs kept at 100%: do not trust them to the second.
 - Races: heats two and three used to be empty (the course is now measured from where the heat starts: `race.off0`).
 - `key_hit[]` (platform.c, `KEYD`) catches a key tapped between two frames. A game left by its own key frees W A S D at once.
 - Ruby and Hazel drop the tape on the open rug: it used to fall behind the unpacked Dandy PC.
 - `docs/index.html`: settings (graphics, printer, last tune) are kept between visits; typing box and more buttons on phones; full
   screen button; screenshots saved from the menu are downloaded; keys in the open manual stay there.
+
+### Final touches (24 December 2026, night)
+
+- `src/titleday.h`: the opening scene asks DOS for the date (INT 21h 2Ah, not libc). The ticker opens in gold with the days to go,
+  Christmas Eve, Christmas Day or New Year; presents fall twice as often on the 24th and 25th; midnight between them is 12 s of
+  rockets that scare no reindeer (`day_party`). `-DDATE_TEST=20` plays that midnight 20 s in.
+- `tools/make_icon.py` draws `docs/xmas.ico` (browser tab, desktop shortcuts) and `docs/icon-180.png`; `docs/preview.png` is the
+  picture shown when the link is shared. The disk menu is one row higher so its last lines no longer touch (`MENU_TOP` in pc.c).
+- Page: a click that comes with no movement before it now lands where it was made; in full screen a tap of Esc goes to the program
+  (keyboard lock), holding it leaves. Full screen itself could not be opened in a test browser, only its layout checked.
+- `tools/dosbox-xmas.conf` is what the desktop shortcuts run, on `dist/`. `output=surface` on purpose: with opengl or direct3d the
+  window stayed blank in screen captures on the owner's PC.

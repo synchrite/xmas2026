@@ -426,7 +426,7 @@ static void letter_show(void)
     put(ROWS - 1, 2, "[F2 PRINT]", PAL_YELLOW);
     if (!l_kind) put(ROWS - 1, 15, "[F3 MAIL TO SANTA]", PAL_YELLOW);
     put(ROWS - 2, 2, l_kind ? "[F4 WRITE TO SANTA INSTEAD]" : "[F4 WRITE A CHRISTMAS LETTER TO ANYONE]", PAL_AMBER);
-    put(ROWS - 1, 37, "Esc = back to the disks", PAL_AMBERDIM);
+    put(ROWS - 1, 35, "Esc = back to the disks", PAL_AMBERDIM);
 }
 
 /* ---- the mail film: text mode, half-block pixels ---- */
@@ -950,16 +950,17 @@ static int hdd_lit(void)
 static void to_menu(void);
 #include "pcimport.h"
 
+#define MENU_TOP 3               /* row of the first disk; the import line is just above it */
 static void show_menu(void)
 {
     int i;
     char b[COLS + 1];
     cls();
-    center(1, "DANDY PC  -  PUT A DISK IN DRIVE A:", PAL_YELLOW);
-    put(3,1," I  IMPORT FROM DISK / RAM LIBRARY",PAL_CYAN);
-    for (i = 0; i < NAPP; i++) { sprintf(b, " %d  %-24s %s", i + 1, app_name[i], app_note[i]); put(4 + i * 2, 1, b, PAL_GREEN); }
-    put(4 + NAPP * 2, 1, " M  OWNER'S MANUAL          the booklet from the box", PAL_GREEN);
-    hi_row = 4 + sel * 2;
+    center(0, "DANDY PC  -  PUT A DISK IN DRIVE A:", PAL_YELLOW);
+    put(MENU_TOP - 1,1," I  IMPORT FROM DISK / RAM LIBRARY",PAL_CYAN);
+    for (i = 0; i < NAPP; i++) { sprintf(b, " %d  %-24s %s", i + 1, app_name[i], app_note[i]); put(MENU_TOP + i * 2, 1, b, PAL_GREEN); }
+    put(MENU_TOP + NAPP * 2, 1, " M  OWNER'S MANUAL          the booklet from the box", PAL_GREEN);
+    hi_row = MENU_TOP + sel * 2;
     center(ROWS - 2, "or click a floppy on the desk", PAL_CYAN);
     center(ROWS - 1, "Up/Down, Enter = boot the disk      Esc = switch off", PAL_AMBERDIM);
 }
@@ -1241,9 +1242,9 @@ void pc_mouse(void)
     if (!rect_hit(&R_SCR, x, y)) return;
     if (st == ST_MENU) {
         int r = (y - R_SCR.y) / 16;
-        if(r==3){ram_open();return;}
-        if (r == 4 + NAPP * 2) { manual_open(); return; }
-        if (r >= 4 && r < 4 + NAPP * 2 && !((r - 4) & 1)) boot_disk((r - 4) / 2);
+        if(r==MENU_TOP-1){ram_open();return;}
+        if (r == MENU_TOP + NAPP * 2) { manual_open(); return; }
+        if (r >= MENU_TOP && r < MENU_TOP + NAPP * 2 && !((r - MENU_TOP) & 1)) boot_disk((r - MENU_TOP) / 2);
     } else if(st==ST_APP && app==APP_IMPORT){
         int row=(y-R_SCR.y)/16,col=(x-R_SCR.x)/8;
         if(ram_game>=0){if(row==12||row==14)ram_key(row==12?'1':'2');}

@@ -57,6 +57,9 @@ stars and fireworks from the Space Needle.
 
 **Press Enter to go inside.** Nothing else leaves this scene.
 
+The scene reads the date from DOS: the line along the foot counts the days to Christmas, Santa drops twice the presents
+on Christmas Eve and Christmas Day, and the Space Needle fires by itself when midnight brings Christmas in.
+
 Click or tap anything in the picture: the tree, its star, the moon, Santa, the plane, the
 Needle, the Kingdome, the ferry, the small boats, the water, the sky. Each answers.
 
