@@ -411,6 +411,6 @@ static void __attribute__((noinline, optimize("Os"))) katmai_ask(float t)
     small_text(TW / 2 - 92, y0 + 20, "PRESS [K] OR CLICK HERE", on ? P_STAR + 20 : P_SNOW + 11);
     small_text(TW / 2 - 124, y0 + 33, "KATMAI THE CAT SAVES CHRISTMAS!", P_SNOW + 11);
     small_text(TW / 2 - 120, y0 + 47, "(OR [R]: REBUILD IT BY SAUCER)", P_SNOW + 7);
-    draw_katmai(x0 + 24, y0 + 28 + (int)(sinf(t * 3) * 3), 1, t);
-    draw_katmai(x1 - 24, y0 + 28 - (int)(sinf(t * 3) * 3), -1, t);
+    draw_katmai(x0 + 20, y0 + 28 + (int)(sinf(t * 3) * 3), 1, t);
+    draw_katmai(x1 - 20, y0 + 28 - (int)(sinf(t * 3) * 3), -1, t);
 }
