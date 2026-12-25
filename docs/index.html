@@ -259,7 +259,7 @@
 </head>
 <body>
 <h1>XMAS 2026</h1>
-<p class="build">build <span id="build">2026-12-24.2315.5986696</span></p>
+<p class="build">build <span id="build">2026-12-24.2351.474d728</span></p>
 <p>An interactive Merry Christmas for DOS, running here in your browser through DOSBox (js-dos).
 Tap or click the screen to start, with sound.
 The opening scene is a toy of its own, with games. Their keys are printed on the template over the keyboard, and the operator's manual lies beside the computer. Only Enter goes inside.</p>
@@ -527,6 +527,10 @@ Needle, the Kingdome, the ferry, the small boats, the water, the sky. Each answe
 <td>Aurora on / off</td>
 </tr>
 <tr>
+<td>N</td>
+<td>Snow on / off. It falls by itself on Christmas Day</td>
+</tr>
+<tr>
 <td>T</td>
 <td>Text on / off</td>
 </tr>
@@ -578,6 +582,7 @@ sleigh is coming down after K, nor while the closing camera show is on its way o
 <p>Move the mouse and a grid of icons appears in the bottom right corner: what is on and off (a red cross), which game is running; click one for its key.
 In the games R and K, flying against either side of the screen scrolls the town that way.
 Santa now and then drops a present: click it while it falls for a bonus, before a seagull takes it or it lands in the bay.</p>
+<p>The best time or score of each game is kept in <code>XMAS.CFG</code> and shown when that game starts.</p>
 <h3>3.3 Screen saver</h3>
 <p>S, or the scene left alone (a whole title song, or 5 minutes), or <code>XMAS /S</code>, turns on the screen saver. It plays the games
 itself, one at a time with a short quiet look at the town between: the car race, aiming fireworks (at the team, the plane and
@@ -1343,7 +1348,7 @@ sh build.sh --no-assets  # compile only
   /* A phone cannot run the emulated PC at the desktop's speed, and when it falls behind both picture and
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle, and the cycles line of its dosbox.conf is rewritten here.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=3ae6dd3e" };
+  const src = { url: "xmas.jsdos?v=bfde5972" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   const speed = asked ? Math.max(8000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;
@@ -1405,7 +1410,10 @@ sh build.sh --no-assets  # compile only
       stage = "Starting the Dandy PC";
       let u = new Uint8Array(await new Blob(parts).arrayBuffer());
       try {
-        const conf = zipText(u, ".jsdos/dosbox.conf"), c = cyclesNow();
+        let conf = zipText(u, ".jsdos/dosbox.conf"); const c = cyclesNow(), d = new Date(), two = (n) => String(n).padStart(2, "0");
+        /* the emulated DOS does not know today's date, and the program greets by it: told before the program starts */
+        const dated = conf.replace(/^(XMAS\.EXE.*)$/im, "date " + two(d.getMonth() + 1) + "/" + two(d.getDate()) + "/" + d.getFullYear() + " >nul\ntime " + two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()) + " >nul\n$1");
+        if (dated !== conf) u = zipPut(u, ".jsdos/dosbox.conf", conf = dated);
         if (/cycles=fixed \d+/.test(conf)) { if (c !== 60000) u = zipPut(u, ".jsdos/dosbox.conf", conf.replace(/cycles=fixed \d+/, "cycles=fixed " + c)); cycHas = c; }
         const kept = (localStorage.getItem("xmas-cfg") || "").split("\n").filter((l) => KEEP.test(l));
         const own = zipText(u, "XMAS.CFG");
