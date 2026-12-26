@@ -656,6 +656,7 @@ The emulator does exactly what agnes (wings-editor's emulator) does: `tools/katm
 the same over the 15,000 frames of the game's recorded playthrough, and `KATMAI /RPLAY.TXT /B15000` in DOSBox-X ends with the same
 checksums (memory 57FAAE38, picture C18DF6BF). 60 frames a second at 60000 and 30000 cycles, not at 15000. Its sound is its own
 synthesis, not agnes's, and nobody has heard it. The boot disk image was booted in DOSBox-X and K started the game; a real PC, a
-real monitor on the 256x240 timing (`/13` is the fallback) and a real sound card are untried. A new ROM: build it in wings-editor,
-copy it to `tools/katmai/KATMAI.NES`, run the comparison again with that game's `tools/play.txt`.
+real monitor on the 256x240 timing (`/13` is the fallback) and a real sound card are untried. A new ROM: `python tools/katmai/export.py` (builds it from
+the wings-editor folder, compares, copies, writes `SOURCE.txt`, packs the disks; commits nothing). The owner develops the game in
+wings-editor (working copy `Documents\wings-editor-katmai`); disk 2 gets a new version only when that export is run.
 Never test keys with `keybd_event` or SendKeys: on 25 December a test typed into whatever window was in front. Use DOSBox-X's AUTOTYPE.

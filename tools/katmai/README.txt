@@ -59,6 +59,17 @@ The game's own program and the sound are 276,000 instructions a frame and cannot
 only a faster processor core (in assembler) would change that.
 When a frame comes too late its picture is not drawn (game and sound go on), up to five in a row.
 
+A new version of the game
+-------------------------
+The game is developed in wings-editor (games/katmai). This folder holds a built copy, KATMAI.NES, and
+SOURCE.txt says which commit it is. Nothing here follows that work by itself; to bring a new version over:
+
+  python tools/katmai/export.py [wings-editor folder]
+
+It builds the ROM, replays the game's recorded playthrough in this machine beside agnes (memory and every
+picture must be the same, or nothing is copied), copies the ROM, writes SOURCE.txt and packs the disks.
+Then commit tools/katmai and docs/ together. KATMAI.EXE itself changes only through build.sh.
+
 Building
 --------
   sh tools/katmai/build.sh [folder]          DJGPP at C:\djgpp (or $DJGPP_PREFIX); result: KATMAI.EXE
