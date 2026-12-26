@@ -660,3 +660,16 @@ real monitor on the 256x240 timing (`/13` is the fallback) and a real sound card
 the wings-editor folder, compares, copies, writes `SOURCE.txt`, packs the disks; commits nothing). The owner develops the game in
 wings-editor (working copy `Documents\wings-editor-katmai`); disk 2 gets a new version only when that export is run.
 Never test keys with `keybd_event` or SendKeys: on 25 December a test typed into whatever window was in front. Use DOSBox-X's AUTOTYPE.
+
+### Black starts in the browser, and the last checks (26 December 2026)
+
+The start that stays black with only a cursor was not a crash: js-dos had PAUSED the emulator. It notes `document.hidden` when its script
+loads and listens for changes only once `Dos()` is called, so a page opened in a background tab, then brought to the front and started, was
+paused for good. `lookAgain()` in docs/index.html sends it a "visibilitychange" after `Dos()` and at `ci-ready`. The watchdog never noticed,
+because the page's own read of XMAS.CFG every 10 s counted as life; only disk use over 4 KB does now. To see it: make `document.hidden` true
+while js-dos.js loads. In the worker `Module.paused` tells a paused emulator from a dead one. A hidden browser pane pauses it too, rightly.
+The "unreachable" crash above is a different thing and was not seen in some 20 starts this day; its save area (`Asyncify.StackSize`, 4096) is
+not the cause: 572 bytes at most are used.
+Checked in DOS with snow on: all five games, the closing show, `-DMIX_TEST` 28 ok, `-DHUNT_TEST` and `-DTOUCH_TEST`; the boat race and
+rescue records; damaged `best=` lines (dropped whole; XMAS.CFG stays under 512 bytes); disk 2 imports its 38 tunes and plays them. The boat
+race's "TRICK!" no longer lies under "NEW BEST", nor the midnight greeting over the race's instructions.

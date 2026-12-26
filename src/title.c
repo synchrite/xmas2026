@@ -1614,7 +1614,7 @@ static int resc_test(float t)
     if (step == 3 && team.crash == 2) { resc_key = 1; step = 4; at = t; fprintf(lg, "%.1f s: sleigh down, R\n", t); }
     if (step == 4 && resc.game == 3) { step = 5; at = t; fprintf(lg, "%.1f s: over, won %d\n", t, resc.won); next_shot = t + 1; }
     if (step == 5 && !resc.game) { fprintf(lg, "%.1f s: done, team crash %d, deer st %d %d\n", t, team.crash, team.st[1], team.st[6]); step = 6; at = t; }
-    if (step == 6 && t - at > 6) { fclose(lg); return 1; }
+    if (step == 6 && t - at > 6) return 1;
     if (t > 420) { fprintf(lg, "timed out at step %d\n", step); fclose(lg); return 1; }
     return 0;
 }
@@ -2257,22 +2257,22 @@ PT(5)
         best_step(race_on ? race_on - 1 : resc.game == 2 ? BEST_RESCUE : kat.st ? BEST_KATMAI : aim_on ? BEST_AIM : -1, (float)t);
         saver_play((float)t);           /* the screen saver plays the games itself, by turns */
 #ifdef RESC_TEST
-        { int q = resc_test((float)t); if (q) fade0 = t; }   /* a scripted run of the rescue, for its screenshots */
+        { int q = resc_test((float)t); if (q && fade0 < 0) fade0 = t; }   /* a scripted run of the rescue, for its screenshots */
 #endif
 #ifdef RACE_TEST
-        { int q = race_test((float)t); if (q) fade0 = t; }
+        { int q = race_test((float)t); if (q && fade0 < 0) fade0 = t; }
 #endif
 #ifdef TOUCH_TEST
-        { int q = touch_test((float)t, fly_z); if (q) fade0 = t; }
+        { int q = touch_test((float)t, fly_z); if (q && fade0 < 0) fade0 = t; }
 #endif
 #ifdef HUNT_TEST
-        { int q = hunt_test((float)t); if (q) fade0 = t; }
+        { int q = hunt_test((float)t); if (q && fade0 < 0) fade0 = t; }
 #endif
 #ifdef SAVER_TEST
-        { int q = saver_test((float)t); if (q) fade0 = t; }
+        { int q = saver_test((float)t); if (q && fade0 < 0) fade0 = t; }
 #endif
 #ifdef MIX_TEST
-        { int q = mix_test((float)t); if (q) fade0 = t; }
+        { int q = mix_test((float)t); if (q && fade0 < 0) fade0 = t; }
 #endif
         if (!camera.phase) rescue_step((float)t, (float)dt, fly_z);
         if (race_on != 2) race_step((float)t, (float)dt, fly_z);     /* the boats go on the water, once it is drawn */
@@ -2499,7 +2499,7 @@ PT(8)
                 small_text(x + g, TH - 18, tick, P_SNOW + 11);
             }
             best_text((float)t);
-            if (t < day_party) { static const char m[] = "MIDNIGHT!  IT'S CHRISTMAS DAY!"; if (fmodf((float)t, .8f) < .6f) small_text(TW / 2 - (int)(sizeof m - 1) * 4, 60, m, P_STAR + 20); }
+            if (t < day_party && !(race_on && race.st < 2)) { static const char m[] = "MIDNIGHT!  IT'S CHRISTMAS DAY!"; if (fmodf((float)t, .8f) < .6f) small_text(TW / 2 - (int)(sizeof m - 1) * 4, 60, m, P_STAR + 20); }
             if (team.crash == 2 && !kat.st && !resc.game && !race_on && !opts && !camera.phase) katmai_ask((float)t);     /* over the aiming game's line too */
             if (wait_key) {                     /* heard, and coming */
                 static const char *const wk[5] = {"AIM FIREWORKS", "SAUCER RESCUE", "CAR RACE", "BOAT RACE", "KATMAI"};

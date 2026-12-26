@@ -419,7 +419,7 @@ static void __attribute__((noinline, optimize("Os"))) race_text(float t)
     if (race_on == 2) {                         /* the coins */
         sprintf(line, "COINS %d", race.coins); small_text(TW - 8 - (int)strlen(line) * 8, 32, line, P_STAR + 20);
     }
-    if (race.said && t - race.said_t < 1.6f) small_text(TW / 2 - (int)strlen(race.said) * 4, 140, race.said, P_STAR + 22);
+    if (race.said && t - race.said_t < 1.6f) small_text(TW / 2 - (int)strlen(race.said) * 4, race.st == 3 ? 150 : 140, race.said, P_STAR + 22);
     sprintf(line, "%s RACE %d OF %d   %s   [%c] QUIT", race_on == 1 ? "CAR" : "BOAT", race.heat + 1, RC_HEATS, nth[race.st == 3 ? race.place - 1 : k - 1], race_on == 1 ? 'D' : 'B');
     small_text(TW / 2 - (int)strlen(line) * 4, 8, line, P_SNOW + 11);
     if (race.st == 1) {

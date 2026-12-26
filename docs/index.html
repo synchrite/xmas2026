@@ -1714,7 +1714,7 @@ sh build.sh --no-assets  # compile only
       w.addEventListener("message", (e) => {
         const d = e.data;
         if (!d) return;
-        if (d.xmasDisk) hddBlink(d.xmasDisk);
+        if (d.xmasDisk) { hddBlink(d.xmasDisk); if (d.xmasDisk > 4096) lifeAt = performance.now(); return; }      /* the page's own look at the settings file every ten seconds is a hundred bytes, and no sign of life */
         if (d.name === "ws-frame-set-size" && d.props && d.props.width >= 800) picture = true;      /* the opening scene, not DOS text */
         if (!/sync-sleep|stats|fs-tree|data-chunk/.test(d.name || "")) lifeAt = performance.now();       /* those come from the page's own asking */
       });
@@ -1723,9 +1723,13 @@ sh build.sh --no-assets  # compile only
     Watched.prototype = RealWorker.prototype;
     window.Worker = Watched;
   }
+  /* js-dos pauses while the page is hidden, but it notes whether it is only as its script loads and at each change after
+     Dos() is called.  A page opened in a background tab was hidden then, so when it had been brought to the front and
+     started, js-dos paused at once and for good: a black screen with a cursor (found 26 December 2026).  So it is told. */
+  const lookAgain = () => document.dispatchEvent(new Event("visibilitychange"));
   function start() {
   if (typeof Dos !== "function") { crashPanel("The emulator did not load.", "It comes from js-dos.com: check the connection, or try the HTML5 version, which does not need it."); return; }
-  bundle().then((url) => { slow = setTimeout(() => { if (!ci && !document.hidden) crashPanel("Still not started.", "The emulator has been loading for a minute and a half without a sign of life."); }, 90000); const life = tries; return Dos(document.getElementById("dos"), { url: url, backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
+  bundle().then((url) => { slow = setTimeout(() => { if (!ci && !document.hidden) crashPanel("Still not started.", "The emulator has been loading for a minute and a half without a sign of life."); }, 90000); const life = tries; setTimeout(lookAgain, 0); return Dos(document.getElementById("dos"), { url: url, backend: "dosboxX", autoStart: true, kiosk: true, mouseCapture: false,
     onEvent: (event, arg) => {
       if (life !== tries) return;                            /* a thrown-away emulator's last words */
       if (event === "error") fail(arg && arg.message || arg);
@@ -1744,6 +1748,7 @@ sh build.sh --no-assets  # compile only
           if (stuck && quiet < 3000) { stuck = crashed = false; const o = document.getElementById("crash"); if (o) o.remove(); }
           if (quiet > (picture ? 18000 : 40000) && !crashed) { crashPanel("The demo stands still.", "The emulator has stopped answering; nothing is broken on your machine."); stuck = crashed; }
         }, 1500);
+        lookAgain();
         followMouse(arg);
         lamps(true);
         document.getElementById("pad").hidden = false;
