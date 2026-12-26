@@ -7,7 +7,7 @@ tools/katmai/KATMAI.NES, and nothing here follows that work by itself: disk 2 ch
 
 It builds the ROM, plays the game's recorded playthrough in KATMAI.EXE's machine next to wings-editor's
 own emulator (memory and every picture must be the same), copies the ROM here, writes SOURCE.txt and
-packs the disks again (tools/package.py). It commits nothing.
+packs disk 2 again (tools/package.py; disk 1 and the web bundle are left as they are). It commits nothing.
 
 The folder: the argument, else the KATMAI_SRC variable, else ../wings-editor-katmai, else ../wings-editor.
 Needs that folder's build/cli/wings2.exe (or wings2 on the PATH) and zig for the comparison.
@@ -106,11 +106,19 @@ def main():
     open(os.path.join(HERE, 'SOURCE.txt'), 'w', newline='\n').write('\n'.join(note))
     if '--no-pack' in flags or (same and '--force' not in flags):
         print('Disks not packed again.'); return
+    # Only disk 2 changes. package.py also packs disk 1 and the web bundle again, from whatever is in dist/, which may be
+    # older than the source: those are put back as they were (unless they had changes of their own before this ran).
+    web = ['docs/xmas.jsdos', 'docs/XMAS2026.IMG', 'docs/index.html']
+    was = run(['git', '-C', ROOT, 'status', '--porcelain', '--'] + web).stdout
     r = run([sys.executable, os.path.join(ROOT, 'tools', 'package.py')], cwd=ROOT)
     if r.returncode: stop('tools/package.py:\n' + (r.stdout + r.stderr)[-1500:])
     for l in r.stdout.splitlines():
         if 'boot and content disk' in l or l.startswith('floppy image'): print(l)
-    print('Done. Not committed: look at `git status`; docs/ goes with tools/katmai in one commit.')
+    back = [f for f in web if f not in was]
+    if back:
+        run(['git', '-C', ROOT, 'checkout', '--'] + back)
+        if 'docs/index.html' in back: run([sys.executable, os.path.join(ROOT, 'tools', 'readme_page.py')], cwd=ROOT)      # the manual on the page follows README.md
+    print('Done. Not committed: look at `git status`; docs/DANDYADD.IMG goes with tools/katmai in one commit.')
 
 
 if __name__ == '__main__':

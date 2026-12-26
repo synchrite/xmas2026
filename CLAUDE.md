@@ -673,3 +673,17 @@ not the cause: 572 bytes at most are used.
 Checked in DOS with snow on: all five games, the closing show, `-DMIX_TEST` 28 ok, `-DHUNT_TEST` and `-DTOUCH_TEST`; the boat race and
 rescue records; damaged `best=` lines (dropped whole; XMAS.CFG stays under 512 bytes); disk 2 imports its 38 tunes and plays them. The boat
 race's "TRICK!" no longer lies under "NEW BEST", nor the midnight greeting over the race's instructions.
+
+### KATMAI for two, and what an export touches (26 December 2026)
+
+Owner: "make sure we build the co op version and replace the 1P version". The game on disk 2 is now for one or two players
+(wings-editor commit 805dd17: `rules.two_players`; a grey cat joins on the second controller's START, not on the map).
+`KATMAI.EXE` (`pad_now()` in tools/katmai/main.c) gives the second player W A S D, G (jump), F (swipe, run), T (START), R (SELECT);
+either Alt and either Ctrl still count for player 1. The same commit redrew the rooftops (the owner: "looks like a sewer") and
+fixed a door that shut for good when a life was lost after its key was used. Checked: a two-player recording gives the same
+checksums in KATMAI.EXE under DOSBox-X as in the host comparison; T typed by AUTOTYPE brings the second row of hearts up; the
+whole 18,243-frame playthrough again (memory D1C30B62, picture F2885312); the image boots and K starts the game. Two people
+have not played it, and a real keyboard may not report that many keys at once.
+`tools/katmai/export.py` now leaves disk 1, the web bundle and the page's cache stamp alone (it puts them back after
+package.py, which packs them from `dist/` however old that is) and commits only `docs/DANDYADD.IMG`, with the manual on the page
+refreshed from README.md.

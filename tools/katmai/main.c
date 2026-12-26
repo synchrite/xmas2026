@@ -10,6 +10,7 @@
  *     /L      write KATMAI.LOG when leaving (frames, pictures, seconds, sound interrupts)
  *
  * Keys: arrows; X or Alt = A; Z or Ctrl = B; Enter = START; Tab or right Shift = SELECT; Esc leaves.
+ * Second player: W A S D; G = A; F = B; T = START; R = SELECT.
  * Standard VGA and a Sound Blaster (BLASTER variable; 8 bit mono) are all it uses.
  */
 #include <stdio.h>
@@ -111,10 +112,16 @@ static void kb_done(void)
     kb_on = 0;
 }
 
+/* Player 1: arrows, X or Alt (A), Z or Ctrl (B), Enter, Tab or right Shift.  Player 2: W A S D, G (A), F (B), T (START), R (SELECT),
+   the keys Wings Editor gives the second player.  The right-hand Alt and Ctrl send the same codes as the left-hand ones, so with
+   two at one keyboard player 1 has the arrows and the two keys beside them. */
 static unsigned pad_now(void)
 {
-    return (keys[0x2d] || keys[0x38] ? NES_A : 0) | (keys[0x2c] || keys[0x1d] ? NES_B : 0) | (keys[0x0f] || keys[0x36] ? NES_SELECT : 0) |
-           (keys[0x1c] ? NES_START : 0) | (keys[0x48] ? NES_UP : 0) | (keys[0x50] ? NES_DOWN : 0) | (keys[0x4b] ? NES_LEFT : 0) | (keys[0x4d] ? NES_RIGHT : 0);
+    unsigned one = (keys[0x2d] || keys[0x38] ? NES_A : 0) | (keys[0x2c] || keys[0x1d] ? NES_B : 0) | (keys[0x0f] || keys[0x36] ? NES_SELECT : 0) |
+                   (keys[0x1c] ? NES_START : 0) | (keys[0x48] ? NES_UP : 0) | (keys[0x50] ? NES_DOWN : 0) | (keys[0x4b] ? NES_LEFT : 0) | (keys[0x4d] ? NES_RIGHT : 0);
+    unsigned two = (keys[0x22] ? NES_A : 0) | (keys[0x21] ? NES_B : 0) | (keys[0x13] ? NES_SELECT : 0) |
+                   (keys[0x14] ? NES_START : 0) | (keys[0x11] ? NES_UP : 0) | (keys[0x1f] ? NES_DOWN : 0) | (keys[0x1e] ? NES_LEFT : 0) | (keys[0x20] ? NES_RIGHT : 0);
+    return one | two << 8;
 }
 
 /* ------------------------------------------------------------------ sound: a ring of blocks the card plays round and round */

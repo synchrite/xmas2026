@@ -14,6 +14,8 @@ Using it
 Without a file name it plays KATMAI.NES from the folder KATMAI.EXE is in (a ROM of any size the
 cartridge type allows; nothing is tied to this one).
 Keys: arrows; X or Alt = A; Z or Ctrl = B; Enter = START; Tab or right Shift = SELECT; Esc leaves.
+Second player: W A S D; G = A; F = B; T = START; R = SELECT. (Either Alt and either Ctrl count for player 1,
+so with two at one keyboard player 1 has the arrows and the two keys beside them.)
   /Q      no sound
   /13     the BIOS's 320x200 picture instead of 256x240 (every sixth line of the game is left out)
   /L      write KATMAI.LOG when leaving: frames, pictures, seconds, sound blocks
@@ -127,7 +129,7 @@ Not like agnes, on purpose or for lack of need
   goes on showing its last picture, this one the last picture it drew.
 - A program running in the registers' addresses ($2000-$5FFF) reads its bytes without the
   registers noticing. No program does that.
-- Not done: other cartridge types, the second controller on the keyboard, joysticks.
+- Not done: other cartridge types, joysticks.
 
 Tried / not tried
 -----------------

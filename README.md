@@ -63,12 +63,14 @@ The page fits the emulated PC's speed to the computer: if the sound falls behind
 ### 2.4 KATMAI, the game on disk 2
 Disk 2 also holds *KATMAI: NINE LIVES TO MIDNIGHT*, a game of its own: a cartridge for the 8-bit console (`KATMAI.NES`, made with
 Wings Editor) and a player for it (`KATMAI.EXE`). Old Caw the raven has broken the star of the Space Needle; Katmai flies over a map
-of the town on an owl's back, picks one of seven numbered places and fetches the five pieces.
+of the town on an owl's back, picks one of seven numbered places and fetches the five pieces. For one or two players: the second
+player's START brings a grey cat in beside Katmai in any place (not on the map).
 
 | | |
 |---|---|
 | Start | Press K when the boot disk asks for disk 1, or type `KATMAI` at the DOS prompt with disk 2 in the drive |
 | Keys | Arrows move; X or Alt jumps (A); Z or Ctrl swipes, held it runs (B); Enter is START; Tab is SELECT; Esc leaves |
+| Second player | W A S D move; G jumps; F swipes and runs; T is START (joins). Player 1 can use the right-hand Alt and Ctrl |
 | Switches | `/Q` no sound, `/13` the plain 320x200 picture if the monitor does not take 256x240 |
 | Needs | VGA; a Pentium for full speed; a Sound Blaster (the `BLASTER` variable) for sound |
 | Saved game | `KATMAI.SAV` on the disk, written when leaving and on the map |
