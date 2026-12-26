@@ -177,7 +177,7 @@ static void __attribute__((noinline, optimize("Os"))) race_pilot(float t, int *a
     int i, want = race.lane, n = RC_LANES, best = -99;
     float w;
     *ax = 1; *sp = race_on == 2; *up = *dn = *zk = 0;
-    if (race.st == 0) { if (t - race.t0 > 2.5f && race.t0 > 0) race_go = 1; else if (!race.t0) race.t0 = t; return; }
+    if (race.st == 0) { if (t - race.t0 > (saver ? 0 : 2.5f) && race.t0 > 0) race_go = 1; else if (!race.t0) race.t0 = t; return; }
     if (race.z > 0) {
         if (race.tilt > .15f) *dn = 1; else if (race.tilt < -.15f) *up = 1;
         *zk = !race.roll && race.vz > 95 && !race.zheld;
