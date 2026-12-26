@@ -49,6 +49,9 @@ the memory manager and the mouse driver, then asks for disk 1 and runs
 XMAS.EXE from it. Sound: AUTOEXEC.BAT sets BLASTER (edit it for your
 card). See FREEDOS.TXT for the FreeDOS files and their licences.
 
+GAME: press K at that question, or type KATMAI at the DOS prompt, for
+KATMAI: NINE LIVES TO MIDNIGHT. See KATMAI.TXT.
+
 CONTENT: start XMAS.EXE from the card disk (disk 1). Open the Dandy PC (C), then press I for
 IMPORT FROM DISK / RAM LIBRARY. Insert this disk and scan A or B.
 It includes extra music plus an original TV loop and a short adventure.
@@ -291,7 +294,9 @@ def main():
         sysfiles=[('KERNEL.SYS',rd('KERNEL.SYS')),('COMMAND.COM',rd('COMMAND.COM')),('CONFIG.SYS',crlf(rd('CONFIG.SYS'))),
                   ('AUTOEXEC.BAT',crlf(rd('AUTOEXEC.BAT'))),('HIMEMX.EXE',rd('HIMEMX.EXE')),('CTMOUSE.EXE',rd('CTMOUSE.EXE')),
                   ('XMASGO.COM',rd('XMASGO.COM')),('FREEDOS.TXT',crlf(rd('FREEDOS.TXT')))]
-        img2,free2=fat12_image(sysfiles+disk2+content+[('README.TXT',README2.replace(b'\n',b'\r\n'))],b'DANDY RAM  ',bootsec=rd('BOOT.BIN'))
+        kat=os.path.join(ROOT,'tools','katmai')        # KATMAI: a game of its own for the boot disk (tools/katmai/README.txt); XMASGO.COM starts it with K
+        game=[(n,open(os.path.join(kat,n),'rb').read()) for n in ('KATMAI.EXE','KATMAI.NES')]+[('KATMAI.TXT',crlf(open(os.path.join(kat,'KATMAI.TXT'),'rb').read()))]
+        img2,free2=fat12_image(sysfiles+game+disk2+content+[('README.TXT',README2.replace(b'\n',b'\r\n'))],b'DANDY RAM  ',bootsec=rd('BOOT.BIN'))
         for name in ('XMASDSK2.IMG','DANDYADD.IMG'):
             open(os.path.join(DIST,name),'wb').write(img2)
         print('boot and content disk: dist/DANDYADD.IMG (%d bytes free)' % free2)

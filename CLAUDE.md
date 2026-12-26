@@ -644,3 +644,18 @@ The two open cat items of SPEC.md, rushed at the owner's word. Both are in `src/
 can be nibbled up to 24 December; crumbs, an empty glass and Santa's note from the 25th to 1 January, also if midnight comes while the
 room is up. `today_mmdd()` (titleday.h) is DOS's date; `-DDATE_TEST=16` plays midnight 16 s in. Nothing is saved. The same day: the small
 Dandy PC is not drawn while the big one talks (`crt_big_up()`), and with the brush in hand every room click goes to the brush first.
+
+### KATMAI on disk 2 (25 December 2026)
+
+Owner: "improve this game, can we include it on our disk 2?" Disk 2 carries *KATMAI: NINE LIVES TO MIDNIGHT*, a game of its own:
+`KATMAI.NES` (an NES cartridge, MMC3, built from `games/katmai` in the owner's wings-editor repository at commit c135104; its
+project is written by `games/katmai/tools/make.py` there) and `KATMAI.EXE`, a small NES for DOS in `tools/katmai/` (main.c, nes.c,
+tiles.S; README.txt there has the speed table and what was compared). Both built files and KATMAI.TXT are kept in Git and put on
+the disk by `tools/package.py` (`game`); they are not in the web bundle and not on disk 1. `XMASGO.COM` runs `A:\KATMAI.EXE` on K.
+The emulator does exactly what agnes (wings-editor's emulator) does: `tools/katmai/test/compare.c` found memory and every picture
+the same over the 15,000 frames of the game's recorded playthrough, and `KATMAI /RPLAY.TXT /B15000` in DOSBox-X ends with the same
+checksums (memory 57FAAE38, picture C18DF6BF). 60 frames a second at 60000 and 30000 cycles, not at 15000. Its sound is its own
+synthesis, not agnes's, and nobody has heard it. The boot disk image was booted in DOSBox-X and K started the game; a real PC, a
+real monitor on the 256x240 timing (`/13` is the fallback) and a real sound card are untried. A new ROM: build it in wings-editor,
+copy it to `tools/katmai/KATMAI.NES`, run the comparison again with that game's `tools/play.txt`.
+Never test keys with `keybd_event` or SendKeys: on 25 December a test typed into whatever window was in front. Use DOSBox-X's AUTOTYPE.

@@ -15,7 +15,7 @@ An interactive Christmas program for MS-DOS: an animated Seattle waterfront at n
 | CPU | Pentium 200 MHz |
 | Memory | 32 MB RAM |
 | Operating system | MS-DOS 6.2, or none: disk 2 boots FreeDOS |
-| Media | One 1.44 MB floppy disk; disk 2 (optional) is a boot disk with extra tunes |
+| Media | One 1.44 MB floppy disk; disk 2 (optional) is a boot disk with extra tunes and the game KATMAI |
 | Video | VESA SVGA, 800×600, 256 colours (VGA and EGA modes also provided) |
 | Sound | Sound Blaster 16 or compatible; optional MPU-401 MIDI synth (SC-55, MT-32, XG) |
 | Input | Mouse and keyboard (keyboard alone also works) |
@@ -59,6 +59,21 @@ The page fits the emulated PC's speed to the computer: if the sound falls behind
 | `XMAS /PERF` | Write frame timings to `PERF.CSV` |
 
 `XMAS.SCR` on the disk runs the program as a Windows 95/98 screen saver.
+
+### 2.4 KATMAI, the game on disk 2
+Disk 2 also holds *KATMAI: NINE LIVES TO MIDNIGHT*, a game of its own: a cartridge for the 8-bit console (`KATMAI.NES`, made with
+Wings Editor) and a player for it (`KATMAI.EXE`). Old Caw the raven has broken the star of the Space Needle; Katmai flies over a map
+of the town on an owl's back, picks one of seven numbered places and fetches the five pieces.
+
+| | |
+|---|---|
+| Start | Press K when the boot disk asks for disk 1, or type `KATMAI` at the DOS prompt with disk 2 in the drive |
+| Keys | Arrows move; X or Alt jumps (A); Z or Ctrl swipes, held it runs (B); Enter is START; Tab is SELECT; Esc leaves |
+| Switches | `/Q` no sound, `/13` the plain 320x200 picture if the monitor does not take 256x240 |
+| Needs | VGA; a Pentium for full speed; a Sound Blaster (the `BLASTER` variable) for sound |
+| Saved game | `KATMAI.SAV` on the disk, written when leaving and on the map |
+
+It is not in the web version and not on disk 1. Tested in DOSBox-X only.
 
 ## 3. The opening scene
 
@@ -217,7 +232,7 @@ Settings are saved in `XMAS.CFG` next to the program.
 | [Song player](https://synchrite.github.io/xmas2026/player.html) | Play every tape in the browser |
 | [Tune test](https://synchrite.github.io/xmas2026/tunes.html) | Hear tunes on AdLib, Sound Blaster, SC-55 or MT-32 |
 | [Disk image](docs/XMAS2026.IMG) | The 1.44 MB floppy |
-| [Second disk](docs/DANDYADD.IMG) | FreeDOS boot disk, extra tunes and content |
+| [Second disk](docs/DANDYADD.IMG) | FreeDOS boot disk, extra tunes and content, the game KATMAI |
 
 ## 8. Building from source
 

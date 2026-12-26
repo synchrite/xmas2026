@@ -358,7 +358,7 @@ The opening scene is a toy of its own, with games. Their keys are printed on the
 <p class="keys" id="status"></p>
 <p class="spec disks light"><b>On a phone or a slow computer?</b> <a href="https://synchrite.github.io/xmas2026-web/">The HTML5 version</a> is the same program without the emulated PC</p>
 <p class="spec"><b>Designed to run on</b> a Pentium 200&nbsp;MHz with 32&nbsp;MB RAM, from a 1.44&nbsp;MB floppy, in MS-DOS&nbsp;6.2</p>
-<p class="spec disks"><b>Floppy images</b> <a href="XMAS2026.IMG" download>Disk 1: the program</a> &middot; <a href="DANDYADD.IMG" download>Disk 2: FreeDOS boot disk and extra tunes</a> (1.44&nbsp;MB each)</p>
+<p class="spec disks"><b>Floppy images</b> <a href="XMAS2026.IMG" download>Disk 1: the program</a> &middot; <a href="DANDYADD.IMG" download>Disk 2: FreeDOS boot disk, extra tunes and the game KATMAI</a> (1.44&nbsp;MB each)</p>
 <aside id="manual" aria-label="Operator's manual" tabindex="-1"><div class="mhead"><b>Operator's manual</b><button id="mclose" type="button" aria-label="Close the manual">&#10005;</button></div>
 <div class="help">
 <p class="keys">Phones: use the buttons under the picture. For the races, the rescue and Katmai there is a game pad: the cross is the arrow keys, <b>A</b> is Space and <b>B</b> is Z.
@@ -387,7 +387,7 @@ The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.
 </tr>
 <tr>
 <td>Media</td>
-<td>One 1.44 MB floppy disk; disk 2 (optional) is a boot disk with extra tunes</td>
+<td>One 1.44 MB floppy disk; disk 2 (optional) is a boot disk with extra tunes and the game KATMAI</td>
 </tr>
 <tr>
 <td>Video</td>
@@ -481,6 +481,41 @@ The browser runs this on DOSBox-X, whose sound is the one the demo is tuned for.
 </tbody>
 </table>
 <p><code>XMAS.SCR</code> on the disk runs the program as a Windows 95/98 screen saver.</p>
+<h3>2.4 KATMAI, the game on disk 2</h3>
+<p>Disk 2 also holds <em>KATMAI: NINE LIVES TO MIDNIGHT</em>, a game of its own: a cartridge for the 8-bit console (<code>KATMAI.NES</code>, made with
+Wings Editor) and a player for it (<code>KATMAI.EXE</code>). Old Caw the raven has broken the star of the Space Needle; Katmai flies over a map
+of the town on an owl's back, picks one of seven numbered places and fetches the five pieces.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>Press K when the boot disk asks for disk 1, or type <code>KATMAI</code> at the DOS prompt with disk 2 in the drive</td>
+</tr>
+<tr>
+<td>Keys</td>
+<td>Arrows move; X or Alt jumps (A); Z or Ctrl swipes, held it runs (B); Enter is START; Tab is SELECT; Esc leaves</td>
+</tr>
+<tr>
+<td>Switches</td>
+<td><code>/Q</code> no sound, <code>/13</code> the plain 320x200 picture if the monitor does not take 256x240</td>
+</tr>
+<tr>
+<td>Needs</td>
+<td>VGA; a Pentium for full speed; a Sound Blaster (the <code>BLASTER</code> variable) for sound</td>
+</tr>
+<tr>
+<td>Saved game</td>
+<td><code>KATMAI.SAV</code> on the disk, written when leaving and on the map</td>
+</tr>
+</tbody>
+</table>
+<p>It is not in the web version and not on disk 1. Tested in DOSBox-X only.</p>
 <h2>3. The opening scene</h2>
 <p>The waterfront plays on its own with music, Santa's sleigh, boats, traffic, an aurora,
 stars and fireworks from the Space Needle.</p>
@@ -863,7 +898,7 @@ Loaded items stay in memory until the program exits.</p>
 </tr>
 <tr>
 <td><a href="DANDYADD.IMG">Second disk</a></td>
-<td>FreeDOS boot disk, extra tunes and content</td>
+<td>FreeDOS boot disk, extra tunes and content, the game KATMAI</td>
 </tr>
 </tbody>
 </table>
@@ -1356,7 +1391,7 @@ sh build.sh --no-assets  # compile only
   /* A phone cannot run the emulated PC at the desktop's speed, and when it falls behind both picture and
      sound break up.  So a phone asks for half the speed (the title then draws its far scenery every other
      frame by itself).  There is one bundle, and the cycles line of its dosbox.conf is rewritten here.  ?speed=20000 in the address tries another figure on any device. */
-  const src = { url: "xmas.jsdos?v=c3ca392b" };
+  const src = { url: "xmas.jsdos?v=a0dd0e97" };
   const asked = /[?&]speed=(\d+)/.exec(location.search);
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
   const speed = asked ? Math.max(8000, Math.min(99999, +asked[1])) : phone ? 30000 : 0;

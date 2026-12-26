@@ -1,0 +1,49 @@
+KATMAI: NINE LIVES TO MIDNIGHT
+==============================
+
+A game for the 8-bit console, and a small console to play it on this PC.
+Old Caw the raven broke the star of the Space Needle. Five pieces fell on
+the town. Fly over the map on the owl's back, pick a number, go down and
+fetch them; then the gate to the Needle opens.
+
+Start:  KATMAI          (or K when the boot disk asks for disk 1)
+Keys:   arrows          move, and fly on the map
+        X or Alt        jump (button A), yes
+        Z or Ctrl       swipe or throw yarn (button B); held: run
+        Enter           START (the menu)       Tab   SELECT
+        Esc             leave
+        KATMAI /Q       no sound
+        KATMAI /13      the plain 320x200 picture, if the monitor does not
+                        show the 256x240 one
+
+Needs VGA and a 386; a Pentium for full speed. Sound: a Sound Blaster,
+found through the BLASTER variable (AUTOEXEC.BAT sets it).
+The game is saved on the map into KATMAI.SAV, next to KATMAI.NES.
+
+KATMAI.NES was made with Wings Editor. KATMAI.EXE belongs to XMAS 2026;
+parts of it follow agnes, an emulator under the MIT licence:
+
+  agnes - https://github.com/kgabis/agnes
+  Copyright (c) 2022 Krzysztof Gabis
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the
+  "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to
+  the following conditions:
+
+  The above copyright notice and this permission notice shall be included
+  in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+  OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+It also contains the CWSDPMI stub (c) Charles W Sandmann and DJGPP's
+C library. Tested in DOSBox-X only.
