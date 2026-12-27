@@ -8,5 +8,6 @@ HIMEMX.EXE and CTMOUSE.EXE are gzip members of that archive's sliced package set
 (x86DSK01-05.img, FREEDOS.001-114).  All unchanged; GPL, see FREEDOS.TXT (goes on the disk).
 
 xmasgo.s -> XMASGO.COM (build.sh, DJGPP's assembler): stays in memory, asks for disk 1, runs
-A:\XMAS.EXE (or B: with two drives), asks again when it ends.  Needed because a batch file
+A:\XMAS.EXE (or B: with two drives), asks again when it ends.  K at that question runs
+A:\KATMAI.EXE, the game on the boot disk itself (tools/katmai), with no command tail.  Needed because a batch file
 cannot go on after its disk is taken out.

@@ -1,0 +1,10 @@
+KATMAI.NES in this folder
+=========================
+
+Built from wings-editor, games/katmai, commit 805dd17.
+Exported 2026-12-26 by tools/katmai/export.py.
+196624 bytes, SHA-256 3ff8bfea54cf2de9a4c87c04cb07babfcad3342cd343de4f1672dd5f79f47372
+
+recorded playthrough (18243 frames): map > roofs > map > pier > map > hill > map > under > map > rail > map > market > map > needle > saucer > map; lives in the last area 9, highest score 1483
+compared with agnes: 18243 frames. memory: the same after every frame. picture chip state: the same. pictures: 0 of 18243 drawn frames differ (0 pixels).
+at the end, as KATMAI.EXE prints them: memory D1C30B62 picture F2885312

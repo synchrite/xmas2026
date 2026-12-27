@@ -13,6 +13,8 @@ tools/upx/
 # built into the floppy and the web bundle, so they are tracked
 *.nes
 *.NES
+# not a dump: the project's own game for disk 2, built in wings-editor (tools/katmai/README.txt)
+!tools/katmai/KATMAI.NES
 !roms/**
 # Keep cartridge dumps and generated previews local; track the supplied tunes.
 /gift/*

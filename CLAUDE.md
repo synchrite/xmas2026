@@ -644,3 +644,46 @@ The two open cat items of SPEC.md, rushed at the owner's word. Both are in `src/
 can be nibbled up to 24 December; crumbs, an empty glass and Santa's note from the 25th to 1 January, also if midnight comes while the
 room is up. `today_mmdd()` (titleday.h) is DOS's date; `-DDATE_TEST=16` plays midnight 16 s in. Nothing is saved. The same day: the small
 Dandy PC is not drawn while the big one talks (`crt_big_up()`), and with the brush in hand every room click goes to the brush first.
+
+### KATMAI on disk 2 (25 December 2026)
+
+Owner: "improve this game, can we include it on our disk 2?" Disk 2 carries *KATMAI: NINE LIVES TO MIDNIGHT*, a game of its own:
+`KATMAI.NES` (an NES cartridge, MMC3, built from `games/katmai` in the owner's wings-editor repository at commit c135104; its
+project is written by `games/katmai/tools/make.py` there) and `KATMAI.EXE`, a small NES for DOS in `tools/katmai/` (main.c, nes.c,
+tiles.S; README.txt there has the speed table and what was compared). Both built files and KATMAI.TXT are kept in Git and put on
+the disk by `tools/package.py` (`game`); they are not in the web bundle and not on disk 1. `XMASGO.COM` runs `A:\KATMAI.EXE` on K.
+The emulator does exactly what agnes (wings-editor's emulator) does: `tools/katmai/test/compare.c` found memory and every picture
+the same over the 15,000 frames of the game's recorded playthrough, and `KATMAI /RPLAY.TXT /B15000` in DOSBox-X ends with the same
+checksums (memory 57FAAE38, picture C18DF6BF). 60 frames a second at 60000 and 30000 cycles, not at 15000. Its sound is its own
+synthesis, not agnes's, and nobody has heard it. The boot disk image was booted in DOSBox-X and K started the game; a real PC, a
+real monitor on the 256x240 timing (`/13` is the fallback) and a real sound card are untried. A new ROM: `python tools/katmai/export.py` (builds it from
+the wings-editor folder, compares, copies, writes `SOURCE.txt`, packs the disks; commits nothing). The owner develops the game in
+wings-editor (working copy `Documents\wings-editor-katmai`); disk 2 gets a new version only when that export is run.
+Never test keys with `keybd_event` or SendKeys: on 25 December a test typed into whatever window was in front. Use DOSBox-X's AUTOTYPE.
+
+### Black starts in the browser, and the last checks (26 December 2026)
+
+The start that stays black with only a cursor was not a crash: js-dos had PAUSED the emulator. It notes `document.hidden` when its script
+loads and listens for changes only once `Dos()` is called, so a page opened in a background tab, then brought to the front and started, was
+paused for good. `lookAgain()` in docs/index.html sends it a "visibilitychange" after `Dos()` and at `ci-ready`. The watchdog never noticed,
+because the page's own read of XMAS.CFG every 10 s counted as life; only disk use over 4 KB does now. To see it: make `document.hidden` true
+while js-dos.js loads. In the worker `Module.paused` tells a paused emulator from a dead one. A hidden browser pane pauses it too, rightly.
+The "unreachable" crash above is a different thing and was not seen in some 20 starts this day; its save area (`Asyncify.StackSize`, 4096) is
+not the cause: 572 bytes at most are used.
+Checked in DOS with snow on: all five games, the closing show, `-DMIX_TEST` 28 ok, `-DHUNT_TEST` and `-DTOUCH_TEST`; the boat race and
+rescue records; damaged `best=` lines (dropped whole; XMAS.CFG stays under 512 bytes); disk 2 imports its 38 tunes and plays them. The boat
+race's "TRICK!" no longer lies under "NEW BEST", nor the midnight greeting over the race's instructions.
+
+### KATMAI for two, and what an export touches (26 December 2026)
+
+Owner: "make sure we build the co op version and replace the 1P version". The game on disk 2 is now for one or two players
+(wings-editor commit 805dd17: `rules.two_players`; a grey cat joins on the second controller's START, not on the map).
+`KATMAI.EXE` (`pad_now()` in tools/katmai/main.c) gives the second player W A S D, G (jump), F (swipe, run), T (START), R (SELECT);
+either Alt and either Ctrl still count for player 1. The same commit redrew the rooftops (the owner: "looks like a sewer") and
+fixed a door that shut for good when a life was lost after its key was used. Checked: a two-player recording gives the same
+checksums in KATMAI.EXE under DOSBox-X as in the host comparison; T typed by AUTOTYPE brings the second row of hearts up; the
+whole 18,243-frame playthrough again (memory D1C30B62, picture F2885312); the image boots and K starts the game. Two people
+have not played it, and a real keyboard may not report that many keys at once.
+`tools/katmai/export.py` now leaves disk 1, the web bundle and the page's cache stamp alone (it puts them back after
+package.py, which packs them from `dist/` however old that is) and commits only `docs/DANDYADD.IMG`, with the manual on the page
+refreshed from README.md.
