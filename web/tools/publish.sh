@@ -13,6 +13,6 @@ cd $P
 git add -A
 git commit -q -m "XMAS 2026, HTML5 port: built from branch html5-port of synchrite/xmas2026 ($(cat data/BUILD.TXT))
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+Co-Authored-By: Claude Code <noreply@anthropic.com>"
 git push -q origin main
 git log --oneline -1
