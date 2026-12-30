@@ -687,3 +687,10 @@ have not played it, and a real keyboard may not report that many keys at once.
 `tools/katmai/export.py` now leaves disk 1, the web bundle and the page's cache stamp alone (it puts them back after
 package.py, which packs them from `dist/` however old that is) and commits only `docs/DANDYADD.IMG`, with the manual on the page
 refreshed from README.md.
+
+### The desk's keyboard is a Model M (29 December 2026)
+
+Owner: "it should appear to be a standard PC keyboard, similar to an IBM Model M". `keyboard()` in `docs/index.html` draws all 101 keys
+with their legends, packed as on the real board (no Windows keys, stepped Caps Lock, grey F5-F8 and modifiers, a DANDY badge, lamps that show
+the player's own locks). This replaces the 22 December template card that lay over the keys and pushed the rows apart: the commands (`TPL`)
+now stand on a cue card behind the keyboard, same three cards and bands, and a key the card names has a coloured strip on its front.
