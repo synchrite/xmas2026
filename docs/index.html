@@ -1509,7 +1509,8 @@ sh build.sh --no-assets  # compile only
 
     /* the card: title and bands, the commands in columns, one line at the foot */
     const top = fs * 2.1 + 2, cols = Math.max(2, Math.min(5, Math.floor(228 * px / 145))), rows = Math.ceil(set.keys.length / cols), cw = 228 / cols;
-    const T = top + rows * line + fs * 2.1;                             /* where the keyboard's back edge lies over the card */
+    const tall = Math.max(...Object.values(TPL).map((t) => Math.ceil(t.keys.length / cols)));      /* every card as tall as the longest, so turning one moves nothing */
+    const T = top + tall * line + fs * 2.1;                             /* where the keyboard's back edge lies over the card */
     let tabs = "", tx = 229;
     ["pc", "room", "scene"].forEach((k) => {
       const t = TPL[k], w = t.name.length * fs * .52 + 5, on = k === tplSet;
@@ -1521,7 +1522,7 @@ sh build.sh --no-assets  # compile only
     out.push('<rect x="-4" y="-1" width="238" height="' + (T + 6) + '" rx="1.5" fill="#f3ead0" stroke="#a99a74" stroke-width=".4"/>',
       '<text data-w="' + (tx - 4) + '" x="0" y="' + (top / 2 - .4 + fs * .35) + '" font-size="' + fs + '" ' + font + ' fill="#3d362b">DANDY PC \u00b7 XMAS 2026 \u00b7 KEYS</text>', tabs);
     set.keys.forEach(([k, what, c], i) => {
-      const x = 1 + Math.floor(i / rows) * cw, y = top + (i % rows) * line, kw = Math.max(fs * 1.5, k.length * fs * .66 + fs * .7);
+      const x = 1 + Math.floor(i / rows) * cw, y = top + (i % rows + (tall - rows) / 2) * line, kw = Math.max(fs * 1.5, k.length * fs * .66 + fs * .7);
       out.push('<rect x="' + x + '" y="' + (y + .4) + '" width="' + kw + '" height="' + (line - 1) + '" rx=".9" fill="#fffaf0" stroke="' + c + '" stroke-width=".45"/>' +
         '<text data-w="' + (kw - 1) + '" x="' + (x + kw / 2) + '" y="' + (y + line / 2 + fs * .3) + '" text-anchor="middle" font-size="' + fs * .88 + '" ' + font + ' fill="' + c + '">' + k + '</text>' +
         '<text data-w="' + (cw - kw - 3.5) + '" x="' + (x + kw + 1.5) + '" y="' + (y + line / 2 + fs * .33) + '" font-size="' + fs + '" ' + font + ' fill="' + c + '">' + what + '</text>');
